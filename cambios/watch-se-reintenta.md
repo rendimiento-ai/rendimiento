@@ -1,0 +1,1 @@
+- **Problems:** «Failed to watch» (an informer that lost the Kubernetes API server, as when it restarts) resolves by itself after 30 minutes without failing again, like a lease. The ones already open close on the first pass after the update.
