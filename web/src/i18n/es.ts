@@ -3631,4 +3631,18 @@ export const es: Record<string, string> = {
   "What stands out": "Lo que se nota",
   "{n} node": "{n} nodo",
   "{n} nodes": "{n} nodos",
+  // The problems that repair themselves (pages/Problems.tsx).
+  "rendimiento tries it again by itself: this one and its repeats close after 30 minutes without happening again": "rendimiento lo vuelve a intentar por su cuenta: este y los que se repitan se cierran tras 30 minutos sin volver a pasar",
+  "Repairs itself": "Se repara solo",
+  "This one repairs itself: it closes after 30 minutes without happening again, and opens again if it comes back.": "Este se repara solo: se cierra tras 30 minutos sin volver a pasar, y se abre de nuevo si regresa.",
+  "always, with rendimiento": "de siempre",
+  "always · taken out by {who}": "de siempre · quitado por {who}",
+  "added by {who}": "agregado por {who}",
+  "The ones that repair themselves": "Los que se reparan solos",
+  "Checked every 5 minutes: an open problem with one of these messages that has not happened for 30 minutes closes by itself. The «always» ones come with rendimiento; any can be taken out and put back.": "Se revisa cada 5 minutos: un problema abierto con uno de estos mensajes, que no ha pasado en 30 minutos, se cierra solo. Los «de siempre» vienen con rendimiento; puede quitar cualquiera y volver a ponerlo.",
+  "Where from": "Origen",
+  "Closed (30 days)": "Cerró (30 días)",
+  "Put back": "Volver a poner",
+  "Take out": "Quitar",
+  "… and {n} more that always come. See them all": "… y {n} más de siempre. Verlos todos",
 };
