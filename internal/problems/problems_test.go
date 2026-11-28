@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"log/slog"
+	"slices"
 	"strings"
 	"testing"
 
@@ -97,5 +98,15 @@ func TestLogOnlyIsNotAProblem(t *testing.T) {
 	}
 	if !strings.Contains(buf.String(), "request failed") {
 		t.Fatalf("the real log lost it: %s", buf.String())
+	}
+}
+
+// An informer that lost the API server (it restarted) watches again by
+// itself: its «Failed to watch» resolves once quiet, like a lease.
+func TestWatchIsRetried(t *testing.T) {
+	for _, m := range []string{"Failed to watch", "Error retrieving lease lock"} {
+		if !slices.Contains(Retried, m) {
+			t.Errorf("%q is not retried", m)
+		}
 	}
 }
