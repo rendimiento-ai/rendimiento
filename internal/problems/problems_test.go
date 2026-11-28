@@ -101,6 +101,16 @@ func TestLogOnlyIsNotAProblem(t *testing.T) {
 	}
 }
 
+// An informer that lost the API server (it restarted) watches again by
+// itself: its «Failed to watch» resolves once quiet, like a lease.
+func TestWatchIsRetried(t *testing.T) {
+	for _, m := range []string{"Failed to watch", "Error retrieving lease lock"} {
+		if !slices.Contains(Retried, m) {
+			t.Errorf("%q is not retried", m)
+		}
+	}
+}
+
 // The list in use is the built-in one, less what the Problems page took
 // out, plus what it added; a newer built-in message still arrives.
 func TestLista(t *testing.T) {

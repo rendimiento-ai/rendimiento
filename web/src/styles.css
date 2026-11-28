@@ -370,7 +370,7 @@ button.sello:hover{transform:rotate(0) scale(1.04)}
 .casa .aviso-puerta{transform-origin:top center;transform-box:fill-box;animation:casa-tiembla 2.4s ease-in-out infinite}
 @keyframes casa-tiembla{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
 .calle-leyenda{margin:8px 0 0}
-.calle-nodo{max-width:420px;margin-top:12px;animation:casa-brota .35s ease both}
+.calle-nodo{max-width:640px;margin-top:12px;animation:casa-brota .35s ease both}
 .capacidad{margin-top:16px}
 .capacidad-nodos{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
 .capacidad-nodo{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;min-width:0}
@@ -759,25 +759,6 @@ textarea.code { width: 100%; min-height: 280px; font-family: var(--mono); font-s
 .problema-tecnico dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:8px 0 0}
 .problema-tecnico dt{color:var(--muted)}
 .problema-tecnico dd{margin:0;overflow-wrap:anywhere}
-/* The problems that repair themselves (pages/Problems.tsx): nopal, the color of what heals. */
-.se-repara-boton .icono, .se-reparan .icono { flex: none; vertical-align: -2px; }
-.se-repara-boton { display: inline-flex; align-items: center; gap: 8px; background: var(--nopal); color: #FFFDF8; border-color: var(--nopal); font-weight: 800; }
-.se-repara-boton .icono { color: var(--maiz); }
-.se-repara-nota { margin: 0; padding: 8px 12px; border-radius: 12px; background: var(--ok-bg); color: var(--ok); }
-.se-reparan { margin-top: 18px; display: flex; flex-direction: column; gap: 8px; padding: 14px 18px; border-radius: 18px; background: var(--surface);
-  border: 2px solid var(--border); border-left: 8px solid var(--nopal); min-width: 0; }
-.se-reparan-h2 { margin: 0; font-size: 18px; display: flex; align-items: center; gap: 8px; }
-.se-reparan-icono { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; flex: none; color: var(--nopal);
-  background: color-mix(in srgb, var(--nopal) 16%, var(--surface)); }
-.se-reparan-tabla { width: 100%; border-collapse: collapse; font-size: 14px; }
-.se-reparan-tabla th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 800; text-transform: uppercase; letter-spacing: .06em; padding: 4px 8px; }
-.se-reparan-tabla td { padding: 6px 8px; border-top: 1px solid var(--border); }
-.se-reparan-tabla td:last-child { text-align: right; white-space: nowrap; }
-.se-reparan-msg { display: inline-flex; align-items: center; gap: 8px; color: var(--nopal); }
-.se-reparan-msg code { color: var(--text); overflow-wrap: anywhere; }
-.se-reparan-tabla tr.quitado td { opacity: .6; }
-.se-reparan-tabla tr.quitado code { text-decoration: line-through; }
-.se-reparan-tabla tr.quitado .se-reparan-msg { color: var(--muted); }
 @media (max-width:700px){.problema-detalle{padding:16px}.problema-titulo{font-size:21px}}
 
 /* ---- Cotija: roof, papel picado, night sky, guardapolvo ---- */
@@ -3916,3 +3897,43 @@ a.et-insignia:hover { text-decoration: none; filter: brightness(.97); }
 .teja-atajo.corrida .badge { font-size: 11.5px; }
 @media (prefers-reduced-motion: reduce) { .mosaico-coinciden, .teja-atajo { animation: none; } }
 
+/* Data by node (components/nodos.tsx, Ruta pendiente 201): colors of the palette, icons beside every figure. */
+.icono { flex: none; vertical-align: -2px; }
+.cajon-cifra { display: inline-flex; align-items: center; gap: 6px; }
+.cajon-cifra.anil { font-weight: 800; color: var(--anil); background: color-mix(in srgb, var(--anil) 14%, var(--surface)); }
+.lo-que-corrio { border-top: 2px dashed var(--border); padding-top: 12px; min-width: 0; }
+.nodos-h3 { margin: 4px 0 0; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+.nodos-h3-icono { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; flex: none;
+  color: var(--c); background: color-mix(in srgb, var(--c) 16%, var(--surface)); }
+.nodos-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.nodos-tile { background: var(--surface); border: 2px solid var(--border); border-top: 6px solid var(--c); border-radius: 14px; padding: 10px 12px; min-width: 0; }
+.nodos-tile span { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); font-weight: 700; }
+.nodos-tile span .icono { color: var(--c); }
+.nodos-tile strong { font-family: var(--display); font-size: 26px; }
+.nodos-tile em { font-style: normal; font-size: 13px; font-weight: 800; color: var(--c); }
+.nodos-tabla { width: 100%; border-collapse: collapse; font-size: 14px; }
+.nodos-tabla th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 800; text-transform: uppercase; letter-spacing: .06em; padding: 4px 8px; }
+.nodos-tabla td { padding: 6px 8px; border-top: 1px solid var(--border); white-space: nowrap; }
+.nodos-tabla tr.este td { font-weight: 800; color: var(--anil); }
+.nodos-barra-celda { width: 40%; }
+.nodos-barra { display: block; flex: 1; min-width: 60px; height: 12px; border-radius: 99px; background: color-mix(in srgb, var(--cempasuchil) 12%, var(--surface)); overflow: hidden; }
+.nodos-barra > span { display: block; height: 100%; border-radius: 99px; }
+.nodos-pasos { display: flex; align-items: center; gap: 8px; min-width: 140px; }
+.nodos-app { display: inline-flex; align-items: center; gap: 8px; }
+.nodos-app .punto { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.nodos-casita { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: #FFFDF8; flex: none; }
+.nodos-mal { color: var(--bad); font-weight: 800; }
+.nodos-de-app { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 320px); gap: 16px; align-items: start; margin-top: 18px; }
+.nodos-de-app-portal { border-radius: 40px 40px 18px 18px; box-shadow: inset 0 8px 0 var(--cempasuchil); padding-top: 22px; min-width: 0; }
+.nodos-notas { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.nota-nodo { border-radius: 16px; padding: 12px 14px; display: flex; gap: 10px; font-size: 14px; align-items: flex-start; }
+.nota-nodo.falla { flex-direction: column; gap: 6px; background: var(--grana); color: #FFFDF8; }
+.nota-nodo.falla a { color: var(--maiz); }
+.nota-nodo-corridas { display: flex; flex-wrap: wrap; gap: 8px; }
+.nota-nodo.lento { background: var(--surface); border: 2px solid var(--cempasuchil); }
+.nota-nodo.lento .icono { color: var(--cempasuchil); }
+.nota-nodo.sano { background: var(--ok-bg); color: var(--ok); }
+@media (max-width: 760px) {
+  .nodos-de-app { grid-template-columns: 1fr; }
+  .nodos-tiles { grid-template-columns: 1fr 1fr; }
+}
