@@ -1,0 +1,2 @@
+- **Environment:** pressing a node's house shows what ran on it: today's steps and images, its last 7 days (steps, failures, work), by app, and compared with the other nodes' minutes per step.
+- **Runs:** under an app's runs, which nodes its steps ran on in the last 7 days, and what stands out comparing them: a step failing on one node only, a node much slower, a node where nothing failed.

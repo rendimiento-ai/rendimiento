@@ -495,6 +495,7 @@ func (s *Server) Handler() http.Handler {
 	auth(store.MemberGuest, "GET /api/apps/{app}/barda", s.appBarda)
 	auth(store.MemberAdmin, "POST /api/apps/{app}/disconnect", s.disconnectApp)
 	auth(store.MemberGuest, "GET /api/apps/{app}/runs", s.listRuns)
+	auth(store.MemberGuest, "GET /api/apps/{app}/nodos", s.appNodos)
 	auth(store.MemberGuest, "GET /api/apps/{app}/branch-kinds", s.branchKinds)
 	auth(store.MemberGuest, "GET /api/apps/{app}/caminos", s.appCaminos)
 	// Its live copies, on the Caminos tab (copias.go).

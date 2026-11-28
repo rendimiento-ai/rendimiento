@@ -1851,6 +1851,7 @@ export const api = {
   disconnectApp: (name: string) => request<void>("POST", `/api/apps/${name}/disconnect?confirm=${encodeURIComponent(name)}`),
   deleteApp: (name: string) => request<void>("DELETE", `/api/apps/${name}?confirm=${encodeURIComponent(name)}`),
   runs: (app: string) => request<Run[]>("GET", `/api/apps/${app}/runs`),
+  nodos: (app: string) => request<NodosDeApp>("GET", `/api/apps/${app}/nodos`),
   caminos: (app: string) => request<Caminos>("GET", `/api/apps/${app}/caminos`),
   copias: (app: string) => request<Copias>("GET", `/api/apps/${app}/copias`),
   alDia: (app: string) => request<AlDiaView>("GET", `/api/apps/${app}/al-dia`),
@@ -2133,6 +2134,30 @@ export interface CifrasNodo {
   fallasSemana: number;
   minutosSemana: number;
   apps: { app: string; pasos: number; fallas: number; minutos: number }[];
+  /** Every node's last 7 days, this one included, to compare. */
+  nodos: { nodo: string; pasos: number; fallas: number; minutos: number }[];
+}
+/** Where an app's steps ran in the last 7 days, by node, and what stands out comparing them. */
+export interface NodosDeApp {
+  pasos: number;
+  nodos: { nodo: string; arch: string; pasos: number; fallas: number; minPrueba: number; minConstruccion: number }[];
+  notas: NotaNodo[];
+}
+/**
+ * Something that stands out, from the figures only. falla: a step fails on one node and passes on others;
+ * lento: a step takes veces as long on nodo as on comparado; sano: pasos steps on nodo, none failed.
+ */
+export interface NotaNodo {
+  tipo: "falla" | "lento" | "sano";
+  nodo: string;
+  paso?: string;
+  fallas?: number;
+  fallasApp?: number;
+  pasa?: number;
+  veces?: number;
+  comparado?: string;
+  pasos?: number;
+  ejecuciones?: number[];
 }
 export interface CapacityView {
   saved: Capacity;

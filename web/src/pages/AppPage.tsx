@@ -23,6 +23,7 @@ import { useConexion } from "../conexion";
 import { apagado, PorQueApagado } from "../components/conexion-aviso";
 import { BuildNow, puedeConstruir } from "../components/construir";
 import { EvidenciaFallo } from "../components/evidencia";
+import { NodosDeLaApp } from "../components/nodos";
 
 // The app's sections, each at its own address (/apps/<name>/<id>), so every link that ever pointed at one still does.
 const tabs = [
@@ -520,6 +521,7 @@ function Runs({ name, repo, forja }: { name: string; repo: string; forja?: Forja
           </table>
         </div>
       )}
+      {runs && runs.length > 0 && <NodosDeLaApp name={name} />}
     </>
   );
 }

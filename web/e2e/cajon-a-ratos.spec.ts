@@ -45,9 +45,10 @@ test("a node «a ratos»: its figures and its switches", async ({ page, problema
   const cajon = page.locator(".cajon-a-ratos");
   await expect(cajon.locator(".cajon-cifra")).toHaveText([
     new RegExp(es ? "^prendida desde las " : "^on since "),
-    es ? "hoy: 6 pasos · 4 imágenes" : "today: 6 steps · 4 images",
     es ? "esta semana: 9 h prendida" : "this week: 9 h on",
   ]);
+  // Today's steps are the same as any node's, under what ran there.
+  await expect(page.locator(".lo-que-corrio .cajon-cifra")).toHaveText([es ? "hoy: 6 pasos" : "today: 6 steps", es ? "4 imágenes" : "4 images"]);
   // Everything on by default; turning tests off saves just that.
   const pruebas = cajon.getByRole("checkbox", { name: es ? /Correr pasos de prueba/ : /Run test steps/ });
   await expect(pruebas).toBeChecked();
