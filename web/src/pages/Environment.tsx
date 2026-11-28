@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { api, envApi, session, timeAgo, type BoundaryCheck, type ARatosNodo, type Capacity, type EnvCheck, type EnvNode, type EnvProblem, type EnvProvider, type EnvReport, type EnvStatus, type LiveSetting, type SettingsView } from "../api";
+import { api, envApi, session, timeAgo, type BoundaryCheck, type ARatosNodo, type Capacity, type CifrasNodo, type EnvCheck, type EnvNode, type EnvProblem, type EnvProvider, type EnvReport, type EnvStatus, type LiveSetting, type SettingsView } from "../api";
 import { Link } from "react-router-dom";
 import { ErrorBox, usePoll } from "../components/ui";
 import { outsideWhy } from "../components/barda";
@@ -9,6 +9,7 @@ import { apagado } from "../components/conexion-aviso";
 import { AvisoDeploy, BotonActualizar, Publicada, useActualizar } from "./Version";
 import { EsqCosa, Esqueleto, Hueso } from "../components/esqueleto";
 import { Forjas } from "../components/forjas";
+import { LoQueCorrio } from "../components/nodos";
 
 const tone: Record<EnvStatus, string> = { ok: "ok", warning: "warn", missing: "bad", error: "bad" };
 const label: Record<EnvStatus, string> = { ok: "OK", warning: "Attention", missing: "Missing", error: "Error" }; // translated where shown
@@ -888,6 +889,7 @@ const cores = (c: number) => t("{n} cores", { n: c.toLocaleString(locale, { maxi
 
 /** One node: ready or not, pressure, its CPU and memory in use, and what it runs on. */
 function NodeCard({ n }: { n: EnvNode }) {
+  const { data: c } = usePoll(() => envApi.cifrasNodo(n.name), [n.name], 60000);
   const status: EnvStatus = !n.ready ? (n.aRatos ? "ok" : "error") : (n.pressure?.length || n.unschedulable) ? "warning" : "ok";
   return (
     <div className="card stack">
@@ -906,11 +908,12 @@ function NodeCard({ n }: { n: EnvNode }) {
             : t("On only sometimes, and off now: that is not a problem. Everything goes on in the other nodes, images for one architecture.")}
         </div>
       )}
-      {n.aRatos && <CajonARatos n={n} />}
+      {n.aRatos && <CajonARatos n={n} c={c} />}
       {n.pressure?.map((p) => <div key={p} className="small" style={{ color: "var(--bad)" }}>{p}</div>)}
       {n.unschedulable && <div className="small" style={{ color: "var(--warn)" }}>{t("cordoned (no new pods)")}</div>}
       <Meter label={t("CPU")} used={n.cpuUsed} total={n.cpuCores} fmt={cores} />
       <Meter label={t("Memory")} used={n.memUsed} total={n.memBytes} fmt={gib} />
+      <LoQueCorrio nodo={n.name} c={c} />
     </div>
   );
 }
@@ -919,8 +922,7 @@ function NodeCard({ n }: { n: EnvNode }) {
  * The drawer of a node «a ratos» (Ruta pendiente 199): since when it is on, what it did today and its hours this week,
  * and what it does while it is on. Administrators change it; each switch is saved as it is pressed.
  */
-function CajonARatos({ n }: { n: EnvNode }) {
-  const { data: c } = usePoll(() => envApi.cifrasNodo(n.name), [n.name], 60000);
+function CajonARatos({ n, c }: { n: EnvNode; c?: CifrasNodo }) {
   const { data: v, setData } = usePoll(envApi.capacity, [], 60000);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>();
@@ -947,7 +949,6 @@ function CajonARatos({ n }: { n: EnvNode }) {
     <div className="cajon-a-ratos stack-sm">
       <div className="cajon-cifras">
         {n.ready && c?.prendidaDesde && <span className="cajon-cifra prendida">{t("on since {time}", { time: hora(c.prendidaDesde) })}</span>}
-        {c && <span className="cajon-cifra">{t("today: {steps} · {images}", { steps: tn(c.pasosHoy, "{n} step", "{n} steps"), images: tn(c.imagenesHoy, "{n} image", "{n} images") })}</span>}
         {c && <span className="cajon-cifra">{t("this week: {hours} h on", { hours: horas(c.horasSemana) })}</span>}
       </div>
       <fieldset className="cajon-grupo">

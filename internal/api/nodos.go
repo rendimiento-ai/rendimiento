@@ -64,3 +64,18 @@ func (s *Server) putARatos(w http.ResponseWriter, r *http.Request, login string)
 	s.Log.Info("node «a ratos» set", "node", nodo, "sinOtraMitad", in.SinOtraMitad, "sinPruebas", in.SinPruebas, "sinReintento", in.SinReintento, "esperar", in.Esperar, "by", login)
 	s.capacityView(w, r)
 }
+
+// appNodos is where an app's steps ran in the last 7 days, by node, and what
+// stands out comparing them (Ruta pendiente 201): on its Runs tab.
+func (s *Server) appNodos(w http.ResponseWriter, r *http.Request, _ string) {
+	app := s.app(w, r)
+	if app == nil {
+		return
+	}
+	d, err := s.Store.NodosDeApp(r.Context(), app.ID, time.Now())
+	if err != nil {
+		httpError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, d)
+}
