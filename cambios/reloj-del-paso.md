@@ -1,0 +1,1 @@
+- **Steps:** a step's time (`STEP_TIMEOUT`) counts from when its command starts. Waiting for a node with room and pulling its images no longer use it up; that wait has its own bound, `STEP_START_WAIT` (45 minutes by default), and the step's log says how long it waited.

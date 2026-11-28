@@ -119,7 +119,7 @@ Everything is rebuilt when `rendimiento.yaml` changes, for manual runs, for serv
 
 ## How long builds take
 
-The first build of a service is the slowest: base images and dependencies are downloaded, and native packages (Python wheels, for example) may compile. After that, each image builds on the same BuildKit daemon every time and reuses its cache; a code-only change typically takes seconds to a couple of minutes. Several apps building at once use different nodes. A step may run up to 45 minutes (`STEP_TIMEOUT`); at most 4 run at once across the cluster (`MAX_PARALLEL_STEPS`).
+The first build of a service is the slowest: base images and dependencies are downloaded, and native packages (Python wheels, for example) may compile. After that, each image builds on the same BuildKit daemon every time and reuses its cache; a code-only change typically takes seconds to a couple of minutes. Several apps building at once use different nodes. A step may run up to 45 minutes (`STEP_TIMEOUT`), counted from when its command starts: waiting for a node with room and pulling its images have their own 45 minutes (`STEP_START_WAIT`); at most 4 run at once across the cluster (`MAX_PARALLEL_STEPS`).
 
 ## Reading a failed build
 

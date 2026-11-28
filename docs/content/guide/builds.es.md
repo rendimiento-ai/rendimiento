@@ -119,7 +119,7 @@ Todo se vuelve a construir cuando cambia `rendimiento.yaml`, en las ejecuciones 
 
 ## Cuánto tardan las construcciones {#how-long-builds-take}
 
-La primera construcción de un servicio es la más lenta: se descargan las imágenes base y las dependencias, y los paquetes nativos (las ruedas de Python, por ejemplo) pueden compilarse. Después, cada imagen se construye siempre en el mismo demonio de BuildKit y reutiliza su caché; un cambio solo de código suele tardar de unos segundos a un par de minutos. Varias aplicaciones construyendo a la vez usan nodos distintos. Un paso puede durar hasta 45 minutos (`STEP_TIMEOUT`), y como máximo corren 4 a la vez en todo el clúster (`MAX_PARALLEL_STEPS`).
+La primera construcción de un servicio es la más lenta: se descargan las imágenes base y las dependencias, y los paquetes nativos (las ruedas de Python, por ejemplo) pueden compilarse. Después, cada imagen se construye siempre en el mismo demonio de BuildKit y reutiliza su caché; un cambio solo de código suele tardar de unos segundos a un par de minutos. Varias aplicaciones construyendo a la vez usan nodos distintos. Un paso puede durar hasta 45 minutos (`STEP_TIMEOUT`), contados desde que arranca su comando: esperar un nodo con lugar y bajar sus imágenes tiene sus propios 45 minutos (`STEP_START_WAIT`), y como máximo corren 4 a la vez en todo el clúster (`MAX_PARALLEL_STEPS`).
 
 ## Leer una construcción fallida {#reading-a-failed-build}
 

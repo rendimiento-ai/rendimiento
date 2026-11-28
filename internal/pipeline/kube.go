@@ -46,8 +46,12 @@ type KubeExecutor struct {
 	// InsecureRegistry pushes over plain HTTP / self-signed TLS (registry.example.lan:5000 today).
 	InsecureRegistry bool
 	// Token returns a short-lived clone token for a repo; nil or "" means a public clone.
-	Token   func(ctx context.Context, repo string) (string, error)
-	Timeout time.Duration
+	Token func(ctx context.Context, repo string) (string, error)
+	// Timeout is the longest a step's command may run, counted from when it
+	// starts: waiting for a node with room and pulling its images do not
+	// count. StartWait bounds that wait apart.
+	Timeout   time.Duration
+	StartWait time.Duration
 	// ExcludeNodes keeps build pods off these nodes, e.g. ones that cannot
 	// enforce the build namespace's NetworkPolicy or that are reserved for
 	// other work.
@@ -124,6 +128,9 @@ func (k *KubeExecutor) defaults() {
 	}
 	if k.Timeout == 0 {
 		k.Timeout = 30 * time.Minute
+	}
+	if k.StartWait == 0 {
+		k.StartWait = 45 * time.Minute
 	}
 	if k.RailpackFrontend == "" {
 		k.RailpackFrontend = "ghcr.io/railwayapp/railpack-frontend:v0.40.0"
@@ -207,8 +214,12 @@ func (k *KubeExecutor) ejecutar(ctx context.Context, runID string, src Source, s
 	if step.Timeout > 0 && step.Timeout < timeout {
 		timeout = step.Timeout
 	}
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	// The step's own clock starts with its command (below); until then it
+	// may wait StartWait for a node with room and for its images.
+	ctx, cancel := context.WithTimeout(ctx, k.StartWait+timeout+time.Minute)
 	defer cancel()
+	startCtx, cancelStart := context.WithTimeout(ctx, k.StartWait)
+	defer cancelStart()
 
 	// A random suffix keeps a retried run from colliding with pods its
 	// interrupted predecessor left behind.
@@ -362,19 +373,43 @@ func (k *KubeExecutor) ejecutar(ctx context.Context, runID string, src Source, s
 		}
 		containers = append(containers, c.Name)
 	}
-	for _, container := range containers {
-		if err := k.waitStarted(ctx, name, container); err != nil {
+	// The last container is the step's command: its time counts from when
+	// it starts. Before it, the clone and the wait share StartWait.
+	created := time.Now()
+	workCtx := startCtx
+	for i, container := range containers {
+		if err := k.waitStarted(workCtx, name, container); err != nil {
+			if workCtx == startCtx && startCtx.Err() != nil {
+				return fail("%s: did not start within %s (waiting for a node with room and its images): %v", container, k.StartWait, err)
+			}
 			return fail("%s: %v", container, err)
 		}
+		if i == len(containers)-1 {
+			if waited := time.Since(created); waited >= time.Minute {
+				fmt.Fprintf(w, "rendimiento: the step started after waiting %s for a node with room and its images; its %s count from now\n", waited.Round(time.Second), timeout)
+			}
+			var cancelWork context.CancelFunc
+			workCtx, cancelWork = context.WithTimeout(ctx, timeout)
+			defer cancelWork()
+		}
 		fmt.Fprintf(w, "::group::%s\n", container)
-		if err := k.streamLogs(ctx, name, container, w); err != nil {
+		if err := k.streamLogs(workCtx, name, container, w); err != nil && workCtx.Err() == nil {
 			fmt.Fprintf(w, "rendimiento: log stream interrupted: %v\n", err)
 		}
 		fmt.Fprintln(w, "::endgroup::")
 	}
 
-	final, err := k.waitDone(ctx, name)
+	final, err := k.waitDone(workCtx, name)
 	if err != nil {
+		if workCtx.Err() != nil {
+			switch step.Kind {
+			case KindTask:
+				return fail("task timed out after %s", timeout)
+			case KindTest:
+				return fail("tests timed out after %s", timeout)
+			}
+			return fail("step timed out after %s", timeout)
+		}
 		return fail("%v", err)
 	}
 	res.Finished = time.Now()
@@ -676,10 +711,13 @@ func (k *KubeExecutor) pod(name string, labels map[string]string, src Source, st
 		return nil, fmt.Errorf("step path %q escapes the workspace", step.Path)
 	}
 	ws := corev1.VolumeMount{Name: "workspace", MountPath: "/workspace"}
+	// Kubernetes counts this from when the node takes the pod, pulls
+	// included: the step's own clock (in ejecutar) is the one that ends it.
 	deadline := int64(k.Timeout.Seconds())
 	if step.Timeout > 0 && step.Timeout < k.Timeout {
 		deadline = int64(step.Timeout.Seconds())
 	}
+	deadline += int64(k.StartWait.Seconds())
 	clone := corev1.Container{
 		Name:    "clone",
 		Image:   k.GitImage,

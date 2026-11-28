@@ -63,7 +63,8 @@ Arrancado a mano o en un contenedor, rendimiento no lee ningún archivo: sus aju
 | `BUILDKIT_ADDR` | `tcp://buildkitd.devops-tools.svc.cluster.local:1234` | | el demonio único, que se usa cuando no hay grupo o no se puede resolver |
 | `BUILDKIT_IMAGE` | `moby/buildkit:v0.18.2` | | la imagen del cliente `buildctl` en los pods de construcción |
 | `MAX_PARALLEL_STEPS` | `2` | `4` | los pasos que corren a la vez, entre todas las ejecuciones |
-| `STEP_TIMEOUT` | `45m` | | lo más que puede durar un paso (≥ 1m) |
+| `STEP_TIMEOUT` | `45m` | | lo más que puede durar un paso (≥ 1m), contado desde que arranca su comando |
+| `STEP_START_WAIT` | `45m` | | lo más que puede esperar un paso para arrancar (≥ 1m): un nodo con lugar y sus imágenes |
 | `BUILD_EXCLUDE_NODES` | *(vacío)* | `gpu-node` | los nodos que deben evitar los pods de construcción; la [Capacidad](../environment/deploy.md#capacity) de la página Entorno puede apagar más |
 | `RAILPACK_IMAGE` | *(vacío: Railpack apagado)* | `registry.example.lan:5000/rendimiento-railpack:0.40.0` | la imagen con la herramienta de Railpack, para los servicios sin Dockerfile |
 | `RAILPACK_FRONTEND` | *(vacío)* | `ghcr.io/railwayapp/railpack-frontend:v0.40.0` | la interfaz de entrada de BuildKit que corresponde a esa versión |
