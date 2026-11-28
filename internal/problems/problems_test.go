@@ -110,3 +110,21 @@ func TestWatchIsRetried(t *testing.T) {
 		}
 	}
 }
+
+// The list in use is the built-in one, less what the Problems page took
+// out, plus what it added; a newer built-in message still arrives.
+func TestLista(t *testing.T) {
+	if l := Lista(store.SeReparan{}); !slices.Equal(l, Retried) || !slices.Contains(l, "Failed to watch") {
+		t.Fatalf("as it comes: %v", l)
+	}
+	l := Lista(store.SeReparan{
+		Agregados: []store.MensajeEditado{{Mensaje: "dns: lookup failed"}, {Mensaje: "sync failed"}},
+		Quitados:  []store.MensajeEditado{{Mensaje: "claim run"}},
+	})
+	if slices.Contains(l, "claim run") || !slices.Contains(l, "dns: lookup failed") || len(l) != len(Retried) {
+		t.Fatalf("changed: %v", l)
+	}
+	if !DeSiempre("sync failed") || DeSiempre("dns: lookup failed") {
+		t.Fatal("built-in")
+	}
+}

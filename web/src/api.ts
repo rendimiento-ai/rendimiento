@@ -1747,6 +1747,21 @@ export interface InicioView {
   puedeFijar: boolean;
 }
 
+/**
+ * One message of the list of problems that repair themselves: rendimiento tries that work again by itself, so an open
+ * problem with it closes after 30 minutes without happening again. deSiempre: it comes with rendimiento; quitado: taken
+ * out (por, at: who and when, or who added it); cerrados: problems it closed in the last 30 days.
+ */
+export interface SeRepara {
+  mensaje: string;
+  deSiempre: boolean;
+  quitado: boolean;
+  por?: string;
+  at?: string;
+  cerrados: number;
+  ultimo?: string;
+}
+
 export const api = {
   inicio: () => request<InicioView>("GET", "/api/inicio"),
   guardarInicio: (secciones: SeccionInicio[]) => request<InicioView>("PUT", "/api/inicio", { secciones }),
@@ -1888,6 +1903,8 @@ export const api = {
     request<ProblemList>("GET", `/api/problems?app=${encodeURIComponent(opts.app ?? "")}${opts.dismissed ? "&dismissed=1" : ""}`),
   problemCount: () => request<{ open: number }>("GET", "/api/problems/count"),
   dismissProblem: (id: number) => request<void>("POST", `/api/problems/${id}/dismiss`),
+  seReparan: () => request<SeRepara[]>("GET", "/api/problems/se-reparan"),
+  ponerSeRepara: (mensaje: string, seRepara: boolean) => request<SeRepara[]>("PUT", "/api/problems/se-reparan", { mensaje, seRepara }),
   vigia: () => request<VigiaView>("GET", "/api/vigia"),
   vigiaNuevos: () => request<{ nuevos: number }>("GET", "/api/vigia/nuevos"),
   revisarVigia: () => request<{ id: number }>("POST", "/api/vigia/revisar"),

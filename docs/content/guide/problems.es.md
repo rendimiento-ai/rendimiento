@@ -12,11 +12,20 @@ Las interrupciones de sus aplicaciones no son problemas: están en la [pestaña 
 - En el teléfono, la lista queda arriba y el elegido debajo.
 - **Las repeticiones se agrupan.** El mismo problema que vuelve a ocurrir (aunque traiga otra confirmación u otro número) suma a su cuenta: *"40 veces desde las 2:10 p. m., la última hace 3 min"*. Una **tira de los últimos 30 días** enciende los días en que ocurrió (al pasar sobre un día se ve cuántas veces); la plataforma los cuenta por día (UTC) desde que se agregó esta tira, así que los problemas más viejos solo muestran su último día.
 - Un problema sigue **abierto** durante 24 horas desde la última vez que ocurrió, a menos que antes se **resuelva** o se **descarte**:
-    - **Resuelto** significa que rendimiento vio la prueba de que se corrigió, y dice cuál: un `rendimiento.yaml` rechazado se resuelve con el siguiente envío aceptado en la misma rama (*"corregido con c6eae54"*); un correo fallido, con el siguiente correo enviado; y una falla del trabajo que rendimiento reintenta por su cuenta (una App que el controlador vuelve a reconciliar, un candado que renueva, una vigilancia de la API de Kubernetes que vuelve a abrir cuando el servidor de la API se reinicia, una llamada a GitHub o un ciclo que vuelve a correr), con 30 minutos sin volver a fallar (*"se volvió a intentar y no ha fallado en 30 minutos"*). Una falla que ocurre una sola vez, como una versión revertida, sigue abierta hasta que pasa su tiempo o se descarta.
+    - **Resuelto** significa que rendimiento vio la prueba de que se corrigió, y dice cuál: un `rendimiento.yaml` rechazado se resuelve con el siguiente envío aceptado en la misma rama (*"corregido con c6eae54"*); un correo fallido, con el siguiente correo enviado; y una falla del trabajo que rendimiento reintenta por su cuenta (una App que el controlador vuelve a reconciliar, un candado que renueva, una vigilancia de la API de Kubernetes que vuelve a abrir cuando el servidor de la API se reinicia, una llamada a GitHub o un ciclo que vuelve a correr), con 30 minutos sin volver a fallar (*"se volvió a intentar y no ha fallado en 30 minutos"*): vea [los que se reparan solos](#the-ones-that-repair-themselves). Una falla que ocurre una sola vez, como una versión revertida, sigue abierta hasta que pasa su tiempo o se descarta.
     - **Descartar** oculta un problema a mano.
     - En cualquier caso, se vuelve a abrir si ocurre de nuevo.
 - Los problemas se guardan durante **30 días** desde la última vez que ocurrieron.
 - Los problemas de una aplicación también aparecen como un **aviso en la página de la aplicación**.
+
+### Los que se reparan solos {#the-ones-that-repair-themselves}
+
+Debajo de los problemas, **Los que se reparan solos** lista los mensajes del trabajo que rendimiento vuelve a intentar por su cuenta. Cada 5 minutos, un problema abierto con uno de ellos que no ha pasado en 30 minutos se resuelve; se abre de nuevo si vuelve a pasar. La lista se lee en cada pasada, así que un cambio cuenta de inmediato, sin actualizar.
+
+- Los mensajes marcados **de siempre** vienen con rendimiento (una App que no se sincronizó, un candado, una vigilancia de la API de Kubernetes, una llamada a GitHub que se vuelve a hacer…). Un administrador puede **quitar** cualquiera (sigue en la lista, tachado, para **volver a ponerlo**).
+- En un problema abierto, un administrador presiona **Se repara solo** para agregar su mensaje, con quién lo agregó. Sus problemas ya callados se cierran en ese momento.
+- Cada mensaje dice cuántos problemas cerró en los últimos 30 días, y cuándo el último.
+- Lo que se guarda es lo agregado y lo quitado, encima de la lista con que viene rendimiento: un mensaje que traiga una versión nueva llega aunque se haya cambiado la lista, y uno quitado sigue quitado.
 
 ## Un `rendimiento.yaml` rechazado {#a-rejected-rendimientoyaml}
 

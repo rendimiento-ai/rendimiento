@@ -12,11 +12,20 @@ Outages of your apps are not problems: they're on each app's [Reliability tab](r
 - On a phone the list is above and the one chosen below it.
 - **Repeats are grouped.** The same problem happening again (even with a different commit or number in it) adds to its count: *"40 times since 2:10 PM, last 3 min ago"*. A **strip of the last 30 days** lights up the days it happened (hover a day for how many times); the platform counts them by day (UTC) since this page was added, so older problems show only their last day.
 - A problem is **open** for 24 hours after it last happened, unless it is **resolved** or **dismissed** first:
-    - **Resolved** means rendimiento saw proof it's fixed, and says what: a rejected `rendimiento.yaml` is resolved by the next push accepted on the same branch (*"fixed by c6eae54"*), a failed email by the next email sent, and a failure of work rendimiento retries by itself (an App the controller reconciles again, a lease it renews, a watch on the Kubernetes API it opens again after the API server restarts, a call to GitHub or a loop that runs again) by 30 minutes without failing again (*"it was tried again and has not failed for 30 minutes"*). A failure that happens once, such as a release rolled back, stays open until it ages out or is dismissed.
+    - **Resolved** means rendimiento saw proof it's fixed, and says what: a rejected `rendimiento.yaml` is resolved by the next push accepted on the same branch (*"fixed by c6eae54"*), a failed email by the next email sent, and a failure of work rendimiento retries by itself (an App the controller reconciles again, a lease it renews, a watch on the Kubernetes API it opens again after the API server restarts, a call to GitHub or a loop that runs again) by 30 minutes without failing again (*"it was tried again and has not failed for 30 minutes"*): see [the ones that repair themselves](#the-ones-that-repair-themselves). A failure that happens once, such as a release rolled back, stays open until it ages out or is dismissed.
     - **Dismiss** hides a problem by hand.
     - Either way, it reopens if it happens again.
 - Problems are kept for **30 days** after they last happened.
 - Problems about an app also appear as a **banner on the app's page**.
+
+### The ones that repair themselves {#the-ones-that-repair-themselves}
+
+Under the problems, **The ones that repair themselves** lists the messages of work rendimiento tries again by itself. Every 5 minutes, an open problem with one of them that has not happened for 30 minutes is resolved; it reopens if it happens again. The list is read on each pass, so a change counts at once, without an update.
+
+- The messages marked **always** come with rendimiento (an App that failed to sync, a lease, a watch on the Kubernetes API, a call to GitHub that is made again…). An administrator can **take out** any of them (it stays listed, crossed out, to **put back**).
+- On an open problem, an administrator presses **Repairs itself** to add its message, with who added it. Its quiet problems close at once.
+- Each message says how many problems it closed in the last 30 days, and when the last.
+- What is saved is what was added and what was taken out, over the list rendimiento comes with: a message a newer release brings arrives even after the list was changed, and one taken out stays out.
 
 ## A rejected `rendimiento.yaml`
 
