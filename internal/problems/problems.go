@@ -33,7 +33,7 @@ const Keep = 30 * 24 * time.Hour
 var Retried = []string{
 	"sync failed", "Reconciler error", "list network policies", // the App controller retries with backoff, at most ~17 minutes apart
 	"Error retrieving lease lock", "error retrieving resource lock", // leader election renews every few seconds
-	"Failed to watch", // an informer lists and watches again by itself, with backoff (the API server restarting: «apiserver not ready»)
+	"Failed to watch",                                          // an informer lists and watches again by itself, with backoff (the API server restarting: «apiserver not ready»)
 	"merge: list pull requests", "branch kinds: pull requests", // GitHub is asked again on the next pass
 	"addons: sync failed", "claim run", "coder: looking for encargos",
 	"live events: listening stopped; retrying", "live events: pruning stored events",
