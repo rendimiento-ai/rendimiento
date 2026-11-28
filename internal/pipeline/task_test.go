@@ -49,7 +49,7 @@ tasks:
 }
 
 func TestTaskPod(t *testing.T) {
-	k := &KubeExecutor{Timeout: 45 * 60e9}
+	k := &KubeExecutor{Timeout: 45 * 60e9, StartWait: 5 * 60e9}
 	k.defaults()
 	step := Step{ID: "mobile:task", Kind: KindTask, Path: "mobile", Image: "node:20", Command: "npx eas-cli build",
 		App: "shop", Env: map[string]string{"NODE_ENV": "production"}, Timeout: 600e9,
@@ -72,7 +72,7 @@ func TestTaskPod(t *testing.T) {
 		env["EXPO_TOKEN"].ValueFrom == nil {
 		t.Fatalf("env = %+v", c.Env)
 	}
-	if *pod.Spec.ActiveDeadlineSeconds != 600 || c.Resources.Limits.Memory().String() != "512Mi" {
+	if *pod.Spec.ActiveDeadlineSeconds != 600+300 || c.Resources.Limits.Memory().String() != "512Mi" {
 		t.Fatalf("deadline %d, limits %v", *pod.Spec.ActiveDeadlineSeconds, c.Resources.Limits)
 	}
 	if len(pod.Spec.InitContainers) != 1 || pod.Spec.InitContainers[0].Name != "clone" {

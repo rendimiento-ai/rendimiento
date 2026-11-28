@@ -63,7 +63,8 @@ Started by hand or in a container, rendimiento reads no file: its settings are t
 | `BUILDKIT_ADDR` | `tcp://buildkitd.devops-tools.svc.cluster.local:1234` | | the single daemon, used when there is no pool or the pool can't be resolved |
 | `BUILDKIT_IMAGE` | `moby/buildkit:v0.18.2` | | image of the `buildctl` client in build pods |
 | `MAX_PARALLEL_STEPS` | `2` | `4` | steps running at once, across all runs |
-| `STEP_TIMEOUT` | `45m` | | longest one step may run (≥ 1m) |
+| `STEP_TIMEOUT` | `45m` | | longest one step may run (≥ 1m), counted from when its command starts |
+| `STEP_START_WAIT` | `45m` | | longest a step may wait to start (≥ 1m): for a node with room, and for its images |
 | `BUILD_EXCLUDE_NODES` | *(empty)* | `gpu-node` | nodes build pods must avoid; the Environment page's [Capacity](../environment/deploy.md#capacity) can turn off more |
 | `RAILPACK_IMAGE` | *(empty: Railpack off)* | `registry.example.lan:5000/rendimiento-railpack:0.40.0` | the Railpack CLI image, for services without a Dockerfile |
 | `RAILPACK_FRONTEND` | *(empty)* | `ghcr.io/railwayapp/railpack-frontend:v0.40.0` | the BuildKit frontend matching that version |

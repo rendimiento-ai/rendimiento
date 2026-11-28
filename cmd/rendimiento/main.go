@@ -412,6 +412,10 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	if err != nil || stepTimeout < time.Minute {
 		return fmt.Errorf("STEP_TIMEOUT must be a duration of at least 1m, got %q", os.Getenv("STEP_TIMEOUT"))
 	}
+	startWait, err := time.ParseDuration(env("STEP_START_WAIT", "45m"))
+	if err != nil || startWait < time.Minute {
+		return fmt.Errorf("STEP_START_WAIT must be a duration of at least 1m, got %q", os.Getenv("STEP_START_WAIT"))
+	}
 	p := &platform.Platform{
 		Store: st, Kube: kube, Forja: holder, Forjas: map[string]forja.Repos{gitlab.Name: gitlabForja, bitbucket.Name: bitbucketForja}, Generator: generate.Templates{}, Hub: events.NewHub(), Log: log,
 		Config: platform.Config{Registry: env("REGISTRY", "registry.example.lan:5000"), BaseURL: baseURL, Zone: os.Getenv("DNS_ZONE"), Railpack: os.Getenv("RAILPACK_IMAGE") != ""},
@@ -456,6 +460,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 		InsecureRegistry:  env("REGISTRY_INSECURE", "true") == "true",
 		Token:             p.CloneToken,
 		Timeout:           stepTimeout,
+		StartWait:         startWait,
 		ExcludeNodes:      splitList(os.Getenv("BUILD_EXCLUDE_NODES")),
 		RailpackImage:     os.Getenv("RAILPACK_IMAGE"),
 		RailpackFrontend:  os.Getenv("RAILPACK_FRONTEND"),
