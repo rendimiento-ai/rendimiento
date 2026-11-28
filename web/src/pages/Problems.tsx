@@ -4,7 +4,7 @@
 // app also show as a banner on its page (AppProblems).
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useState } from "react";
-import { api, session, timeAgo, type Problem } from "../api";
+import { api, session, timeAgo, type Problem, type SeRepara } from "../api";
 import { ErrorBox, usePoll } from "../components/ui";
 import { locale, t, tn } from "../i18n";
 import { EsqListaDetalle, Esqueleto, Hueso } from "../components/esqueleto";
@@ -203,7 +203,9 @@ function evidenceRelease(p: Problem): number | undefined {
 }
 
 /** One problem, in full: what happened, what to do, its 30 days, the buttons and the technical detail. */
-function ProblemDetail({ p, open, appKnown, onDismiss }: { p: Problem; open: boolean; appKnown: boolean; onDismiss: () => void }) {
+function ProblemDetail({ p, open, appKnown, onDismiss, seRepara, onSeRepara }: {
+  p: Problem; open: boolean; appKnown: boolean; onDismiss: () => void; seRepara?: boolean; onSeRepara: (l: SeRepara[]) => void;
+}) {
   const [busy, setBusy] = useState(false);
   const conexion = useConexion();
   const tone = toneOf(p);
@@ -244,7 +246,19 @@ function ProblemDetail({ p, open, appKnown, onDismiss }: { p: Problem; open: boo
             onClick={() => { anotar("dismiss_problem"); setBusy(true); api.dismissProblem(p.id).then(onDismiss, (e) => { setBusy(false); alert(e.message); }); }}>
             {t("Dismiss")}
           </button>
+          {session.operator && seRepara === false && (
+            <button className="se-repara-boton" {...apagado(conexion, busy, t("rendimiento tries it again by itself: this one and its repeats close after 30 minutes without happening again"))}
+              onClick={() => {
+                setBusy(true);
+                api.ponerSeRepara(p.message, true).then((l) => { onSeRepara(l); onDismiss(); }, (e) => { setBusy(false); alert(e.message); });
+              }}>
+              <IconoRepara /> {t("Repairs itself")}
+            </button>
+          )}
         </div>
+      )}
+      {seRepara && !p.resolvedAt && (
+        <p className="se-repara-nota small">{t("This one repairs itself: it closes after 30 minutes without happening again, and opens again if it comes back.")}</p>
       )}
       <details className="problema-tecnico">
         <summary>{t("Technical detail")}</summary>
@@ -288,6 +302,8 @@ export function Problems() {
   const [dismissed, setDismissed] = useState(false);
   const { data, error, reload } = usePoll(() => api.problems({ app, dismissed }), [app, dismissed], 15000);
   const { data: apps } = usePoll(api.apps, [], 0);
+  const { data: lista, setData: setLista } = usePoll(api.seReparan, [], 60000);
+  const enUso = lista && new Set(lista.filter((s) => !s.quitado).map((s) => s.mensaje));
   const all = data?.problems ?? [];
   const isOpenP = (p: Problem) => !!data && isOpen(p, data.openForHours);
   const filtros: { id: Ver; label: string; color: string; test: (p: Problem) => boolean }[] = [
@@ -362,10 +378,73 @@ export function Problems() {
               </div>
             ))}
           </aside>
-          <ProblemDetail key={chosen.id} p={chosen} open={isOpenP(chosen)} appKnown={!!apps?.some((a) => a.name === chosen.app)} onDismiss={reload} />
+          <ProblemDetail key={chosen.id} p={chosen} open={isOpenP(chosen)} appKnown={!!apps?.some((a) => a.name === chosen.app)} onDismiss={reload}
+            seRepara={enUso?.has(chosen.message)} onSeRepara={setLista} />
         </div>
       )}
+      {lista && <SeReparanSolos lista={lista} onCambio={(l) => { setLista(l); reload(); }} />}
     </>
+  );
+}
+
+function IconoRepara({ size = 18 }: { size?: number }) {
+  return (
+    <svg className="icono" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5" />
+    </svg>
+  );
+}
+
+/**
+ * The list of problems that repair themselves: read on each pass (every 5 minutes), so a change counts at once. The
+ * ones rendimiento comes with («always») can be taken out and put back; administrators add others from a problem.
+ */
+function SeReparanSolos({ lista, onCambio }: { lista: SeRepara[]; onCambio: (l: SeRepara[]) => void }) {
+  const [todos, setTodos] = useState(false);
+  const [busy, setBusy] = useState("");
+  const [err, setErr] = useState<unknown>();
+  const conexion = useConexion();
+  const admin = session.operator;
+  // Added and taken out first, then the built-in ones; four of those until all are asked for.
+  const propios = lista.filter((s) => !s.deSiempre || s.quitado);
+  const deSiempre = lista.filter((s) => s.deSiempre && !s.quitado);
+  const vistos = todos ? deSiempre : deSiempre.slice(0, Math.max(0, 4));
+  const cambiar = (s: SeRepara, si: boolean) => {
+    setBusy(s.mensaje); setErr(undefined);
+    api.ponerSeRepara(s.mensaje, si).then((l) => { setBusy(""); onCambio(l); }, (e) => { setBusy(""); setErr(e); });
+  };
+  const origen = (s: SeRepara) => s.deSiempre
+    ? (s.quitado ? t("always · taken out by {who}", { who: s.por ?? "" }) : t("always, with rendimiento"))
+    : t("added by {who}", { who: s.por ?? "" });
+  return (
+    <section className="se-reparan" aria-labelledby="se-reparan">
+      <h2 id="se-reparan" className="se-reparan-h2"><span className="se-reparan-icono"><IconoRepara /></span>{t("The ones that repair themselves")}</h2>
+      <p className="small muted" style={{ margin: 0 }}>{t("Checked every 5 minutes: an open problem with one of these messages that has not happened for 30 minutes closes by itself. The «always» ones come with rendimiento; any can be taken out and put back.")}</p>
+      <div className="table-wrap">
+        <table className="se-reparan-tabla">
+          <thead><tr><th>{t("Message")}</th><th>{t("Where from")}</th><th>{t("Closed (30 days)")}</th><th><span className="sr-only">{t("Change")}</span></th></tr></thead>
+          <tbody>
+            {[...propios, ...vistos].map((s) => (
+              <tr key={s.mensaje} className={s.quitado ? "quitado" : ""}>
+                <td><span className="se-reparan-msg"><IconoRepara size={16} /><code>{s.mensaje}</code></span></td>
+                <td className="small">{s.deSiempre && !s.quitado ? <span className="muted">{origen(s)}</span> : <span className="chip">{origen(s)}</span>}</td>
+                <td className="small muted">{s.cerrados ? `${s.cerrados} · ${timeAgo(s.ultimo!)}` : "—"}</td>
+                <td>
+                  {admin && (s.quitado
+                    ? <button {...apagado(conexion, !!busy)} onClick={() => cambiar(s, true)}>{t("Put back")}</button>
+                    : <button {...apagado(conexion, !!busy)} onClick={() => cambiar(s, false)}>{t("Take out")}</button>)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {deSiempre.length > vistos.length && (
+        <button className="link small" onClick={() => setTodos(true)}>{t("… and {n} more that always come. See them all", { n: deSiempre.length - vistos.length })}</button>
+      )}
+      {!admin && <p className="small muted" style={{ margin: 0 }}>{t("Only administrators change this.")}</p>}
+      {!!err && <ErrorBox error={err} />}
+    </section>
   );
 }
 

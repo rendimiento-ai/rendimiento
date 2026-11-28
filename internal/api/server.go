@@ -399,6 +399,8 @@ func (s *Server) Handler() http.Handler {
 	plat(store.MemberGuest, "GET /api/problems", s.listProblems)
 	plat(store.MemberGuest, "GET /api/problems/count", s.problemCount)
 	plat(store.MemberCollaborator, "POST /api/problems/{id}/dismiss", s.dismissProblem)
+	plat(store.MemberGuest, "GET /api/problems/se-reparan", s.seReparan)
+	plat(store.MemberAdmin, "PUT /api/problems/se-reparan", s.putSeRepara)
 	auth(store.MemberGuest, "GET /api/ruta", s.listRuta)
 	auth(store.MemberCollaborator, "POST /api/ruta", s.addRuta)
 	auth(store.MemberCollaborator, "PUT /api/ruta/{id}", s.updateRuta)

@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"log/slog"
 	"regexp"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -21,7 +22,9 @@ import (
 // Keep is how long a problem is kept after it last happened.
 const Keep = 30 * 24 * time.Hour
 
-// Retried are the problems of work that rendimiento tries again by itself:
+// Retried are the problems of work that rendimiento tries again by itself
+// (the list it comes with; the Problems page adds to it and takes out, see
+// Lista):
 // an App the controller reconciles again, a lease it renews, a loop that
 // runs again. Such a failure that has not happened for Quiet was retried
 // and worked, so it is resolved; if it fails again it opens again. Events
@@ -30,10 +33,53 @@ const Keep = 30 * 24 * time.Hour
 var Retried = []string{
 	"sync failed", "Reconciler error", "list network policies", // the App controller retries with backoff, at most ~17 minutes apart
 	"Error retrieving lease lock", "error retrieving resource lock", // leader election renews every few seconds
+	"Failed to watch", // an informer lists and watches again by itself, with backoff (the API server restarting: «apiserver not ready»)
 	"merge: list pull requests", "branch kinds: pull requests", // GitHub is asked again on the next pass
 	"addons: sync failed", "claim run", "coder: looking for encargos",
 	"live events: listening stopped; retrying", "live events: pruning stored events",
 	"could not read the platform's settings; keeping the last ones",
+}
+
+// Lista is the list in use: Retried, less the messages taken out on the
+// Problems page, plus those added there.
+func Lista(sr store.SeReparan) []string {
+	fuera := map[string]bool{}
+	for _, q := range sr.Quitados {
+		fuera[q.Mensaje] = true
+	}
+	out := []string{}
+	visto := map[string]bool{}
+	for _, m := range Retried {
+		if !fuera[m] && !visto[m] {
+			out, visto[m] = append(out, m), true
+		}
+	}
+	for _, a := range sr.Agregados {
+		if !visto[a.Mensaje] {
+			out, visto[a.Mensaje] = append(out, a.Mensaje), true
+		}
+	}
+	return out
+}
+
+// DeSiempre says whether a message is in the list rendimiento comes with.
+func DeSiempre(m string) bool { return slices.Contains(Retried, m) }
+
+// ResolverCallados resolves the open problems of the list in use that have
+// not happened for Quiet. The list is read each time: a change on the
+// Problems page counts from the next pass. If it cannot be read, the
+// built-in list is used.
+func ResolverCallados(ctx context.Context, st *store.Store) (int64, error) {
+	sr, err := st.GetSeReparan(ctx)
+	lista := Retried
+	if err == nil {
+		lista = Lista(sr)
+	}
+	n, err2 := st.ResolveQuietProblems(ctx, lista, time.Now().Add(-Quiet), ResolvedQuiet)
+	if err2 != nil {
+		return n, err2
+	}
+	return n, err
 }
 
 // Quiet is how long a retried problem must not happen to count as fixed:
@@ -81,7 +127,7 @@ func (r *Recorder) Run(ctx context.Context, st *store.Store, log *slog.Logger) {
 		}
 	}
 	resolve := func() {
-		if _, err := st.ResolveQuietProblems(ctx, Retried, time.Now().Add(-Quiet), ResolvedQuiet); err != nil && ctx.Err() == nil {
+		if _, err := ResolverCallados(ctx, st); err != nil && ctx.Err() == nil {
 			log.Warn("problems: could not resolve the quiet ones", "err", err)
 		}
 	}
