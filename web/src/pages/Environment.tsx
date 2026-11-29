@@ -136,6 +136,10 @@ function Entorno() {
         </div>
       </div>
 
+      {/* The version shows once, in the header's button and the Platform figure; what Update cannot do goes first, above
+          the figures, where it is seen. */}
+      <AvisoDeploy />
+
       <section className="entorno-resumen" aria-label={t("Summary")}>
         <ComoVa overall={r.overall} caidos={caidos} avisos={avisos} summary={r.summary} />
         <Cifra color="var(--cempasuchil)" titulo={t("Nodes")} valor={t("{ready} of {n}", { ready: r.cluster.nodesReady, n: r.cluster.nodes })}
@@ -148,8 +152,6 @@ function Entorno() {
           pie={vst ? <>{vst.available ? t("A newer one is ready") : t("Up to date")} · <Link to={`/apps/${vst.app}/releases`}>{t("Releases")}</Link></> : ""} />
       </section>
 
-      {/* The version shows once, in the header's button and the Platform figure; below it only what Update cannot do. */}
-      <AvisoDeploy />
       <Publicada />
 
       <Necesita checks={malos} problems={problems} onAbrir={setAbierto} />

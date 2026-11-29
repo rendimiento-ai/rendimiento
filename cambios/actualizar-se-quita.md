@@ -1,2 +1,2 @@
 - **Environment:** after **Update to release #…** the page keeps saying it is updating until the new release answers, instead of showing the button again for a minute while an old pod or the browser's copy still answered.
-- **Environment:** the `make deploy` notice's command is readable at night, and the infrastructure agent's tick sits in the middle of its circle.
+- **Environment:** the `make deploy` notice is above the figures, not below them, its command is readable at night, and the infrastructure agent's tick sits in the middle of its circle.
