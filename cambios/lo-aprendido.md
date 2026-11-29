@@ -1,0 +1,1 @@
+- **Lo aprendido:** lessons, «when this happens, do that», for each part of rendimiento (build, deploy, tests, infrastructure, problems, agents): a person's holds at once, one a part or an agent proposes waits for a person's yes. Its API (`/api/lecciones`) and, for agents, `lecciones_leer`, `leccion_proponer` and the confirmed lessons in `ruta_inicio`. The page comes next.
