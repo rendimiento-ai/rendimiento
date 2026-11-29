@@ -318,7 +318,7 @@ func TestSandboxCacheSeedSkipsBusyCI(t *testing.T) {
 	if len(seeded()) != 0 || !res.CacheKept || !strings.Contains(res.Cache, "in use") || time.Since(start) > 30*time.Second {
 		t.Fatalf("busy CI cache: %+v (%d seed pods)", res, len(seeded()))
 	}
-	if CacheVolumes("mercado", "pruebas:task")[0] != "cache-mercado-pruebas-task" || CacheVolumes("mercado", "web:test")[1] != "cache-mercado-web-2" {
+	if CacheVolumes("mercado", "pruebas:task")[0] != "cache-mercado-pruebas-task" || !strings.HasPrefix(CacheVolumes("mercado", "web:test")[1], "cache-mercado-web-2-") {
 		t.Fatalf("CI's cache names %v", CacheVolumes("mercado", "web:test"))
 	}
 	if strings.HasPrefix(SandboxCacheName("mercado"), "cache-") {

@@ -3,6 +3,7 @@ package pipeline
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
 	"hash/fnv"
@@ -13,6 +14,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -984,13 +986,23 @@ var cacheEnv = []corev1.EnvVar{
 const CacheAppLabel = "rendimiento.ai/cache-of"
 
 // cacheName is the volume kept between runs of a test step: one per app,
-// step and slot, e.g. cache-shop-web, and cache-shop-web-2 for the second.
+// step and slot. The first slot's is cache-<app>-<step>, as it always was
+// (cache-shop-web), when it fits in 63 characters. A name cut to fit, or of
+// another slot, ends with the slot's number and 8 characters of a hash of
+// the app, the step and the slot (cache-shop-web-2-1f3a9c0e), as Kubernetes
+// names what it generates: two long names that begin alike, or the step web
+// in its second slot and the step web-2 in its first, no longer share one
+// volume.
 func cacheName(step Step) string {
-	suffix := ""
-	if step.CacheSlot > 0 {
-		suffix = fmt.Sprintf("-%d", step.CacheSlot+1)
-	}
 	n := nonName.ReplaceAllString(strings.ToLower("cache-"+step.App+"-"+strings.TrimSuffix(step.ID, ":test")), "-")
+	if step.CacheSlot == 0 && len(n) <= 63 {
+		return strings.TrimRight(n, "-")
+	}
+	sum := sha256.Sum256([]byte(step.App + "\x00" + step.ID + "\x00" + strconv.Itoa(step.CacheSlot)))
+	suffix := "-" + hex.EncodeToString(sum[:])[:8]
+	if step.CacheSlot > 0 {
+		suffix = fmt.Sprintf("-%d%s", step.CacheSlot+1, suffix)
+	}
 	if len(n) > 63-len(suffix) {
 		n = n[:63-len(suffix)]
 	}
