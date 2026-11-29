@@ -64,6 +64,19 @@ Toda entrada, menos lo vivido, se abre en dos pestañas: **La entrada** y **Plat
 
 **Ya está: hacer encargos** le pide a la IA que convierta lo decidido en encargos. Usted ve lo que se decidió (con **Guardarlo como decisión en la Ruta**: una entrada de decisión ligada a esta) y cada encargo propuesto, para dejarlo o quitarlo, con su título, su **app** (obligatoria), su dificultad y lo que gastaría la IA de la plataforma (con el precio del estimador, como cualquier encargo), **quién lo hace** (la IA de la plataforma o su propio agente, según su monto por encargo, que usted puede cambiar) y **después de** cuál va. **+ Agregar otro** añade uno a mano. **Crearlos** los crea; **Crear y mandar** además manda los de la IA de la plataforma al [agente de código](agents.md#the-coding-agent). Cada encargo lleva un enlace a la plática, la idea como quedó y la decisión, para que el agente que lo tome sepa el porqué. **Solo guardar la decisión** guarda la decisión sin encargos.
 
+## Lo aprendido {#what-was-learned}
+
+*Lo aprendido* guarda lo que cada parte de rendimiento aprendió de lo que pasó, y lo que usted le enseña, para no cometer dos veces el mismo error. Cada lección es una regla: **cuando** pasa esto, la parte **hace** aquello.
+
+- **Su parte:** construir, desplegar, pruebas, infraestructura, problemas o agentes. Una lección puede ser de una aplicación, o de todas.
+- **Qué hace:** avisar, esperar, recomendar o no hacerlo (*no-hacerlo*).
+- **Su estado.** Una lección que enseña una persona vale de inmediato, firmada por ella. Una que propone una parte de rendimiento o un agente queda *por confirmar*: mientras una persona no diga que sí, solo avisa, nunca actúa. Una lección se puede **pausar** (deja de aplicarse y conserva su historia) y retomar, o **descartar** (*No, fue otra cosa*).
+- **Cuántas veces ayudó.** Cada vez que una parte usa una lección dice dónde (una ejecución, un problema), y la lección lo cuenta: *lo evitó N veces*.
+
+Leer las lecciones es de todos en la organización; enseñar, editar, confirmar, pausar y descartar son de un colaborador, y cada cambio queda en la [bitácora](../architecture/security.md#the-bitacora). Una lección de una aplicación a la que usted no entra no se le muestra. Las lecciones no guardan secretos: una que parezca una contraseña o un token se rechaza.
+
+Los agentes también las leen. `ruta_inicio` trae las lecciones confirmadas, `lecciones_leer` las de una parte (y de una aplicación), las confirmadas aparte de las propuestas, y `leccion_proponer` deja una lección que aprendió un agente, que espera el sí de una persona. La página para verlas y enseñarlas, y que las partes las lean antes de actuar, vienen después.
+
 ## Conectar un agente (MCP) {#connecting-an-agent-mcp}
 
 Los agentes llegan a la Ruta por **MCP** (Model Context Protocol), un estándar abierto que hablan muchas herramientas de IA, en `https://<su rendimiento>/mcp`.
@@ -93,7 +106,7 @@ El cliente de un agente lista las herramientas, y lo que responde cada una (su e
 
 | Herramienta | Hace | Llave |
 |---|---|---|
-| `ruta_inicio` | las últimas entregas, los pendientes abiertos, lo reciente y el cargo abierto del agente | cualquiera |
+| `ruta_inicio` | las últimas entregas, los pendientes abiertos, lo reciente, las lecciones confirmadas y el cargo abierto del agente | cualquiera |
 | `ruta_buscar` | busca por texto y por tipo | cualquiera |
 | `ruta_leer` | una entrada completa | cualquiera |
 | `cargo_tomar` | toma un cargo con un propósito | colaborador |
@@ -104,6 +117,8 @@ El cliente de un agente lista las herramientas, y lo que responde cada una (su e
 | `comentario_responder` | responde al comentario de una persona | colaborador, con cargo |
 | `platicas_esperando` | las pláticas sobre entradas que escogieron al propio agente de la persona (*Mi agente*) y lo esperan, con su entrada, su idea y sus últimos mensajes | cualquiera |
 | `platica_responder` | responde una, firmada con el nombre de la llave, y pone al día su idea (`idea`) | colaborador, con cargo |
+| `lecciones_leer` | las lecciones de una parte (y de una aplicación): las que aplican, confirmadas por una persona, y las por confirmar | cualquiera |
+| `leccion_proponer` | propone una lección, que espera el sí de una persona en [Lo aprendido](#what-was-learned) | colaborador, con cargo |
 
 El mismo servidor tiene también las herramientas de la plataforma (aplicaciones, ejecuciones, registros, solicitudes guardadas y correr CI en una rama) y, mientras el [Mercado](mercado.md#from-an-agent-mcp) está encendido, las suyas: vea [Hecha para agentes](agents.md#what-an-agent-can-do-today).
 
