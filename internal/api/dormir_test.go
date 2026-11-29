@@ -47,7 +47,10 @@ func TestDormirRoutes(t *testing.T) {
 	if r, body := e.do(t, "PUT", "/api/dormir/opciones", `{"despertarA":"8 am"}`, admin, nil); r.StatusCode != http.StatusBadRequest {
 		t.Fatalf("a bad hour: %d %s", r.StatusCode, body)
 	}
-	if r, body := e.do(t, "POST", "/api/dormir", `{"ya":false}`, admin, nil); r.StatusCode != 200 || !strings.Contains(body, `"estado":"durmiendose"`) {
+	// The sleep goes on its own every 20 ms: on a slow machine it may be
+	// asleep already when the answer is written.
+	if r, body := e.do(t, "POST", "/api/dormir", `{"ya":false}`, admin, nil); r.StatusCode != 200 ||
+		!(strings.Contains(body, `"estado":"durmiendose"`) || strings.Contains(body, `"estado":"dormido"`)) {
 		t.Fatalf("sleep: %d %s", r.StatusCode, body)
 	}
 	deadline := time.Now().Add(10 * time.Second)
