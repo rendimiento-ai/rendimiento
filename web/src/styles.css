@@ -338,6 +338,8 @@ ul.reasons { margin: 6px 0 0; padding-left: 18px; color: var(--muted); font-size
 .bando a{color:#8E1B2C}
 .publicada-notas{flex-basis:100%;margin:0;padding-left:1.1rem}
 .bando .muted,.bando .small{color:#4A3628}
+/* A bando is paper in both themes: its command box too, or at night its dark text sits on a dark box. */
+.bando pre.file{background:#F1E4C6;color:#2B1B12;border:1px solid #E2CFA4}
 /* A long notice wraps inside the bando instead of pushing the page wider than the phone. */
 .bando .badge{white-space:normal;max-width:100%;line-height:1.35}
 .bando-titulo{flex-basis:100%;font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#8E1B2C}
@@ -3161,6 +3163,8 @@ button.link:hover { background: none; text-decoration: underline; }
 .agente-infra-titulo > div { min-width: 0; }
 .agente-infra-sello { flex: none; width: 52px; height: 52px; border-radius: 50%; background: var(--nopal); display: grid; place-items: center; box-shadow: 0 0 0 4px var(--maiz); }
 .agente-infra-sello.verde { box-shadow: none; }
+/* Inside the empty state, `.necesita.nada > span` would make the seal a column and lift its tick to the top. */
+.necesita.nada > .agente-infra-sello { display: grid; }
 .agente-infra-sello.chico { width: 36px; height: 36px; background: #ffffff2e; box-shadow: none; }
 .agente-infra-modos { margin: 0; border: 0; border-radius: 999px; padding: 5px; display: flex; gap: 4px; flex-wrap: wrap; background: color-mix(in srgb, var(--border) 70%, var(--surface)); }
 .agente-infra-modos label { display: flex; gap: 8px; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 700; cursor: pointer; color: var(--muted); }

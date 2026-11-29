@@ -24,17 +24,28 @@ export function EnvironmentNavLink({ dibujo }: { dibujo?: ReactNode }) {
  */
 export function useActualizar() {
   const { data, error, setData } = usePoll(envApi.version, [], 60000);
-  const [target, setTarget] = useState<number>();
+  const [target, setTarget] = useState<number | undefined>(() => leerEspera()?.n);
   const [failed, setFailed] = useState<string>();
 
   // While it restarts the API stops answering; once it answers with the new
-  // release, reload the page so the new UI loads too.
+  // release, reload the page so the new UI loads too. After the reload the
+  // first answers may still come from an old pod that is ending, or from the
+  // browser's copy (trabajador/sw.ts): the page keeps saying it is updating
+  // until one says the new release runs, instead of offering the button again.
   useEffect(() => {
     if (!target) return;
     const id = setInterval(() => {
       envApi.version().then((v) => {
-        if (v.status?.current?.release === target) location.reload();
-        else setData(v);
+        if ((v.status?.current?.release ?? 0) < target) return setData(v);
+        const espera = leerEspera();
+        if (espera && !espera.recargada) {
+          guardarEspera({ ...espera, recargada: true });
+          location.reload();
+          return;
+        }
+        guardarEspera(undefined);
+        setTarget(undefined);
+        setData(v);
       }, () => undefined);
     }, 5000);
     return () => clearInterval(id);
@@ -45,12 +56,35 @@ export function useActualizar() {
     setFailed(undefined);
     try {
       await envApi.update(n);
+      guardarEspera({ n, recargada: false, desde: Date.now() });
       setTarget(n);
     } catch (e) {
       setFailed(e instanceof Error ? e.message : String(e));
     }
   };
   return { data, error, target, failed, update };
+}
+
+/** The release this tab is updating to, kept across its reload (sessionStorage: this tab only; nothing when it is blocked). */
+type Espera = { n: number; recargada: boolean; desde: number };
+// An update that did not answer in this long is not waited for any more: the button shows again.
+const ESPERA_MAXIMA_MS = 10 * 60000;
+const ESPERA = "rendimiento-actualizando";
+function leerEspera(): Espera | undefined {
+  try {
+    const e = JSON.parse(sessionStorage.getItem(ESPERA) ?? "null") as Espera | null;
+    return e && typeof e.n === "number" && Date.now() - e.desde < ESPERA_MAXIMA_MS ? e : undefined;
+  } catch {
+    return undefined;
+  }
+}
+function guardarEspera(e: Espera | undefined) {
+  try {
+    if (e) sessionStorage.setItem(ESPERA, JSON.stringify(e));
+    else sessionStorage.removeItem(ESPERA);
+  } catch {
+    /* storage blocked: the page still reloads, only without the wait after it */
+  }
 }
 
 /** The update button of the Environment page's header: only when a newer release is ready and an administrator looks. */
