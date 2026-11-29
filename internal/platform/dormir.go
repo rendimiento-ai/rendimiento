@@ -331,6 +331,7 @@ func (z *Sueno) Despertar(ctx context.Context, por string) (EstadoSueno, error) 
 		}
 	}
 	z.P.dormido.Store(false)
+	z.P.despertar() // the queue waited: its runs go now
 	if z.Avisos != nil {
 		res.Avisos, res.Fallidos = z.Avisos(ctx)
 	}

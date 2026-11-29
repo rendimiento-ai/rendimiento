@@ -23,3 +23,22 @@ func TestHub(t *testing.T) {
 		h.Publish("run/2", Event{}) // never blocks
 	}
 }
+
+// Relay reaches the other processes and not this one's subscribers.
+func TestHubRelay(t *testing.T) {
+	h := NewHub()
+	h.Relay("wake", Event{}) // no relay yet: no panic
+	local, stop := h.Subscribe("wake")
+	defer stop()
+	var out []string
+	h.SetRelay(func(topic string, e Event) { out = append(out, topic) })
+	h.Relay("wake", Event{Type: "wake"})
+	if len(out) != 1 || out[0] != "wake" {
+		t.Fatalf("relayed %v", out)
+	}
+	select {
+	case e := <-local:
+		t.Fatalf("this process's subscriber got %v", e)
+	default:
+	}
+}

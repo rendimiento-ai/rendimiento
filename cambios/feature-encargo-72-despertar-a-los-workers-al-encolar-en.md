@@ -1,0 +1,1 @@
+- **Queue:** idle CI workers no longer ask the database every 2 seconds. A queued run (a push, a retry, waking from sleep) wakes them at once, from the API's process too through the live-events bridge (`NOTIFY`), and is taken in milliseconds; a run that ends wakes the next. If a wake is lost, each idle worker still looks at the queue every 30 seconds.

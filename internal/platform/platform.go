@@ -129,6 +129,12 @@ type Platform struct {
 	// dormido: rendimiento sleeps on a computer (Sueno), and no run is
 	// claimed until it wakes.
 	dormido atomic.Bool
+
+	// timbre wakes the idle workers when a run is queued or ends (see
+	// despertar.go); reclamar replaces the queue's claim in tests.
+	timbre     chan struct{}
+	timbreOnce sync.Once
+	reclamar   func(context.Context, store.Busy) (*store.Run, error)
 }
 
 // ---- onboarding ----
@@ -591,6 +597,7 @@ func (p *Platform) QueueRun(ctx context.Context, app *store.App, branch, sha, ev
 	if err := p.Store.CreateRun(ctx, run, pipeline.Plan(app.Name, p.Config.Registry, *sp)); err != nil {
 		return nil, err
 	}
+	p.despertar()
 	p.Hub.Publish(appTopic(app.Name), events.Event{Type: "run", Data: run})
 	return run, nil
 }
@@ -638,6 +645,8 @@ func (p *Platform) Work(ctx context.Context) {
 	// other version's): it reaches here through the hub.
 	cancels, stop := p.Hub.Subscribe(CancelTopic)
 	defer stop()
+	// So does a run queued by another process: it rings the workers here.
+	defer p.escucharTimbre()()
 	go func() {
 		for e := range cancels {
 			if id, ok := runIDOf(e.Data); ok {
@@ -713,11 +722,8 @@ func (p *Platform) busy() store.Busy {
 func (p *Platform) work(ctx context.Context) {
 	for ctx.Err() == nil {
 		if p.dormido.Load() {
-			// Asleep: the queue waits for the wake (Sueno).
-			select {
-			case <-ctx.Done():
-			case <-time.After(2 * time.Second):
-			}
+			// Asleep: the queue waits for the wake (Sueno rings).
+			p.esperarTimbre(ctx)
 			continue
 		}
 		p.claimMu.Lock()
@@ -726,15 +732,13 @@ func (p *Platform) work(ctx context.Context) {
 			going += g.runs
 		}
 		if going >= p.limits().workers {
-			// As many runs as the Environment page allows: wait for one to end.
+			// As many runs as the Environment page allows: wait for one to end
+			// (it rings).
 			p.claimMu.Unlock()
-			select {
-			case <-ctx.Done():
-			case <-time.After(2 * time.Second):
-			}
+			p.esperarTimbre(ctx)
 			continue
 		}
-		run, err := p.Store.ClaimRunFor(ctx, p.busy())
+		run, err := p.claimRun(ctx, p.busy())
 		if err == nil {
 			if p.going == nil {
 				p.going = map[int64]*appGoing{}
@@ -747,13 +751,11 @@ func (p *Platform) work(ctx context.Context) {
 			g.runs++
 			g.deploying = g.deploying || run.Deploy
 			g.branches[run.Branch] = true
+			p.tocar() // there may be another: the next idle worker looks
 		}
 		p.claimMu.Unlock()
 		if errors.Is(err, store.ErrNotFound) {
-			select {
-			case <-ctx.Done():
-			case <-time.After(2 * time.Second):
-			}
+			p.esperarTimbre(ctx)
 			continue
 		}
 		if err != nil {
@@ -774,6 +776,7 @@ func (p *Platform) work(ctx context.Context) {
 			}
 		}
 		p.claimMu.Unlock()
+		p.tocar() // a run waiting on this one's app, branch or place may go now
 	}
 }
 
