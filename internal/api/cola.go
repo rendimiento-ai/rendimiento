@@ -31,6 +31,9 @@ type Portada struct {
 	// Permisos: what agents asked a person's permission for (Ruta 184):
 	// the coding agent's (its encargo waits) and the MCP keys'.
 	Permisos []store.PermisoPedido `json:"permisos"`
+	// Infra: what the infrastructure agent would do and waits for a yes
+	// (Ruta 203), for the platform's administrators.
+	Infra []store.HallazgoInfra `json:"infra"`
 	// Review: encargos an agent delivered, for the person to review.
 	Review []store.Encargo `json:"review"`
 	// Decide: entries tagged por-decidir; Yours: to-dos tagged
@@ -142,6 +145,7 @@ func (s *Server) portada(w http.ResponseWriter, r *http.Request, login string) {
 	} else {
 		out.Permisos = []store.PermisoPedido{}
 	}
+	out.Infra = s.infraEsperando(r, login)
 	writeJSON(w, out)
 }
 

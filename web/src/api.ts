@@ -1049,6 +1049,8 @@ export interface Portada {
   asking: Encargo[];
   /** What agents asked a person's permission for (the coding agent's encargo waits meanwhile). */
   permisos?: PermisoPedido[];
+  /** What the infrastructure agent would do and waits for an administrator's yes. */
+  infra?: HallazgoInfra[];
   review: Encargo[];
   decide: RutaEntry[];
   yours: RutaEntry[];
@@ -2395,6 +2397,58 @@ export const envApi = {
   probarAjuste: (id: string, values: Record<string, string>) => request<AjusteResultado>("POST", `/api/ajustes-probados/${id}/prueba`, { values }),
   cambiarAjuste: (id: string, values: Record<string, string>, ficha: string) => request<AjusteResultado>("POST", `/api/ajustes-probados/${id}`, { values, ficha }),
   volverAjuste: (id: string) => request<AjusteResultado>("DELETE", `/api/ajustes-probados/${id}`),
+};
+
+/** The infrastructure agent's modes: only look, ask a person for each action, or also fix what is safe by itself. */
+export type ModoInfra = "mirar" | "pedir" | "solo";
+
+/** One thing the infrastructure agent saw (store.HallazgoInfra): its numbers word it on the page. */
+export interface HallazgoInfra {
+  id: number;
+  clave: string;
+  tipo: "demonio" | "nodo" | "disco" | "memoria" | "presion";
+  nodo: string;
+  datos: Record<string, unknown>;
+  accion?: "reiniciar-demonio" | "sin-ci";
+  objetivo?: string;
+  segura?: boolean;
+  primera: string;
+  ultima: string;
+  noAhoraHasta?: string;
+  noAhoraPor?: string;
+}
+
+/** An action the infrastructure agent took, with whose yes (none: by itself). */
+export interface HechoInfra {
+  id: number;
+  at: string;
+  tipo: HallazgoInfra["tipo"];
+  nodo: string;
+  accion: NonNullable<HallazgoInfra["accion"]>;
+  objetivo?: string;
+  datos: Record<string, unknown>;
+  por?: string;
+  ok: boolean;
+  error?: string;
+}
+
+/** What the Environment page shows of the infrastructure agent. */
+export interface AgenteInfra {
+  disponible: boolean;
+  ajuste: { modo: ModoInfra; por?: string; at?: string; ultima?: string; error?: string };
+  modos: ModoInfra[];
+  hallazgos: HallazgoInfra[];
+  hechos: HechoInfra[];
+  /** It reads the disks (a metrics store with node-exporter is connected). */
+  disco: boolean;
+}
+
+export const infraApi = {
+  ver: () => request<AgenteInfra>("GET", "/api/environment/agente"),
+  modo: (modo: ModoInfra) => request<AgenteInfra>("PUT", "/api/environment/agente", { modo }),
+  mirar: () => request<AgenteInfra>("POST", "/api/environment/agente/mirar"),
+  hacer: (id: number) => request<AgenteInfra>("POST", `/api/environment/agente/hallazgos/${id}/hacer`),
+  noAhora: (id: number) => request<AgenteInfra>("POST", `/api/environment/agente/hallazgos/${id}/no-ahora`),
 };
 
 /** A key on the Keys and settings page (api.LlaveView): never its value. */

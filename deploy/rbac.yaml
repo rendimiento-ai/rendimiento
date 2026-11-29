@@ -23,9 +23,11 @@ rules:
   - apiGroups: [""]
     resources: [namespaces, services, persistentvolumeclaims, secrets]
     verbs: [get, list, watch, create, update, patch, delete]
+  # delete: the infrastructure agent restarts a BuildKit daemon of the pool
+  # that does not start (only a pod behind the pool's Service; Ruta 203).
   - apiGroups: [""]
     resources: [pods]
-    verbs: [get, list, watch]
+    verbs: [get, list, watch, delete]
   - apiGroups: [apps]
     resources: [deployments]
     verbs: [get, list, watch, create, update, patch, delete]
@@ -58,9 +60,11 @@ rules:
     resources: [events]
     verbs: [create, patch, get, list]
   # Read-only, for the environment page.
+  # patch: the infrastructure agent labels a node rendimiento.ai/construye=no
+  # when an administrator says yes (it changes no other label; Ruta 203).
   - apiGroups: [""]
     resources: [nodes]
-    verbs: [get, list]
+    verbs: [get, list, patch]
   - apiGroups: [metrics.k8s.io]
     resources: [nodes, pods]
     verbs: [get, list]

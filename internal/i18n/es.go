@@ -206,6 +206,13 @@ var catalog = map[string]string{
 	"escalate to own or platform (or nobody), at most 1,000 times a month":                                                                "escale a own o platform (o a nadie), a lo más 1,000 veces al mes",
 	"which node?": "¿cuál nodo?",
 	"which message? (up to 300 characters)": "¿cuál mensaje? (hasta 300 caracteres)",
+	// The infrastructure agent (internal/api/agente_infra.go).
+	"the mode is mirar, pedir or solo": "el modo es mirar, pedir o solo",
+	"the infrastructure agent reads a cluster, and this platform has none": "el agente de la infraestructura lee un clúster, y esta plataforma no tiene",
+	"which finding?": "¿cuál hallazgo?",
+	"the agent only looks now: choose another mode to let it act": "ahora el agente solo mira: escoja otro modo para dejarlo actuar",
+	"that finding went by itself or was already taken care of": "eso se fue solo o ya alguien lo atendió",
+	"this finding has no action to take now": "eso no tiene una acción que hacer ahora",
 	"runs at once and per app go from 1 to 8, a step's CPU from 0.25 cores, a busy node from 50% to 100%, and the caches of a test from 1 to 6": "las ejecuciones a la vez y por aplicación van de 1 a 8, la CPU de un paso desde 0.25 núcleos, un nodo ocupado del 50 % al 100 %, y las cachés de una prueba de 1 a 6",
 	"a new failure (nothing alike in the Ruta): asked a stronger model":                                                                         "una falla nueva (nada parecido en la Ruta): se le preguntó a un modelo más fuerte",
 	"the model wrote no explanation (it used its whole answer thinking); ask again":                                                             "el modelo no escribió explicación (se le fue toda la respuesta en pensar); pídala de nuevo",

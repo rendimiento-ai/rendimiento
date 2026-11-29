@@ -93,6 +93,7 @@ La cuenta de servicio propia de la plataforma (`rendimiento`) puede:
 - administrar espacios de nombres, Deployments, Services, Ingresses, CronJobs, PVCs y Secrets **en todo el clúster**, porque cada aplicación recibe su propio espacio de nombres. El controlador rechaza los espacios de nombres y nombres de host que no le pertenecen ([comprobaciones de propiedad](../architecture/controller.md#ownership-checks));
 - leer nodos, métricas, clases de entrada, clases de almacenamiento, CRD, emisores del clúster y StatefulSets, para las páginas Entorno y Servicios;
 - crear y borrar pods y secretos en `rendimiento-builds` (integración continua);
+- borrar un pod detrás del Service del grupo de BuildKit y ponerle a un nodo la etiqueta `rendimiento.ai/construye=no`, para [el agente de la infraestructura](#the-infrastructure-agent), solo con el permiso de un administrador o, lo primero, en «Arreglar lo seguro solo». Las reglas son `delete` en pods y `patch` en nodos; cuando actualice a la versión que las trae, ejecute una vez `make deploy` (o `helm upgrade`);
 - leer y actualizar, por nombre, sus secretos `rendimiento-dns`, `rendimiento-notify`, `rendimiento-ia`, `rendimiento-logs` y `rendimiento-umami`, y en `cert-manager` el único secreto del que el ClusterIssuer lee su ficha de Cloudflare (aquí `cloudflare-api-token-secret`; cambie el nombre en su capa privada, o con Helm en `certManagerSecret.name`), para [Llaves y ajustes](#keys-and-settings). Cuando esos Roles son nuevos o nombran más secretos (como pasó con `rendimiento-logs` y `rendimiento-umami`), ejecute una vez `make deploy` (o `helm upgrade`) después de actualizar para aplicarlos;
 - **suplantar** a la cuenta de servicio `rendimiento-addons`, y nada más.
 
@@ -379,6 +380,28 @@ En un clúster, la página Entorno dice primero cómo va todo y luego qué neces
 - **Con qué se conecta**: dónde vive el código, DNS, certificados, correo, la construcción, el registro de imágenes, los respaldos y la IA, cada uno con un punto que late en verde, ámbar o rojo. Al presionar uno se abre su ventanilla: el DNS dinámico, el correo de prueba, las forjas, sus revisiones y **Cambiar su llave**.
 
 Plegados abajo: la [Capacidad](#capacity), todas las revisiones por categoría y, para los administradores, los ajustes en vivo. Las animaciones se detienen cuando el dispositivo pide menos movimiento.
+
+### El agente de la infraestructura {#the-infrastructure-agent}
+
+Abajo de *Lo que necesita de usted*, **Lo que ve el agente de la infraestructura**. Cada hora, y cuando un administrador presiona **Mirar ahora**, lee lo que esta instalación tenga: los nodos y la presión que dice el kubelet, su memoria (con metrics-server), sus discos raíz (con node-exporter en la base de métricas de `METRICS_URL`), los pods del grupo de BuildKit (detrás de `BUILDKIT_ADDR` y `BUILDKIT_POOL`) y los pasos de la CI en cada nodo esta semana. Lo que no puede leer se queda fuera, y la página lo dice. No usa IA: sus reglas son fijas y no cuestan nada.
+
+Cada cosa que ve es una tarjeta con lo que vio, por qué importa y, cuando la hay, la acción que haría:
+
+| Lo que ve | Por qué importa | Su acción |
+| --- | --- | --- |
+| Un demonio de BuildKit en CrashLoopBackOff, o sin estar listo 10 minutos, en un nodo listo | sus construcciones van a los otros demonios, y sus imágenes esperan | **Reiniciarlo**: borra su pod, y su StatefulSet lo vuelve a hacer. Es seguro: su caché se queda en su volumen |
+| La memoria al 90 % o más, y los pasos de la CI ahí 3 veces los de los otros (por mediana, con 5 pasos o más en cada uno) | la CI va lenta ahí y le quita memoria a lo demás | **Ponerle la etiqueta** `rendimiento.ai/construye=no`, así la CI va a otro lado. Nunca solo |
+| Un disco raíz con menos del 15 % libre | el kubelet empieza a borrar imágenes, y las construcciones pierden su caché tibia | ninguna todavía: libere espacio ahí |
+| Un nodo que no está listo (que no sea «a ratos») | sus pods no corren | ninguna: revise que esté prendido |
+| DiskPressure, MemoryPressure o PIDPressure | no recibe pods nuevos y puede sacar algunos | ninguna |
+
+Lo que puede hacer es uno de tres modos, que escoge un administrador:
+
+- **Solo mirar**: dice qué haría, y no hace nada.
+- **Recomendar y pedir permiso** (el de omisión): cada acción espera el permiso de un administrador, en su tarjeta o desde *Para usted*, en la portada de la Ruta. **No por ahora** la deja para después un día.
+- **Arreglar lo seguro solo**: reinicia por su cuenta un demonio de BuildKit atorado; la etiqueta sigue esperando un permiso.
+
+**Lo que ya hizo** muestra cada acción, si la hizo solo o con permiso de quién, y cómo salió. Una tarjeta se cierra sola cuando la siguiente mirada ya no la ve. Nunca nombra un nodo en sus reglas: lo que lee y lo que hace va por etiquetas y ajustes que cualquier clúster tiene.
 
 ### Llaves y ajustes {#keys-and-settings}
 
