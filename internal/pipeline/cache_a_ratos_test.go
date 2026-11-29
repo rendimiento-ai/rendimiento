@@ -2,7 +2,12 @@ package pipeline
 
 import (
 	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
@@ -75,5 +80,97 @@ func TestCacheARatos(t *testing.T) {
 	// A step without a cache is not this function's.
 	if k.cacheARatos(ctx, pod(), Step{Kind: KindTest}, nil) != "" {
 		t.Error("a step without a cache")
+	}
+}
+
+// A node «a ratos» whose disk is nearly full (the kubelet's DiskPressure,
+// or under DiscoMinimo free at the last measure) keeps no cache, though it
+// has the most room; the test placed there cleans the old caches first.
+func TestCacheARatosDisco(t *testing.T) {
+	nodo := func(name, cpu string, presion bool) *corev1.Node {
+		disco := corev1.ConditionFalse
+		if presion {
+			disco = corev1.ConditionTrue
+		}
+		return &corev1.Node{
+			ObjectMeta: metav1.ObjectMeta{Name: name, Labels: map[string]string{TaintARatos: "true", "kubernetes.io/arch": archPrincipal}},
+			Status: corev1.NodeStatus{Conditions: []corev1.NodeCondition{{Type: corev1.NodeReady, Status: corev1.ConditionTrue}, {Type: corev1.NodeDiskPressure, Status: disco}},
+				Allocatable: corev1.ResourceList{corev1.ResourceCPU: resource.MustParse(cpu), corev1.ResourceMemory: resource.MustParse("8Gi")}},
+		}
+	}
+	cs := fake.NewSimpleClientset(nodo("presion", "16", true), nodo("lleno", "12", false), nodo("bueno", "4", false), nodo("sin-medir", "3", false))
+	discos := map[string]float64{"lleno": 0.10, "bueno": 0.40}
+	k := &KubeExecutor{Client: cs, Namespace: "builds", GitImage: "alpine/git:2.45.2", Disco: func(n string) (float64, bool) {
+		l, ok := discos[n]
+		return l, ok
+	}}
+	step := Step{App: "tienda", ID: "web:test", Kind: KindTest, Cache: true}
+	pod := func() *corev1.Pod {
+		return &corev1.Pod{Spec: corev1.PodSpec{
+			InitContainers: []corev1.Container{{Name: "clone"}},
+			Containers:     []corev1.Container{{Image: "node:22", Resources: corev1.ResourceRequirements{Requests: corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("2"), corev1.ResourceMemory: resource.MustParse("1Gi")}}}},
+			Volumes:        []corev1.Volume{{Name: "cache", VolumeSource: corev1.VolumeSource{PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{ClaimName: cacheName(step)}}}},
+		}}
+	}
+	ctx := context.Background()
+	p := pod()
+	if n := k.cacheARatos(ctx, p, step, nil); n != "bueno" {
+		t.Fatalf("the node with disk: %q", n)
+	}
+	if len(p.Spec.InitContainers) != 2 || p.Spec.InitContainers[0].Name != "limpiar-caches" || p.Spec.InitContainers[1].Name != "clone" {
+		t.Fatalf("the cleaning goes first: %+v", p.Spec.InitContainers)
+	}
+	var raiz *corev1.Volume
+	for i, v := range p.Spec.Volumes {
+		if v.Name == "caches-a-ratos" {
+			raiz = &p.Spec.Volumes[i]
+		}
+	}
+	if raiz == nil || raiz.HostPath == nil || raiz.HostPath.Path != CacheARatosDir {
+		t.Fatalf("the caches' folder: %+v", p.Spec.Volumes)
+	}
+	// With no measure at all (no METRICS_URL), only DiskPressure counts.
+	k.Disco = nil
+	if n := k.cacheARatos(ctx, pod(), step, nil); n != "lleno" {
+		t.Fatalf("without a measure: %q", n)
+	}
+}
+
+// The cleaning touches the test's own folder and removes the others no
+// test used in cacheARatosDias days, never a file beside them.
+func TestLimpiarCaches(t *testing.T) {
+	if _, err := exec.LookPath("find"); err != nil {
+		t.Skip("no find")
+	}
+	dir := t.TempDir()
+	viejo := time.Now().AddDate(0, 0, -(cacheARatosDias + 2))
+	for _, d := range []string{"cache-tienda-web", "cache-vieja", "cache-reciente"} {
+		if err := os.MkdirAll(filepath.Join(dir, d, "node_modules"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(dir, "nota"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range []string{"cache-tienda-web", "cache-vieja", "nota"} {
+		if err := os.Chtimes(filepath.Join(dir, d), viejo, viejo); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c := (&KubeExecutor{}).limpiarCaches(Step{App: "tienda", ID: "web:test"})
+	cmd := exec.Command("sh", "-c", strings.ReplaceAll(c.Command[2], "/caches", dir))
+	for _, e := range c.Env {
+		cmd.Env = append(cmd.Env, e.Name+"="+e.Value)
+	}
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	quedan := map[string]bool{}
+	ents, _ := os.ReadDir(dir)
+	for _, e := range ents {
+		quedan[e.Name()] = true
+	}
+	if !quedan["cache-tienda-web"] || !quedan["cache-reciente"] || !quedan["nota"] || quedan["cache-vieja"] {
+		t.Fatalf("left: %v", quedan)
 	}
 }

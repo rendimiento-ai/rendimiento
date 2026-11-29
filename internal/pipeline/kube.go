@@ -67,6 +67,10 @@ type KubeExecutor struct {
 	// ARatos is what a node «a ratos» does while it is on, as its drawer on
 	// the Environment page sets it (nil: everything, without waiting).
 	ARatos func(node string) AjustesARatos
+	// Disco is the share of a node's disk free (0 to 1) at the last
+	// measure, false when it is not known (nil: never). A node «a ratos»
+	// with less than DiscoMinimo keeps no test's cache.
+	Disco func(node string) (libre float64, ok bool)
 	// RailpackImage has the railpack CLI; it writes the build plan for
 	// services without a Dockerfile. Empty disables Railpack builds.
 	RailpackImage string

@@ -1,1 +1,2 @@
 - **Steps:** steps that start in the same instant no longer all take the same node's room: the taquilla looks, chooses and sets aside for one step at a time, and a step that went elsewhere gives back the room it had set aside.
+- **Nodes «a ratos»:** a node «a ratos» with less than 15 % of its disk free (the kubelet's DiskPressure, or node-exporter's numbers when `METRICS_URL` is set) no longer takes tests' caches, and each test placed there removes the cache folders no test has used in 7 days.

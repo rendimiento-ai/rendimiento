@@ -3,8 +3,15 @@ package platform
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
 	"slices"
 	"sort"
+	"strconv"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -33,9 +40,16 @@ type CapacityHolder struct {
 	Encendidos interface {
 		MarcarEncendido(ctx context.Context, nodo string, on bool) error
 	}
-	v     atomic.Pointer[store.Capacity]
-	busy  atomic.Pointer[[]string]
-	visto map[string]bool // nodes «a ratos»: on at the last measure
+	// MetricsURL, when set, is a Prometheus-compatible store with
+	// node-exporter's numbers: each node's disk is read from it once a
+	// minute (Disco).
+	MetricsURL string
+	HTTP       *http.Client // nil: http.DefaultClient
+	v          atomic.Pointer[store.Capacity]
+	busy       atomic.Pointer[[]string]
+	disco      atomic.Pointer[map[string]float64]
+	discoVisto time.Time
+	visto      map[string]bool // nodes «a ratos»: on at the last measure
 }
 
 // DefaultBusyPercent is how full a node may be before it takes nothing new.
@@ -161,6 +175,10 @@ func (h *CapacityHolder) measure(ctx context.Context) {
 		}
 	}
 	h.marcar(ctx, nodes.Items)
+	if time.Since(h.discoVisto) >= time.Minute {
+		h.discoVisto = time.Now()
+		h.medirDisco(ctx, nodes.Items)
+	}
 	used, memUsed := h.nodeUse(ctx)
 	var loads []NodeLoad
 	for _, n := range nodes.Items {
@@ -186,6 +204,92 @@ func (h *CapacityHolder) measure(ctx context.Context) {
 	}
 	busy := BusyNodes(loads, c.BusyPercent)
 	h.busy.Store(&busy)
+}
+
+// Disco is the share of the node's root disk free (0 to 1) at the last
+// measure; false when it is not known (no METRICS_URL, or no node-exporter
+// on that node).
+func (h *CapacityHolder) Disco(node string) (float64, bool) {
+	if d := h.disco.Load(); d != nil {
+		l, ok := (*d)[node]
+		return l, ok
+	}
+	return 0, false
+}
+
+// medirDisco reads each node's root filesystem from node-exporter's numbers
+// in MetricsURL, matched to the node by its internal IP. A failed read
+// keeps the last one.
+func (h *CapacityHolder) medirDisco(ctx context.Context, nodes []corev1.Node) {
+	if h.MetricsURL == "" {
+		return
+	}
+	const fs = `{mountpoint="/",fstype!~"tmpfs|overlay|squashfs"}`
+	tam, err := h.instantanea(ctx, "node_filesystem_size_bytes"+fs)
+	if err != nil {
+		return
+	}
+	libre, err := h.instantanea(ctx, "node_filesystem_avail_bytes"+fs)
+	if err != nil {
+		return
+	}
+	out := map[string]float64{}
+	for _, n := range nodes {
+		for _, a := range n.Status.Addresses {
+			if a.Type != corev1.NodeInternalIP {
+				continue
+			}
+			if t, l := tam[a.Address], libre[a.Address]; t > 0 {
+				out[n.Name] = l / t
+			}
+		}
+	}
+	h.disco.Store(&out)
+}
+
+// instantanea is an instant query's values by their instance's host.
+func (h *CapacityHolder) instantanea(ctx context.Context, q string) (map[string]float64, error) {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(h.MetricsURL, "/")+"/api/v1/query?query="+url.QueryEscape(q), nil)
+	if err != nil {
+		return nil, err
+	}
+	c := h.HTTP
+	if c == nil {
+		c = http.DefaultClient
+	}
+	resp, err := c.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("metrics: %s", resp.Status)
+	}
+	var r struct {
+		Data struct {
+			Result []struct {
+				Metric map[string]string `json:"metric"`
+				Value  [2]any            `json:"value"`
+			} `json:"result"`
+		} `json:"data"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&r); err != nil {
+		return nil, err
+	}
+	out := map[string]float64{}
+	for _, s := range r.Data.Result {
+		host := s.Metric["instance"]
+		if h, _, err := net.SplitHostPort(host); err == nil {
+			host = h
+		}
+		v, _ := s.Value[1].(string)
+		if f, err := strconv.ParseFloat(v, 64); err == nil {
+			out[host] = f
+		}
+	}
+	return out, nil
 }
 
 // marcar writes when a node «a ratos» comes on or goes off.

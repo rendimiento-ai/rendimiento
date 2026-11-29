@@ -4,10 +4,12 @@ import (
 	"context"
 	"path"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
@@ -29,6 +31,17 @@ var CacheARatosDir = "/var/lib/rendimiento-cache"
 // be scheduled before it goes with its volume instead.
 var cacheARatosWait = 2 * time.Minute
 
+// DiscoMinimo is the share of its disk a node «a ratos» keeps free: with
+// less (or with the kubelet's DiskPressure), no test's cache goes there.
+// A full disk makes the kubelet evict every pod on it, the BuildKit daemon
+// included.
+const DiscoMinimo = 0.15
+
+// cacheARatosDias is how many days a cache folder on a node «a ratos» is
+// kept without a test using it: each test there touches its own and
+// removes the others older than that (limpiarCaches).
+var cacheARatosDias = 7
+
 // cacheARatos moves a test's or task's pod with a cache to a node «a ratos»
 // that is ready, takes tests, has its images' architecture and has room
 // for it now: its cache becomes that node's folder, and it is pinned there.
@@ -47,6 +60,9 @@ func (k *KubeExecutor) cacheARatos(ctx context.Context, pod *corev1.Pod, step St
 	var cabe []candidato
 	for _, n := range k.nodosARatos(ctx) {
 		if n.Spec.Unschedulable || !nodoListo(n) || k.ajustesDe(n.Name).SinPruebas || slicesContains(off, n.Name) {
+			continue
+		}
+		if presionDisco(n) || k.sinDisco(n.Name) {
 			continue
 		}
 		if a := n.Labels["kubernetes.io/arch"]; a != archPrincipal && !k.imagenesDe(ctx, pod, a) {
@@ -69,9 +85,56 @@ func (k *KubeExecutor) cacheARatos(ctx context.Context, pod *corev1.Pod, step St
 				Path: path.Join(CacheARatosDir, cacheName(step)), Type: ptr(corev1.HostPathDirectoryOrCreate)}}
 		}
 	}
+	pod.Spec.InitContainers = append([]corev1.Container{k.limpiarCaches(step)}, pod.Spec.InitContainers...)
+	pod.Spec.Volumes = append(pod.Spec.Volumes, corev1.Volume{Name: "caches-a-ratos", VolumeSource: corev1.VolumeSource{HostPath: &corev1.HostPathVolumeSource{
+		Path: CacheARatosDir, Type: ptr(corev1.HostPathDirectoryOrCreate)}}})
 	pod.Spec.Tolerations = append(pod.Spec.Tolerations, corev1.Toleration{Key: TaintARatos, Operator: corev1.TolerationOpExists, Effect: corev1.TaintEffectNoSchedule})
 	fijarNodo(pod, nodo)
 	return nodo
+}
+
+// limpiarCaches is the first container of a test placed on a node «a
+// ratos»: it touches the test's own cache folder (its date is when a test
+// last used it) and removes the folders no test has used in
+// cacheARatosDias days, so the caches of apps gone or renamed do not fill
+// the node's disk. A folder in use was touched when its test started.
+func (k *KubeExecutor) limpiarCaches(step Step) corev1.Container {
+	return corev1.Container{
+		Name:    "limpiar-caches",
+		Image:   k.GitImage,
+		Command: []string{"sh", "-c", limpiarCachesScript},
+		Env: []corev1.EnvVar{{Name: "PROPIA", Value: cacheName(step)},
+			{Name: "DIAS", Value: strconv.Itoa(cacheARatosDias)}},
+		VolumeMounts: []corev1.VolumeMount{{Name: "caches-a-ratos", MountPath: "/caches"}},
+		Resources: corev1.ResourceRequirements{Requests: corev1.ResourceList{
+			corev1.ResourceCPU: resource.MustParse("10m"), corev1.ResourceMemory: resource.MustParse("16Mi")}},
+	}
+}
+
+// limpiarCachesScript never fails the step: a folder it cannot remove
+// stays for the next test.
+const limpiarCachesScript = `mkdir -p "/caches/$PROPIA" && touch "/caches/$PROPIA"
+find /caches -mindepth 1 -maxdepth 1 -type d ! -name "$PROPIA" -mtime +"$DIAS" -print -exec rm -rf {} \; 2>&1 || true
+exit 0`
+
+// presionDisco says whether the kubelet reports the node's disk nearly full.
+func presionDisco(n corev1.Node) bool {
+	for _, c := range n.Status.Conditions {
+		if c.Type == corev1.NodeDiskPressure {
+			return c.Status == corev1.ConditionTrue
+		}
+	}
+	return false
+}
+
+// sinDisco says whether the node had less than DiscoMinimo of its disk free
+// at the last measure (false when it is not known).
+func (k *KubeExecutor) sinDisco(node string) bool {
+	if k.Disco == nil {
+		return false
+	}
+	libre, ok := k.Disco(node)
+	return ok && libre < DiscoMinimo
 }
 
 type candidato struct {
