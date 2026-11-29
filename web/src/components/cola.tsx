@@ -11,6 +11,7 @@ import { locale, t, tn } from "../i18n";
 import { EstimateBar } from "./boleta";
 import { Confirmar, DevolverForm, Dificultad, eventLabel, Reenviar } from "./encargos";
 import { EsqCola } from "./esqueleto";
+import { OtrosAgentes } from "./fuera";
 import { TextoConFormato } from "./texto";
 import { useConexion } from "../conexion";
 import { apagado } from "./conexion-aviso";
@@ -265,6 +266,7 @@ export function Agente({ cola, error, onChange }: { cola?: Cola; error: unknown;
             <h2 id="cola-ahora">{t("Doing now")}</h2>
             {cola.now.length ? cola.now.map((e) => <Ahora key={e.id} e={e} onChange={onChange} />) : <p className="muted">{t("Nothing right now.")}</p>}
           </section>
+          <OtrosAgentes fuera={cola.fuera ?? []} onChange={onChange} />
           <section className="cola-seccion" aria-labelledby="cola-siguen">
             <h2 id="cola-siguen">{t("Next in line")} <span className="muted">{cola.next.length}</span></h2>
             <Siguen next={cola.next} onChange={onChange} />

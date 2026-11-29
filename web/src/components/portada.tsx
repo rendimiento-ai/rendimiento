@@ -190,7 +190,7 @@ export function ParaUsted({ me, cola, onCola }: { me: string; cola?: Cola; onCol
   const [sent, setSent] = useState<string>();
   const change = () => { reload(); onCola(); };
   const p: Portada | undefined = data;
-  const cuantas = p ? (p.asking?.length ?? 0) + (p.permisos?.length ?? 0) + (p.infra?.length ?? 0) + p.review.length + p.decide.length + p.yours.length + p.rate.length + p.unanswered.length + p.unowned.length : 0;
+  const cuantas = p ? (p.asking?.length ?? 0) + (p.permisos?.length ?? 0) + (p.infra?.length ?? 0) + p.review.length + p.decide.length + p.yours.length + p.rate.length + p.unanswered.length + p.unowned.length + (p.sinNoticias?.length ?? 0) : 0;
   const activas = (llaves ?? []).filter((k) => !k.revokedAt && new Date(k.expiresAt).getTime() > Date.now()).length;
   const encargoDe = (id?: number) => `/ruta?tab=encargos#encargo-${id}`;
   return (
@@ -225,6 +225,11 @@ export function ParaUsted({ me, cola, onCola }: { me: string; cola?: Cola; onCol
               <Fila key={`r${e.id}`} tono="verde" signo="✓" que={t("Review: encargo #{n} delivered", { n: e.id })}
                 mas={<>{e.title}{e.spentMicros ? ` · ${dollars(e.spentMicros)}` : ""}</>}
                 accion={<Link className="et-boton principal verde" to={encargoDe(e.id)}>{t("Review")}</Link>} />
+            ))}
+            {(p.sinNoticias ?? []).map((w) => (
+              <Fila key={`n${w.id}`} tono="rosa" signo="…" que={t("No news from {agent} on encargo #{n}", { agent: w.keyName ?? "", n: w.id })}
+                mas={<>{w.title} · {t("last heard {time}", { time: timeAgo(w.ultimaNoticia) })}</>}
+                accion={<Link className="et-boton principal rosa" to={`/ruta?tab=agente#fuera-${w.id}`}>{t("See")}</Link>} />
             ))}
             {p.unowned.length > 0 && <SinQuien list={p.unowned} cola={cola} chosen={chosen} setChosen={setChosen} onChange={change} />}
             {p.decide.map((e) => (
