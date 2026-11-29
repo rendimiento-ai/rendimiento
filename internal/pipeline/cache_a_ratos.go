@@ -33,9 +33,15 @@ var cacheARatosWait = 2 * time.Minute
 // that is ready, takes tests, has its images' architecture and has room
 // for it now: its cache becomes that node's folder, and it is pinned there.
 // It says which node ("" when none fits: the pod is left as it was).
-func (k *KubeExecutor) cacheARatos(ctx context.Context, pod *corev1.Pod, step Step) string {
+func (k *KubeExecutor) cacheARatos(ctx context.Context, pod *corev1.Pod, step Step, f *foto) string {
 	if k.Client == nil || !step.Cache {
 		return ""
+	}
+	if f == nil {
+		var err error
+		if f, err = k.mirar(ctx); err != nil {
+			return ""
+		}
 	}
 	off := append(k.nodesOff(), step.evitar...)
 	var cabe []candidato
@@ -46,8 +52,9 @@ func (k *KubeExecutor) cacheARatos(ctx context.Context, pod *corev1.Pod, step St
 		if a := n.Labels["kubernetes.io/arch"]; a != archPrincipal && !k.imagenesDe(ctx, pod, a) {
 			continue
 		}
-		if libre, ok := k.lugarEn(ctx, n, pod); ok {
-			cabe = append(cabe, candidato{n.Name, libre})
+		c, m := pide(pod)
+		if l := f.libre[n.Name]; l[0] >= c && l[1] >= m {
+			cabe = append(cabe, candidato{n.Name, l[0] - c})
 		}
 	}
 	if len(cabe) == 0 {
@@ -103,25 +110,6 @@ func (k *KubeExecutor) imagenesDe(ctx context.Context, pod *corev1.Pod, arch str
 		}
 	}
 	return true
-}
-
-// lugarEn says whether the node has room now for the pod's requests (CPU
-// and memory, as the scheduler counts them), and how much CPU is left.
-func (k *KubeExecutor) lugarEn(ctx context.Context, n corev1.Node, pod *corev1.Pod) (int64, bool) {
-	pods, err := k.Client.CoreV1().Pods("").List(ctx, metav1.ListOptions{FieldSelector: "spec.nodeName=" + n.Name})
-	if err != nil {
-		return 0, false
-	}
-	cpu, mem := n.Status.Allocatable.Cpu().MilliValue(), n.Status.Allocatable.Memory().Value()
-	for _, p := range pods.Items {
-		if p.Spec.NodeName != n.Name || p.Status.Phase == corev1.PodSucceeded || p.Status.Phase == corev1.PodFailed {
-			continue
-		}
-		c, m := pide(&p)
-		cpu, mem = cpu-c, mem-m
-	}
-	c, m := pide(pod)
-	return cpu - c, cpu >= c && mem >= m
 }
 
 // pide is what a pod asks for: its containers and its sidecars (init

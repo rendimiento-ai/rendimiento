@@ -44,7 +44,7 @@ func TestCacheARatos(t *testing.T) {
 	}
 	ctx := context.Background()
 	p := pod()
-	if n := k.cacheARatos(ctx, p, step); n != "laptop-node" {
+	if n := k.cacheARatos(ctx, p, step, nil); n != "laptop-node" {
 		t.Fatalf("the node with room: %q", n)
 	}
 	if hp := p.Spec.Volumes[0].HostPath; hp == nil || hp.Path != CacheARatosDir+"/cache-tienda-web" {
@@ -69,11 +69,11 @@ func TestCacheARatos(t *testing.T) {
 
 	// The laptop's drawer says no tests, and the desktop is too full: none.
 	ajustes["laptop-node"] = AjustesARatos{SinPruebas: true}
-	if p := pod(); k.cacheARatos(ctx, p, step) != "" || p.Spec.Volumes[0].PersistentVolumeClaim == nil || len(p.Spec.Tolerations) != 0 {
+	if p := pod(); k.cacheARatos(ctx, p, step, nil) != "" || p.Spec.Volumes[0].PersistentVolumeClaim == nil || len(p.Spec.Tolerations) != 0 {
 		t.Fatalf("with no node for it, it stays as it was: %+v", p.Spec)
 	}
 	// A step without a cache is not this function's.
-	if k.cacheARatos(ctx, pod(), Step{Kind: KindTest}) != "" {
+	if k.cacheARatos(ctx, pod(), Step{Kind: KindTest}, nil) != "" {
 		t.Error("a step without a cache")
 	}
 }

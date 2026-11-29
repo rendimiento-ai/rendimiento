@@ -1,0 +1,1 @@
+- **Steps:** a step's pod is made only once a node has room for it, pinned to the node with most room, counting what other steps just set aside: steps that start together no longer all wait on the same full node. A step that waits gives its place among `MAX_PARALLEL_STEPS` back, and its log says what it asks for and where the most is free.

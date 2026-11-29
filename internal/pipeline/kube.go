@@ -97,6 +97,9 @@ type KubeExecutor struct {
 	archDe       map[string]map[string]string // node → its labels
 	archs        archsCache
 	httpRegistro *http.Client // tests set it
+
+	taquilla *taquilla // where steps wait for room (taquilla.go)
+	taqOnce  sync.Once
 }
 
 // DefaultCaches is how many caches a test keeps unless the Environment page
@@ -309,22 +312,38 @@ func (k *KubeExecutor) ejecutar(ctx context.Context, runID string, src Source, s
 		withoutCache(pod)
 	}
 	evitarNodos(pod, step.evitar)
-	// A test or task with a cache goes to a node «a ratos» that is on and
-	// has room for it, with its cache in a folder of that node's disk; if it
-	// is not placed there soon, it goes as before, with its volume.
-	var respaldo *corev1.Pod
-	enNodo := ""
-	if step.Cache && !noCache && (step.Kind == KindTest || step.Kind == KindTask) {
-		normal := pod.DeepCopy()
-		if enNodo = k.cacheARatos(ctx, pod, step); enNodo != "" {
-			respaldo = normal
-			fmt.Fprintf(w, "rendimiento: this step runs on %s, a node «a ratos» with room, with its cache on that node's disk\n", enNodo)
-		}
-	}
 	// A test with no cache volume to keep may go to a node «a ratos», when
 	// all its images run there.
-	if enNodo == "" && step.Kind == KindTest && (!step.Cache || noCache) && k.aRatos(ctx, pod) {
+	if step.Kind == KindTest && (!step.Cache || noCache) && k.aRatos(ctx, pod) {
 		fmt.Fprintf(w, "rendimiento: this test may run on a node «a ratos» (%s), and prefers it\n", archOtra(archPrincipal))
+	}
+	// A test or task with a cache may go to a node «a ratos» that is on and
+	// has room for it, with its cache in a folder of that node's disk: the
+	// taquilla tries that first.
+	var alt func(*foto) (*corev1.Pod, string)
+	if step.Cache && !noCache && (step.Kind == KindTest || step.Kind == KindTask) {
+		alt = func(f *foto) (*corev1.Pod, string) {
+			p := pod.DeepCopy()
+			if n := k.cacheARatos(ctx, p, step, f); n != "" {
+				return p, n
+			}
+			return nil, ""
+		}
+	}
+	// The taquilla: the pod is made only where it fits, pinned there; the
+	// step waits in line meanwhile (taquilla.go).
+	respaldo := pod.DeepCopy()
+	pod, enNodo, liberar, err := k.colocar(ctx, w, name, pod, alt)
+	if err != nil {
+		return fail("%v", err)
+	}
+	defer liberar()
+	cacheEnNodo := false
+	for _, v := range pod.Spec.Volumes {
+		cacheEnNodo = cacheEnNodo || (v.Name == "cache" && v.HostPath != nil)
+	}
+	if cacheEnNodo {
+		fmt.Fprintf(w, "rendimiento: this step runs on %s, a node «a ratos» with room, with its cache on that node's disk\n", enNodo)
 	}
 	cleanup := func() {
 		bg := context.Background()
@@ -341,8 +360,10 @@ func (k *KubeExecutor) ejecutar(ctx context.Context, runID string, src Source, s
 			return fail("%v", err)
 		}
 		if !listo {
-			// The room it saw went to another pod: go as before.
-			fmt.Fprintf(w, "rendimiento: %s had no room after all; this step goes with its cache volume\n", enNodo)
+			// The room it saw went to a pod the taquilla does not count (not
+			// a step's): let the scheduler place it, as before.
+			fmt.Fprintf(w, "rendimiento: %s had no room after all; the step goes where the cluster puts it\n", enNodo)
+			cacheEnNodo = false
 			if err := k.deletePod(ctx, name); err != nil {
 				return fail("%v", err)
 			}
@@ -355,7 +376,7 @@ func (k *KubeExecutor) ejecutar(ctx context.Context, runID string, src Source, s
 	// A node-local cache ties the test to one node. When that node has no
 	// room, the cache is only a cache: let it go rather than wait the whole
 	// timeout.
-	if step.Cache && enNodo == "" {
+	if step.Cache && !cacheEnNodo {
 		stuck, err := k.stuckOnCache(ctx, name, cacheWait)
 		if err != nil {
 			return fail("%v", err)
