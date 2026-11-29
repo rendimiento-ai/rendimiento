@@ -1,0 +1,1 @@
+- **Steps:** steps that start in the same instant no longer all take the same node's room: the taquilla looks, chooses and sets aside for one step at a time, and a step that went elsewhere gives back the room it had set aside.

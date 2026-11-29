@@ -364,6 +364,7 @@ func (k *KubeExecutor) ejecutar(ctx context.Context, runID string, src Source, s
 			// a step's): let the scheduler place it, as before.
 			fmt.Fprintf(w, "rendimiento: %s had no room after all; the step goes where the cluster puts it\n", enNodo)
 			cacheEnNodo = false
+			liberar() // its room there is not taken: let other steps have it
 			if err := k.deletePod(ctx, name); err != nil {
 				return fail("%v", err)
 			}

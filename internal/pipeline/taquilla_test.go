@@ -153,3 +153,38 @@ func TestTaquillaAfinidad(t *testing.T) {
 		t.Fatalf("the preferred node first, though it has less room: %v", cabe)
 	}
 }
+
+// Three steps asking in the same instant for a node with room for two: two
+// are pinned there and the third waits, never three on it (run 2035).
+func TestTaquillaAlMismoTiempo(t *testing.T) {
+	defer func(m time.Duration) { taquillaMira = m }(taquillaMira)
+	taquillaMira = 20 * time.Millisecond
+	cs := fake.NewSimpleClientset(nodoTaq("desktop", "4"))
+	// A real cluster takes a while to answer: without one look at a time,
+	// the three looks overlap and all see the node free.
+	defer func() { taquillaTrasMirar = nil }()
+	taquillaTrasMirar = func() { time.Sleep(50 * time.Millisecond) }
+	k := &KubeExecutor{Client: cs, Namespace: "builds"}
+	ctx, cancel := context.WithTimeout(context.Background(), 600*time.Millisecond)
+	defer cancel()
+	var mu sync.Mutex
+	puestos := 0
+	var wg sync.WaitGroup
+	for i := 0; i < 3; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			var w bytes.Buffer
+			_, n, _, err := k.colocar(ctx, &syncWriter{w: &w, mu: &sync.Mutex{}}, "run-7-"+string(rune('a'+i)), podTaq("1500m"), nil)
+			if err == nil && n != "" {
+				mu.Lock()
+				puestos++
+				mu.Unlock()
+			}
+		}(i)
+	}
+	wg.Wait()
+	if puestos != 2 {
+		t.Fatalf("%d steps were placed on a node with room for two", puestos)
+	}
+}
