@@ -292,8 +292,13 @@ func (k *KubeExecutor) colocar(ctx context.Context, w io.Writer, name string, po
 	soltado, dicho := false, false
 	sol := soltadorDe(ctx)
 	defer func() {
-		if soltado && sol != nil {
-			_ = sol.Volver(context.WithoutCancel(ctx))
+		// A step that goes on without room (no lists, fits nowhere) takes a
+		// slot again first. A cancelled one does not, wherever the cancel
+		// found it (in line, in a look, waiting for a slot with room found):
+		// it ends now, and a slot held by a long step of another run would
+		// keep it, its run and that app's next run waiting (pendiente 210).
+		if soltado && sol != nil && ctx.Err() == nil {
+			_ = sol.Volver(ctx)
 		}
 	}()
 	for {
