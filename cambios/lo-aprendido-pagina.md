@@ -1,0 +1,1 @@
+- **Lo aprendido:** the Ruta has a fifth place, **Learned** (`/ruta?tab=aprendido`): the lessons by part and state, how many times they avoided something this month, and **Teach it something**, to teach one; a proposed lesson is confirmed, edited or discarded there, a confirmed one paused.

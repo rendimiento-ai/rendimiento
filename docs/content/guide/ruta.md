@@ -64,6 +64,21 @@ Every entry but lo vivido opens in two tabs: **The entry** (*La entrada*) and **
 
 **Done: make encargos** (*Ya está: hacer encargos*) asks the AI to turn what was decided into encargos. You see what was decided (with **Save it as a decision in the Ruta**: a decision entry linked to this one) and each proposed encargo, to keep or leave out, with its title, its **app** (required), its difficulty and what the platform's AI would spend (priced by the estimator, as any encargo), **who does it** (the platform's AI or your own agent, by your amount per encargo, which you can change) and what it comes **after**. **+ Add another** adds one by hand. **Make them** creates them; **Make and send** also sends the platform AI's ones to the [coding agent](agents.md#the-coding-agent). Each encargo carries a link to the conversation, the idea as it stood and the decision, so the agent that takes it knows why. **Only save the decision** saves the decision without encargos.
 
+## What was learned {#what-was-learned}
+
+*Lo aprendido* keeps what each part of rendimiento learned from what happened, and what you teach it, so the same mistake is not made twice. Each lesson is one rule, **when** this happens, the part **does** that:
+
+- **Its part:** build (*construir*), deploy (*desplegar*), tests (*pruebas*), infrastructure, problems or agents. A lesson may be about one app, or every app.
+- **What it does:** warn (*avisar*), wait (*esperar*), recommend (*recomendar*) or don't do it (*no-hacerlo*).
+- **Its state.** A lesson a person teaches holds at once, signed by them. One a part of rendimiento or an agent proposes is *to confirm* (*por confirmar*): until a person says yes it only warns, never acts. A lesson can be **paused** (it stops applying and keeps its history) and taken up again, or **discarded** (*No, it was something else*).
+- **How often it helped.** Each time a part uses a lesson it says where (a run, a problem), and the lesson counts it: *it avoided it N times*.
+
+Reading the lessons is for everyone in the organization; teaching, editing, confirming, pausing and discarding are a collaborator's, and each change goes to the [bitácora](../architecture/security.md#the-bitacora). A lesson about an app you do not enter is not shown to you. Lessons keep no secrets: one that looks like a password or a token is refused.
+
+They live on the Ruta's **Learned** place (*Lo aprendido*, `/ruta?tab=aprendido`): how many lessons there are and how many times they avoided something this month; the lessons by part and by state (to confirm, taught by people, paused); and **Teach it something** (*Enséñele algo*), the form for yours: what you know, which part, when it applies and what it should do. A proposed lesson shows where it came from (*from run 1976*) and offers **Yes, learn this**, **Edit** and **No, it was something else**; a confirmed one, **Pause**.
+
+Agents read them too. `ruta_inicio` brings the confirmed lessons, `lecciones_leer` a part's (and an app's), the confirmed apart from the proposed, and `leccion_proponer` leaves a lesson an agent learned, which waits for a person's yes. The parts reading them before they act come next.
+
 ## Connecting an agent (MCP) {#connecting-an-agent-mcp}
 
 Agents reach the Ruta through **MCP** (Model Context Protocol), an open standard many AI tools speak, at `https://<your rendimiento>/mcp`.
@@ -93,7 +108,7 @@ An agent's client lists the tools, and what each one answers (its output schema)
 
 | Tool | Does | Key |
 |---|---|---|
-| `ruta_inicio` | the last handovers, open to-dos, recent entries, and the agent's open cargo | any |
+| `ruta_inicio` | the last handovers, open to-dos, recent entries, the confirmed lessons, and the agent's open cargo | any |
 | `ruta_buscar` | search by text and kind | any |
 | `ruta_leer` | one entry in full | any |
 | `cargo_tomar` | take a cargo with a purpose | collaborator |
@@ -104,6 +119,8 @@ An agent's client lists the tools, and what each one answers (its output schema)
 | `comentario_responder` | answer a person's comment | collaborator, with a cargo |
 | `platicas_esperando` | the conversations about entries that chose the person's own agent (*My agent*) and wait for it, with their entry, idea and last messages | any |
 | `platica_responder` | answer one, signed with the key's name, and update its idea (`idea`) | collaborator, with a cargo |
+| `lecciones_leer` | the lessons of a part (and an app): those that apply, confirmed by a person, and those to confirm | any |
+| `leccion_proponer` | propose a lesson, which waits for a person's yes on [Lo aprendido](#what-was-learned) | collaborator, with a cargo |
 
 The same server also has the platform's tools (apps, runs, logs, kept requests, and running CI on a branch) and, while the [Mercado](mercado.md#from-an-agent-mcp) is on, its tools: see [Built for agents](agents.md#what-an-agent-can-do-today).
 
