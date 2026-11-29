@@ -45,8 +45,12 @@ type agent struct {
 
 const agentDir = "/otel-auto-instrumentation"
 
+// Java's agent goes in JDK_JAVA_OPTIONS, which the java launcher (Java 9
+// and later) reads besides JAVA_TOOL_OPTIONS: an image's own
+// JAVA_TOOL_OPTIONS (its ENV, which a container variable would replace,
+// not join) keeps its memory and GC options.
 var agents = map[string]agent{
-	"java":   {copy: "cp /javaagent.jar " + agentDir + "/javaagent.jar", env: "JAVA_TOOL_OPTIONS", load: "-javaagent:" + agentDir + "/javaagent.jar", sep: " "},
+	"java":   {copy: "cp /javaagent.jar " + agentDir + "/javaagent.jar", env: "JDK_JAVA_OPTIONS", load: "-javaagent:" + agentDir + "/javaagent.jar", sep: " "},
 	"node":   {copy: "cp -r /autoinstrumentation/. " + agentDir, env: "NODE_OPTIONS", load: "--require " + agentDir + "/autoinstrumentation.js", sep: " "},
 	"python": {copy: "cp -r /autoinstrumentation/. " + agentDir, env: "PYTHONPATH", load: agentDir + "/opentelemetry/instrumentation/auto_instrumentation:" + agentDir, sep: ":"},
 }
@@ -106,7 +110,7 @@ func observe(d *appsv1.Deployment, app string, svc spec.Service, t Telemetry) {
 
 // setEnv sets a container variable. When the app already sets it, the
 // app's value wins, unless join is true: then ours is appended to it with
-// sep (NODE_OPTIONS, JAVA_TOOL_OPTIONS and PYTHONPATH can hold several).
+// sep (NODE_OPTIONS, JDK_JAVA_OPTIONS and PYTHONPATH can hold several).
 func setEnv(c *corev1.Container, name, value string, join bool, sep string) {
 	for i, e := range c.Env {
 		if e.Name != name {

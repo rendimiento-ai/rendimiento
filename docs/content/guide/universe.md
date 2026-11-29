@@ -78,12 +78,15 @@ What each service gets:
 
 | `language` | What rendimiento adds |
 |---|---|
-| `java` | the OpenTelemetry Java agent, loaded with `JAVA_TOOL_OPTIONS` |
+| `java` | the OpenTelemetry Java agent, loaded with `JDK_JAVA_OPTIONS` (Java 9 and later), so the image's own `JAVA_TOOL_OPTIONS` stays |
 | `node` | the OpenTelemetry Node agent, loaded with `NODE_OPTIONS` (kept after the app's own options) |
 | `python` | the OpenTelemetry Python agent, on `PYTHONPATH` |
 | `go`, others, ready-made images | only the `OTEL_*` variables, for an OpenTelemetry SDK in the code |
 
 Every observed service is named `app/service` (`OTEL_SERVICE_NAME`), which is how a measured road finds its houses. The agent is copied into the pod by a small init container; it adds memory (the Java agent the most, around 100 MB) and some start-up time, so turn it on where you want to see. A quarter of the traces are kept (`TELEMETRY_SAMPLE_RATIO`), which is plenty for averages.
+
+!!! note "The image's own variables"
+    A variable set in the pod replaces the image's `ENV` of the same name; it does not join it. Java's agent goes in `JDK_JAVA_OPTIONS`, so an image's `JAVA_TOOL_OPTIONS` (memory, GC) stays; an image on Java 8 does not read that variable and is not traced. `NODE_OPTIONS` and `PYTHONPATH` have no such twin: if the image's `ENV` sets them, set them in the service's `env` in `rendimiento.yaml` too, and the agent is added after them.
 
 !!! note "Python on Alpine"
     The Python agent is built for glibc. A service on an Alpine (musl) image may fail to load it: use a Debian-based image, or set `observe: false` on that service.

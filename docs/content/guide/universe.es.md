@@ -78,12 +78,15 @@ Lo que recibe cada servicio:
 
 | `language` | Lo que agrega rendimiento |
 |---|---|
-| `java` | el agente de OpenTelemetry para Java, cargado con `JAVA_TOOL_OPTIONS` |
+| `java` | el agente de OpenTelemetry para Java, cargado con `JDK_JAVA_OPTIONS` (Java 9 en adelante), así que el `JAVA_TOOL_OPTIONS` de la propia imagen se queda |
 | `node` | el agente de OpenTelemetry para Node, cargado con `NODE_OPTIONS` (después de las opciones propias de la aplicación) |
 | `python` | el agente de OpenTelemetry para Python, en `PYTHONPATH` |
 | `go`, otros, imágenes listas | solo las variables `OTEL_*`, para un SDK de OpenTelemetry en el código |
 
 Cada servicio observado se llama `aplicación/servicio` (`OTEL_SERVICE_NAME`); así un camino medido encuentra sus casas. Un contenedor de inicio pequeño copia el agente al pod; agrega memoria (el de Java es el que más, unos 100 MB) y algo de tiempo de arranque, así que actívelo donde quiera ver. Se conserva una cuarta parte de las trazas (`TELEMETRY_SAMPLE_RATIO`), que basta para los promedios.
+
+!!! note "Las variables de la propia imagen"
+    Una variable que se pone en el pod reemplaza la del `ENV` de la imagen con el mismo nombre; no se le suma. El agente de Java va en `JDK_JAVA_OPTIONS`, así que el `JAVA_TOOL_OPTIONS` de una imagen (memoria, recolector de basura) se queda; una imagen con Java 8 no lee esa variable y no se traza. `NODE_OPTIONS` y `PYTHONPATH` no tienen una gemela así: si el `ENV` de la imagen las pone, póngalas también en el `env` del servicio en `rendimiento.yaml`, y el agente se agrega después de ellas.
 
 !!! note "Python en Alpine"
     El agente de Python está hecho para glibc. Un servicio con una imagen Alpine (musl) puede no cargarlo: use una imagen basada en Debian, o ponga `observe: false` en ese servicio.
