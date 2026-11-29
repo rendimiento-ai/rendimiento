@@ -293,6 +293,28 @@ func (s *Server) cancelEncargo(w http.ResponseWriter, r *http.Request, login str
 	s.encargoAnswer(w, e, err)
 }
 
+// soltarEncargo is a person letting go of an encargo an agent took (one with
+// no news, say): pending again for any agent, with the reason in its history.
+func (s *Server) soltarEncargo(w http.ResponseWriter, r *http.Request, login string) {
+	id, ok := s.encargoID(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		Reason string `json:"reason"`
+	}
+	if r.ContentLength != 0 && !readJSON(w, r, &in) {
+		return
+	}
+	in.Reason = strings.TrimSpace(in.Reason)
+	if len([]rune(in.Reason)) > 2000 {
+		httpError(w, http.StatusBadRequest, "the reason must be up to 2,000 characters")
+		return
+	}
+	e, err := s.Store.SoltarPorPersona(r.Context(), id, login, in.Reason)
+	s.encargoAnswer(w, e, err)
+}
+
 func (s *Server) encargoAnswer(w http.ResponseWriter, e store.Encargo, err error) {
 	switch {
 	case errors.Is(err, store.ErrNotFound):

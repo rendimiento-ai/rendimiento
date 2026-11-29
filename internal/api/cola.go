@@ -48,6 +48,9 @@ type Portada struct {
 	// by itself (not in its queue) and the person did not leave to their
 	// own agent: someone has to choose who does them.
 	Unowned []store.Encargo `json:"unowned"`
+	// SinNoticias: encargos an agent took and nothing was heard of for an
+	// hour or more (store.SinNoticiasParaUsted): the person may let them go.
+	SinNoticias []store.EncargoTrabajo `json:"sinNoticias"`
 	// Counts: with agents, open to-dos, done today, new stories.
 	Counts store.RutaCounts `json:"counts"`
 	// Latest: the entries written last (the notebook's «Lo último»).
@@ -63,7 +66,7 @@ func (s *Server) portada(w http.ResponseWriter, r *http.Request, login string) {
 		since = t
 	}
 	out := Portada{Asking: []store.Encargo{}, Review: []store.Encargo{}, Decide: []store.RutaEntry{}, Yours: []store.RutaEntry{}, Rate: []store.UnconfirmedManual{},
-		Unanswered: []store.Comentario{}, Unowned: []store.Encargo{}, Latest: []store.RutaEntry{}}
+		Unanswered: []store.Comentario{}, Unowned: []store.Encargo{}, Latest: []store.RutaEntry{}, SinNoticias: []store.EncargoTrabajo{}}
 	encargos, err := s.Store.ListEncargos(ctx, org, true, 200)
 	if err != nil {
 		httpError(w, http.StatusInternalServerError, err.Error())
@@ -146,6 +149,13 @@ func (s *Server) portada(w http.ResponseWriter, r *http.Request, login string) {
 		out.Permisos = []store.PermisoPedido{}
 	}
 	out.Infra = s.infraEsperando(r, login)
+	if fuera, err := s.Store.TrabajoDeFuera(ctx, org, agentes.CoderName, time.Now()); err == nil {
+		for _, t := range seenTrabajo(acc, fuera) {
+			if time.Since(t.UltimaNoticia) >= store.SinNoticiasParaUsted {
+				out.SinNoticias = append(out.SinNoticias, t)
+			}
+		}
+	}
 	writeJSON(w, out)
 }
 
@@ -168,8 +178,11 @@ type Cola struct {
 	Next        []store.Encargo `json:"next"`
 	Delivered   []store.Encargo `json:"delivered"`
 	Returned    []store.Encargo `json:"returned"`
-	SpentToday  int64           `json:"spentTodayMicros"`
-	CapMicros   int64           `json:"capMicros"`
+	// Fuera: what other agents (the people's own, over MCP) work on now,
+	// with their last avance, their branch's run and whether there is news.
+	Fuera      []store.EncargoTrabajo `json:"fuera"`
+	SpentToday int64                  `json:"spentTodayMicros"`
+	CapMicros  int64                  `json:"capMicros"`
 }
 
 // cola answers the coding agent's queue (?hoy= as for portada).
@@ -209,8 +222,24 @@ func (s *Server) cola(w http.ResponseWriter, r *http.Request, _ string) {
 		since = t
 	}
 	spent, _ := s.Store.AISpentSince(ctx, org, agentes.CoderSource, since)
+	fuera, err := s.Store.TrabajoDeFuera(ctx, org, agentes.CoderName, time.Now())
+	if err != nil {
+		httpError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
 	writeJSON(w, Cola{Mode: set.CodeAgent, Concurrency: max(set.CodeConcurrency, 1), Now: seen(now), Next: seen(next),
-		Delivered: seen(delivered), Returned: seen(returned), SpentToday: spent, CapMicros: set.CapMicros})
+		Delivered: seen(delivered), Returned: seen(returned), Fuera: seenTrabajo(acc, fuera), SpentToday: spent, CapMicros: set.CapMicros})
+}
+
+// seenTrabajo leaves out the work on apps the person does not enter.
+func seenTrabajo(acc store.AppAccess, l []store.EncargoTrabajo) []store.EncargoTrabajo {
+	out := []store.EncargoTrabajo{}
+	for _, t := range l {
+		if acc.Sees(t.App) {
+			out = append(out, t)
+		}
+	}
+	return out
 }
 
 // reorderCola puts the coding agent's queue in the order the person gave:
