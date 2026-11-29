@@ -278,7 +278,7 @@ func TestCoderRunWithCacheAndTimeout(t *testing.T) {
 		}
 	}
 	req := box.reqs[0]
-	if req.App != "tienda" || !req.Postgres || strings.Join(req.SeedFrom, " ") != "cache-tienda-web cache-tienda-web-2" {
+	if req.App != "tienda" || !req.Postgres || strings.Join(req.SeedFrom, " ") != strings.Join(pipeline.CacheVolumes("tienda", "web:test"), " ") || req.SeedFrom[0] != "cache-tienda-web" {
 		t.Fatalf("asked %+v", req)
 	}
 	out := m.seen[0]
