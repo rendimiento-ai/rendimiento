@@ -236,6 +236,7 @@ func TestEveryToolStaysInItsOrg(t *testing.T) {
 		"encargo_esperar":  {{map[string]any{"id": 1, "ejecucion": 1, "segundos": 1}, sinEncargo}},
 		"encargo_entregar": {{map[string]any{"id": 1, "resultado": "lo hizo ana"}, sinEncargo}},
 		"encargo_soltar":   {{map[string]any{"id": 1, "motivo": "lo suelta ana"}, sinEncargo}},
+		"encargo_avance":   {{map[string]any{"id": 1, "texto": "avanza ana"}, sinEncargo}},
 
 		"comentarios_leer":     {{args: map[string]any{"cargo": 1}}, {map[string]any{"encargo": 1}, sinEncargo}},
 		"comentario_responder": {{map[string]any{"id": 1, "respuesta": "responde ana"}, "no existe el comentario 1"}},
