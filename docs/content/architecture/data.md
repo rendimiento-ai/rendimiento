@@ -154,6 +154,8 @@ CI runs are a **queue in Postgres**, no message broker needed:
 
 `FOR UPDATE SKIP LOCKED` lets any number of workers pull from the queue at the same time: each claims a different row, and none waits for another. This is the standard pattern for job queues on Postgres.
 
+The queue is not strictly first come, first served: **deploys of the main branch go first**, so a release does not wait behind every branch queued before it (Renovate can queue dozens). A branch's run that has waited more than 30 minutes counts as a deploy, so branches are never left behind for good; among runs of the same rank, the oldest goes first.
+
 ### Uptime data
 
 The [uptime checks](../guide/reliability.md) write one row per check to `probes` (bulk-inserted with `COPY`), kept **7 days**. Every 5 minutes, `RollupProbes` recomputes the last 3 hours of **hourly summaries** in `probe_hourly` (total, successful, p50 and p95 response time), kept **400 days**. The 24-hour chart reads raw checks; the 7- and 30-day charts read the summaries. Each service checked once a minute is 1,440 rows a day, so a dozen apps stay well under a million raw rows.
