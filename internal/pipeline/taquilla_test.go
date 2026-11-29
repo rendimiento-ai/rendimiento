@@ -3,15 +3,20 @@ package pipeline
 import (
 	"bytes"
 	"context"
+	"errors"
+	"io"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/kubernetes/fake"
+	k8stesting "k8s.io/client-go/testing"
 )
 
 type slotFalso struct {
@@ -186,5 +191,221 @@ func TestTaquillaAlMismoTiempo(t *testing.T) {
 	wg.Wait()
 	if puestos != 2 {
 		t.Fatalf("%d steps were placed on a node with room for two", puestos)
+	}
+}
+
+// A step waiting for room gave its slot back, and another step took it and
+// runs on. Cancelled, the waiting one returns at once, without waiting for
+// a slot again, and gives back none of the others'.
+func TestTaquillaCanceladaNoEsperaTurno(t *testing.T) {
+	defer func(m time.Duration) { taquillaMira = m }(taquillaMira)
+	taquillaMira = 20 * time.Millisecond
+	cs := fake.NewSimpleClientset(nodoTaq("worker1", "4"),
+		&corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "app-1", Namespace: "a"}, Spec: corev1.PodSpec{NodeName: "worker1", Containers: []corev1.Container{{Resources: corev1.ResourceRequirements{Requests: corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("3")}}}}}})
+	k := &KubeExecutor{Client: cs, Namespace: "builds"}
+	sem := make(chan struct{}, 1)
+	sem <- struct{}{} // this step's slot
+	slot := &lugar{sem: sem, tiene: true}
+	ctx, cancel := context.WithCancel(context.Background())
+	var mu sync.Mutex
+	var w bytes.Buffer
+	fin := make(chan error, 1)
+	go func() {
+		_, _, lib, err := k.colocar(ConSoltador(ctx, slot), &syncWriter{w: &w, mu: &mu}, "run-1-a", podTaq("2"), nil)
+		lib()
+		fin <- err
+	}()
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		slot.mu.Lock()
+		tiene := slot.tiene
+		slot.mu.Unlock()
+		if !tiene {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("waiting, it kept its slot")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	sem <- struct{}{} // a long step takes the slot it gave back
+	cancel()
+	select {
+	case err := <-fin:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("cancelled: %v", err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("cancelled, it waited for a slot")
+	}
+	slot.Soltar() // what the Runner does after Execute
+	if len(sem) != 1 || slot.tiene {
+		t.Fatalf("the long step's slot was given back: %d in use, tiene=%v", len(sem), slot.tiene)
+	}
+}
+
+// ejecTaquilla is a Runner's executor for TestTaquillaCancelado: «largo»
+// holds its slot until hecho is closed, whatever its context says (a step
+// that will not end soon), «rapido» ends at once, and any other step waits
+// for room in the taquilla, then fails if it was cancelled meanwhile, as a
+// real step's pod would not be made.
+type ejecTaquilla struct {
+	k      *KubeExecutor
+	hecho  chan struct{}
+	dentro chan string // the step that got a slot and started
+}
+
+func (e *ejecTaquilla) Execute(ctx context.Context, runID string, _ Source, s Step, w io.Writer) StepResult {
+	switch s.ID {
+	case "largo", "rapido":
+		e.dentro <- s.ID
+		if s.ID == "largo" {
+			<-e.hecho
+		}
+		return StepResult{Status: StatusSucceeded}
+	}
+	_, _, lib, err := e.k.colocar(ctx, w, runID+"-"+s.ID, podTaq("2"), nil)
+	defer lib()
+	if err == nil {
+		err = ctx.Err()
+	}
+	if err != nil {
+		return StepResult{Status: StatusFailed, Message: err.Error()}
+	}
+	return StepResult{Status: StatusSucceeded}
+}
+
+// A step cancelled while it waits for room ends at once: it does not wait for
+// a Runner slot that a long step of another run holds (pendiente 210), nor
+// when it was already waiting for one, to go on without the cluster's lists
+// or with room found. And it takes no slot with it: the long step still runs
+// alone, and the next one goes only when it ends.
+func TestTaquillaCancelado(t *testing.T) {
+	defer func(m time.Duration) { taquillaMira = m }(taquillaMira)
+	taquillaMira = 20 * time.Millisecond
+	// Where the cancel finds it: in line; going on without the cluster's
+	// lists, waiting for a slot; or with room found, waiting for a slot.
+	for _, cuando := range []string{"en la fila", "sin listas", "con lugar"} {
+		t.Run(cuando, func(t *testing.T) { taquillaCancelado(t, cuando) })
+	}
+}
+
+func taquillaCancelado(t *testing.T, cuando string) {
+	// 2 CPU fit on the node when empty, but an app holds 3.9 of its 4.
+	cs := fake.NewSimpleClientset(nodoTaq("worker1", "4"),
+		&corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "app-1", Namespace: "a"}, Spec: corev1.PodSpec{NodeName: "worker1", Containers: []corev1.Container{{Resources: corev1.ResourceRequirements{Requests: corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("3900m")}}}}}})
+	var caido atomic.Bool // the API stops answering the taquilla's lists
+	var fallos atomic.Int32
+	cs.PrependReactor("list", "nodes", func(k8stesting.Action) (bool, runtime.Object, error) {
+		if caido.Load() {
+			fallos.Add(1)
+			return true, nil, errors.New("the API is not answering")
+		}
+		return false, nil, nil
+	})
+	e := &ejecTaquilla{k: &KubeExecutor{Client: cs, Namespace: "builds"}, hecho: make(chan struct{}), dentro: make(chan string, 3)}
+	var una sync.Once
+	terminar := func() { una.Do(func() { close(e.hecho) }) }
+	r := NewRunner(e, nopRecorder{}, 1)
+	ctx2, cancel2 := context.WithCancel(context.Background())
+	var corren sync.WaitGroup
+	correr := func(ctx context.Context, runID, paso string) chan map[string]StepResult {
+		res := make(chan map[string]StepResult, 1)
+		corren.Add(1)
+		go func() {
+			defer corren.Done()
+			out, _ := r.Run(ctx, runID, Source{}, []Step{{ID: paso}})
+			res <- out
+		}()
+		return res
+	}
+	// Whatever happens, no run outlives the test.
+	defer func() { terminar(); cancel2(); corren.Wait() }()
+	esperar := func(que string, ok func() bool) {
+		t.Helper()
+		for fin := time.Now().Add(2 * time.Second); !ok(); time.Sleep(5 * time.Millisecond) {
+			if time.Now().After(fin) {
+				t.Fatal(que)
+			}
+		}
+	}
+	enFila := func() int {
+		tq := e.k.taq()
+		tq.mu.Lock()
+		defer tq.mu.Unlock()
+		return len(tq.fila)
+	}
+
+	// Run 2's step takes the only slot, finds no room and gives the slot back.
+	fin2 := correr(ctx2, "run-2", "espera")
+	esperar("the step never waited in line without its slot", func() bool { return enFila() == 1 && len(r.sem) == 0 })
+	// Run 1's long step takes it.
+	correr(context.Background(), "run-1", "largo")
+	if s := <-e.dentro; s != "largo" {
+		t.Fatalf("%s started, not the long step", s)
+	}
+	switch cuando {
+	case "sin listas":
+		// Without the lists the step goes on as before, and first waits
+		// for a slot again.
+		caido.Store(true)
+		esperar("the taquilla did not look again", func() bool { return fallos.Load() > 0 })
+		time.Sleep(50 * time.Millisecond)
+	case "con lugar":
+		// The app ends: there is room, and the step waits for a slot again.
+		if err := cs.CoreV1().Pods("a").Delete(context.Background(), "app-1", metav1.DeleteOptions{}); err != nil {
+			t.Fatal(err)
+		}
+		esperar("the step did not set its room aside", func() bool {
+			tq := e.k.taq()
+			tq.mu.Lock()
+			defer tq.mu.Unlock()
+			_, ok := tq.apartados["run-2-espera"]
+			return ok
+		})
+		time.Sleep(50 * time.Millisecond)
+	}
+
+	cancel2()
+	select {
+	case res := <-fin2:
+		if got := res["espera"]; got.Status != StatusSkipped || got.Message != "run cancelled" {
+			t.Errorf("the cancelled step: %+v", got)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("the cancelled run did not end: its step waits for a slot")
+	}
+	if enFila() != 0 {
+		t.Error("the cancelled step is still in line")
+	}
+	tq := e.k.taq()
+	tq.mu.Lock()
+	if len(tq.apartados) != 0 {
+		t.Errorf("the cancelled step kept room set aside: %v", tq.apartados)
+	}
+	tq.mu.Unlock()
+
+	// One slot, held by the long step: the next step waits for it.
+	if n := len(r.sem); n != 1 {
+		t.Fatalf("%d slots taken, not the long step's one", n)
+	}
+	correr(context.Background(), "run-3", "rapido")
+	select {
+	case s := <-e.dentro:
+		t.Fatalf("%s started beside the long step, with one slot", s)
+	case <-time.After(200 * time.Millisecond):
+	}
+	terminar()
+	select {
+	case s := <-e.dentro:
+		if s != "rapido" {
+			t.Fatalf("%s started, not the next step", s)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("the next step never started")
+	}
+	corren.Wait()
+	if n := len(r.sem); n != 0 {
+		t.Fatalf("%d slots still taken with nothing running", n)
 	}
 }

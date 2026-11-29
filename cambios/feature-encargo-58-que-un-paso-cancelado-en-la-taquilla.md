@@ -1,0 +1,1 @@
+- **Steps:** a step cancelled while it waits for room in the taquilla ends at once, instead of waiting for a free slot of the Runner first (which could keep the run, and its worker, from ending while long steps held every slot).
