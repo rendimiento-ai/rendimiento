@@ -16,15 +16,16 @@ import { BorradorGuardado, borradorDe, guardarBorrador, soltarBorrador } from ".
 import { TextoConFormato } from "../components/texto";
 import { EsqCuaderno, EsqRenglones } from "../components/esqueleto";
 import { Platica, usePlatica } from "../components/platica";
+import { LoAprendido } from "../components/lo-aprendido";
 
 /**
  * The Ruta's views (?tab=): the front page «Para usted» (the default), the encargos, the coding agent's
- * queue and the notebook, whose sections open as their own pages: the index of every entry ("ruta",
+ * queue, Lo aprendido (?tab=aprendido: the lessons each part learned) and the notebook, whose sections open as their own pages: the index of every entry ("ruta",
  * the old default, where ?entrada=N opens one), the to-dos, decisions and manuals alone, lo vivido,
  * the cargos and the agents' keys.
  */
-type Vista = "para-usted" | "encargos" | "agente" | "cuaderno" | "ruta" | "pendientes" | "decisiones" | "manuales" | "vivido" | "cargos" | "llaves";
-const vistas: Vista[] = ["para-usted", "encargos", "agente", "cuaderno", "ruta", "pendientes", "decisiones", "manuales", "vivido", "cargos", "llaves"];
+type Vista = "para-usted" | "encargos" | "agente" | "aprendido" | "cuaderno" | "ruta" | "pendientes" | "decisiones" | "manuales" | "vivido" | "cargos" | "llaves";
+const vistas: Vista[] = ["para-usted", "encargos", "agente", "aprendido", "cuaderno", "ruta", "pendientes", "decisiones", "manuales", "vivido", "cargos", "llaves"];
 /** The notebook's sections (the bottom bar marks «Cuaderno» on them). */
 const delCuaderno: Vista[] = ["cuaderno", "ruta", "pendientes", "decisiones", "manuales", "vivido", "cargos", "llaves"];
 /** The kind of entries each section of one kind shows. */
@@ -502,6 +503,7 @@ const lugares: { id: Vista; label: string; icono: string }[] = [
   { id: "para-usted", label: "For you", icono: "M4 13l3-8h10l3 8v6H4z M4 13h5l1 2h4l1-2h5" },
   { id: "encargos", label: "Encargos", icono: "M6 4h12v16H6z M9 9h6 M9 13h6" },
   { id: "agente", label: "The agent", icono: "M5 8h14v11H5z M12 8V4 M9 13h.01 M15 13h.01" },
+  { id: "aprendido", label: "Learned", icono: "M9 18h6 M10 21h4 M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z" },
   { id: "cuaderno", label: "Journal", icono: "M5 5h14v14H5z M5 10h14 M10 10v9" },
 ];
 
@@ -602,6 +604,7 @@ export function Ruta({ me = "" }: { me?: string }) {
         {vista === "para-usted" && <ParaUsted me={me} cola={cola} onCola={reloadCola} />}
         {vista === "encargos" && <Encargos cola={cola} onCola={reloadCola} />}
         {vista === "agente" && <Agente cola={cola} error={colaError} onChange={reloadCola} />}
+        {vista === "aprendido" && <LoAprendido />}
         {vista === "cuaderno" && <Cuaderno ir={ir} />}
         {enCuaderno && vista !== "cuaderno" && (
           <>

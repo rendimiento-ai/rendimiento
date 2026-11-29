@@ -75,7 +75,9 @@ Toda entrada, menos lo vivido, se abre en dos pestañas: **La entrada** y **Plat
 
 Leer las lecciones es de todos en la organización; enseñar, editar, confirmar, pausar y descartar son de un colaborador, y cada cambio queda en la [bitácora](../architecture/security.md#the-bitacora). Una lección de una aplicación a la que usted no entra no se le muestra. Las lecciones no guardan secretos: una que parezca una contraseña o un token se rechaza.
 
-Los agentes también las leen. `ruta_inicio` trae las lecciones confirmadas, `lecciones_leer` las de una parte (y de una aplicación), las confirmadas aparte de las propuestas, y `leccion_proponer` deja una lección que aprendió un agente, que espera el sí de una persona. La página para verlas y enseñarlas, y que las partes las lean antes de actuar, vienen después.
+Viven en el lugar **Lo aprendido** de la Ruta (`/ruta?tab=aprendido`): cuántas lecciones hay y cuántas veces evitaron algo este mes; las lecciones por parte y por estado (por confirmar, enseñadas por personas, pausadas); y **Enséñele algo**, la forma para las suyas: lo que sabe, qué parte, cuándo aplica y qué debe hacer. Una lección propuesta dice de dónde salió (*de la ejecución 1976*) y ofrece **Sí, aprende esto**, **Editar** y **No, fue otra cosa**; una confirmada, **Pausar**.
+
+Los agentes también las leen. `ruta_inicio` trae las lecciones confirmadas, `lecciones_leer` las de una parte (y de una aplicación), las confirmadas aparte de las propuestas, y `leccion_proponer` deja una lección que aprendió un agente, que espera el sí de una persona. Que las partes las lean antes de actuar viene después.
 
 ## Conectar un agente (MCP) {#connecting-an-agent-mcp}
 
