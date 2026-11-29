@@ -67,7 +67,7 @@ services:
 	for name, want := range map[string]struct{ env, value, language string }{
 		"ui":    {"NODE_OPTIONS", "--max-old-space-size=256 --require /otel-auto-instrumentation/autoinstrumentation.js", "node"},
 		"api":   {"PYTHONPATH", "/otel-auto-instrumentation/opentelemetry/instrumentation/auto_instrumentation:/otel-auto-instrumentation", "python"},
-		"whois": {"JAVA_TOOL_OPTIONS", "-javaagent:/otel-auto-instrumentation/javaagent.jar", "java"},
+		"whois": {"JDK_JAVA_OPTIONS", "-javaagent:/otel-auto-instrumentation/javaagent.jar", "java"},
 	} {
 		p := pods[name]
 		if got := envValue(p.Containers[0], want.env); got != want.value {

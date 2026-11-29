@@ -1,0 +1,1 @@
+- **Traces:** a Java service with `observe: true` gets its agent in `JDK_JAVA_OPTIONS` instead of `JAVA_TOOL_OPTIONS`, so the image's own `JAVA_TOOL_OPTIONS` (its memory and GC options) is no longer replaced. An image on Java 8 is no longer traced.
