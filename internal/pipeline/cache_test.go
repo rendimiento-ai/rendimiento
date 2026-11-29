@@ -2,6 +2,8 @@ package pipeline
 
 import (
 	"context"
+	"fmt"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -49,19 +51,43 @@ func TestWaitCacheFree(t *testing.T) {
 	}
 }
 
-// The first cache keeps the name it always had; the others add their number.
+// The first cache keeps the name it always had when it fits; one cut to
+// fit, or of another slot, adds a hash of the whole: two long names that
+// begin alike, and web's second slot and web-2's first, get volumes of
+// their own, all valid names of 63 characters or less.
 func TestCacheNameOfSlot(t *testing.T) {
-	step := Step{ID: "platform:test", App: "ai"}
-	if n := cacheName(step); n != "cache-ai-platform" {
-		t.Fatalf("first: %s", n)
-	}
-	step.CacheSlot = 1
-	if n := cacheName(step); n != "cache-ai-platform-2" {
-		t.Fatalf("second: %s", n)
-	}
-	step.App = strings.Repeat("a", 80)
-	if n := cacheName(step); len(n) > 63 || !strings.HasSuffix(n, "-2") {
-		t.Fatalf("long: %s", n)
+	largo := strings.Repeat("a", 80)
+	nombres := map[string]Step{}
+	for _, c := range []struct {
+		step Step
+		want string // "" when only its shape is known
+	}{
+		{Step{ID: "platform:test", App: "ai"}, "cache-ai-platform"},
+		{Step{ID: "web:test", App: "Shop_Online"}, "cache-shop-online-web"},
+		{Step{ID: "platform:test", App: "ai", CacheSlot: 1}, ""},
+		{Step{ID: "web:test", App: "shop", CacheSlot: 1}, ""},
+		{Step{ID: "web-2:test", App: "shop"}, "cache-shop-web-2"},
+		{Step{ID: "uno:test", App: largo}, ""},
+		{Step{ID: "dos:test", App: largo}, ""},
+		{Step{ID: "uno:test", App: largo, CacheSlot: 2}, ""},
+	} {
+		n := cacheName(c.step)
+		if c.want != "" && n != c.want {
+			t.Errorf("%+v: %s, not %s", c.step, n, c.want)
+		}
+		if len(n) > 63 || !regexp.MustCompile(`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`).MatchString(n) {
+			t.Errorf("%+v: %q is not a volume's name", c.step, n)
+		}
+		if c.step.CacheSlot > 0 && !regexp.MustCompile(fmt.Sprintf(`-%d-[0-9a-f]{8}$`, c.step.CacheSlot+1)).MatchString(n) {
+			t.Errorf("%+v: %s does not end with its slot and the hash", c.step, n)
+		}
+		if otro, ok := nombres[n]; ok {
+			t.Errorf("%+v and %+v share %s", c.step, otro, n)
+		}
+		nombres[n] = c.step
+		if cacheName(c.step) != n {
+			t.Errorf("%+v: not the same name twice", c.step)
+		}
 	}
 }
 
