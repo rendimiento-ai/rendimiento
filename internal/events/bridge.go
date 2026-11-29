@@ -5,8 +5,10 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"time"
 )
@@ -110,37 +112,121 @@ func (b *Bridge) send(ctx context.Context) {
 				b.Log.Warn("live events: pruning stored events", "err", err)
 			}
 		case o := <-b.out:
-			if err := b.publish(ctx, o); err != nil {
-				b.Log.Warn("live events: sending an event to other processes", "topic", o.topic, "err", err)
+			batch := b.gather(ctx, o)
+			if err := b.publish(ctx, batch); err != nil {
+				b.Log.Warn("live events: sending events to other processes", "events", len(batch), "err", err)
 			}
 		}
 	}
 }
 
-func (b *Bridge) publish(ctx context.Context, o wireOut) error {
+// batchWindow is how long the bridge gathers events into one NOTIFY: a
+// step's log lines arrive many at a time, and one notification each, sent
+// one after another, was what filled the queue.
+const batchWindow = 100 * time.Millisecond
+
+// maxBatch bounds the events gathered at once, so a flood is still sent
+// in pieces while the queue fills behind it.
+const maxBatch = 512
+
+// gather returns first and the events that arrive within batchWindow.
+func (b *Bridge) gather(ctx context.Context, first wireOut) []wireOut {
+	batch := []wireOut{first}
+	window := time.NewTimer(batchWindow)
+	defer window.Stop()
+	for len(batch) < maxBatch {
+		select {
+		case <-ctx.Done():
+			return batch
+		case <-window.C:
+			return batch
+		case o := <-b.out:
+			batch = append(batch, o)
+		}
+	}
+	return batch
+}
+
+// maxPayload is the largest NOTIFY the bridge sends (Postgres refuses one
+// of 8000 bytes or more).
+const maxPayload = 7900
+
+// publish sends a batch of events in as few notifications as fit: one
+// message alone, as before (a previous version, during an update, reads
+// it), or several as a JSON array of messages.
+func (b *Bridge) publish(ctx context.Context, batch []wireOut) error {
+	var pack []string
+	size := 1 // the array's brackets, with the commas between messages
+	flush := func() error {
+		defer func() { pack, size = pack[:0], 1 }()
+		switch len(pack) {
+		case 0:
+			return nil
+		case 1:
+			return b.Wire.Notify(ctx, Channel, pack[0])
+		}
+		return b.Wire.Notify(ctx, Channel, "["+strings.Join(pack, ",")+"]")
+	}
+	var errs []error
+	for _, o := range batch {
+		m, err := b.encode(ctx, o)
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		if len(pack) > 0 && size+1+len(m) > maxPayload {
+			if err := flush(); err != nil {
+				errs = append(errs, err)
+			}
+		}
+		pack = append(pack, m)
+		size += 1 + len(m)
+	}
+	if err := flush(); err != nil {
+		errs = append(errs, err)
+	}
+	return errors.Join(errs...)
+}
+
+// encode is one event's message: the event itself or, when larger than
+// maxInline, the id of the row PutEvent stored it in.
+func (b *Bridge) encode(ctx context.Context, o wireOut) (string, error) {
 	data, err := json.Marshal(o.e.Data)
 	if err != nil {
-		return err
+		return "", err
 	}
 	m := message{Origin: b.origin, Topic: o.topic, Type: o.e.Type, Data: data}
 	payload, err := json.Marshal(m)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if len(payload) > maxInline {
 		id, err := b.Wire.PutEvent(ctx, payload)
 		if err != nil {
-			return err
+			return "", err
 		}
-		ref, _ := json.Marshal(message{Origin: b.origin, Topic: o.topic, Ref: id})
-		payload = ref
+		payload, _ = json.Marshal(message{Origin: b.origin, Topic: o.topic, Ref: id})
 	}
-	return b.Wire.Notify(ctx, Channel, string(payload))
+	return string(payload), nil
 }
 
 func (b *Bridge) receive(ctx context.Context, payload string) {
+	if strings.HasPrefix(payload, "[") { // a batch
+		var batch []json.RawMessage
+		if err := json.Unmarshal([]byte(payload), &batch); err != nil {
+			return
+		}
+		for _, m := range batch {
+			b.receiveOne(ctx, m)
+		}
+		return
+	}
+	b.receiveOne(ctx, []byte(payload))
+}
+
+func (b *Bridge) receiveOne(ctx context.Context, payload []byte) {
 	var m message
-	if err := json.Unmarshal([]byte(payload), &m); err != nil || m.Origin == b.origin {
+	if err := json.Unmarshal(payload, &m); err != nil || m.Origin == b.origin {
 		return
 	}
 	if m.Ref != 0 {

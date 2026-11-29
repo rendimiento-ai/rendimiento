@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -180,5 +181,70 @@ func TestAsk(t *testing.T) {
 	defer done2()
 	if err := api.Ask(actx, "nobody", 1, nil); !errors.Is(err, ErrNoAnswer) {
 		t.Fatalf("unanswered = %v", err)
+	}
+}
+
+// A burst of log lines goes out in a few notifications, none too large for
+// Postgres, and arrives whole and in order; an event alone still travels
+// as one message, as the previous version sends and reads it.
+func TestBridgeBatches(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	wire := &fakeWire{rows: map[int64][]byte{}}
+	a, b := NewHub(), NewHub()
+	go (&Bridge{Hub: a, Wire: wire}).Run(ctx)
+	go (&Bridge{Hub: b, Wire: wire}).Run(ctx)
+	for wire.listening() < 2 {
+		time.Sleep(10 * time.Millisecond)
+	}
+	inB, stopB := b.Subscribe("run/8")
+	defer stopB()
+
+	const lines = 300
+	big := strings.Repeat("línea larga ", 1000) // stored, not inline
+	for i := 0; i < lines; i++ {
+		text := fmt.Sprintf("line %d: %s\n", i, strings.Repeat("x", i%200))
+		if i == lines/2 {
+			text = big
+		}
+		a.Publish("run/8", Event{Type: "log", Data: map[string]string{"text": text}})
+	}
+	for i := 0; i < lines; i++ {
+		e := receive(t, inB)
+		var got map[string]string
+		if err := json.Unmarshal(e.Data.(json.RawMessage), &got); err != nil {
+			t.Fatal(err)
+		}
+		want := fmt.Sprintf("line %d: ", i)
+		if i == lines/2 {
+			if got["text"] != big {
+				t.Fatalf("event %d: the large one arrived as %d bytes", i, len(got["text"]))
+			}
+		} else if !strings.HasPrefix(got["text"], want) {
+			t.Fatalf("event %d is %q", i, got["text"])
+		}
+	}
+	wire.mu.Lock()
+	notified := append([]string(nil), wire.notified...)
+	wire.mu.Unlock()
+	if len(notified) >= lines/4 {
+		t.Fatalf("%d events took %d notifications", lines, len(notified))
+	}
+	for _, n := range notified {
+		if len(n) > maxPayload {
+			t.Fatalf("a %d-byte NOTIFY was sent", len(n))
+		}
+	}
+
+	// One event alone: a bare message, which a previous version reads.
+	time.Sleep(2 * batchWindow)
+	a.Publish("run/8", Event{Type: "step", Data: map[string]string{"id": "web:test"}})
+	receive(t, inB)
+	wire.mu.Lock()
+	last := wire.notified[len(wire.notified)-1]
+	wire.mu.Unlock()
+	var m message
+	if err := json.Unmarshal([]byte(last), &m); err != nil || m.Topic != "run/8" || m.Type != "step" {
+		t.Fatalf("a lone event was sent as %q (%v)", last, err)
 	}
 }
