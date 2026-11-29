@@ -80,6 +80,8 @@ var toolsEN = map[string]string{
 	"copias_leer":        "An app's preview copies: each pull request's, its branch, health, address, tests and when it goes. Needs the permission to see the copies.",
 	"servicio_reiniciar": "Restarts a service of an app (as kubectl rollout restart). An action with effect: a person allows each one. Needs an open cargo.",
 	"copia_rehacer":      "Makes a pull request's preview copy again with its branch's last run that passed. An action with effect: a person allows each one. Needs an open cargo.",
+	"lecciones_leer":     "Lo aprendido: the lessons of a part of rendimiento (and of an app), each «when this happens, do that». Read them before working on that part, so as not to repeat what already went wrong. Those in «aplican» a person confirmed: follow them, and say in your handover which one you used. Those in «por_confirmar» are only kept in mind.",
+	"leccion_proponer":   "Proposes a lesson you learned (when it applies and what to do then), so that a part of rendimiento does not repeat a mistake. It waits to be confirmed: a person confirms it on Lo aprendido, and until then it does not apply. Never include secrets. Needs an open cargo.",
 	"produccion_esperar": "Waits for a person's decision on your request (up to 50 seconds per call) and says how it stands: aprobada (approved, with the new release), rechazada (rejected, with the comment), vencida (expired) or fallida (failed). If it is still pendiente, call again.",
 }
 
@@ -158,6 +160,15 @@ var camposEN = map[string]string{
 	"el número de la solicitud de cambios de la copia":                          "the number of the copy's pull request",
 	"en una o dos oraciones: qué hizo y qué sigue (al tomarlo, su plan)": "in one or two sentences: what you did and what is next (when you take it, your plan)",
 	"la rama en que trabaja, si ya hay una":                               "the branch you work on, if there is one",
+	"construir, desplegar, pruebas, infraestructura, problemas o agentes; vacío para todas": "construir (build), desplegar (deploy), pruebas (tests), infraestructura, problemas or agentes; empty for all",
+	"las de esta aplicación y las de todas; vacío para todas":                              "this app's and every app's; empty for all",
+	"construir, desplegar, pruebas, infraestructura, problemas o agentes":                  "construir (build), desplegar (deploy), pruebas (tests), infraestructura, problemas or agentes",
+	"la aplicación, si es de una; vacío para todas":                                        "the app, if it is about one; empty for every app",
+	"cuándo aplica: lo que se ve cuando vuelve a pasar":                                    "when it applies: what is seen when it happens again",
+	"qué debe hacer la parte entonces":                                                     "what the part should do then",
+	"avisar, esperar, recomendar o no-hacerlo (recomendar si se omite)":                    "avisar (warn), esperar (wait), recomendar (recommend) or no-hacerlo (don't do it); recomendar if omitted",
+	"de qué salió: ejecucion, version, diagnostico o agente (agente si se omite)":          "what it came from: ejecucion (a run), version (a release), diagnostico or agente; agente if omitted",
+	"el número de la ejecución, o app#versión, de donde salió":                             "the run's number, or app#release, it came from",
 }
 
 // schemaFor is the input schema the MCP SDK would infer for In (nil when

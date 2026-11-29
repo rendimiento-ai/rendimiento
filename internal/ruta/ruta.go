@@ -137,6 +137,9 @@ type Server struct {
 	// Infra adds infra_leer, copias_leer and the effects tools (nil: off).
 	Permisos Permisos
 	Infra    Infra
+	// Lecciones adds lecciones_leer and leccion_proponer, and the confirmed
+	// lessons to ruta_inicio (nil: off).
+	Lecciones Lecciones
 	// Lang is the language of the tools' descriptions and the instructions
 	// when the agent's /mcp address does not ask (?lang=en or ?lang=es):
 	// "en", or Spanish by default. Tool names and the answers' fields stay
@@ -270,6 +273,9 @@ type InicioOut struct {
 	// ComentariosSinResponder: what people said about agents' work that no
 	// agent answered yet, the ones on this key's own work first.
 	ComentariosSinResponder []ComentarioOut `json:"comentarios_sin_responder,omitempty"`
+	// Lecciones: what the parts learned, confirmed by a person (the last 15;
+	// lecciones_leer reads a part's).
+	Lecciones []LeccionOut `json:"lecciones,omitempty"`
 }
 
 type buscarIn struct {
@@ -421,6 +427,9 @@ func (s *Server) newServer(write, ingles bool) *mcp.Server {
 		s.addPlaticaTools(srv, write)
 	}
 	s.addPermisoTools(srv, write)
+	if s.Lecciones != nil {
+		s.addLeccionTools(srv, write)
+	}
 	return m
 }
 
@@ -556,6 +565,11 @@ func (s *Server) inicio(ctx context.Context, k store.AgentKey, _ empty) (InicioO
 	}
 	if s.Comentarios != nil {
 		if out.ComentariosSinResponder, err = s.sinResponder(ctx, k); err != nil {
+			return out, err
+		}
+	}
+	if s.Lecciones != nil {
+		if out.Lecciones, err = s.leccionesDeInicio(ctx, k, 15); err != nil {
 			return out, err
 		}
 	}

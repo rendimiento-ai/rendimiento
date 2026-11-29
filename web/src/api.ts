@@ -2980,3 +2980,52 @@ export interface AlDiaAjustes {
   updatedAt?: string;
 }
 export interface AlDiaView { informes: AlDiaInforme[]; ajustes: AlDiaAjustes; coderOff?: boolean }
+
+/** Lo aprendido: a lesson of a part of rendimiento, «when this happens, do that» (store.Leccion). */
+export type LeccionParte = "construir" | "desplegar" | "pruebas" | "infraestructura" | "problemas" | "agentes";
+export type LeccionAccion = "avisar" | "esperar" | "recomendar" | "no-hacerlo";
+export type LeccionEstado = "por-confirmar" | "confirmada" | "pausada" | "descartada";
+export interface Leccion {
+  id: number;
+  parte: LeccionParte;
+  app?: string;
+  cuando: string;
+  hace: string;
+  accion: LeccionAccion;
+  estado: LeccionEstado;
+  /** Where it came from: persona, ejecucion, version, diagnostico, agente; origenRef its run or app#release. */
+  origen: "persona" | "ejecucion" | "version" | "diagnostico" | "agente";
+  origenRef?: string;
+  autor: string;
+  autorTipo: "persona" | "agente" | "plataforma";
+  confirmadaPor?: string;
+  confirmadaAt?: string;
+  creada: string;
+  actualizada: string;
+  /** How many times it was used (it avoided something), the last at ultimoUso. */
+  usos: number;
+  ultimoUso?: string;
+}
+/** The page's list (api.LeccionesVista). */
+export interface LeccionesVista {
+  lecciones: Leccion[];
+  partes: LeccionParte[];
+  acciones: LeccionAccion[];
+  /** Times a lesson avoided something in the last 30 days. */
+  usosMes: number;
+}
+/** What the form sends: a lesson taught, or an edit (only the fields given change). */
+export interface LeccionInput {
+  parte?: LeccionParte;
+  app?: string;
+  cuando?: string;
+  hace?: string;
+  accion?: LeccionAccion;
+}
+
+export const leccionesApi = {
+  lista: () => request<LeccionesVista>("GET", "/api/lecciones"),
+  ensenar: (l: LeccionInput) => request<Leccion>("POST", "/api/lecciones", l),
+  editar: (id: number, l: LeccionInput) => request<Leccion>("PUT", `/api/lecciones/${id}`, l),
+  estado: (id: number, estado: "confirmada" | "pausada" | "descartada") => request<Leccion>("POST", `/api/lecciones/${id}/estado`, { estado }),
+};
