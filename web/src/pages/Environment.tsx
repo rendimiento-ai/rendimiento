@@ -10,6 +10,7 @@ import { AvisoDeploy, BotonActualizar, Publicada, useActualizar } from "./Versio
 import { EsqCosa, Esqueleto, Hueso } from "../components/esqueleto";
 import { Forjas } from "../components/forjas";
 import { LoQueCorrio } from "../components/nodos";
+import { AgenteInfraSeccion } from "../components/agente_infra";
 
 const tone: Record<EnvStatus, string> = { ok: "ok", warning: "warn", missing: "bad", error: "bad" };
 const label: Record<EnvStatus, string> = { ok: "OK", warning: "Attention", missing: "Missing", error: "Error" }; // translated where shown
@@ -152,6 +153,8 @@ function Entorno() {
       <Publicada />
 
       <Necesita checks={malos} problems={problems} onAbrir={setAbierto} />
+
+      <AgenteInfraSeccion />
 
       <section className="stack-sm" aria-labelledby="entorno-nodos">
         <h2 id="entorno-nodos" className="entorno-h2">{t("The nodes")}</h2>

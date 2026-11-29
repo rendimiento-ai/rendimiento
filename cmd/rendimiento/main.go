@@ -51,6 +51,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/gitlab"
 	"github.com/rendimiento-ai/rendimiento/internal/i18n"
 	"github.com/rendimiento-ai/rendimiento/internal/ia"
+	"github.com/rendimiento-ai/rendimiento/internal/infra"
 	"github.com/rendimiento-ai/rendimiento/internal/libreta"
 	"github.com/rendimiento-ai/rendimiento/internal/logarchive"
 	"github.com/rendimiento-ai/rendimiento/internal/mercado"
@@ -558,6 +559,13 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	// The lookout reads the week's log, runs and use and proposes a few
 	// findings; a review an administrator asks for runs where it is asked.
 	srv.Vigia = &agentes.Vigia{Store: st, Model: srv.IA, Lang: env("NOTIFY_LANG", "en"), Log: log.With("component", "lookout")}
+	// The infrastructure agent (Ruta 203) reads the nodes, their memory and
+	// disks (node-exporter's, in METRICS_URL's store) and the BuildKit pool,
+	// every hour on the control service; the page's look and yes run here.
+	srv.Infra = &infra.Agente{Store: st, Log: log.With("component", "infra-agent"), Fuentes: infra.Fuentes{
+		Kube: clientset, Buildkit: []string{executor.BuildkitAddr, executor.BuildkitPool},
+		MetricsURL: os.Getenv("METRICS_URL"), Pasos: st.NodosSemana,
+	}}
 	// La Ruta's MCP server, with the Mercado's tools when it is on (an unset
 	// *Mercado must stay a nil interface, or the tools would appear broken).
 	rutaSrv := &ruta.Server{Store: st, Log: log.With("component", "ruta"), Lang: env("NOTIFY_LANG", "en")}
@@ -863,6 +871,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 			}
 			go p.ServeVerifications(ctx)
 			go srv.Senales.Run(ctx)
+			go srv.Infra.Run(ctx) // the infrastructure agent's hourly look
 			// The answers to the comments its people wrote to the team (decision 145).
 			go srv.Senales.RecogerRespuestas(ctx, st)
 			if gh.Local(baseURL) {

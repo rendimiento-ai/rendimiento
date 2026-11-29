@@ -45,6 +45,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/gitlab"
 	"github.com/rendimiento-ai/rendimiento/internal/i18n"
 	"github.com/rendimiento-ai/rendimiento/internal/ia"
+	"github.com/rendimiento-ai/rendimiento/internal/infra"
 	"github.com/rendimiento-ai/rendimiento/internal/llaves"
 	"github.com/rendimiento-ai/rendimiento/internal/logarchive"
 	"github.com/rendimiento-ai/rendimiento/internal/mercado"
@@ -121,6 +122,10 @@ type Server struct {
 	// Vigia is the lookout, for a review an administrator asks for (nil:
 	// this platform does not run it).
 	Vigia      *agentes.Vigia
+	// Infra is the infrastructure agent (Ruta 203), for a look, a yes or a
+	// «not now» an administrator gives on the Environment page (nil: no
+	// cluster to read).
+	Infra      *infra.Agente
 	AgentLang  string
 	routes     []route     // authenticated routes and their roles (see Handler)
 	fallas     ritmoFallas // reports of the UI's error pages, per session (fallas.go)
@@ -360,6 +365,12 @@ func (s *Server) Handler() http.Handler {
 	// A node's drawer: what it did, and what a node «a ratos» does (nodos.go).
 	plat(store.MemberGuest, "GET /api/environment/nodes/{node}/cifras", s.cifrasNodo)
 	plat(store.MemberAdmin, "PUT /api/environment/a-ratos/{node}", s.putARatos)
+	// The infrastructure agent (agente_infra.go).
+	plat(store.MemberGuest, "GET /api/environment/agente", s.getAgenteInfra)
+	plat(store.MemberAdmin, "PUT /api/environment/agente", s.putAgenteInfra)
+	plat(store.MemberAdmin, "POST /api/environment/agente/mirar", s.mirarAgenteInfra)
+	plat(store.MemberAdmin, "POST /api/environment/agente/hallazgos/{id}/hacer", s.hacerAgenteInfra)
+	plat(store.MemberAdmin, "POST /api/environment/agente/hallazgos/{id}/no-ahora", s.noAhoraAgenteInfra)
 	// The platform's live settings show how the cluster is laid out: its
 	// administrators only, to read them too.
 	plat(store.MemberAdmin, "GET /api/environment/settings", s.getSettings)

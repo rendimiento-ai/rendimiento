@@ -93,6 +93,7 @@ The platform's own service account (`rendimiento`) can:
 - manage namespaces, Deployments, Services, Ingresses, CronJobs, PVCs and Secrets **cluster-wide**, because every app gets its own namespace. The controller refuses namespaces and hostnames it does not own ([ownership checks](../architecture/controller.md#ownership-checks));
 - read nodes, metrics, ingress classes, storage classes, CRDs, cluster issuers and StatefulSets, for the Environment and Services pages;
 - create and delete pods and secrets in `rendimiento-builds` (CI);
+- delete a pod behind the BuildKit pool's Service and label a node `rendimiento.ai/construye=no`, for [the infrastructure agent](#the-infrastructure-agent), only after an administrator's yes or, for the first, in «Fix what is safe by itself». The rules are `delete` on pods and `patch` on nodes; when you update to the release that brings them, run `make deploy` (or `helm upgrade`) once;
 - get and update, by name, its own `rendimiento-dns`, `rendimiento-notify`, `rendimiento-ia`, `rendimiento-logs` and `rendimiento-umami` secrets, and in `cert-manager` the one secret the ClusterIssuer reads its Cloudflare token from (`cloudflare-api-token-secret` here; patch the name in your overlay, or set `certManagerSecret.name` with Helm), for [Keys and settings](#keys-and-settings). When these Roles are new or name more secrets (as `rendimiento-logs` and `rendimiento-umami` did), run `make deploy` (or `helm upgrade`) once after updating to apply them;
 - **impersonate** the `rendimiento-addons` service account, and nothing more.
 
@@ -381,6 +382,28 @@ On a cluster, the Environment page says first how things go, then what needs you
 - **What it connects to**: where the code lives, DNS, certificates, email, the builder, the image registry, backups and AI, each with a dot that breathes green, amber or red. Pressing one opens its window: the dynamic DNS, the test email, the forjas, its checks, and **Change its key**.
 
 Folded below: [Capacity](#capacity), every check by category, and, for administrators, the live settings. Animations stop when the device asks for reduced motion.
+
+### The infrastructure agent {#the-infrastructure-agent}
+
+Below *What needs you*, **What the infrastructure agent sees**. Every hour, and when an administrator presses **Look now**, it reads what this installation has: the nodes and the kubelet's pressure, their memory (with metrics-server), their root disks (with node-exporter in the metrics store of `METRICS_URL`), the pods of the BuildKit pool (behind `BUILDKIT_ADDR` and `BUILDKIT_POOL`), and the CI's steps on each node this week. What it cannot read is left out, and the page says so. It has no AI: its rules are fixed and cost nothing.
+
+Each thing it sees is a card with what it saw, why it matters and, when there is one, the action it would take:
+
+| It sees | Why it matters | Its action |
+| --- | --- | --- |
+| A BuildKit daemon in CrashLoopBackOff, or not ready for 10 minutes, on a node that is ready | its builds go to the other daemons, and its images wait | **Restart it**: delete its pod, and its StatefulSet makes it again. Safe: its cache stays on its volume |
+| Memory at 90 % or more, and the CI's steps there 3 times the others' (by median, with 5 steps or more on each) | the CI runs slowly there and takes memory from what else runs | **Put the label** `rendimiento.ai/construye=no`, so the CI goes elsewhere. Never by itself |
+| A root disk under 15 % free | the kubelet starts deleting images, and builds lose their warm cache | none yet: free space there |
+| A node not ready (not a node «a ratos») | its pods do not run | none: check that it is on |
+| DiskPressure, MemoryPressure or PIDPressure | it takes no new pods and may evict some | none |
+
+What it may do is one of three modes, an administrator's choice:
+
+- **Only look**: it says what it would do, and does nothing.
+- **Recommend and ask** (the default): each action waits for an administrator's yes, on its card or from *For you* on the Ruta's front page. **Not now** sets it aside for a day.
+- **Fix what is safe by itself**: it restarts a stuck BuildKit daemon on its own; the label still waits for a yes.
+
+**What it already did** lists each action, by itself or with whose yes, and how it went. A card closes by itself when the next look no longer sees it. It never names a node in its rules: what it reads and does goes by labels and settings any cluster has.
 
 ### Keys and settings {#keys-and-settings}
 
