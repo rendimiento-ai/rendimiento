@@ -1,0 +1,1 @@
+- **Tests with a cache:** two runs whose tests pick a cache in the same second get different caches. Before, both could take the same one: with Longhorn the second stuck on Multi-Attach, or both used one cache at once. When the cluster cannot list its pods, a cache now counts as in use, so the test waits for one or runs without it.

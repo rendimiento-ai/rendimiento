@@ -104,6 +104,11 @@ type KubeExecutor struct {
 
 	taquilla *taquilla // where steps wait for room (taquilla.go)
 	taqOnce  sync.Once
+
+	// cachesTomadas are the tests' cache volumes this process's steps hold
+	// now (volume → pod), from when a step picks one until it ends.
+	cacheMu       sync.Mutex
+	cachesTomadas map[string]string
 }
 
 // DefaultCaches is how many caches a test keeps unless the Environment page
@@ -303,6 +308,8 @@ func (k *KubeExecutor) ejecutar(ctx context.Context, runID string, src Source, s
 		}
 		step.CacheSlot, noCache = slot, !free
 		if free {
+			// Set aside until the step ends, however it ends.
+			defer k.soltarCache(cacheName(step), name)
 			if err := k.ensureCache(ctx, step); err != nil {
 				return fail("cache volume: %v", err)
 			}
@@ -1086,15 +1093,51 @@ func (k *KubeExecutor) stuckOnCache(ctx context.Context, pod string, wait time.D
 var cacheInUseWait = 10 * time.Minute
 
 // freeCache is the first of the step's caches (it keeps slots of them) that
-// no other test has; false when every one is taken.
+// no other test has, set aside for pod until soltarCache; false when every
+// one is taken. Two runs' tests that pick in the same second used to see
+// the same cache free, since their pods are made later, when the taquilla
+// lets them: with Longhorn the second stuck on Multi-Attach, or both used
+// one cache at once. Now this process sets each cache aside as it is
+// picked; the cluster's pods still count, for tests from before a restart.
 func (k *KubeExecutor) freeCache(ctx context.Context, pod string, step Step, slots int) (int, bool) {
 	for i := 0; i < slots; i++ {
 		step.CacheSlot = i
-		if !k.cacheInUse(ctx, pod, step) {
-			return i, true
+		cache := cacheName(step)
+		if !k.apartarCache(cache, pod) {
+			continue
 		}
+		if k.cacheInUse(ctx, pod, step) {
+			k.soltarCache(cache, pod)
+			continue
+		}
+		return i, true
 	}
 	return 0, false
+}
+
+// apartarCache sets a cache volume aside for pod; false when another step
+// of this process has it. One worker runs the queue at a time (the queue
+// lock), so this process's steps are all the steps there are.
+func (k *KubeExecutor) apartarCache(cache, pod string) bool {
+	k.cacheMu.Lock()
+	defer k.cacheMu.Unlock()
+	if quien, ok := k.cachesTomadas[cache]; ok && quien != pod {
+		return false
+	}
+	if k.cachesTomadas == nil {
+		k.cachesTomadas = map[string]string{}
+	}
+	k.cachesTomadas[cache] = pod
+	return true
+}
+
+// soltarCache gives a cache volume back, when pod has it.
+func (k *KubeExecutor) soltarCache(cache, pod string) {
+	k.cacheMu.Lock()
+	defer k.cacheMu.Unlock()
+	if k.cachesTomadas[cache] == pod {
+		delete(k.cachesTomadas, cache)
+	}
 }
 
 // waitCacheFree waits up to wait for one of the step's caches that no
@@ -1127,11 +1170,13 @@ func withoutCache(pod *corev1.Pod) {
 }
 
 // cacheInUse says whether a pod other than pod (another run's test) has
-// the step's cache volume (the one of its slot) mounted on a node.
+// the step's cache volume (the one of its slot) mounted on a node. When the
+// pods cannot be listed it is taken as in use: a test without its cache is
+// slow, two on one cache are wrong.
 func (k *KubeExecutor) cacheInUse(ctx context.Context, pod string, step Step) bool {
 	l, err := k.Client.CoreV1().Pods(k.Namespace).List(ctx, metav1.ListOptions{})
 	if err != nil {
-		return false
+		return true
 	}
 	for _, p := range l.Items {
 		if p.Name == pod || p.Spec.NodeName == "" || p.Status.Phase == corev1.PodSucceeded || p.Status.Phase == corev1.PodFailed {
