@@ -1642,7 +1642,7 @@ Package pipeline plans and executes CI runs.
 | `randSuffix` | func | randSuffix is 5 random hex characters, so a retried step gets a new pod name. |
 | `(*KubeExecutor) Cleanup` | method | Cleanup removes pods and clone secrets left by a previous process. |
 | `(*KubeExecutor) Execute` | method | Execute runs one step as a pod: a clone secret with a short-lived token, the pod (clone, plan, then the step), its logs streamed to w, and the digest of a build read from the termination message. |
-| `(*KubeExecutor) buildkitFor` | method | buildkitFor picks the pool daemon for key by rendezvous hashing: each key has a stable favourite among the ready daemons, and only the keys of a daemon that goes away move elsewhere. |
+| `(*KubeExecutor) buildkitFor` | method | buildkitFor picks the pool daemon for key by rendezvous hashing with bounded loads (Mirrokni, Thorup and Zadimoghaddam, SODA 2018): the ready daemons are ranked by their hash with the key, as each key's stable favourite first, and the build goes to the first one with fewer builds than its share (cargaTope). |
 | `(*KubeExecutor) pod` | method | pod is the pod a step runs in. |
 | `(*KubeExecutor) testPostgres` | method | testPostgres is the database of a test with postgres: true: a sidecar (an init container that keeps running) that the tests start after, once it accepts connections, and that stops when they end. |
 | `cacheName` | func | cacheName is the volume kept between runs of a test step: one per app and step, e.g. |

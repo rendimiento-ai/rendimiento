@@ -106,6 +106,11 @@ type KubeExecutor struct {
 
 	taquilla *taquilla // where steps wait for room (taquilla.go)
 	taqOnce  sync.Once
+
+	// cargaMu guards carga: the builds each pool daemon has now
+	// (buildkitFor). In memory is enough: one worker runs the steps.
+	cargaMu sync.Mutex
+	carga   map[string]int
 }
 
 // DefaultCaches is how many caches a test keeps unless the Environment page
@@ -274,7 +279,9 @@ func (k *KubeExecutor) ejecutar(ctx context.Context, runID string, src Source, s
 	var otroAddr string
 	if step.Kind == KindBuild {
 		var daemon string
-		buildkit, daemon = k.buildkitFor(ctx, step.Target)
+		var soltar func()
+		buildkit, daemon, soltar = k.buildkitFor(ctx, step.Target)
+		defer soltar()
 		if daemon != "" {
 			fmt.Fprintf(w, "rendimiento: building on %s\n", daemon)
 		} else if k.BuildkitPool != "" {
@@ -634,16 +641,23 @@ fi
 
 // --8<-- [start:buildkitFor]
 
-// buildkitFor picks the pool daemon for key by rendezvous hashing: each key
-// has a stable favourite among the ready daemons, and only the keys of a
-// daemon that goes away move elsewhere. Daemons on nodes that take no runs
-// (BUILD_EXCLUDE_NODES, the Environment page's Capacity) are left out while
-// another is there: an image then builds elsewhere, with the cache it keeps
-// in the registry. It returns the address and the daemon's name, or the
-// single BuildkitAddr (and "") without a pool.
-func (k *KubeExecutor) buildkitFor(ctx context.Context, key string) (string, string) {
+// buildkitFor picks the pool daemon for key by rendezvous hashing with
+// bounded loads (Mirrokni, Thorup and Zadimoghaddam, SODA 2018): the ready
+// daemons are ranked by their hash with the key, as each key's stable
+// favourite first, and the build goes to the first one with fewer builds
+// than its share (cargaTope). Only the keys of a daemon that goes away move
+// elsewhere, and two builds at once do not pile on one daemon while another
+// is idle. Daemons on nodes that take no runs (BUILD_EXCLUDE_NODES, the
+// Environment page's Capacity) are left out while another is there: an
+// image then builds elsewhere, with the cache it keeps in the registry. It
+// returns the address, the daemon's name and soltar, which the caller
+// defers: it gives the daemon's place back when the build ends. Without a
+// pool it returns the single BuildkitAddr, "" and a soltar that does
+// nothing.
+func (k *KubeExecutor) buildkitFor(ctx context.Context, key string) (string, string, func()) {
+	nada := func() {}
 	if k.BuildkitPool == "" {
-		return k.BuildkitAddr, ""
+		return k.BuildkitAddr, "", nada
 	}
 	res := k.Resolver
 	if res == nil {
@@ -653,7 +667,7 @@ func (k *KubeExecutor) buildkitFor(ctx context.Context, key string) (string, str
 	defer cancel()
 	_, srvs, err := res.LookupSRV(lctx, "buildkit", "tcp", k.BuildkitPool)
 	if err != nil || len(srvs) == 0 {
-		return k.BuildkitAddr, ""
+		return k.BuildkitAddr, "", nada
 	}
 	// The daemons on nodes of another architecture (a node «a ratos») build
 	// only an image's other half (buildkitOtro).
@@ -664,7 +678,7 @@ func (k *KubeExecutor) buildkitFor(ctx context.Context, key string) (string, str
 		}
 	}
 	if len(propios) == 0 {
-		return k.BuildkitAddr, ""
+		return k.BuildkitAddr, "", nada
 	}
 	srvs = propios
 	if off := k.avoided(); len(off) > 0 {
@@ -678,18 +692,76 @@ func (k *KubeExecutor) buildkitFor(ctx context.Context, key string) (string, str
 			srvs = on
 		}
 	}
-	var best *net.SRV
-	var bestScore uint64
-	for _, s := range srvs {
-		h := fnv.New64a()
-		h.Write([]byte(strings.TrimSuffix(s.Target, ".") + "|" + key))
-		if score := h.Sum64(); best == nil || score > bestScore {
-			best, bestScore = s, score
+	hosts := make([]string, len(srvs))
+	for i, s := range srvs {
+		hosts[i] = strings.TrimSuffix(s.Target, ".")
+	}
+	k.cargaMu.Lock()
+	if k.carga == nil {
+		k.carga = map[string]int{}
+	}
+	i := escogerAcotado(hosts, key, k.carga)
+	host := hosts[i]
+	k.carga[host]++
+	k.cargaMu.Unlock()
+	var una sync.Once
+	soltar := func() {
+		una.Do(func() {
+			k.cargaMu.Lock()
+			defer k.cargaMu.Unlock()
+			if k.carga[host]--; k.carga[host] <= 0 {
+				delete(k.carga, host)
+			}
+		})
+	}
+	daemon, _, _ := strings.Cut(host, ".")
+	return fmt.Sprintf("tcp://%s:%d", host, srvs[i].Port), daemon, soltar
+}
+
+// cargaHolgura is c in the bounded loads: a daemon takes a build while it
+// has fewer than ⌈c × the average⌉, c = cargaNum/cargaDen = 1.25. Larger
+// keeps more images on their favourite (warm cache), smaller spreads them
+// more evenly.
+const cargaNum, cargaDen = 5, 4
+
+// cargaTope is how many builds a daemon may have before it takes another:
+// ⌈c·activos/D⌉ with the builds active now (not counting the new one), and
+// at least 1. Counting before the new one is the adjustment for few builds:
+// with c = 1.25 and 2 to 5 daemons, each takes one before any takes a
+// second (3 builds on 3 daemons included), and a daemon still never has
+// more than ⌈c·N/D⌉ of N builds.
+func cargaTope(activos, d int) int {
+	t := (cargaNum*activos + cargaDen*d - 1) / (cargaDen * d)
+	return max(t, 1)
+}
+
+// hrw is a daemon's rendezvous score for key (FNV-1a 64 of "daemon|key").
+func hrw(host, key string) uint64 {
+	h := fnv.New64a()
+	h.Write([]byte(host + "|" + key))
+	return h.Sum64()
+}
+
+// escogerAcotado is the index of the host key goes to: the first, by
+// rendezvous score, with fewer builds in carga than cargaTope. Without load
+// it is the host of the highest score, key's favourite.
+func escogerAcotado(hosts []string, key string, carga map[string]int) int {
+	orden := make([]int, len(hosts))
+	punto := make([]uint64, len(hosts))
+	activos := 0
+	for i, h := range hosts {
+		orden[i], punto[i] = i, hrw(h, key)
+		activos += carga[h]
+	}
+	sort.SliceStable(orden, func(a, b int) bool { return punto[orden[a]] > punto[orden[b]] })
+	tope := cargaTope(activos, len(hosts))
+	for _, i := range orden {
+		if carga[hosts[i]] < tope {
+			return i
 		}
 	}
-	host := strings.TrimSuffix(best.Target, ".")
-	daemon, _, _ := strings.Cut(host, ".")
-	return fmt.Sprintf("tcp://%s:%d", host, best.Port), daemon
+	// Not reached: D·tope > activos, so one has room. The favourite, then.
+	return orden[0]
 }
 
 // --8<-- [end:buildkitFor]

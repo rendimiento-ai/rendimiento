@@ -36,7 +36,7 @@ func TestBuildkitPorArquitectura(t *testing.T) {
 		Resolver: fakeSRV{targets: []string{"buildkitd-0", "buildkitd-1", "buildkitd-amd64-0"}}}
 	ctx := context.Background()
 	for _, key := range []string{"reg/a", "reg/b", "reg/c", "reg/d", "reg/e", "reg/f"} {
-		if _, d := k.buildkitFor(ctx, key); d == "buildkitd-amd64-0" {
+		if _, d := k.favorito(ctx, key); d == "buildkitd-amd64-0" {
 			t.Fatalf("%s builds its main half on the node «a ratos»", key)
 		}
 		if _, d := k.buildkitOtro(ctx, key); d != "buildkitd-amd64-0" {
@@ -193,7 +193,7 @@ func TestNodoSinCI(t *testing.T) {
 	k := &KubeExecutor{Client: cs, BuildkitPool: "buildkitd-pool.devops-tools.svc.cluster.local",
 		Resolver: fakeSRV{targets: []string{"buildkitd-0", "buildkitd-1"}}}
 	for _, key := range []string{"reg/a", "reg/b", "reg/c", "reg/d", "reg/e", "reg/f"} {
-		if _, d := k.buildkitFor(context.Background(), key); d != "buildkitd-0" {
+		if _, d := k.favorito(context.Background(), key); d != "buildkitd-0" {
 			t.Fatalf("%s builds on %q, a node kept out of CI", key, d)
 		}
 	}

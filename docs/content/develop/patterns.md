@@ -107,6 +107,7 @@ Specs and settings are plain structs; a `Default()` method fills gaps and `Valid
 ```
 
 - **Why:** the same image always lands on the same daemon (warm cache), and adding/removing a daemon only moves the images that hashed to it. No coordinator needed.
+- **Bounded loads:** a favourite already busy passes the build to the next daemon in the image's order once it has its share (⌈1.25 × the average⌉), counted in memory and given back with `defer soltar()`.
 
 ### Ownership and labels as the index
 
