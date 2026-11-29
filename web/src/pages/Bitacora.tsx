@@ -30,6 +30,8 @@ const acciones: Record<string, string> = {
   "POST /api/ruta": "Wrote in the Ruta",
   "POST /api/encargos": "Asked for an encargo",
   "POST /api/encargos/{id}/review": "Reviewed an encargo",
+  "POST /api/encargos/{id}/soltar": "Let an agent's encargo go",
+  "encargo_avance": "Told how an encargo goes",
   "POST /api/vigia/revisar": "Asked the lookout for a review",
   "POST /api/vigia/hallazgos/{id}/encargo": "Turned a finding of the lookout into an encargo",
   "POST /api/vigia/hallazgos/{id}/ruta": "Noted a finding of the lookout in the Ruta",

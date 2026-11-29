@@ -23,6 +23,8 @@ type Encargos interface {
 	ResumeEncargo(ctx context.Context, id, keyID int64, who, note string) (store.Encargo, error)
 	DeliverEncargo(ctx context.Context, id, keyID int64, who, result string, links []string) (store.Encargo, error)
 	ReleaseEncargo(ctx context.Context, id, keyID int64, who, note string) (store.Encargo, error)
+	// AvanceEncargo notes what the agent that has it did and does next.
+	AvanceEncargo(ctx context.Context, id, keyID int64, who, note, rama string) (store.Encargo, error)
 }
 
 // Waits on a run: the default, and the longest one call may wait (the agent
@@ -46,7 +48,7 @@ var rutas = map[string]string{store.RoutePlatform: "la IA de la plataforma", sto
 var sucesos = map[string]string{
 	"created": "creado", "taken": "tomado", "waiting": "esperando", "resumed": "terminó la espera", "delivered": "entregado",
 	"reviewed": "revisado", "routed": "encaminado", "estimate": "pidió estimarlo otra vez", "sent": "lo mandó al agente de código", "returned": "devuelto", "released": "soltado", "cancelled": "cancelado",
-	"asked": "preguntó a la persona", "answered": "la persona contestó", "told": "la persona le dijo",
+	"asked": "preguntó a la persona", "answered": "la persona contestó", "told": "la persona le dijo", "avance": "avance",
 }
 
 // EncargoOut is an encargo as agents see it.
@@ -90,6 +92,8 @@ type SucesoOut struct {
 	Quien  string    `json:"quien"`
 	Que    string    `json:"que"`
 	Nota   string    `json:"nota,omitempty"`
+	// Rama: the branch an avance said it works on.
+	Rama string `json:"rama,omitempty"`
 }
 
 func encargoOut(e store.Encargo, full bool) EncargoOut {
@@ -105,7 +109,7 @@ func encargoOut(e store.Encargo, full bool) EncargoOut {
 	if full {
 		o.Cuerpo = e.Body
 		for _, l := range e.Log {
-			o.Historia = append(o.Historia, SucesoOut{Cuando: l.At, Quien: l.Who, Que: sucesos[l.What], Nota: l.Note})
+			o.Historia = append(o.Historia, SucesoOut{Cuando: l.At, Quien: l.Who, Que: sucesos[l.What], Nota: l.Note, Rama: l.Rama})
 		}
 		o.Solto, o.LaPersonaDijo = e.GaveBack()
 	}
@@ -152,6 +156,12 @@ type entregarEncargoIn struct {
 	Enlaces   []string `json:"enlaces,omitempty" jsonschema:"la rama, la ejecución, la solicitud de cambios"`
 }
 
+type avanceIn struct {
+	ID    int64  `json:"id" jsonschema:"el número del encargo"`
+	Texto string `json:"texto" jsonschema:"en una o dos oraciones: qué hizo y qué sigue (al tomarlo, su plan)"`
+	Rama  string `json:"rama,omitempty" jsonschema:"la rama en que trabaja, si ya hay una"`
+}
+
 type soltarIn struct {
 	ID     int64  `json:"id" jsonschema:"el número del encargo"`
 	Motivo string `json:"motivo" jsonschema:"por qué lo suelta, para quien lo tome después"`
@@ -167,9 +177,10 @@ func (s *Server) addEncargoTools(srv herramientas, write bool) {
 		return
 	}
 	addTool(s, srv, &mcp.Tool{Name: "encargo_crear", Description: "Crea un encargo pendiente: algo que hay que hacer y que usted no va a hacer ahora (p. ej. una falla que encontró). Necesita un cargo abierto."}, s.encargoCrear)
-	addTool(s, srv, &mcp.Tool{Name: "encargo_tomar", Description: "Toma un encargo pendiente: queda a su nombre y nadie más lo puede tomar. Trabaje en la rama que dice «rama» (fix/… para un arreglo, feature/… para algo nuevo), así rendimiento la reconoce, y entréguela con su enlace. Necesita un cargo abierto."}, s.encargoTomar)
+	addTool(s, srv, &mcp.Tool{Name: "encargo_tomar", Description: "Toma un encargo pendiente: queda a su nombre y nadie más lo puede tomar. Trabaje en la rama que dice «rama» (fix/… para un arreglo, feature/… para algo nuevo), así rendimiento la reconoce, y entréguela con su enlace. En seguida deje un avance con su plan (encargo_avance), y otro cada 30 minutos o al cambiar de paso: las personas lo ven en la fila de la Ruta, y para entregar hace falta al menos uno. Necesita un cargo abierto."}, s.encargoTomar)
+	addTool(s, srv, &mcp.Tool{Name: "encargo_avance", Description: "Cuenta cómo va su encargo, en una o dos oraciones: qué hizo y qué sigue (al tomarlo, su plan), y la rama si ya hay. Sale en su historia y en la fila de la Ruta, junto a lo que trabajan los demás agentes. Deje uno al tomarlo y otro cada 30 minutos o al cambiar de paso: sin noticias en 30 minutos la fila lo marca, y a la hora se le avisa a la persona. Las ejecuciones de su rama las anota rendimiento solo. Necesita un cargo abierto."}, s.encargoAvance)
 	addTool(s, srv, &mcp.Tool{Name: "encargo_esperar", Description: "Espera a que termine una ejecución de CI de su encargo (hasta 50 segundos por llamada) y le dice cómo terminó. Si no terminó, vuelva a llamar. Úsela en vez de consultar una y otra vez."}, s.encargoEsperar)
-	addTool(s, srv, &mcp.Tool{Name: "encargo_entregar", Description: "Entrega su encargo: qué hizo, cómo lo comprobó, y los enlaces (rama, ejecución, solicitud de cambios). La persona lo revisa o lo devuelve con un comentario."}, s.encargoEntregar)
+	addTool(s, srv, &mcp.Tool{Name: "encargo_entregar", Description: "Entrega su encargo: qué hizo, cómo lo comprobó, y los enlaces (rama, ejecución, solicitud de cambios). La persona lo revisa o lo devuelve con un comentario. Hace falta haber dejado al menos un avance (encargo_avance)."}, s.encargoEntregar)
 	addTool(s, srv, &mcp.Tool{Name: "encargo_soltar", Description: "Suelta un encargo que no puede terminar, con el motivo; vuelve a quedar pendiente para otro."}, s.encargoSoltar)
 }
 
@@ -378,6 +389,9 @@ func (s *Server) encargoEntregar(ctx context.Context, k store.AgentKey, in entre
 	if result == "" {
 		return EncargoOut{}, errors.New("diga qué hizo y cómo lo comprobó")
 	}
+	if len(e.Avances(k.Name)) == 0 {
+		return EncargoOut{}, errors.New("antes de entregar, deje al menos un avance con encargo_avance (qué hizo y cómo lo comprobó, en una o dos oraciones): así las personas ven cómo fue el trabajo. Si su sesión no tiene esa herramienta, empiece una nueva")
+	}
 	links := []string{}
 	for _, l := range in.Enlaces {
 		if l = strings.TrimSpace(l); l != "" {
@@ -403,6 +417,33 @@ func (s *Server) encargoEntregar(ctx context.Context, k store.AgentKey, in entre
 		return EncargoOut{}, err
 	}
 	return encargoOut(d, true), nil
+}
+
+// encargoAvance (encargo_avance) notes how the agent's encargo goes.
+func (s *Server) encargoAvance(ctx context.Context, k store.AgentKey, in avanceIn) (EncargoOut, error) {
+	e, err := s.mine(ctx, k, in.ID)
+	if err != nil {
+		return EncargoOut{}, err
+	}
+	texto, rama := strings.TrimSpace(in.Texto), strings.TrimSpace(in.Rama)
+	switch {
+	case texto == "":
+		return EncargoOut{}, errors.New("diga qué hizo y qué sigue")
+	case len([]rune(texto)) > store.AvanceMax:
+		return EncargoOut{}, fmt.Errorf("un avance tiene hasta %d caracteres: lo demás va en la entrega", store.AvanceMax)
+	case len(rama) > 200 || strings.ContainsAny(rama, " \t\n"):
+		return EncargoOut{}, errors.New("la rama es un nombre de hasta 200 caracteres, sin espacios")
+	case LooksSecret(texto + " " + rama):
+		return EncargoOut{}, errSecret
+	}
+	a, err := s.Encargos.AvanceEncargo(ctx, e.ID, k.ID, k.Name, texto, rama)
+	if errors.Is(err, store.ErrEncargoState) {
+		return EncargoOut{}, stateErr(e, k, "solo se cuenta el avance de un encargo suyo, tomado")
+	}
+	if err != nil {
+		return EncargoOut{}, err
+	}
+	return encargoOut(a, true), nil
 }
 
 // encargoSoltar (encargo_soltar) lets go of the agent's encargo, with why.

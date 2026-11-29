@@ -3703,4 +3703,6 @@ export const es: Record<string, string> = {
   "Asked the infrastructure agent to look": "Le pidió al agente de la infraestructura que mirara",
   "Said yes to the infrastructure agent": "Le dio permiso al agente de la infraestructura",
   "Set an action of the infrastructure agent aside": "Dejó para después una acción del agente de la infraestructura",
+  "Let an agent's encargo go": "Soltó el encargo de un agente",
+  "Told how an encargo goes": "Contó cómo va un encargo",
 };

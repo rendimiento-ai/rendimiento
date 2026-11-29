@@ -444,6 +444,7 @@ func (s *Server) Handler() http.Handler {
 	auth(store.MemberGuest, "GET /api/encargos/{id}", s.getEncargo)
 	auth(store.MemberCollaborator, "POST /api/encargos/{id}/review", s.reviewEncargo)
 	auth(store.MemberCollaborator, "POST /api/encargos/{id}/cancel", s.cancelEncargo)
+	auth(store.MemberCollaborator, "POST /api/encargos/{id}/soltar", s.soltarEncargo)
 	auth(store.MemberCollaborator, "POST /api/encargos/{id}/route", s.routeEncargo)
 	auth(store.MemberCollaborator, "POST /api/encargos/{id}/estimate", s.reestimateEncargo)
 	auth(store.MemberCollaborator, "POST /api/encargos/do", s.doEncargos)
