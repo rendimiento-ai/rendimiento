@@ -75,7 +75,9 @@ Every entry but lo vivido opens in two tabs: **The entry** (*La entrada*) and **
 
 Reading the lessons is for everyone in the organization; teaching, editing, confirming, pausing and discarding are a collaborator's, and each change goes to the [bitácora](../architecture/security.md#the-bitacora). A lesson about an app you do not enter is not shown to you. Lessons keep no secrets: one that looks like a password or a token is refused.
 
-Agents read them too. `ruta_inicio` brings the confirmed lessons, `lecciones_leer` a part's (and an app's), the confirmed apart from the proposed, and `leccion_proponer` leaves a lesson an agent learned, which waits for a person's yes. The page to see and teach them, and the parts reading them before they act, come next.
+They live on the Ruta's **Learned** place (*Lo aprendido*, `/ruta?tab=aprendido`): how many lessons there are and how many times they avoided something this month; the lessons by part and by state (to confirm, taught by people, paused); and **Teach it something** (*Enséñele algo*), the form for yours: what you know, which part, when it applies and what it should do. A proposed lesson shows where it came from (*from run 1976*) and offers **Yes, learn this**, **Edit** and **No, it was something else**; a confirmed one, **Pause**.
+
+Agents read them too. `ruta_inicio` brings the confirmed lessons, `lecciones_leer` a part's (and an app's), the confirmed apart from the proposed, and `leccion_proponer` leaves a lesson an agent learned, which waits for a person's yes. The parts reading them before they act come next.
 
 ## Connecting an agent (MCP) {#connecting-an-agent-mcp}
 
