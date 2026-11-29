@@ -30,11 +30,18 @@ import (
 // taquillaTurno is how long a step may be passed by later, smaller ones.
 var taquillaTurno = 3 * time.Minute
 
+// taquillaTrasMirar runs after a look reads the cluster (tests only).
+var taquillaTrasMirar func()
+
 // taquillaMira is how often a waiting step looks again (it also looks when
 // a step ends).
 var taquillaMira = 10 * time.Second
 
 type taquilla struct {
+	// decide makes one step's look, choice and setting aside one act: steps
+	// that asked in the same second all saw the same free node before any
+	// set its room aside (run 2035: three pinned to a node with room for two).
+	decide    sync.Mutex
 	mu        sync.Mutex
 	apartados map[string]apartado // by pod name
 	fila      []*turno
@@ -111,6 +118,9 @@ func (k *KubeExecutor) mirar(ctx context.Context) (*foto, error) {
 		c, m := pide(&p)
 		l := f.libre[p.Spec.NodeName]
 		f.libre[p.Spec.NodeName] = [2]int64{l[0] - c, l[1] - m}
+	}
+	if taquillaTrasMirar != nil {
+		taquillaTrasMirar() // tests: the cluster's answer takes a while
 	}
 	// What is set aside and not placed yet counts on its node too.
 	t := k.taq()
@@ -287,8 +297,10 @@ func (k *KubeExecutor) colocar(ctx context.Context, w io.Writer, name string, po
 		}
 	}()
 	for {
+		t.decide.Lock()
 		f, err := k.mirar(ctx)
 		if err != nil {
+			t.decide.Unlock()
 			return pod, "", nada, nil // without the cluster's lists, as before
 		}
 		c, m := pide(pod)
@@ -308,6 +320,7 @@ func (k *KubeExecutor) colocar(ctx context.Context, w io.Writer, name string, po
 				t.mu.Lock()
 				t.apartados[name] = apartado{nodo, ac, am}
 				t.mu.Unlock()
+				t.decide.Unlock()
 				if soltado && sol != nil {
 					if err := sol.Volver(ctx); err != nil {
 						k.liberar(name)
@@ -321,6 +334,7 @@ func (k *KubeExecutor) colocar(ctx context.Context, w io.Writer, name string, po
 				return listo, nodo, func() { k.liberar(name) }, nil
 			}
 		}
+		t.decide.Unlock()
 		if _, alguno := f.donde(pod); !alguno {
 			return pod, "", nada, nil // it fits on no node: the scheduler will say why
 		}

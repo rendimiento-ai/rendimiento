@@ -3,6 +3,8 @@ package platform
 import (
 	"context"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -100,5 +102,44 @@ func TestEncendidosARatos(t *testing.T) {
 	h.Set(store.Capacity{ARatos: map[string]store.ARatosNodo{"desktop-node": {SinPruebas: true, Esperar: true}}})
 	if a := h.ARatos("desktop-node"); !a.SinPruebas || !a.Esperar || a.SinOtraMitad || h.ARatos("nodo-b") != (pipeline.AjustesARatos{}) {
 		t.Fatalf("switches: %+v", a)
+	}
+}
+
+// Each node's disk comes from node-exporter's numbers, matched by its
+// internal IP; a node without them is not known, and a failed read keeps
+// the last measure.
+func TestDiscoDeLosNodos(t *testing.T) {
+	falla := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if falla {
+			http.Error(w, "down", http.StatusServiceUnavailable)
+			return
+		}
+		v := "40"
+		if strings.Contains(r.URL.Query().Get("query"), "size") {
+			v = "200"
+		}
+		fmt.Fprintf(w, `{"status":"success","data":{"resultType":"vector","result":[{"metric":{"instance":"10.0.0.5:9100"},"value":[1,"%s"]}]}}`, v)
+	}))
+	defer srv.Close()
+	nodo := func(name, ip string) corev1.Node {
+		return corev1.Node{ObjectMeta: metav1.ObjectMeta{Name: name}, Status: corev1.NodeStatus{Addresses: []corev1.NodeAddress{{Type: corev1.NodeInternalIP, Address: ip}}}}
+	}
+	h := &CapacityHolder{MetricsURL: srv.URL}
+	ctx := context.Background()
+	h.medirDisco(ctx, []corev1.Node{nodo("desktop-node", "10.0.0.5"), nodo("nodo-b", "10.0.0.6")})
+	if l, ok := h.Disco("desktop-node"); !ok || l != 0.2 {
+		t.Fatalf("desktop-node: %v %v", l, ok)
+	}
+	if _, ok := h.Disco("nodo-b"); ok {
+		t.Error("a node without node-exporter is known")
+	}
+	falla = true
+	h.medirDisco(ctx, []corev1.Node{nodo("desktop-node", "10.0.0.5")})
+	if l, ok := h.Disco("desktop-node"); !ok || l != 0.2 {
+		t.Fatalf("a failed read lost the last: %v %v", l, ok)
+	}
+	if _, ok := (&CapacityHolder{}).Disco("desktop-node"); ok {
+		t.Error("without METRICS_URL a disk is known")
 	}
 }
