@@ -1,0 +1,1 @@
+- **Nodes:** a `rendimiento.ai/construye=no` put on a node while the platform runs (by the infrastructure agent or a person) keeps its BuildKit daemon out of builds within 30 seconds; before, it counted only after a restart. Taking the label off counts the same way.

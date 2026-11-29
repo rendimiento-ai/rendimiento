@@ -98,9 +98,10 @@ type KubeExecutor struct {
 	logFuente func(ctx context.Context, pod, container string, follow bool) (io.ReadCloser, error)
 
 	archMu       sync.Mutex
-	archDe       map[string]map[string]string // node → its labels
+	archDe       map[string]etiquetasVistas // node → its labels, and when they were read
 	archs        archsCache
-	httpRegistro *http.Client // tests set it
+	httpRegistro *http.Client     // tests set it
+	ahora        func() time.Time // tests set it; nil: time.Now
 
 	taquilla *taquilla // where steps wait for room (taquilla.go)
 	taqOnce  sync.Once
