@@ -2,6 +2,7 @@ package pipeline
 
 import (
 	"bytes"
+	"errors"
 	"context"
 	"strings"
 	"sync"
@@ -186,5 +187,55 @@ func TestTaquillaAlMismoTiempo(t *testing.T) {
 	wg.Wait()
 	if puestos != 2 {
 		t.Fatalf("%d steps were placed on a node with room for two", puestos)
+	}
+}
+
+// A step waiting for room gave its slot back, and another step took it and
+// runs on. Cancelled, the waiting one returns at once, without waiting for
+// a slot again, and gives back none of the others'.
+func TestTaquillaCanceladaNoEsperaTurno(t *testing.T) {
+	defer func(m time.Duration) { taquillaMira = m }(taquillaMira)
+	taquillaMira = 20 * time.Millisecond
+	cs := fake.NewSimpleClientset(nodoTaq("worker1", "4"),
+		&corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "app-1", Namespace: "a"}, Spec: corev1.PodSpec{NodeName: "worker1", Containers: []corev1.Container{{Resources: corev1.ResourceRequirements{Requests: corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("3")}}}}}})
+	k := &KubeExecutor{Client: cs, Namespace: "builds"}
+	sem := make(chan struct{}, 1)
+	sem <- struct{}{} // this step's slot
+	slot := &lugar{sem: sem, tiene: true}
+	ctx, cancel := context.WithCancel(context.Background())
+	var mu sync.Mutex
+	var w bytes.Buffer
+	fin := make(chan error, 1)
+	go func() {
+		_, _, lib, err := k.colocar(ConSoltador(ctx, slot), &syncWriter{w: &w, mu: &mu}, "run-1-a", podTaq("2"), nil)
+		lib()
+		fin <- err
+	}()
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		slot.mu.Lock()
+		tiene := slot.tiene
+		slot.mu.Unlock()
+		if !tiene {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("waiting, it kept its slot")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	sem <- struct{}{} // a long step takes the slot it gave back
+	cancel()
+	select {
+	case err := <-fin:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("cancelled: %v", err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("cancelled, it waited for a slot")
+	}
+	slot.Soltar() // what the Runner does after Execute
+	if len(sem) != 1 || slot.tiene {
+		t.Fatalf("the long step's slot was given back: %d in use, tiene=%v", len(sem), slot.tiene)
 	}
 }

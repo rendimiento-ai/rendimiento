@@ -352,6 +352,10 @@ func (k *KubeExecutor) colocar(ctx context.Context, w io.Writer, name string, po
 		t.mu.Unlock()
 		select {
 		case <-ctx.Done():
+			// Cancelled while waiting: the step does not run, so it takes no
+			// slot back (waiting for one could keep Run from returning while
+			// long steps hold them all); the Runner's Soltar finds none to give.
+			soltado = false
 			return pod, "", nada, ctx.Err()
 		case <-ch:
 		case <-time.After(taquillaMira):
