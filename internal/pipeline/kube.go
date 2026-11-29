@@ -309,9 +309,21 @@ func (k *KubeExecutor) ejecutar(ctx context.Context, runID string, src Source, s
 		withoutCache(pod)
 	}
 	evitarNodos(pod, step.evitar)
-	// A test with no cache volume to keep (a node «a ratos» has none) may go
-	// to a node «a ratos», when all its images run there.
-	if step.Kind == KindTest && (!step.Cache || noCache) && k.aRatos(ctx, pod) {
+	// A test or task with a cache goes to a node «a ratos» that is on and
+	// has room for it, with its cache in a folder of that node's disk; if it
+	// is not placed there soon, it goes as before, with its volume.
+	var respaldo *corev1.Pod
+	enNodo := ""
+	if step.Cache && !noCache && (step.Kind == KindTest || step.Kind == KindTask) {
+		normal := pod.DeepCopy()
+		if enNodo = k.cacheARatos(ctx, pod, step); enNodo != "" {
+			respaldo = normal
+			fmt.Fprintf(w, "rendimiento: this step runs on %s, a node «a ratos» with room, with its cache on that node's disk\n", enNodo)
+		}
+	}
+	// A test with no cache volume to keep may go to a node «a ratos», when
+	// all its images run there.
+	if enNodo == "" && step.Kind == KindTest && (!step.Cache || noCache) && k.aRatos(ctx, pod) {
 		fmt.Fprintf(w, "rendimiento: this test may run on a node «a ratos» (%s), and prefers it\n", archOtra(archPrincipal))
 	}
 	cleanup := func() {
@@ -323,10 +335,27 @@ func (k *KubeExecutor) ejecutar(ctx context.Context, runID string, src Source, s
 	if err := k.createPod(ctx, pod); err != nil {
 		return fail("create pod: %v", err)
 	}
+	if enNodo != "" {
+		listo, err := k.programado(ctx, name, cacheARatosWait)
+		if err != nil {
+			return fail("%v", err)
+		}
+		if !listo {
+			// The room it saw went to another pod: go as before.
+			fmt.Fprintf(w, "rendimiento: %s had no room after all; this step goes with its cache volume\n", enNodo)
+			if err := k.deletePod(ctx, name); err != nil {
+				return fail("%v", err)
+			}
+			pod, enNodo = respaldo, ""
+			if err := k.createPod(ctx, pod); err != nil {
+				return fail("create pod: %v", err)
+			}
+		}
+	}
 	// A node-local cache ties the test to one node. When that node has no
 	// room, the cache is only a cache: let it go rather than wait the whole
 	// timeout.
-	if step.Cache {
+	if step.Cache && enNodo == "" {
 		stuck, err := k.stuckOnCache(ctx, name, cacheWait)
 		if err != nil {
 			return fail("%v", err)
@@ -1083,7 +1112,7 @@ func (k *KubeExecutor) cacheInUse(ctx context.Context, pod string, step Step) bo
 			continue
 		}
 		for _, v := range p.Spec.Volumes {
-			if v.PersistentVolumeClaim != nil && v.PersistentVolumeClaim.ClaimName == cacheName(step) {
+			if usaCache(v, step) {
 				return true
 			}
 		}
