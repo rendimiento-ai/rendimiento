@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"regexp"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"sync"
@@ -761,7 +762,7 @@ func (p *Platform) work(ctx context.Context) {
 			time.Sleep(5 * time.Second)
 			continue
 		}
-		p.execute(ctx, run)
+		p.executeSinCaer(ctx, run)
 		p.claimMu.Lock()
 		if g := p.going[run.AppID]; g != nil {
 			g.runs--
@@ -775,6 +776,23 @@ func (p *Platform) work(ctx context.Context) {
 		}
 		p.claimMu.Unlock()
 	}
+}
+
+// executeSinCaer runs execute, and a panic in it fails that run, with its
+// stack in the process's log, rather than the process with every run it
+// has going: the worker goes on taking from the queue.
+func (p *Platform) executeSinCaer(ctx context.Context, run *store.Run) {
+	defer func() {
+		v := recover()
+		if v == nil {
+			return
+		}
+		p.Log.Error("run panicked", "run", run.ID, "panic", fmt.Sprint(v), "stack", string(debug.Stack()))
+		if err := p.Store.FinishRun(context.WithoutCancel(ctx), run.ID, store.RunFailed, M("the platform failed while running it: %v", v)); err != nil {
+			p.Log.Error("finish a run that panicked", "run", run.ID, "err", err)
+		}
+	}()
+	p.execute(ctx, run)
 }
 
 // CancelTopic carries requests to stop a run (its id) to the process that

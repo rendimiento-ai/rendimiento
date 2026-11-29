@@ -481,6 +481,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	executor.ARatos = capacity.ARatos
 	executor.Caches = capacity.Caches
 	p.Runner = pipeline.NewRunner(executor, p, parallel)
+	p.Runner.Log = log.With("component", "runner")
 	// The apps' declared fixes run in the build namespace too, each in a pod
 	// of its own (the coding agent's run_fix, the run page's button, and
 	// Renovate's branches by themselves).

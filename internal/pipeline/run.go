@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log/slog"
+	"runtime/debug"
 	"sync"
 	"time"
 )
@@ -49,7 +51,9 @@ type Recorder interface {
 type Runner struct {
 	Exec     Executor
 	Recorder Recorder
-	sem      chan struct{}
+	// Log gets the stack of a step that panicked (slog.Default when nil).
+	Log *slog.Logger
+	sem chan struct{}
 }
 
 // NewRunner returns a Runner that runs at most maxParallel steps at a time across all runs.
@@ -97,6 +101,29 @@ func (r *Runner) Run(parent context.Context, runID string, src Source, steps []S
 		go func(s Step) {
 			defer wg.Done()
 			defer close(done[s.ID])
+			// A panic outside the executor (the Recorder's) fails the step
+			// and stops the run, rather than the whole process with every
+			// run it has going; the slot was given back by its own defer.
+			defer func() {
+				v := recover()
+				if v == nil {
+					return
+				}
+				res := r.panico(runID, s.ID, v, nil)
+				mu.Lock()
+				if _, ok := results[s.ID]; !ok {
+					results[s.ID] = res
+				}
+				if !s.Optional && stoppedBy == "" {
+					stoppedBy = s.ID
+					stop()
+				}
+				mu.Unlock()
+				func() {
+					defer func() { _ = recover() }()
+					r.Recorder.StepUpdate(runID, s.ID, res)
+				}()
+			}()
 			for _, dep := range s.DependsOn {
 				select {
 				case <-done[dep]:
@@ -121,11 +148,13 @@ func (r *Runner) Run(parent context.Context, runID string, src Source, steps []S
 			default:
 				select {
 				case r.sem <- struct{}{}:
+					// A step waiting for room gives its slot back meanwhile;
+					// a panic gives it back too (Soltar gives it once).
+					slot := &lugar{sem: r.sem, tiene: true}
+					defer slot.Soltar()
 					r.Recorder.StepUpdate(runID, s.ID, StepResult{Status: StatusRunning, Started: time.Now()})
 					w := r.Recorder.StepLog(runID, s.ID)
-					// A step waiting for room gives its slot back meanwhile.
-					slot := &lugar{sem: r.sem, tiene: true}
-					res = r.Exec.Execute(ConSoltador(ctx, slot), runID, src, s, w)
+					res = r.ejecutar(ConSoltador(ctx, slot), runID, src, s, w)
 					w.Close()
 					slot.Soltar()
 					if res.Status != StatusSucceeded && ctx.Err() != nil {
@@ -150,6 +179,37 @@ func (r *Runner) Run(parent context.Context, runID string, src Source, steps []S
 	}
 	wg.Wait()
 	return results, nil
+}
+
+// ejecutar runs one step; a panic in its executor fails the step, with the
+// panic and its stack in the step's log, instead of the process.
+func (r *Runner) ejecutar(ctx context.Context, runID string, src Source, s Step, w io.Writer) (res StepResult) {
+	started := time.Now()
+	defer func() {
+		if v := recover(); v != nil {
+			res = r.panico(runID, s.ID, v, w)
+			res.Started = started
+		}
+	}()
+	return r.Exec.Execute(ctx, runID, src, s, w)
+}
+
+// panico is the result of a step that panicked: its stack goes to the
+// process's log and, when there is one, to the step's.
+func (r *Runner) panico(runID, stepID string, v any, w io.Writer) StepResult {
+	pila := debug.Stack()
+	log := r.Log
+	if log == nil {
+		log = slog.Default()
+	}
+	log.Error("step panicked", "run", runID, "step", stepID, "panic", fmt.Sprint(v), "stack", string(pila))
+	if w != nil {
+		func() {
+			defer func() { _ = recover() }() // a log that panics too says nothing more
+			fmt.Fprintf(w, "\nrendimiento: the step panicked: %v\n%s", v, pila)
+		}()
+	}
+	return StepResult{Status: StatusFailed, Message: fmt.Sprintf("the step panicked: %v", v), Finished: time.Now()}
 }
 
 // validate rejects unknown dependencies and cycles.
