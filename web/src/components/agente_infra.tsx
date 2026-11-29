@@ -142,7 +142,11 @@ export function AgenteInfraSeccion() {
           <legend className="sr-only">{t("What it may do")}</legend>
           {data.modos.map((m) => (
             <label key={m} className={ajuste.modo === m ? "on" : undefined}>
-              <input type="radio" name="agente-infra-modo" checked={ajuste.modo === m} onChange={() => void hacer("modo", () => infraApi.modo(m))} />
+              <input type="radio" name="agente-infra-modo" checked={ajuste.modo === m} onChange={() => {
+                // Chosen at once; the answer confirms it (or the error says why, and the next poll puts it back).
+                setData({ ...data, ajuste: { ...ajuste, modo: m } });
+                void hacer("modo", () => infraApi.modo(m));
+              }} />
               {modoNombre[m]()}
             </label>
           ))}
