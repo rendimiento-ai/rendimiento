@@ -2,8 +2,8 @@ package pipeline
 
 import (
 	"bytes"
-	"errors"
 	"context"
+	"errors"
 	"strings"
 	"sync"
 	"testing"
