@@ -1,0 +1,1 @@
+- **Nodes «a ratos»:** a test or task with a cache now goes to a node «a ratos» that is on and has room for it, with its cache in a folder of that node's disk (`/var/lib/rendimiento-cache/`), instead of waiting for room on the cluster's nodes. If it is not placed there within 2 minutes, it goes as before, with its volume.

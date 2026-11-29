@@ -1,0 +1,388 @@
+package pipeline
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"sort"
+	"sync"
+	"time"
+
+	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/resource"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+)
+
+// ---- la taquilla: a step's pod is made only where it fits ----
+//
+// Steps used to make their pods as soon as they had one of the Runner's
+// slots: the scheduler placed those that fit and left the rest Pending,
+// each holding its slot and its start clock, and each chose its node not
+// knowing the five made in the same second. Now a step asks the taquilla
+// first: it looks at every node the pod may go to (its taints, labels and
+// affinity), counts what the pods there ask for plus what the taquilla has
+// set aside for steps not placed yet, and pins the pod to the node with
+// most room. When none has room the step waits in line, without a pod and
+// without its slot, and the next step that fits goes when one ends. A
+// step that waited longest goes first once it fits: no smaller one passes
+// it after taquillaTurno.
+
+// taquillaTurno is how long a step may be passed by later, smaller ones.
+var taquillaTurno = 3 * time.Minute
+
+// taquillaMira is how often a waiting step looks again (it also looks when
+// a step ends).
+var taquillaMira = 10 * time.Second
+
+type taquilla struct {
+	mu        sync.Mutex
+	apartados map[string]apartado // by pod name
+	fila      []*turno
+	cambio    chan struct{} // closed and remade when something ends
+}
+
+type apartado struct {
+	nodo     string
+	cpu, mem int64
+}
+
+type turno struct {
+	pod   string
+	desde time.Time
+}
+
+func (k *KubeExecutor) taq() *taquilla {
+	k.taqOnce.Do(func() { k.taquilla = &taquilla{apartados: map[string]apartado{}, cambio: make(chan struct{})} })
+	return k.taquilla
+}
+
+// avisar wakes the steps in line.
+func (t *taquilla) avisar() {
+	t.mu.Lock()
+	close(t.cambio)
+	t.cambio = make(chan struct{})
+	t.mu.Unlock()
+}
+
+// Soltador gives a waiting step's Runner slot back, and takes one again:
+// the Runner puts one in the step's context.
+type Soltador interface {
+	Soltar()
+	Volver(ctx context.Context) error
+}
+
+type soltadorKey struct{}
+
+// ConSoltador is ctx carrying the Runner's slot handle.
+func ConSoltador(ctx context.Context, s Soltador) context.Context {
+	return context.WithValue(ctx, soltadorKey{}, s)
+}
+
+func soltadorDe(ctx context.Context) Soltador {
+	s, _ := ctx.Value(soltadorKey{}).(Soltador)
+	return s
+}
+
+// foto is the cluster as one look of the taquilla sees it.
+type foto struct {
+	nodos []corev1.Node
+	libre map[string][2]int64 // node → {milli-CPU, bytes} left
+}
+
+func (k *KubeExecutor) mirar(ctx context.Context) (*foto, error) {
+	nodes, err := k.Client.CoreV1().Nodes().List(ctx, metav1.ListOptions{})
+	if err != nil {
+		return nil, err
+	}
+	pods, err := k.Client.CoreV1().Pods("").List(ctx, metav1.ListOptions{})
+	if err != nil {
+		return nil, err
+	}
+	f := &foto{nodos: nodes.Items, libre: map[string][2]int64{}}
+	for _, n := range nodes.Items {
+		f.libre[n.Name] = [2]int64{n.Status.Allocatable.Cpu().MilliValue(), n.Status.Allocatable.Memory().Value()}
+	}
+	puestos := map[string]bool{}
+	for _, p := range pods.Items {
+		if p.Spec.NodeName == "" || p.Status.Phase == corev1.PodSucceeded || p.Status.Phase == corev1.PodFailed {
+			continue
+		}
+		puestos[p.Name] = true
+		c, m := pide(&p)
+		l := f.libre[p.Spec.NodeName]
+		f.libre[p.Spec.NodeName] = [2]int64{l[0] - c, l[1] - m}
+	}
+	// What is set aside and not placed yet counts on its node too.
+	t := k.taq()
+	t.mu.Lock()
+	for name, a := range t.apartados {
+		if !puestos[name] {
+			l := f.libre[a.nodo]
+			f.libre[a.nodo] = [2]int64{l[0] - a.cpu, l[1] - a.mem}
+		}
+	}
+	t.mu.Unlock()
+	return f, nil
+}
+
+// donde are the nodes the pod may go to, the ones it prefers first and
+// then by room, with whether it fits there now.
+func (f *foto) donde(pod *corev1.Pod) (cabe []string, alguno bool) {
+	c, m := pide(pod)
+	type op struct {
+		nodo  string
+		peso  int32
+		libre int64
+	}
+	var ops []op
+	for _, n := range f.nodos {
+		if !nodoListo(n) || n.Spec.Unschedulable || !tolera(pod, n) || !afin(pod, n) {
+			continue
+		}
+		if n.Status.Allocatable.Cpu().MilliValue() >= c && n.Status.Allocatable.Memory().Value() >= m {
+			alguno = true // empty, it would fit: worth waiting for
+		}
+		l := f.libre[n.Name]
+		if l[0] >= c && l[1] >= m {
+			ops = append(ops, op{n.Name, prefiere(pod, n), l[0] - c})
+		}
+	}
+	sort.SliceStable(ops, func(i, j int) bool {
+		if ops[i].peso != ops[j].peso {
+			return ops[i].peso > ops[j].peso
+		}
+		return ops[i].libre > ops[j].libre
+	})
+	for _, o := range ops {
+		cabe = append(cabe, o.nodo)
+	}
+	return cabe, alguno
+}
+
+// tolera says whether the pod tolerates the node's taints that keep pods
+// off (NoSchedule and NoExecute).
+func tolera(pod *corev1.Pod, n corev1.Node) bool {
+	for _, taint := range n.Spec.Taints {
+		if taint.Effect == corev1.TaintEffectPreferNoSchedule {
+			continue
+		}
+		ok := false
+		for _, t := range pod.Spec.Tolerations {
+			if (t.Effect == "" || t.Effect == taint.Effect) && (t.Key == "" && t.Operator == corev1.TolerationOpExists ||
+				t.Key == taint.Key && (t.Operator == corev1.TolerationOpExists || t.Value == taint.Value)) {
+				ok = true
+				break
+			}
+		}
+		if !ok {
+			return false
+		}
+	}
+	return true
+}
+
+// afin says whether the node's labels meet the pod's node selector and its
+// required node affinity (any term, all its expressions).
+func afin(pod *corev1.Pod, n corev1.Node) bool {
+	l := etiquetas(n)
+	for k, v := range pod.Spec.NodeSelector {
+		if l[k] != v {
+			return false
+		}
+	}
+	a := pod.Spec.Affinity
+	if a == nil || a.NodeAffinity == nil || a.NodeAffinity.RequiredDuringSchedulingIgnoredDuringExecution == nil {
+		return true
+	}
+	for _, term := range a.NodeAffinity.RequiredDuringSchedulingIgnoredDuringExecution.NodeSelectorTerms {
+		if cumple(term, l) {
+			return true
+		}
+	}
+	return false
+}
+
+func etiquetas(n corev1.Node) map[string]string {
+	l := map[string]string{"kubernetes.io/hostname": n.Name}
+	for k, v := range n.Labels {
+		l[k] = v
+	}
+	return l
+}
+
+func cumple(term corev1.NodeSelectorTerm, l map[string]string) bool {
+	for _, e := range term.MatchExpressions {
+		v, tiene := l[e.Key]
+		switch e.Operator {
+		case corev1.NodeSelectorOpIn:
+			if !tiene || !slicesContains(e.Values, v) {
+				return false
+			}
+		case corev1.NodeSelectorOpNotIn:
+			if tiene && slicesContains(e.Values, v) {
+				return false
+			}
+		case corev1.NodeSelectorOpExists:
+			if !tiene {
+				return false
+			}
+		case corev1.NodeSelectorOpDoesNotExist:
+			if tiene {
+				return false
+			}
+		default:
+			return true // Gt, Lt: the scheduler decides
+		}
+	}
+	return true
+}
+
+// prefiere is the weight of the pod's preferred node affinity the node meets.
+func prefiere(pod *corev1.Pod, n corev1.Node) int32 {
+	a := pod.Spec.Affinity
+	if a == nil || a.NodeAffinity == nil {
+		return 0
+	}
+	var w int32
+	l := etiquetas(n)
+	for _, p := range a.NodeAffinity.PreferredDuringSchedulingIgnoredDuringExecution {
+		if cumple(p.Preference, l) {
+			w += p.Weight
+		}
+	}
+	return w
+}
+
+// colocar waits until the pod fits somewhere, pins it there and sets that
+// room aside; libera gives it back when the step ends. A pod that fits
+// nowhere even on an empty node is returned as it is, for the scheduler
+// to say so. alt, when not nil, is tried first each time (a test's cache
+// on a node «a ratos»): it returns its node, or "" when it does not fit.
+func (k *KubeExecutor) colocar(ctx context.Context, w io.Writer, name string, pod *corev1.Pod, alt func(*foto) (*corev1.Pod, string)) (*corev1.Pod, string, func(), error) {
+	t := k.taq()
+	nada := func() {}
+	if k.Client == nil {
+		return pod, "", nada, nil
+	}
+	yo := &turno{pod: name, desde: time.Now()}
+	t.mu.Lock()
+	t.fila = append(t.fila, yo)
+	t.mu.Unlock()
+	salir := func() {
+		t.mu.Lock()
+		for i, x := range t.fila {
+			if x == yo {
+				t.fila = append(t.fila[:i], t.fila[i+1:]...)
+				break
+			}
+		}
+		t.mu.Unlock()
+	}
+	defer salir()
+	soltado, dicho := false, false
+	sol := soltadorDe(ctx)
+	defer func() {
+		if soltado && sol != nil {
+			_ = sol.Volver(context.WithoutCancel(ctx))
+		}
+	}()
+	for {
+		f, err := k.mirar(ctx)
+		if err != nil {
+			return pod, "", nada, nil // without the cluster's lists, as before
+		}
+		c, m := pide(pod)
+		if k.miTurno(yo) {
+			listo, nodo := (*corev1.Pod)(nil), ""
+			if alt != nil {
+				listo, nodo = alt(f)
+			}
+			if nodo == "" {
+				if cabe, _ := f.donde(pod); len(cabe) > 0 {
+					listo, nodo = pod.DeepCopy(), cabe[0]
+					fijarNodo(listo, nodo)
+				}
+			}
+			if nodo != "" {
+				ac, am := pide(listo)
+				t.mu.Lock()
+				t.apartados[name] = apartado{nodo, ac, am}
+				t.mu.Unlock()
+				if soltado && sol != nil {
+					if err := sol.Volver(ctx); err != nil {
+						k.liberar(name)
+						return pod, "", nada, err
+					}
+					soltado = false
+				}
+				if dicho {
+					fmt.Fprintf(w, "rendimiento: there is room on %s; the step starts\n", nodo)
+				}
+				return listo, nodo, func() { k.liberar(name) }, nil
+			}
+		}
+		if _, alguno := f.donde(pod); !alguno {
+			return pod, "", nada, nil // it fits on no node: the scheduler will say why
+		}
+		if !dicho {
+			fmt.Fprintf(w, "rendimiento: waiting for room: it asks for %s of CPU and %s of memory; %s\n",
+				resource.NewMilliQuantity(c, resource.DecimalSI), resource.NewQuantity(m, resource.BinarySI), f.masLibre(pod))
+			dicho = true
+		}
+		if !soltado && sol != nil {
+			sol.Soltar() // waiting, it holds no slot
+			soltado = true
+		}
+		t.mu.Lock()
+		ch := t.cambio
+		t.mu.Unlock()
+		select {
+		case <-ctx.Done():
+			return pod, "", nada, ctx.Err()
+		case <-ch:
+		case <-time.After(taquillaMira):
+		}
+	}
+}
+
+// miTurno says whether a step may take room now: unless a step that has
+// waited longer than taquillaTurno is ahead of it in line.
+func (k *KubeExecutor) miTurno(yo *turno) bool {
+	t := k.taq()
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, x := range t.fila {
+		if x == yo {
+			return true
+		}
+		if time.Since(x.desde) > taquillaTurno {
+			return false
+		}
+	}
+	return true
+}
+
+func (k *KubeExecutor) liberar(name string) {
+	t := k.taq()
+	t.mu.Lock()
+	delete(t.apartados, name)
+	t.mu.Unlock()
+	t.avisar()
+}
+
+// masLibre says where the most CPU is left, among the nodes the pod may go to.
+func (f *foto) masLibre(pod *corev1.Pod) string {
+	best, cpu := "", int64(-1)
+	for _, n := range f.nodos {
+		if !nodoListo(n) || n.Spec.Unschedulable || !tolera(pod, n) || !afin(pod, n) {
+			continue
+		}
+		if l := f.libre[n.Name]; l[0] > cpu {
+			best, cpu = n.Name, l[0]
+		}
+	}
+	if best == "" {
+		return "no node takes it now"
+	}
+	return fmt.Sprintf("the most free is %s on %s", resource.NewMilliQuantity(max(cpu, 0), resource.DecimalSI), best)
+}

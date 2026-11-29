@@ -123,9 +123,11 @@ func (r *Runner) Run(parent context.Context, runID string, src Source, steps []S
 				case r.sem <- struct{}{}:
 					r.Recorder.StepUpdate(runID, s.ID, StepResult{Status: StatusRunning, Started: time.Now()})
 					w := r.Recorder.StepLog(runID, s.ID)
-					res = r.Exec.Execute(ctx, runID, src, s, w)
+					// A step waiting for room gives its slot back meanwhile.
+					slot := &lugar{sem: r.sem, tiene: true}
+					res = r.Exec.Execute(ConSoltador(ctx, slot), runID, src, s, w)
 					w.Close()
-					<-r.sem
+					slot.Soltar()
 					if res.Status != StatusSucceeded && ctx.Err() != nil {
 						// Stopped part way: say why, not how it ended.
 						started := res.Started
@@ -186,4 +188,41 @@ func validate(steps []Step) error {
 		}
 	}
 	return nil
+}
+
+// lugar is a step's slot of the Runner, given back while it waits for room
+// and taken again when it has it.
+type lugar struct {
+	sem   chan struct{}
+	mu    sync.Mutex
+	tiene bool
+}
+
+// Soltar gives the slot back (once).
+func (l *lugar) Soltar() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.tiene {
+		<-l.sem
+		l.tiene = false
+	}
+}
+
+// Volver takes a slot again, waiting for one.
+func (l *lugar) Volver(ctx context.Context) error {
+	l.mu.Lock()
+	tiene := l.tiene
+	l.mu.Unlock()
+	if tiene {
+		return nil
+	}
+	select {
+	case l.sem <- struct{}{}:
+		l.mu.Lock()
+		l.tiene = true
+		l.mu.Unlock()
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
