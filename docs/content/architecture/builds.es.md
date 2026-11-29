@@ -99,6 +99,8 @@ buildctl --addr tcp://buildkitd-2.buildkitd-pool.devops-tools.svc.cluster.local:
         Desde BuildKit 0.17, un número sin unidad en los ajustes de recolección son **bytes**. El grupo primero tenía `gckeepstorage = 15000`, pensado como 15 GB, que BuildKit leyó como 15 kB. Cada demonio tiraba su caché después de cada construcción, y cada construcción volvía a descargar sus imágenes base y sus capas: una aplicación chiquita de Go pasó de 85 s a más de 7 minutos. La configuración en `example/gitops/buildkit/config.yaml` ahora usa unidades explícitas: `reservedSpace = "5GB"`, `maxUsedSpace = "15GB"`, `minFreeSpace = "15%"`. Para revisar lo que un demonio aplica de verdad: `kubectl -n devops-tools exec buildkitd-0 -- buildctl --addr unix:///run/buildkit/buildkitd.sock debug workers --verbose`.
 2. **Una caché en el registro por imagen**: `--export-cache …:buildcache,mode=max` guarda *cada* capa intermedia (modo `max`, no solo las finales) bajo la etiqueta `buildcache` de la imagen; `--import-cache` la lee. Cualquier demonio la puede usar, así que un servicio que se mueve a otro demonio sigue razonablemente caliente.
 
+    Esa etiqueta es la de main: solo un despliegue de la rama principal la escribe. Cada otra rama escribe la suya, `buildcache-<rama>-<hash>` (el nombre hecho etiqueta válida y recortado, y luego un hash del nombre completo, para que dos ramas nunca compartan una), y lee la de main después de la suya, así que su primera construcción está tan caliente como la de main y una ráfaga de ramas de Renovate ya no le deja a main las capas de otro lockfile. Una rama de un bot de dependencias (`renovate/…`, `dependabot/…`) exporta con `mode=min`, solo las capas de su imagen. La línea `cache:` del registro de la construcción dice qué etiquetas leyó y escribió.
+
 ## El grupo de BuildKit {#the-buildkit-pool}
 
 Un demonio no puede usar los procesadores de más de un nodo. El grupo corre **un demonio por nodo trabajador** (no en el plano de control, ni en los nodos excluidos de las construcciones, como un nodo con GPU) como un StatefulSet con antiafinidad de pods. Es un [complemento](addons.md) definido en `example/gitops/buildkit/`.
@@ -128,7 +130,7 @@ Con `REGISTRY_CLEANUP=true`, el líder limpia el registro cada noche (`REGISTRY_
 
 1. Junta lo que debe quedarse: cada imagen que nombra una carga del clúster (pods, y deployments, statefulsets, daemonsets, replicasets, cronjobs y jobs, corran o no) y las imágenes de las últimas 10 versiones de cada aplicación, para que regresar a una siempre encuentre sus imágenes.
 2. Lee el almacenamiento del registro, a través de su pod: cada etiqueta con su fecha, cada manifiesto y lo que lista cada índice.
-3. Por repositorio conserva las `REGISTRY_KEEP` etiquetas de construcción más nuevas (10), cada etiqueta que no es de construcción (`latest`, `buildcache`, una versión) y todo lo que está en uso. Quita las demás etiquetas, y cada manifiesto al que ya no apunta ninguna etiqueta conservada, carga ni índice.
+3. Por repositorio conserva las `REGISTRY_KEEP` etiquetas de construcción más nuevas (10), cada etiqueta que no es de construcción (`latest`, `buildcache` y las `buildcache-…` de las ramas, una versión) y todo lo que está en uso. Quita las demás etiquetas, y cada manifiesto al que ya no apunta ninguna etiqueta conservada, carga ni índice.
 4. Repara los enlaces de manifiesto vacíos (los deja un envío cortado por un disco lleno, y detienen al recolector) y luego corre `registry garbage-collect`, que libera las capas a las que ya nada apunta.
 
 Espera mientras haya construcciones corriendo (una capa enviada durante la recolección, antes que su manifiesto, parecería basura), hasta cuatro horas. Una falla, o un disco que sigue arriba del 80% después, aparece en la página de [Problemas](../guide/problems.md).
@@ -163,7 +165,7 @@ Use Railpack para empezar rápido; agregue un Dockerfile cuando importen el tama
 
 Los nodos del clúster comparten una arquitectura (tarjetas arm64, por ejemplo), y cada imagen se construye para ella en los demonios del grupo de esa arquitectura. Cuando un [nodo «a ratos»](../environment/deploy.md#nodes-a-ratos) de la otra arquitectura está prendido (una computadora de escritorio amd64 junto a ellos), su propio demonio construye al mismo tiempo la otra mitad de cada imagen, de forma nativa, sin emulación:
 
-1. el pod de construcción corre dos `buildctl`: el principal en un demonio de la arquitectura del clúster con `--opt platform=linux/<arq>`, y el otro en el nodo «a ratos» con la otra plataforma, su propia etiqueta (`<etiqueta>-<arq>`) y su propia caché (`buildcache-<arq>`), para que las dos cachés nunca se mezclen;
+1. el pod de construcción corre dos `buildctl`: el principal en un demonio de la arquitectura del clúster con `--opt platform=linux/<arq>`, y el otro en el nodo «a ratos» con la otra plataforma, su propia etiqueta (`<etiqueta>-<arq>`) y su propia caché (`buildcache-<arq>`, o la etiqueta de la rama con `-<arq>`), para que las dos cachés nunca se mezclen;
 2. cuando terminan las dos, la plataforma escribe en la etiqueta de la imagen un índice OCI con los dos manifiestos, y cada nodo descarga el suyo;
 3. con el nodo «a ratos» apagado, o si su mitad falla, la imagen es solo de la arquitectura del clúster, y nada la espera.
 

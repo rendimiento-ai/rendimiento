@@ -99,6 +99,8 @@ buildctl --addr tcp://buildkitd-2.buildkitd-pool.devops-tools.svc.cluster.local:
         Since BuildKit 0.17, a bare number in the GC settings is **bytes**. The pool first had `gckeepstorage = 15000`, meant as 15 GB, which BuildKit read as 15 kB. Every daemon threw its cache away after each build, and every build re-downloaded its base images and cached layers: a tiny Go app went from 85 s to over 7 minutes. The config in `example/gitops/buildkit/config.yaml` now uses explicit units: `reservedSpace = "5GB"`, `maxUsedSpace = "15GB"`, `minFreeSpace = "15%"`. To check what a daemon really applies: `kubectl -n devops-tools exec buildkitd-0 -- buildctl --addr unix:///run/buildkit/buildkitd.sock debug workers --verbose`.
 2. **A registry cache per image**: `--export-cache …:buildcache,mode=max` stores *every* intermediate layer (mode `max`, not just the final ones) under the image's `buildcache` tag; `--import-cache` reads it. Any daemon can use it, so a service moved to another daemon is still reasonably warm.
 
+    That tag is main's: only a deploy of the default branch writes it. Every other branch writes its own, `buildcache-<branch>-<hash>` (the name made a valid tag and cut, then a hash of the whole name, so two branches never share one), and reads main's after its own, so its first build is as warm as main's and a burst of Renovate branches no longer leaves main with another lockfile's layers. A dependency bot's branch (`renovate/…`, `dependabot/…`) exports with `mode=min`, its image's own layers only. The build log's `cache:` line says which tags a build read and wrote.
+
 ## The BuildKit pool
 
 One daemon cannot use more than one node's CPUs. The pool runs **one daemon per worker node** (not on the control plane, nor on nodes excluded from builds such as a GPU node) as a StatefulSet with pod anti-affinity. It is an [add-on](addons.md) defined in `example/gitops/buildkit/`.
@@ -128,7 +130,7 @@ With `REGISTRY_CLEANUP=true`, the leader cleans the registry every night (`REGIS
 
 1. It gathers what must stay: every image a workload in the cluster names (pods, and deployments, stateful sets, daemon sets, replica sets, cron jobs and jobs, running or not) and the images of each app's last 10 releases, so a rollback always finds its images.
 2. It reads the registry's storage, through its pod: every tag with its date, every manifest, and what each index lists.
-3. Per repository it keeps the newest `REGISTRY_KEEP` build tags (10), every tag that is not a build tag (`latest`, `buildcache`, a version), and everything in use. It removes the other tags, and every manifest that no kept tag, workload or index points to.
+3. Per repository it keeps the newest `REGISTRY_KEEP` build tags (10), every tag that is not a build tag (`latest`, `buildcache` and the branches' `buildcache-…`, a version), and everything in use. It removes the other tags, and every manifest that no kept tag, workload or index points to.
 4. It repairs empty manifest links (a push cut short by a full disk leaves them, and they stop the garbage collector), then runs `registry garbage-collect`, which frees the layers nothing points to any more.
 
 It waits while builds run (a layer pushed during the collection, before its manifest, would look like garbage), for up to four hours. A failure, or a disk still over 80% full afterwards, shows on the [Problems](../guide/problems.md) page.
@@ -163,7 +165,7 @@ Use Railpack to get started quickly; add a Dockerfile when size, hardening or sy
 
 The cluster's nodes share one architecture (arm64 boards, say), and every image is built for it by the pool's daemons of that architecture. When a [node «a ratos»](../environment/deploy.md#nodes-a-ratos) of the other architecture is on (an amd64 desktop beside them), its own daemon builds each image's other half at the same time, natively, with no emulation:
 
-1. the build pod runs two `buildctl`: the main one on a daemon of the cluster's architecture with `--opt platform=linux/<arch>`, the other on the node «a ratos» with the other platform, its own tag (`<tag>-<arch>`) and its own cache (`buildcache-<arch>`), so the two caches never mix;
+1. the build pod runs two `buildctl`: the main one on a daemon of the cluster's architecture with `--opt platform=linux/<arch>`, the other on the node «a ratos» with the other platform, its own tag (`<tag>-<arch>`) and its own cache (`buildcache-<arch>`, or the branch's tag with `-<arch>`), so the two caches never mix;
 2. when both finish, the platform writes one OCI index at the image's tag listing both manifests, and every node pulls its own;
 3. with the node «a ratos» off, or if its half fails, the image is the cluster's architecture's alone, and nothing waits for it.
 

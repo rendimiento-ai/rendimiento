@@ -590,14 +590,20 @@ until buildctl --addr "$BUILDKIT_ADDR" debug workers >/dev/null 2>&1; do
   [ "$i" -lt 30 ] || break
   sleep 1
 done
+# Each branch keeps its cache under its own tag (CACHE_REF) and reads main's
+# after it (CACHE_FROM, empty on main): a branch never writes over main's,
+# and its first build is as warm as main's (buildCache says why).
+CACHE_REF=${CACHE_REF:-buildcache} CACHE_FROM=${CACHE_FROM:-} CACHE_MODE=${CACHE_MODE:-max}
+echo "cache: $CACHE_REF${CACHE_FROM:+, then $CACHE_FROM}; export to $CACHE_REF, mode=$CACHE_MODE"
 # A node «a ratos» that is on builds the other architecture's half at the
 # same time, on its own daemon (OTHER_ADDR); the platform then joins the two
 # in one image. If it fails, the image is this architecture's alone.
 if [ -n "${OTHER_ADDR:-}" ]; then
   ( buildctl --addr "$OTHER_ADDR" build "$@" --opt platform="linux/$OTHER_ARCH" \
       --output "type=image,name=$IMAGE:$TAG-$OTHER_ARCH,push=true$INSECURE" \
-      --import-cache "type=registry,ref=$IMAGE:buildcache-$OTHER_ARCH$INSECURE" \
-      --export-cache "type=registry,ref=$IMAGE:buildcache-$OTHER_ARCH,mode=max$INSECURE" \
+      --import-cache "type=registry,ref=$IMAGE:$CACHE_REF-$OTHER_ARCH$INSECURE" \
+      ${CACHE_FROM:+--import-cache "type=registry,ref=$IMAGE:$CACHE_FROM-$OTHER_ARCH$INSECURE"} \
+      --export-cache "type=registry,ref=$IMAGE:$CACHE_REF-$OTHER_ARCH,mode=$CACHE_MODE$INSECURE" \
       --metadata-file /tmp/metadata-other.json >/tmp/other.log 2>&1; echo $? >/tmp/other.rc ) &
   other=$!
 fi
@@ -606,8 +612,9 @@ fi
 # an image of its own architecture under this one's name.
 buildctl --addr "$BUILDKIT_ADDR" build "$@" --opt platform="linux/$MAIN_ARCH" \
   --output "type=image,name=$IMAGE:$TAG,push=true$INSECURE" \
-  --import-cache "type=registry,ref=$IMAGE:buildcache$INSECURE" \
-  --export-cache "type=registry,ref=$IMAGE:buildcache,mode=max$INSECURE" \
+  --import-cache "type=registry,ref=$IMAGE:$CACHE_REF$INSECURE" \
+  ${CACHE_FROM:+--import-cache "type=registry,ref=$IMAGE:$CACHE_FROM$INSECURE"} \
+  --export-cache "type=registry,ref=$IMAGE:$CACHE_REF,mode=$CACHE_MODE$INSECURE" \
   --metadata-file /tmp/metadata.json
 digest=$(grep -o '"containerimage.digest": *"sha256:[a-f0-9]*"' /tmp/metadata.json | grep -o 'sha256:[a-f0-9]*')
 echo "image digest: $digest"
@@ -812,6 +819,7 @@ func (k *KubeExecutor) pod(name string, labels map[string]string, src Source, st
 			insecure = ",registry.insecure=true"
 		}
 		tag := imageTag(src)
+		cacheRef, cacheFrom, cacheMode := buildCache(src)
 		dockerArgs, railpackArgs := dockerArgs(step), railpackArgs(step)
 		switch {
 		case k.RailpackImage != "":
@@ -846,6 +854,9 @@ func (k *KubeExecutor) pod(name string, labels map[string]string, src Source, st
 				{Name: "OTHER_ADDR", Value: step.otroBuildkit},
 				{Name: "OTHER_ARCH", Value: archOtra(archPrincipal)},
 				{Name: "MAIN_ARCH", Value: archPrincipal},
+				{Name: "CACHE_REF", Value: cacheRef},
+				{Name: "CACHE_FROM", Value: cacheFrom},
+				{Name: "CACHE_MODE", Value: cacheMode},
 			},
 		}
 	case KindTask:
