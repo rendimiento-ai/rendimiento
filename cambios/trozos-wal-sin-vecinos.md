@@ -1,0 +1,1 @@
+- **Tests:** the log chunks test measures its WAL in up to three rounds and keeps the least, so other tests writing to the same Postgres at once no longer fail it.
