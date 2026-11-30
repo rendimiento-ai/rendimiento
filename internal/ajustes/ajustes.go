@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -237,6 +238,10 @@ type Holder struct {
 	OnChange func(Boundary)
 
 	cur atomic.Pointer[state]
+	// refreshing keeps one Refresh at a time: the 15-second read that
+	// began before a save and ended after it put the old value back over
+	// the new one for up to 15 seconds (run 2200, the AI page's total).
+	refreshing sync.Mutex
 }
 
 type state struct {
@@ -274,6 +279,8 @@ func (h *Holder) Run(ctx context.Context) {
 // Refresh reads the saved values and follows them; when the database
 // cannot be read, the last values stay.
 func (h *Holder) Refresh(ctx context.Context) error {
+	h.refreshing.Lock()
+	defer h.refreshing.Unlock()
 	saved, err := h.Store.GetAjustes(ctx)
 	if err != nil {
 		return err

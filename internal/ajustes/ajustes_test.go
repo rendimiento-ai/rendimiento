@@ -5,7 +5,9 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/rendimiento-ai/rendimiento/internal/store"
 )
@@ -101,5 +103,54 @@ func TestHolderRefusesABadEnvironment(t *testing.T) {
 	h := &Holder{Store: &saved{}, Boot: Values{OrgNetworkPolicy: "si"}, PlatformNS: "rendimiento-system", IngressClass: "nginx"}
 	if err := h.Start(); err == nil {
 		t.Fatal("a bad environment value must stop the platform, as before")
+	}
+}
+
+// lento answers the first read with what was saved before, once let go,
+// and every later read with what is saved now.
+type lento struct {
+	mu           sync.Mutex
+	antes, ahora map[string]store.Ajuste
+	leyendo      chan struct{}
+	suelta       chan struct{}
+	lecturas     int
+}
+
+func (s *lento) GetAjustes(context.Context) (map[string]store.Ajuste, error) {
+	s.mu.Lock()
+	s.lecturas++
+	primera := s.lecturas == 1
+	s.mu.Unlock()
+	if primera {
+		close(s.leyendo)
+		<-s.suelta
+		return s.antes, nil
+	}
+	return s.ahora, nil
+}
+
+// The periodic read that began before a save and ends after it must not put
+// the old value back over the one the save just refreshed.
+func TestRefreshDoesNotGoBack(t *testing.T) {
+	st := &lento{
+		antes:   map[string]store.Ajuste{AIPlatformCap: {Key: AIPlatformCap, Value: "5"}},
+		ahora:   map[string]store.Ajuste{AIPlatformCap: {Key: AIPlatformCap, Value: "15"}},
+		leyendo: make(chan struct{}), suelta: make(chan struct{}),
+	}
+	h := &Holder{Store: st, Boot: Values{}, PlatformNS: "rendimiento-system", IngressClass: "nginx"}
+	if err := h.Start(); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() { defer wg.Done(); _ = h.Refresh(ctx) }() // the 15-second read, slow
+	<-st.leyendo
+	go func() { defer wg.Done(); _ = h.Refresh(ctx) }() // the save's own read
+	time.Sleep(50 * time.Millisecond)
+	close(st.suelta)
+	wg.Wait()
+	if got := h.Effective()[AIPlatformCap]; got != "15" {
+		t.Fatalf("after both reads the total is %q, want the saved 15", got)
 	}
 }
