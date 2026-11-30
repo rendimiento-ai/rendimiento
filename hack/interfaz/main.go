@@ -426,6 +426,14 @@ func githubFalso(repos map[string]*repo, log *slog.Logger) http.Handler {
 		http.NotFound(w, r)
 	})
 	mux.HandleFunc("GET /repos/{owner}/{name}/pulls", func(w http.ResponseWriter, _ *http.Request) { jsonOK(w, []any{}) })
+	// Only the default branch: nothing is open, so Open branches says so.
+	mux.HandleFunc("GET /repos/{owner}/{name}/branches", func(w http.ResponseWriter, r *http.Request) {
+		if rp := repos[r.PathValue("owner")+"/"+r.PathValue("name")]; rp != nil {
+			jsonOK(w, []any{map[string]any{"name": rp.DefaultBranch, "commit": map[string]any{"sha": rp.commit()}}})
+			return
+		}
+		http.NotFound(w, r)
+	})
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		log.Warn("fake GitHub has no answer for this call", "method", r.Method, "path", r.URL.Path)
 		http.NotFound(w, r)
