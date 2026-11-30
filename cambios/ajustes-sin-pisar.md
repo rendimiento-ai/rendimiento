@@ -1,0 +1,1 @@
+- **Settings:** a live setting saved from the UI (the AI total, the network boundary, the quotas) no longer goes back to its old value for up to 15 seconds when the periodic read crossed the save.
