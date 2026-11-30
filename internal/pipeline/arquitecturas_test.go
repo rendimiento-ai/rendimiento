@@ -5,6 +5,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -16,7 +18,9 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	k8sruntime "k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/kubernetes/fake"
+	k8stesting "k8s.io/client-go/testing"
 )
 
 // A pool with a daemon on a node «a ratos» of the other architecture: images
@@ -196,6 +200,79 @@ func TestNodoSinCI(t *testing.T) {
 		if _, d := k.favorito(context.Background(), key); d != "buildkitd-0" {
 			t.Fatalf("%s builds on %q, a node kept out of CI", key, d)
 		}
+	}
+}
+
+// A rendimiento.ai/construye=no put on a node while the platform runs
+// counts once its labels are etiquetasCaducan old, without a restart, and
+// so does taking it off (Ruta pendiente 211). A failed read keeps the last
+// labels read.
+func TestNodoSinCIEnVivo(t *testing.T) {
+	daemon := func(name, node string) *corev1.Pod {
+		return &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "devops-tools"}, Spec: corev1.PodSpec{NodeName: node}}
+	}
+	nodo := func(name string) *corev1.Node {
+		return &corev1.Node{ObjectMeta: metav1.ObjectMeta{Name: name, Labels: map[string]string{"kubernetes.io/arch": archPrincipal}}}
+	}
+	cs := fake.NewSimpleClientset(daemon("buildkitd-0", "node-a"), daemon("buildkitd-1", "gpu-node"), nodo("node-a"), nodo("gpu-node"))
+	ahora := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
+	k := &KubeExecutor{Client: cs, BuildkitPool: "buildkitd-pool.devops-tools.svc.cluster.local",
+		Resolver: fakeSRV{targets: []string{"buildkitd-0", "buildkitd-1"}}, ahora: func() time.Time { return ahora }}
+	ctx := context.Background()
+	gpu := "buildkitd-1.buildkitd-pool.devops-tools.svc.cluster.local."
+	// The keys whose favourite daemon is the one on gpu-node.
+	var suyas []string
+	for i := 0; i < 50; i++ {
+		if key := fmt.Sprintf("reg/app-%d", i); func() bool { _, d := k.buildkitFor(ctx, key); return d == "buildkitd-1" }() {
+			suyas = append(suyas, key)
+		}
+	}
+	if len(suyas) == 0 || k.sinCI(ctx, gpu) {
+		t.Fatalf("before the label, gpu-node builds %d of 50 images, kept out: %v", len(suyas), k.sinCI(ctx, gpu))
+	}
+	etiquetar := func(v string) {
+		n, err := cs.CoreV1().Nodes().Get(ctx, "gpu-node", metav1.GetOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if v == "" {
+			delete(n.Labels, LabelConstruye)
+		} else {
+			n.Labels[LabelConstruye] = v
+		}
+		if _, err := cs.CoreV1().Nodes().Update(ctx, n, metav1.UpdateOptions{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	etiquetar(SinCI)
+	// Within etiquetasCaducan the labels read stand: no more reads than that.
+	ahora = ahora.Add(etiquetasCaducan - time.Second)
+	if k.sinCI(ctx, gpu) {
+		t.Fatal("the labels were read again before they were old")
+	}
+	ahora = ahora.Add(time.Second)
+	if !k.sinCI(ctx, gpu) {
+		t.Fatal("construye=no put while running is not honoured")
+	}
+	for _, key := range suyas {
+		if _, d := k.buildkitFor(ctx, key); d != "buildkitd-0" {
+			t.Fatalf("%s builds on %q, a node kept out of CI", key, d)
+		}
+	}
+	// The API fails: the last labels read stand, they do not vanish.
+	cs.PrependReactor("get", "nodes", func(k8stesting.Action) (bool, k8sruntime.Object, error) {
+		return true, nil, errors.New("the API is down")
+	})
+	ahora = ahora.Add(etiquetasCaducan)
+	if !k.sinCI(ctx, gpu) || k.nodeArch(ctx, "gpu-node") != archPrincipal {
+		t.Fatalf("a failed read lost the labels: %v", k.nodeLabels(ctx, "gpu-node"))
+	}
+	cs.ReactionChain = cs.ReactionChain[1:]
+	// The label taken off: the daemon builds again.
+	etiquetar("")
+	ahora = ahora.Add(etiquetasCaducan)
+	if _, d := k.buildkitFor(ctx, suyas[0]); d != "buildkitd-1" {
+		t.Fatalf("with the label off, %s builds on %q", suyas[0], d)
 	}
 }
 

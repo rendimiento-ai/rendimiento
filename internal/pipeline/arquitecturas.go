@@ -42,19 +42,45 @@ const (
 // archPrincipal is the cluster's architecture: the platform's own.
 var archPrincipal = runtime.GOARCH
 
-// nodeLabels are a node's labels, kept a while; nil when it cannot tell.
+// etiquetasCaducan is how long a node's labels are kept before they are
+// read again, so a rendimiento.ai/construye put on or taken off a node while
+// the platform runs (by the infrastructure agent or a person) counts within
+// that time, without a restart (Ruta pendiente 211).
+const etiquetasCaducan = 30 * time.Second
+
+// etiquetasVistas are a node's labels and when they were read.
+type etiquetasVistas struct {
+	l  map[string]string
+	at time.Time
+}
+
+func (k *KubeExecutor) reloj() time.Time {
+	if k.ahora != nil {
+		return k.ahora()
+	}
+	return time.Now()
+}
+
+// nodeLabels are a node's labels, read again once they are etiquetasCaducan
+// old; nil when it cannot tell. When reading them again fails, the last ones
+// read stand: without them a daemon on a node of the other architecture
+// would pass for one of the cluster's own.
 func (k *KubeExecutor) nodeLabels(ctx context.Context, node string) map[string]string {
 	if node == "" || k.Client == nil {
 		return nil
 	}
+	ahora := k.reloj()
 	k.archMu.Lock()
-	if l, ok := k.archDe[node]; ok {
-		k.archMu.Unlock()
-		return l
-	}
+	v, visto := k.archDe[node]
 	k.archMu.Unlock()
+	if visto && ahora.Sub(v.at) < etiquetasCaducan {
+		return v.l
+	}
 	n, err := k.Client.CoreV1().Nodes().Get(ctx, node, metav1.GetOptions{})
 	if err != nil {
+		if visto {
+			return v.l
+		}
 		return nil
 	}
 	l := n.Labels
@@ -63,9 +89,9 @@ func (k *KubeExecutor) nodeLabels(ctx context.Context, node string) map[string]s
 	}
 	k.archMu.Lock()
 	if k.archDe == nil {
-		k.archDe = map[string]map[string]string{}
+		k.archDe = map[string]etiquetasVistas{}
 	}
-	k.archDe[node] = l
+	k.archDe[node] = etiquetasVistas{l: l, at: ahora}
 	k.archMu.Unlock()
 	return l
 }
