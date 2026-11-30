@@ -1037,7 +1037,7 @@ export interface Encargo {
   givenBack?: boolean;
   createdAt: string;
   updatedAt: string;
-  log?: { at: string; who: string; what: string; note?: string; permiso?: PermisoId }[];
+  log?: EncargoLog[];
 }
 
 /** A known failure the diagnostician wrote that nobody rated yet, with the run to rate it on. */
@@ -1057,11 +1057,27 @@ export interface Portada {
   rate: UnconfirmedManual[];
   unanswered: Comentario[];
   unowned: Encargo[];
+  /** Encargos an agent took and nothing was heard of for an hour. */
+  sinNoticias?: EncargoTrabajo[];
   counts: { withAgents: number; pendientes: number; doneToday: number; vividoNew: number };
   latest: RutaEntry[];
 }
 
 /** The coding agent's queue (api.Cola). */
+/** One thing that happened to an encargo; rama: the branch an avance said. */
+export interface EncargoLog { at: string; who: string; what: string; note?: string; permiso?: PermisoId; rama?: string }
+
+/** An encargo an agent outside the platform works on (store.EncargoTrabajo). */
+export interface EncargoTrabajo extends Encargo {
+  avances: number;
+  ultimoAvance?: EncargoLog;
+  rama: string;
+  ejecucion?: { id: number; status: "queued" | "running" | "succeeded" | "failed" | "cancelled" };
+  ultimaNoticia: string;
+  /** Nothing heard for 30 minutes: no avance, no wait, no run of its branch. */
+  sinNoticias: boolean;
+}
+
 export interface Cola {
   mode: CodeAgent;
   concurrency: number;
@@ -1069,6 +1085,8 @@ export interface Cola {
   next: Encargo[];
   delivered: Encargo[];
   returned: Encargo[];
+  /** What agents outside the platform work on now. */
+  fuera?: EncargoTrabajo[];
   spentTodayMicros: number;
   capMicros: number;
 }
@@ -1952,6 +1970,8 @@ export const api = {
   createEncargo: (e: { title: string; body: string; app?: string; runId?: number }) => request<Encargo>("POST", "/api/encargos", e),
   reviewEncargo: (id: number, accept: boolean, comment = "") => request<Encargo>("POST", `/api/encargos/${id}/review`, { accept, comment }),
   cancelEncargo: (id: number, reason?: string) => request<Encargo>("POST", `/api/encargos/${id}/cancel`, reason ? { reason } : undefined),
+  /** A person lets go of an agent's encargo, pending again for another agent. */
+  soltarEncargo: (id: number, reason?: string) => request<Encargo>("POST", `/api/encargos/${id}/soltar`, reason ? { reason } : undefined),
   setEncargoApp: (id: number, app: string) => request<Encargo>("POST", `/api/encargos/${id}/app`, { app }),
   stopEncargo: (id: number) => request<Encargo>("POST", `/api/encargos/${id}/stop`),
   answerEncargo: (id: number, answer: string) => request<Encargo>("POST", `/api/encargos/${id}/answer`, { answer }),

@@ -1,0 +1,1 @@
+- **Ruta → The agent:** **Other agents at work** shows what agents outside the platform work on: who has each encargo, its branch and last run, its last avance and how many it told, and **Its history**, the encargo's timeline. One with no news for 30 minutes is marked first, with **Let it go for another**; after an hour it shows on **For you** too.

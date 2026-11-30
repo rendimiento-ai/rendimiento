@@ -3988,6 +3988,32 @@ a.et-insignia:hover { text-decoration: none; filter: brightness(.97); }
   .nodos-tiles { grid-template-columns: 1fr 1fr; }
 }
 
+/* Other agents at work (components/fuera.tsx): what agents outside the platform do on the encargos they took. */
+.fuera-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 12px; }
+.fuera-tarjeta { background: var(--surface); border: 2px solid var(--border); border-left: 8px solid var(--anil); border-radius: 18px; padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.fuera-tarjeta.sin-noticias { border-color: var(--grana); border-left-color: var(--grana); }
+.fuera-cabeza { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.fuera-quien { display: inline-flex; align-items: center; gap: 8px; }
+.fuera-quien > span:last-child { display: flex; flex-direction: column; line-height: 1.15; }
+.fuera-avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--anil); display: grid; place-items: center; flex: none; }
+.fuera-titulo { flex: 1 1 200px; min-width: 0; font-weight: 800; color: var(--text); overflow-wrap: anywhere; }
+.fuera-puntos { display: inline-flex; gap: 4px; }
+.fuera-puntos span { width: 9px; height: 9px; border-radius: 50%; background: var(--border); }
+.fuera-puntos span.ultimo { background: var(--cempasuchil); }
+.fuera-rama { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; }
+.fuera-rama code { overflow-wrap: anywhere; }
+.fuera-ejec { display: inline-flex; padding: 2px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700; background: var(--surface-2); color: var(--text); }
+.fuera-ejec.succeeded { background: color-mix(in srgb, var(--nopal) 20%, transparent); }
+.fuera-ejec.failed { background: color-mix(in srgb, var(--grana) 20%, transparent); }
+.fuera-ejec.running, .fuera-ejec.queued { background: color-mix(in srgb, var(--anil) 18%, transparent); }
+.fuera-avance { display: flex; flex-direction: column; gap: 2px; background: var(--surface-2); border-radius: 12px; padding: 8px 12px; font-size: 14px; overflow-wrap: anywhere; }
+.fuera-aviso { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; background: color-mix(in srgb, var(--grana) 14%, transparent); border-radius: 12px; padding: 8px 12px; font-size: 14px; }
+.fuera-ver { align-self: flex-start; background: none; border: 0; padding: 0; color: var(--link, var(--anil)); font-weight: 700; cursor: pointer; min-height: 32px; }
+.fuera-historia { list-style: none; margin: 0; padding: 0 0 0 6px; display: flex; flex-direction: column; gap: 8px; border-left: 3px solid var(--border); }
+.fuera-historia li { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 8px; font-size: 14px; margin-left: -9px; }
+.fuera-punto { width: 14px; height: 14px; border-radius: 50%; background: var(--muted); margin-top: 3px; box-shadow: 0 0 0 3px var(--surface); }
+.fuera-historia li.avance .fuera-punto { background: var(--anil); }
+.fuera-historia li.auto .fuera-punto { background: var(--teja); }
 /* Lo aprendido (components/lo-aprendido.tsx): the lessons each part learned, and the form to teach one. */
 .lo-aprendido { display: flex; flex-direction: column; gap: 14px; }
 .lec-encabezado { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
