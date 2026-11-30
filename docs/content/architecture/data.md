@@ -156,6 +156,8 @@ CI runs are a **queue in Postgres**, no message broker needed:
 
 The queue is not strictly first come, first served: **deploys of the main branch go first**, so a release does not wait behind every branch queued before it (Renovate can queue dozens). A branch's run that has waited more than 30 minutes counts as a deploy, so branches are never left behind for good; among runs of the same rank, the oldest goes first.
 
+An idle worker does not ask the queue over and over: it waits for a **ring**. Queueing a run (a push, a retry, waking from sleep) rings the workers of the same process at once, and the other processes through the [live-events bridge](api-ui.md) (a Postgres `NOTIFY`), so a push received by the API's process is taken in milliseconds by the worker's. A run that ends rings too: a run waiting for its app, its branch or a free place may go. A worker that takes a run rings the next, so a queue of several is taken by as many. In case a ring is lost, each idle worker still looks every 30 seconds.
+
 ### Uptime data
 
 The [uptime checks](../guide/reliability.md) write one row per check to `probes` (bulk-inserted with `COPY`), kept **7 days**. Every 5 minutes, `RollupProbes` recomputes the last 3 hours of **hourly summaries** in `probe_hourly` (total, successful, p50 and p95 response time), kept **400 days**. The 24-hour chart reads raw checks; the 7- and 30-day charts read the summaries. Each service checked once a minute is 1,440 rows a day, so a dozen apps stay well under a million raw rows.

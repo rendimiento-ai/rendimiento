@@ -52,6 +52,7 @@ func (p *Platform) RetryRun(ctx context.Context, id int64) (*store.Run, error) {
 	case err != nil:
 		return nil, err
 	}
+	p.despertar()
 	if app, err := p.Store.GetAppByID(ctx, run.AppID); err == nil {
 		p.Hub.Publish(appTopic(app.Name), events.Event{Type: "run", Data: run})
 	}
