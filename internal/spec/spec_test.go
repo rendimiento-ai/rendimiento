@@ -252,10 +252,118 @@ func TestTouches(t *testing.T) {
 		{"shared/util.py", "api", []string{"shared"}, true},
 		{"README.md", ".", nil, true},
 		{"congress/main.py", "congress/", nil, true},
+		// ./api, api/ and api/./ are api: before, ./api never matched and the
+		// old image was reused.
+		{"api/main.go", "./api", nil, true},
+		{"web/main.go", "./api", nil, false},
+		{"api/main.go", "api/", nil, true},
+		{"web/main.go", "api/", nil, false},
+		{"api/main.go", "api/./", nil, true},
+		{"web/main.go", "api/./", nil, false},
+		{"apiary/main.go", "./api", nil, false},
+		{"api", "./api", nil, true},
+		{"api/main.go", ".", nil, true},
+		{"web/main.go", ".", nil, true},
+		{"api/main.go", "", nil, true},
+		{"web/main.go", "", nil, true},
+		{"api/main.go", "./", nil, true},
+		{"shared/util.go", "api", []string{"./shared/"}, true},
+		{"web/main.go", "api", []string{"./shared/"}, false},
+		{"shared/util.go", "api", []string{"shared/./"}, true},
 	}
 	for _, c := range cases {
 		if got := Touches(c.file, c.dir, c.watch); got != c.want {
 			t.Errorf("Touches(%q, %q, %v) = %v", c.file, c.dir, c.watch, got)
+		}
+	}
+}
+
+// Paths are written the one way they are compared when the spec is read,
+// without changing what Validate accepts.
+func TestDefaultTidiesPaths(t *testing.T) {
+	s, err := Parse([]byte(`
+services:
+  - name: api
+    path: ./api
+    watch: [./shared/, lib/./]
+  - name: web
+    path: web/
+builds:
+  - name: tool
+    path: ./tool/
+    watch: [./]
+jobs:
+  - name: nightly
+    schedule: "0 3 * * *"
+    path: ./jobs/nightly
+    watch: [./shared]
+  - name: ping
+    schedule: "0 3 * * *"
+    image: busybox
+tasks:
+  - name: lint
+    image: golang
+    command: go vet ./...
+    path: ./api/
+    watch: [./shared]
+  - name: migrate
+    stage: pre-deploy
+    service: api
+    command: ./migrate
+    path: ./
+fixes:
+  - name: deps
+    recipe: go
+    path: ./api/
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]any{
+		"services[0].path":  s.Services[0].Path,
+		"services[0].watch": s.Services[0].Watch,
+		"services[1].path":  s.Services[1].Path,
+		"builds[0].path":    s.Builds[0].Path,
+		"builds[0].watch":   s.Builds[0].Watch,
+		"jobs[0].path":      s.Jobs[0].Path,
+		"jobs[0].watch":     s.Jobs[0].Watch,
+		"jobs[1].path":      s.Jobs[1].Path, // an image job builds nothing
+		"tasks[0].path":     s.Tasks[0].Path,
+		"tasks[0].watch":    s.Tasks[0].Watch,
+		"tasks[1].path":     s.Tasks[1].Path, // ./ on a pre-deploy task is .
+		"fixes[0].path":     s.Fixes[0].Path,
+	}
+	want := map[string]any{
+		"services[0].path":  "api",
+		"services[0].watch": []string{"shared", "lib"},
+		"services[1].path":  "web",
+		"builds[0].path":    "tool",
+		"builds[0].watch":   []string{"."},
+		"jobs[0].path":      "jobs/nightly",
+		"jobs[0].watch":     []string{"shared"},
+		"jobs[1].path":      "",
+		"tasks[0].path":     "api",
+		"tasks[0].watch":    []string{"shared"},
+		"tasks[1].path":     ".",
+		"fixes[0].path":     "api",
+	}
+	for k, w := range want {
+		if fmt.Sprint(got[k]) != fmt.Sprint(w) {
+			t.Errorf("%s = %q, want %q", k, got[k], w)
+		}
+	}
+	// Tidying does not open what Validate closes: .., a leading / and an
+	// empty watch path are still refused as written.
+	for in, want := range map[string]string{
+		"services:\n  - name: a\n    path: api/../web\n":     `path "api/../web" must be relative`,
+		"services:\n  - name: a\n    path: /api\n":           `path "/api" must be relative`,
+		"services:\n  - name: a\n    watch: [\"\"]\n":        `watch "" must be a path relative`,
+		"services:\n  - name: a\n    watch: [./shared/..]\n": `watch "./shared/.." must be a path relative`,
+		"builds:\n  - name: b\n    path: ./b/../../x\n":      `path "./b/../../x" must be relative`,
+		"services:\n  - name: a\n    watch: [//etc]\n":       `watch "//etc" must be a path relative`,
+	} {
+		if _, err := Parse([]byte(in)); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("Parse(%q) = %v, want %q", in, err, want)
 		}
 	}
 }

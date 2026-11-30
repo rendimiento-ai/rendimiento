@@ -389,11 +389,12 @@ type Job struct {
 }
 
 // Touches reports whether a change to repo file f affects something built
-// from dir or any of the watch paths ("." means the whole repo).
+// from dir or any of the watch paths ("." means the whole repo). The paths
+// are cleaned first, so ./api, api/ and api/./ all mean api.
 func Touches(f, dir string, watch []string) bool {
 	for _, p := range append([]string{dir}, watch...) {
-		p = strings.Trim(p, "/")
-		if p == "." || p == "" || f == p || strings.HasPrefix(f, p+"/") {
+		p = cleanPath(p)
+		if p == "." || f == p || strings.HasPrefix(f, p+"/") {
 			return true
 		}
 	}
@@ -871,15 +872,37 @@ func Parse(data []byte) (*Spec, error) {
 // Marshal writes the spec as YAML.
 func (s *Spec) Marshal() ([]byte, error) { return yaml.Marshal(s) }
 
-// Default fills in defaults (path, port, size, replicas, Dockerfile) in place.
+// tidyPath writes a repo path the one way it is compared (./api and api/
+// become api). An empty path keeps its meaning (the default, or no build),
+// and one Validate refuses (a leading / or ..) stays as written, so its
+// error quotes it.
+func tidyPath(p string) string {
+	if p == "" || strings.HasPrefix(p, "/") || strings.Contains(p, "..") {
+		return p
+	}
+	return path.Clean(p)
+}
+
+// tidyPaths is tidyPath for each of a list of watch paths.
+func tidyPaths(ps []string) {
+	for i := range ps {
+		ps[i] = tidyPath(ps[i])
+	}
+}
+
+// Default fills in defaults (path, port, size, replicas, Dockerfile) in
+// place, and tidies every path and watch path with tidyPath.
 func (s *Spec) Default() {
 	for i := range s.Fixes {
+		s.Fixes[i].Path = tidyPath(s.Fixes[i].Path)
 		if s.Fixes[i].Path == "" {
 			s.Fixes[i].Path = "."
 		}
 	}
 	for i := range s.Tasks {
 		t := &s.Tasks[i]
+		t.Path = tidyPath(t.Path)
+		tidyPaths(t.Watch)
 		if t.Path == "" {
 			t.Path = "."
 		}
@@ -895,6 +918,8 @@ func (s *Spec) Default() {
 	}
 	for i := range s.Jobs {
 		j := &s.Jobs[i]
+		j.Path = tidyPath(j.Path)
+		tidyPaths(j.Watch)
 		if j.Size == "" {
 			j.Size = SizeSmall
 		}
@@ -904,6 +929,8 @@ func (s *Spec) Default() {
 	}
 	for i := range s.Builds {
 		b := &s.Builds[i]
+		b.Path = tidyPath(b.Path)
+		tidyPaths(b.Watch)
 		if b.Path == "" {
 			b.Path = "."
 		}
@@ -913,6 +940,8 @@ func (s *Spec) Default() {
 	}
 	for i := range s.Services {
 		svc := &s.Services[i]
+		svc.Path = tidyPath(svc.Path)
+		tidyPaths(svc.Watch)
 		if svc.Path == "" {
 			svc.Path = "."
 		}

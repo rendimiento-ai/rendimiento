@@ -1,0 +1,1 @@
+- **Builds:** a `path` or `watch` written `./api`, `api/` or `api/./` now counts as `api`. Before, a change under it was not seen and the service kept its old image (*reused*) on a push to the default branch; build tasks with such a path were skipped the same way.

@@ -115,7 +115,7 @@ services:
     watch: [shared]        # changes under shared/ also rebuild api
 ```
 
-Everything is rebuilt when `rendimiento.yaml` changes, for manual runs, for services at the repository root, or when the comparison is uncertain.
+Everything is rebuilt when `rendimiento.yaml` changes, for manual runs, for services at the repository root, or when the comparison is uncertain. A folder is the same however it is written: `./api`, `api/` and `api` are all `api`.
 
 ## How long builds take
 

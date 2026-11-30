@@ -115,7 +115,7 @@ services:
     watch: [shared]        # los cambios en shared/ también reconstruyen api
 ```
 
-Todo se vuelve a construir cuando cambia `rendimiento.yaml`, en las ejecuciones manuales, para los servicios en la raíz del repositorio, o cuando la comparación no es segura.
+Todo se vuelve a construir cuando cambia `rendimiento.yaml`, en las ejecuciones manuales, para los servicios en la raíz del repositorio, o cuando la comparación no es segura. Una carpeta es la misma como sea que se escriba: `./api`, `api/` y `api` son todas `api`.
 
 ## Cuánto tardan las construcciones {#how-long-builds-take}
 
