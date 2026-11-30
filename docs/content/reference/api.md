@@ -122,7 +122,7 @@ All routes are registered in `Server.Handler` (`internal/api/server.go`). The UI
 | POST | `/api/runs/{id}/diagnosis/feedback` | judge a run's explanation (`useful`, or `cause` when it was wrong): it becomes a known failure in the Ruta the diagnostician reads; collaborators |
 | PUT | `/api/members/{login}` | add a person by GitHub login, or change their role (`role`: `guest`, `collaborator`, `admin`); administrators only |
 | DELETE | `/api/members/{login}` | remove a person; the last administrator stays |
-| GET | `/api/encargos` | open encargos (`?all=1`: also reviewed and dropped) |
+| GET | `/api/encargos` | open encargos, the most recently changed first (`?all=1`: also reviewed and dropped; `?limit=`: how many, 100 by default, up to 1000; `?entregas=1`: a delivered one also has `delivery`, its branch and its pull request) |
 | POST | `/api/encargos` | ask agents for something (`title`, `body`, `app`, `runId`) |
 | GET | `/api/encargos/{id}` | one encargo with its history |
 | POST | `/api/encargos/{id}/review` | accept a delivered encargo (`accept: true`) or send it back with a `comment` |

@@ -75,9 +75,10 @@ func kindOf(branch, defaultBranch string, labels []string) string {
 // BranchKind is what the Runs tab knows of a branch: its kind, and its
 // pull request when it has one.
 type BranchKind struct {
-	Kind string `json:"kind"`
-	Pull int    `json:"pull,omitempty"`
-	Open bool   `json:"open,omitempty"` // its pull request is open
+	Kind   string `json:"kind"`
+	Pull   int    `json:"pull,omitempty"`
+	Open   bool   `json:"open,omitempty"`   // its pull request is open
+	Merged bool   `json:"merged,omitempty"` // its pull request was merged
 }
 
 // BranchKinds is the answer for the Runs tab. GitHub is false when it could
@@ -94,6 +95,7 @@ const branchPullsTTL = 2 * time.Minute
 type branchPull struct {
 	number int
 	open   bool
+	merged bool
 	labels []string
 }
 
@@ -118,9 +120,9 @@ func (p *Platform) BranchKinds(ctx context.Context, a *store.App, branches []str
 			continue
 		}
 		pr := pulls[b]
-		k := BranchKind{Kind: kindOf(b, a.DefaultBranch, pr.labels), Pull: pr.number, Open: pr.open}
+		k := BranchKind{Kind: kindOf(b, a.DefaultBranch, pr.labels), Pull: pr.number, Open: pr.open, Merged: pr.merged}
 		if b == a.DefaultBranch {
-			k.Pull, k.Open = 0, false
+			k.Pull, k.Open, k.Merged = 0, false, false
 		}
 		out.Branches[b] = k
 	}
@@ -166,7 +168,7 @@ func (p *Platform) recentPulls(ctx context.Context, a *store.App) (branchPullsEn
 		for i, l := range pr.Labels {
 			labels[i] = l.Name
 		}
-		pulls[pr.Head.Ref] = branchPull{number: pr.Number, open: open, labels: labels}
+		pulls[pr.Head.Ref] = branchPull{number: pr.Number, open: open, merged: pr.MergedAt != nil, labels: labels}
 	}
 	e := branchPullsEntry{at: now, prs: prs, pulls: pulls}
 	c.mu.Lock()

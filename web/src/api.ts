@@ -1035,10 +1035,18 @@ export interface Encargo {
   question?: EncargoPregunta;
   /** Pending, and the last thing that changed who has it is an agent giving it back. */
   givenBack?: boolean;
+  /** Delivered, in the list: the branch of its work and its pull request (api.EncargoDelivery). */
+  delivery?: EncargoDelivery;
   createdAt: string;
   updatedAt: string;
   log?: { at: string; who: string; what: string; note?: string; permiso?: PermisoId }[];
 }
+
+/**
+ * Where a delivered encargo's work is: its branch, and its pull request (pull 0 or missing: none). known is false
+ * when the forja did not answer, so whether it has one is not known; repo and forja make the links.
+ */
+export interface EncargoDelivery { branch: string; pull?: number; open?: boolean; merged?: boolean; known: boolean; repo: string; forja?: Forja }
 
 /** A known failure the diagnostician wrote that nobody rated yet, with the run to rate it on. */
 export interface UnconfirmedManual { id: number; title: string; runId: number; app: string; at: string }
@@ -1656,7 +1664,7 @@ export type BranchKind = "main" | "fix" | "feature" | "release" | "deps" | "othe
 
 /** The kind of each branch of an app's last runs, and its pull request; github is false when GitHub did not answer. */
 export interface BranchKinds {
-  branches: Record<string, { kind: BranchKind; pull?: number; open?: boolean }>;
+  branches: Record<string, { kind: BranchKind; pull?: number; open?: boolean; merged?: boolean }>;
   github: boolean;
 }
 
@@ -1947,7 +1955,18 @@ export const api = {
   decidirAprobacion: (id: number, aprobar: boolean, comentario = "") =>
     request<Aprobacion>("POST", `/api/aprobaciones/${id}/decidir`, { aprobar, comentario }),
   agentKeys: () => request<AgentKey[]>("GET", "/api/agent-keys"),
-  encargos: (all = false) => request<Encargo[]>("GET", `/api/encargos${all ? "?all=1" : ""}`),
+  /**
+   * The most recently changed encargos: the open ones (all: also reviewed and dropped), at most limit (100 when none);
+   * entregas: where each delivered one's work is (it may ask the forja, so only the Encargos page asks).
+   */
+  encargos: (all = false, limit?: number, entregas = false) => {
+    const q = new URLSearchParams();
+    if (all) q.set("all", "1");
+    if (limit) q.set("limit", String(limit));
+    if (entregas) q.set("entregas", "1");
+    const qs = q.toString();
+    return request<Encargo[]>("GET", `/api/encargos${qs ? `?${qs}` : ""}`);
+  },
   encargo: (id: number) => request<Encargo>("GET", `/api/encargos/${id}`),
   createEncargo: (e: { title: string; body: string; app?: string; runId?: number }) => request<Encargo>("POST", "/api/encargos", e),
   reviewEncargo: (id: number, accept: boolean, comment = "") => request<Encargo>("POST", `/api/encargos/${id}/review`, { accept, comment }),
