@@ -418,6 +418,12 @@ func (s *Server) Handler() http.Handler {
 	auth(store.MemberCollaborator, "POST /api/ruta/{id}/archive", s.archiveRuta)
 	auth(store.MemberGuest, "GET /api/ruta/activity", s.rutaActivity)
 	auth(store.MemberGuest, "GET /api/ruta/portada", s.portada)
+	// Lo aprendido: the lessons each part learned, and what people teach it (lecciones.go).
+	auth(store.MemberGuest, "GET /api/lecciones", s.listLecciones)
+	auth(store.MemberGuest, "GET /api/lecciones/{id}", s.getLeccion)
+	auth(store.MemberCollaborator, "POST /api/lecciones", s.ensenarLeccion)
+	auth(store.MemberCollaborator, "PUT /api/lecciones/{id}", s.editarLeccion)
+	auth(store.MemberCollaborator, "POST /api/lecciones/{id}/estado", s.estadoLeccion)
 	// The bitácora: every action, by people and agents (collaborators and
 	// administrators: arguments can show more than guests should see).
 	// The señales de vida: what this installation sends, for the operators.
@@ -444,6 +450,7 @@ func (s *Server) Handler() http.Handler {
 	auth(store.MemberGuest, "GET /api/encargos/{id}", s.getEncargo)
 	auth(store.MemberCollaborator, "POST /api/encargos/{id}/review", s.reviewEncargo)
 	auth(store.MemberCollaborator, "POST /api/encargos/{id}/cancel", s.cancelEncargo)
+	auth(store.MemberCollaborator, "POST /api/encargos/{id}/soltar", s.soltarEncargo)
 	auth(store.MemberCollaborator, "POST /api/encargos/{id}/route", s.routeEncargo)
 	auth(store.MemberCollaborator, "POST /api/encargos/{id}/estimate", s.reestimateEncargo)
 	auth(store.MemberCollaborator, "POST /api/encargos/do", s.doEncargos)

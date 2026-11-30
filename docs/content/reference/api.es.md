@@ -123,7 +123,7 @@ Todas las rutas se registran en `Server.Handler` (`internal/api/server.go`). La 
 | POST | `/api/runs/{id}/diagnosis/feedback` | calificar la explicación de una ejecución (`useful`, o `cause` cuando no sirvió): se vuelve una falla conocida en la Ruta que lee el diagnosticador; colaboradores |
 | PUT | `/api/members/{login}` | agrega a una persona por su cuenta de GitHub, o cambia su función (`role`: `guest`, `collaborator`, `admin`); solo administradores |
 | DELETE | `/api/members/{login}` | quita a una persona; el último administrador se queda |
-| GET | `/api/encargos` | los encargos abiertos (`?all=1`: también los revisados y descartados) |
+| GET | `/api/encargos` | los encargos abiertos, primero los que cambiaron más recientemente (`?all=1`: también los revisados y descartados; `?limit=`: cuántos, 100 si no se dice, hasta 1000; `?entregas=1`: uno entregado trae también `delivery`, su rama y su solicitud) |
 | POST | `/api/encargos` | pedirles algo a los agentes (`title`, `body`, `app`, `runId`) |
 | GET | `/api/encargos/{id}` | un encargo con su historia |
 | POST | `/api/encargos/{id}/review` | aceptar un encargo entregado (`accept: true`) o devolverlo con un `comment` |

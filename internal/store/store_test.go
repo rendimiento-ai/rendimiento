@@ -293,6 +293,66 @@ func TestClaimBranchesBesideADeploy(t *testing.T) {
 	}
 }
 
+func TestClaimDeploysFirstBranchesAge(t *testing.T) {
+	s := open(t)
+	ctx := context.Background()
+	sp := spec.Spec{Services: []spec.Service{{Name: "web"}}}
+	sp.Default()
+	a := &App{Name: "cola-primero", Repo: "a/cola-primero", Spec: sp}
+	if err := s.CreateApp(ctx, a); err != nil {
+		t.Fatal(err)
+	}
+	r1 := &Run{AppID: a.ID, SHA: "1", Branch: "renovate/a", Event: "push"}
+	r2 := &Run{AppID: a.ID, SHA: "2", Branch: "renovate/b", Event: "push"}
+	d := &Run{AppID: a.ID, SHA: "3", Branch: "main", Event: "push", Deploy: true}
+	for _, r := range []*Run{r1, r2, d} {
+		if err := s.CreateRun(ctx, r, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	claim := func() int64 {
+		r, err := s.ClaimRunFor(ctx, Busy{})
+		if errors.Is(err, ErrNotFound) {
+			return 0
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r.ID
+	}
+	// Branch, branch, deploy queued: the deploy goes first, then the branches in order.
+	if got := claim(); got != d.ID {
+		t.Fatalf("first claim = %d, want the deploy %d", got, d.ID)
+	}
+	if got := claim(); got != r1.ID {
+		t.Fatalf("second claim = %d, want the first branch %d", got, r1.ID)
+	}
+	if got := claim(); got != r2.ID {
+		t.Fatalf("third claim = %d, want the second branch %d", got, r2.ID)
+	}
+
+	// A branch queued more than 30 minutes ago counts as a deploy: being older, it goes first.
+	old := &Run{AppID: a.ID, SHA: "4", Branch: "renovate/c", Event: "push"}
+	fresh := &Run{AppID: a.ID, SHA: "5", Branch: "renovate/d", Event: "push"}
+	d2 := &Run{AppID: a.ID, SHA: "6", Branch: "main", Event: "push", Deploy: true}
+	for _, r := range []*Run{old, fresh, d2} {
+		if err := s.CreateRun(ctx, r, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.pool.Exec(ctx, `UPDATE runs SET created_at = now() - interval '31 minutes' WHERE id = $1`, old.ID); err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []int64{old.ID, d2.ID, fresh.ID} {
+		if got := claim(); got != want {
+			t.Fatalf("claim %d after aging = %d, want %d", i+1, got, want)
+		}
+	}
+	if got := claim(); got != 0 {
+		t.Fatalf("queue empty = %d, want none", got)
+	}
+}
+
 func TestSessionsAndLogCap(t *testing.T) {
 	s := open(t)
 	ctx := context.Background()

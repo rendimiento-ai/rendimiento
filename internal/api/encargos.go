@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/rendimiento-ai/rendimiento/internal/mesa"
 	"github.com/rendimiento-ai/rendimiento/internal/ruta"
 	"github.com/rendimiento-ai/rendimiento/internal/store"
 )
@@ -19,20 +20,113 @@ type NewEncargo struct {
 	RunID *int64 `json:"runId"`
 }
 
-// listEncargos lists the open encargos (?all=1: also reviewed and cancelled).
+// EncargoEnLista is an encargo as the Ruta's list shows it: a delivered one
+// also says where its work is, so a person sees what is not merged yet.
+type EncargoEnLista struct {
+	store.Encargo
+	Delivery *EncargoDelivery `json:"delivery,omitempty"`
+}
+
+// EncargoDelivery is the branch of a delivered encargo and its pull request:
+// Pull 0 when it has none. Known is whether the forja said how it stands
+// (Open, Merged; or that there is none); false when it did not answer, or
+// spoke of another pull request than the one the links name. Repo and Forja
+// make its links.
+type EncargoDelivery struct {
+	Branch string `json:"branch"`
+	Pull   int    `json:"pull,omitempty"`
+	Open   bool   `json:"open,omitempty"`
+	Merged bool   `json:"merged,omitempty"`
+	Known  bool   `json:"known"`
+	Repo   string `json:"repo"`
+	Forja  string `json:"forja,omitempty"`
+}
+
+// listEncargos lists the open encargos, the most recently changed first
+// (?all=1: also reviewed and cancelled; ?limit=: how many, 100 when it
+// says none, so the page can ask for more; ?entregas=1: where the work of
+// each delivered one is, which may ask the forja).
 func (s *Server) listEncargos(w http.ResponseWriter, r *http.Request, _ string) {
-	list, err := s.Store.ListEncargos(r.Context(), orgOf(r), r.URL.Query().Get("all") != "1", 100)
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	if limit <= 0 || limit > store.MaxEncargos {
+		limit = 100
+	}
+	list, err := s.Store.ListEncargos(r.Context(), orgOf(r), r.URL.Query().Get("all") != "1", limit)
 	if err != nil {
 		httpError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	out := []store.Encargo{}
+	out := []EncargoEnLista{}
 	for _, e := range list {
 		if accessOf(r).Sees(e.App) { // an app whose list leaves the person out
-			out = append(out, e)
+			out = append(out, EncargoEnLista{Encargo: e})
 		}
 	}
+	if r.URL.Query().Get("entregas") == "1" {
+		s.entregas(r, out)
+	}
 	writeJSON(w, out)
+}
+
+// entregas says, of each delivered encargo of an app, its branch and its
+// pull request: the one its links name, else the branch's on the forja
+// (asked once per app, and kept two minutes, platform.BranchKinds).
+func (s *Server) entregas(r *http.Request, list []EncargoEnLista) {
+	if s.Platform == nil {
+		return
+	}
+	porApp := map[string][]int{}
+	for i, e := range list {
+		if e.Status == store.EncargoDelivered && e.App != "" {
+			porApp[e.App] = append(porApp[e.App], i)
+		}
+	}
+	for name, is := range porApp {
+		a, err := s.Store.GetApp(r.Context(), name)
+		if err != nil || a.OrgID != orgOf(r) {
+			continue
+		}
+		branches := make([]string, len(is))
+		pulls := make([]int, len(is))
+		for j, i := range is {
+			branches[j], pulls[j] = ramaEntregada(list[i].Encargo)
+		}
+		kinds := s.Platform.BranchKinds(r.Context(), a, branches)
+		for j, i := range is {
+			d := &EncargoDelivery{Branch: branches[j], Pull: pulls[j], Repo: a.Repo, Forja: a.ForjaOf()}
+			// What the forja says, when it answered and speaks of the same pull
+			// request (or of none, and the links name none either). It knows the
+			// recently updated ones, which a delivery's is.
+			if k, ok := kinds.Branches[d.Branch]; ok && kinds.GitHub {
+				switch {
+				case k.Pull != 0 && (d.Pull == 0 || d.Pull == k.Pull):
+					d.Pull, d.Open, d.Merged, d.Known = k.Pull, k.Open, k.Merged, true
+				case k.Pull == 0 && d.Pull == 0:
+					d.Known = true
+				}
+			}
+			list[i].Delivery = d
+		}
+	}
+}
+
+// ramaEntregada is the branch a delivered encargo's work is on, and the pull
+// request its links name (0 when none): the branch its links name, else its
+// run's, else the one the encargo gives (store.RamaDeEncargo).
+func ramaEntregada(e store.Encargo) (string, int) {
+	branch, pull := "", 0
+	for _, l := range e.Links {
+		if b := mesa.LinkBranch(l); b != "" && branch == "" {
+			branch = b
+		}
+		if n := mesa.LinkPull(l); n != 0 && pull == 0 {
+			pull = n
+		}
+	}
+	if branch == "" {
+		branch = store.RamaDeEncargo(e)
+	}
+	return branch, pull
 }
 
 // createEncargo leaves work for agents, pending until one takes it.
@@ -290,6 +384,28 @@ func (s *Server) cancelEncargo(w http.ResponseWriter, r *http.Request, login str
 		return
 	}
 	e, err := s.Store.CancelEncargo(r.Context(), id, login, in.Reason)
+	s.encargoAnswer(w, e, err)
+}
+
+// soltarEncargo is a person letting go of an encargo an agent took (one with
+// no news, say): pending again for any agent, with the reason in its history.
+func (s *Server) soltarEncargo(w http.ResponseWriter, r *http.Request, login string) {
+	id, ok := s.encargoID(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		Reason string `json:"reason"`
+	}
+	if r.ContentLength != 0 && !readJSON(w, r, &in) {
+		return
+	}
+	in.Reason = strings.TrimSpace(in.Reason)
+	if len([]rune(in.Reason)) > 2000 {
+		httpError(w, http.StatusBadRequest, "the reason must be up to 2,000 characters")
+		return
+	}
+	e, err := s.Store.SoltarPorPersona(r.Context(), id, login, in.Reason)
 	s.encargoAnswer(w, e, err)
 }
 

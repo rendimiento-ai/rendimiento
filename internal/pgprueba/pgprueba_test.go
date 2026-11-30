@@ -1,6 +1,12 @@
 package pgprueba
 
-import "testing"
+import (
+	"errors"
+	"fmt"
+	"testing"
+
+	"github.com/jackc/pgx/v5/pgconn"
+)
 
 func TestConBase(t *testing.T) {
 	for _, c := range []struct{ dsn, want string }{
@@ -16,5 +22,17 @@ func TestConBase(t *testing.T) {
 	}
 	if got := quoteIdent(`a"b`); got != `"a""b"` {
 		t.Errorf("quoteIdent = %s", got)
+	}
+}
+
+// Only a template in use is tried again; any other error is the test's.
+func TestEnUso(t *testing.T) {
+	if !enUso(fmt.Errorf("copy: %w", &pgconn.PgError{Code: "55006"})) {
+		t.Error("a template in use is not tried again")
+	}
+	for _, err := range []error{nil, errors.New("connection refused"), &pgconn.PgError{Code: "42P04"}} {
+		if enUso(err) {
+			t.Errorf("%v is tried again", err)
+		}
 	}
 }

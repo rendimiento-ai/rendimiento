@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { addonsApi, api, appSecretNames, duration, isLibrary, session, subscribe, timeAgo, universeApi, type App, type AppAccess, type AutoEncargo, type BranchKind, type Forja, type MemberRole, type ReleaseTask, type ReleaseTest } from "../api";
+import { addonsApi, api, appSecretNames, duration, isLibrary, session, subscribe, timeAgo, universeApi, type App, type AppAccess, type AutoEncargo, type BranchKind, type MemberRole, type ReleaseTask, type ReleaseTest, type Run } from "../api";
 import { memberRoleLabel } from "./Members";
 import { autoEncargoName } from "./IA";
 import { ErrorBox, PhaseBadge, ResourceTree, RunBadge, Switch, usePoll } from "../components/ui";
@@ -24,6 +24,7 @@ import { apagado, PorQueApagado } from "../components/conexion-aviso";
 import { BuildNow, puedeConstruir } from "../components/construir";
 import { EvidenciaFallo } from "../components/evidencia";
 import { NodosDeLaApp } from "../components/nodos";
+import { PorRama } from "../components/por-rama";
 
 // The app's sections, each at its own address (/apps/<name>/<id>), so every link that ever pointed at one still does.
 const tabs = [
@@ -161,7 +162,7 @@ export function AppPage() {
       {tab === "" && <Vistazo app={app} onBuilt={reload} />}
       {tab === "mesa" && <MesaTab app={app} />}
       {tab === "overview" && <Overview name={name} app={app} />}
-      {tab === "runs" && <Runs name={name} repo={app.repo} forja={app.forja} />}
+      {tab === "runs" && <Runs app={app} />}
       {tab === "caminos" && <CaminosTab name={name} app={app} />}
       {tab === "libreta" && <LibretaTab app={app} />}
       {tab === "releases" && <Releases name={name} current={app.status.release} />}
@@ -432,29 +433,40 @@ const runFilters: { id: "all" | "pull" | BranchKind; label: string }[] = [
 /** A branch's kind beside its name, when it says something. */
 const kindNames: Partial<Record<BranchKind, string>> = { fix: "fix", feature: "feature", release: "release", deps: "dependencies" };
 
-/**
- * The Runs tab: the last runs, with their commit, branch, state and time, filtered by the kind of their branch (the
- * default branch, with a pull request, fixes, features, releases...). The filter is kept in the address.
- */
 /** Where a list was scrolled when a run was opened from it, by the list's address (this tab only). */
 const VUELTA = "rendimiento.vuelta.";
 
-function Runs({ name, repo, forja }: { name: string; repo: string; forja?: Forja }) {
-  const { data: runs, error } = usePoll(() => api.runs(name), [name], 5000);
+/**
+ * The Runs tab, two ways (the choice is kept in the address, ?vista=todas): by branch (components/por-rama.tsx), one
+ * row per branch grouped by who has to move, the default; or all the runs, with their commit, branch, state and time,
+ * filtered by the kind of their branch (the default branch, with a pull request, fixes, features, releases...), the
+ * filter kept in the address too. A search above both narrows them to a branch, an encargo or a pull request.
+ */
+function Runs({ app }: { app: App }) {
+  const { name, repo, forja } = app;
+  const { data: runs, error, reload } = usePoll(() => api.runs(name), [name], 5000);
   const { data: kinds } = usePoll(() => api.branchKinds(name), [name], 60000);
   const [params, setParams] = useSearchParams();
   const nav = useNavigate();
   const location = useLocation();
-  // Back from a run, the list comes back where it was: the same filter (in the address) and the same place.
+  const [buscar, setBuscar] = useState("");
+  const q = buscar.trim().toLowerCase();
+  // An old link with a filter (?tipo=fix) opens the list it filtered.
+  const vista = params.get("vista") === "todas" || params.has("tipo") ? "todas" : "rama";
+  // The work board says where each branch goes; asked again when a run starts or ends, so a branch moves with it.
+  const firma = (runs ?? []).slice(0, 30).map((r) => r.id + r.status).join(",");
+  const { data: mesa, error: mesaError } = usePoll(() => (vista === "rama" ? api.mesa(name) : Promise.resolve(undefined)), [name, vista, firma], 30000);
+  // Back from a run, the list comes back where it was: the same view and filter (in the address) and the same place.
   const desde = location.pathname + location.search;
   const of = (branch: string) => kinds?.branches[branch];
   const fits = (id: string, branch: string) =>
     id === "all" || (id === "pull" ? !!of(branch)?.open : of(branch)?.kind === id);
+  const busca = (r: Run) => !q || [r.branch, r.sha.slice(0, 7), r.message, of(r.branch)?.pull ? `#${of(r.branch)!.pull}` : ""].join(" ").toLowerCase().includes(q);
   const counts = new Map(runFilters.map((f) => [f.id, (runs ?? []).filter((r) => fits(f.id, r.branch)).length]));
   const asked = params.get("tipo") ?? "all";
   const filter = kinds && runFilters.some((f) => f.id === asked) ? asked : "all";
-  const shown = (runs ?? []).filter((r) => fits(filter, r.branch));
-  const listos = shown.length > 0;
+  const shown = (runs ?? []).filter((r) => fits(filter, r.branch) && busca(r));
+  const listos = vista === "todas" ? shown.length > 0 : !!runs?.length && (!!mesa || !!mesaError);
   useEffect(() => {
     if (!listos) return;
     try {
@@ -471,15 +483,39 @@ function Runs({ name, repo, forja }: { name: string; repo: string; forja?: Forja
   };
   const choose = (id: string) => {
     const next = new URLSearchParams(params);
+    next.set("vista", "todas");
     if (id === "all") next.delete("tipo");
     else next.set("tipo", id);
+    setParams(next, { replace: true });
+  };
+  const ver = (v: "rama" | "todas") => {
+    const next = new URLSearchParams(params);
+    next.delete("tipo");
+    if (v === "todas") next.set("vista", "todas");
+    else next.delete("vista");
     setParams(next, { replace: true });
   };
   return (
     <>
       <ErrorBox error={error} />
       {runs && runs.length === 0 && <div className="empty">{t("No runs yet. Merge the onboarding PR or press “Build now”.")}</div>}
-      {runs && runs.length > 0 && kinds && (
+      {runs && runs.length > 0 && (
+        <div className="ramas-controles">
+          <div className="ramas-vista" role="group" aria-label={t("How to see the runs")}>
+            <button type="button" aria-pressed={vista === "rama"} onClick={() => ver("rama")}>{t("By branch")}</button>
+            <button type="button" aria-pressed={vista === "todas"} onClick={() => ver("todas")}>{t("All runs")}</button>
+          </div>
+          <input type="search" className="ramas-buscar" value={buscar} onChange={(e) => setBuscar(e.target.value)}
+            placeholder={t("Search a branch, encargo or #pull request")} aria-label={t("Search the runs")} />
+        </div>
+      )}
+      {runs && runs.length > 0 && vista === "rama" && (
+        <>
+          <ErrorBox error={mesaError} />
+          <PorRama app={app} runs={runs} kinds={kinds} mesa={mesa} mesaError={mesaError} q={q} abrir={abrir} onRan={reload} />
+        </>
+      )}
+      {runs && runs.length > 0 && vista === "todas" && kinds && (
         <div className="rel-filters" role="group" aria-label={t("Kind of branch")}>
           {runFilters.filter((f) => f.id === "all" || f.id === filter || counts.get(f.id)! > 0).map((f) => (
             <button key={f.id} aria-pressed={filter === f.id} onClick={() => choose(f.id)}>
@@ -491,8 +527,8 @@ function Runs({ name, repo, forja }: { name: string; repo: string; forja?: Forja
           )}
         </div>
       )}
-      {runs && runs.length > 0 && shown.length === 0 && <div className="empty">{t("None of the last runs is of this kind.")}</div>}
-      {shown.length > 0 && (
+      {vista === "todas" && runs && runs.length > 0 && shown.length === 0 && <div className="empty">{q ? t("No run matches “{q}”.", { q: buscar.trim() }) : t("None of the last runs is of this kind.")}</div>}
+      {vista === "todas" && shown.length > 0 && (
         <div className="card table-wrap" style={{ padding: 0 }}>
           <table>
             <thead><tr><th>#</th><th>{t("Status")}</th><th>{t("Commit")}</th><th>{t("Branch")}</th><th className="hide-sm">{t("Result")}</th><th>{t("Duration")}</th><th>{t("Started")}</th></tr></thead>

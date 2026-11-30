@@ -69,6 +69,7 @@ type fakeGitHub struct {
 	recent  []forja.Change   // what RecentPullRequests answers
 	said    map[int64]string // comment id → "#<pull> <body>"
 	listed  []forja.Branch   // what Branches answers (nil: an error)
+	panico  string           // a commit whose check panics when it starts (panico_test.go)
 }
 
 func (f *fakeGitHub) tree(ref string) fstest.MapFS {
@@ -102,6 +103,9 @@ func (f *fakeGitHub) OpenPR(_ context.Context, _ int64, _, _, _, _, _ string, fi
 func (f *fakeGitHub) CreateCheck(_ context.Context, _ int64, _ string, cr forja.Check) (int64, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.panico != "" && cr.HeadSHA == f.panico {
+		panic("the forge client broke")
+	}
 	id := int64(len(f.checks) + 1)
 	f.checks[id] = cr
 	return id, nil
@@ -223,6 +227,7 @@ func (f *fakeGitHub) ChangedFiles(_ context.Context, _ int64, _, base, head stri
 type fakeExec struct {
 	failSHA   string
 	failSteps map[string]bool // step IDs that fail
+	panico    map[string]bool // step IDs that panic (panico_test.go)
 	tokens    []string
 	ran       []string // step IDs executed
 	p         *Platform
@@ -234,7 +239,11 @@ func (e *fakeExec) Execute(ctx context.Context, _ string, src pipeline.Source, s
 	e.mu.Lock()
 	e.tokens = append(e.tokens, tok)
 	e.ran = append(e.ran, s.ID)
+	panico := e.panico[s.ID]
 	e.mu.Unlock()
+	if panico {
+		panic("the executor broke")
+	}
 	io.WriteString(w, "running "+s.ID+"\n")
 	if src.SHA == e.failSHA && s.Kind == pipeline.KindTest {
 		return pipeline.StepResult{Status: pipeline.StatusFailed, Message: "tests failed"}

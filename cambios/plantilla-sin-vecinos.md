@@ -1,0 +1,1 @@
+- **Tests:** the store, platform and API tests no longer fail now and then with «source database "…_plantilla" is being accessed by other users» and then hang until go test's ten minutes: the migrated template is closed to connections, a blocked copy is tried again, and each statement on it gives up after two minutes with its reason.

@@ -65,6 +65,17 @@ func (h *Hub) Publish(topic string, e Event) {
 	}
 }
 
+// Relay sends e to the other processes only (through the relay, if any):
+// what this process has already told its own subscribers another way.
+func (h *Hub) Relay(topic string, e Event) {
+	h.mu.Lock()
+	relay := h.relay
+	h.mu.Unlock()
+	if relay != nil {
+		relay(topic, e)
+	}
+}
+
 // Deliver sends e to this process's subscribers only: an event that came
 // from another process.
 func (h *Hub) Deliver(topic string, e Event) {

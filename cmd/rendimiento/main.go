@@ -481,6 +481,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	executor.ARatos = capacity.ARatos
 	executor.Caches = capacity.Caches
 	p.Runner = pipeline.NewRunner(executor, p, parallel)
+	p.Runner.Log = log.With("component", "runner")
 	// The apps' declared fixes run in the build namespace too, each in a pod
 	// of its own (the coding agent's run_fix, the run page's button, and
 	// Renovate's branches by themselves).
@@ -570,6 +571,8 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	// La Ruta's MCP server, with the Mercado's tools when it is on (an unset
 	// *Mercado must stay a nil interface, or the tools would appear broken).
 	rutaSrv := &ruta.Server{Store: st, Log: log.With("component", "ruta"), Lang: env("NOTIFY_LANG", "en")}
+	// Lo aprendido: lecciones_leer and leccion_proponer, and the lessons in ruta_inicio.
+	rutaSrv.Lecciones = st
 	// The platform's tools for agents: apps, runs, logs, kept requests, CI.
 	rutaSrv.Plataforma = plataformaMCP{Store: st, p: p, srv: srv}
 	// Each key's permissions (Ruta 184), and what infra_leer, copias_leer

@@ -297,7 +297,7 @@ func (f fakeSRV) LookupSRV(context.Context, string, string, string) (string, []*
 
 func TestBuildkitPool(t *testing.T) {
 	k := &KubeExecutor{BuildkitAddr: "tcp://single:1234"}
-	if addr, d := k.buildkitFor(context.Background(), "reg/shop-api"); addr != "tcp://single:1234" || d != "" {
+	if addr, d := k.favorito(context.Background(), "reg/shop-api"); addr != "tcp://single:1234" || d != "" {
 		t.Fatalf("no pool: %s %s", addr, d)
 	}
 	all := []string{"buildkitd-0", "buildkitd-1", "buildkitd-2", "buildkitd-3"}
@@ -306,8 +306,8 @@ func TestBuildkitPool(t *testing.T) {
 	first := map[string]string{}
 	used := map[string]bool{}
 	for _, key := range keys {
-		addr, d := k.buildkitFor(context.Background(), key)
-		if again, _ := k.buildkitFor(context.Background(), key); again != addr {
+		addr, d := k.favorito(context.Background(), key)
+		if again, _ := k.favorito(context.Background(), key); again != addr {
 			t.Fatalf("%s is not stable: %s then %s", key, addr, again)
 		}
 		if !strings.HasPrefix(addr, "tcp://"+d+".buildkitd-pool.devops-tools.svc.cluster.local:1234") {
@@ -321,14 +321,14 @@ func TestBuildkitPool(t *testing.T) {
 	// A daemon going away only moves its own images.
 	k.Resolver = fakeSRV{targets: []string{"buildkitd-0", "buildkitd-1", "buildkitd-3"}}
 	for _, key := range keys {
-		_, d := k.buildkitFor(context.Background(), key)
+		_, d := k.favorito(context.Background(), key)
 		if first[key] != "buildkitd-2" && d != first[key] {
 			t.Errorf("%s moved from %s to %s although its daemon is still there", key, first[key], d)
 		}
 	}
 	// No ready daemon: the single address.
 	k.Resolver = fakeSRV{err: fmt.Errorf("no such host")}
-	if addr, _ := k.buildkitFor(context.Background(), "reg/a-web"); addr != "tcp://single:1234" {
+	if addr, _ := k.favorito(context.Background(), "reg/a-web"); addr != "tcp://single:1234" {
 		t.Errorf("fallback = %s", addr)
 	}
 }

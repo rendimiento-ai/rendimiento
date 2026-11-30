@@ -187,6 +187,9 @@ func (s *Store) RepetirAlDespertar(ctx context.Context, runID int64, message str
 			WHERE run_id = $1`, runID); err != nil {
 			return err
 		}
+		if _, err := tx.Exec(ctx, `DELETE FROM step_log_chunks WHERE run_id = $1`, runID); err != nil {
+			return err
+		}
 		_, err := tx.Exec(ctx, `UPDATE runs SET status = 'queued', started_at = NULL, finished_at = NULL, message = $2 WHERE id = $1`, runID, message)
 		return err
 	})

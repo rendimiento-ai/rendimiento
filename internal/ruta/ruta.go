@@ -96,7 +96,7 @@ const Instructions = `Esta es la Ruta de rendimiento: lo que saben las personas 
 
 La plataforma también se ve desde aquí: apps_listar y app_estado (aplicaciones, ejecuciones, versiones, problemas), ejecucion_leer y paso_registro (por qué falló algo), solicitudes_listar y solicitud_leer (la cascada de una solicitud). Con una llave de colaborador y un cargo: ejecucion_lanzar (probar una rama; la principal la despliega una persona) y ejecucion_cancelar.
 
-Encargos: trabajo que una persona pidió. ruta_inicio le muestra los pendientes y los suyos. Tome uno (encargo_tomar), y cuando lance una ejecución, espérela con encargo_esperar en vez de consultar una y otra vez. Al terminar, entréguelo (encargo_entregar) con lo que hizo, cómo lo comprobó y los enlaces; la persona lo revisa o se lo devuelve con un comentario. Si no puede terminarlo, suéltelo (encargo_soltar) con el motivo.
+Encargos: trabajo que una persona pidió. ruta_inicio le muestra los pendientes y los suyos. Tome uno (encargo_tomar) y cuente su plan con encargo_avance; luego un avance cada 30 minutos o al cambiar de paso, que las personas ven en la fila (para entregar hace falta al menos uno). Cuando lance una ejecución, espérela con encargo_esperar en vez de consultar una y otra vez. Al terminar, entréguelo (encargo_entregar) con lo que hizo, cómo lo comprobó y los enlaces; la persona lo revisa o se lo devuelve con un comentario. Si no puede terminarlo, suéltelo (encargo_soltar) con el motivo.
 
 Comentarios: una persona puede comentar una entrega de cargo o un encargo sin devolverlo, para avisar que algo está mal o no le parece. ruta_inicio le muestra los que ningún agente ha respondido (primero los de su trabajo), y encargo_leer y encargo_esperar los de su encargo. Si tocan lo que usted hace, atiéndalos y responda con comentario_responder qué hizo con ellos (la persona lo ve en la campana); si piden algo distinto de lo que le pidió la persona con quien trabaja, dígaselo.
 
@@ -137,6 +137,9 @@ type Server struct {
 	// Infra adds infra_leer, copias_leer and the effects tools (nil: off).
 	Permisos Permisos
 	Infra    Infra
+	// Lecciones adds lecciones_leer and leccion_proponer, and the confirmed
+	// lessons to ruta_inicio (nil: off).
+	Lecciones Lecciones
 	// Lang is the language of the tools' descriptions and the instructions
 	// when the agent's /mcp address does not ask (?lang=en or ?lang=es):
 	// "en", or Spanish by default. Tool names and the answers' fields stay
@@ -270,6 +273,9 @@ type InicioOut struct {
 	// ComentariosSinResponder: what people said about agents' work that no
 	// agent answered yet, the ones on this key's own work first.
 	ComentariosSinResponder []ComentarioOut `json:"comentarios_sin_responder,omitempty"`
+	// Lecciones: what the parts learned, confirmed by a person (the last 15;
+	// lecciones_leer reads a part's).
+	Lecciones []LeccionOut `json:"lecciones,omitempty"`
 }
 
 type buscarIn struct {
@@ -421,6 +427,9 @@ func (s *Server) newServer(write, ingles bool) *mcp.Server {
 		s.addPlaticaTools(srv, write)
 	}
 	s.addPermisoTools(srv, write)
+	if s.Lecciones != nil {
+		s.addLeccionTools(srv, write)
+	}
 	return m
 }
 
@@ -556,6 +565,11 @@ func (s *Server) inicio(ctx context.Context, k store.AgentKey, _ empty) (InicioO
 	}
 	if s.Comentarios != nil {
 		if out.ComentariosSinResponder, err = s.sinResponder(ctx, k); err != nil {
+			return out, err
+		}
+	}
+	if s.Lecciones != nil {
+		if out.Lecciones, err = s.leccionesDeInicio(ctx, k, 15); err != nil {
 			return out, err
 		}
 	}

@@ -88,6 +88,9 @@ type EncargoLog struct {
 	// Permiso is the permission a use, request, grant or no was about
 	// (Ruta 184; kept in the log's cause).
 	Permiso string `json:"permiso,omitempty"`
+	// Rama is the branch an agent said it works on, in an «avance» (kept
+	// in the log's cause too).
+	Rama string `json:"rama,omitempty"`
 }
 
 const encargoCols = `e.id, e.title, e.body, e.app, e.run_id, e.status, e.created_by, e.by_agent, e.key_id, COALESCE(k.name, ''),
@@ -156,22 +159,27 @@ func (s *Store) Encargo(ctx context.Context, id int64) (Encargo, error) {
 	if err != nil {
 		return e, err
 	}
-	rows, err := s.pool.Query(ctx, `SELECT at, who, what, note, CASE WHEN what LIKE 'permiso_%' THEN COALESCE(cause, '') ELSE '' END FROM encargo_log WHERE encargo_id = $1 ORDER BY at, id`, id)
+	rows, err := s.pool.Query(ctx, `SELECT at, who, what, note, CASE WHEN what LIKE 'permiso_%' THEN COALESCE(cause, '') ELSE '' END,
+		CASE WHEN what = 'avance' THEN COALESCE(cause, '') ELSE '' END FROM encargo_log WHERE encargo_id = $1 ORDER BY at, id`, id)
 	if err != nil {
 		return e, err
 	}
 	e.Log, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (EncargoLog, error) {
 		var l EncargoLog
-		err := r.Scan(&l.At, &l.Who, &l.What, &l.Note, &l.Permiso)
+		err := r.Scan(&l.At, &l.Who, &l.What, &l.Note, &l.Permiso, &l.Rama)
 		return l, err
 	})
 	return e, err
 }
 
+// MaxEncargos is the most encargos one list brings (the Ruta's "See more").
+const MaxEncargos = 1000
+
 // ListEncargos lists an organization's encargos, the most recently changed
-// first: the open ones (not reviewed or cancelled), or all.
+// first: the open ones (not reviewed or cancelled), or all; at most limit
+// (up to MaxEncargos, 100 when it says none).
 func (s *Store) ListEncargos(ctx context.Context, orgID int64, openOnly bool, limit int) ([]Encargo, error) {
-	if limit <= 0 || limit > 200 {
+	if limit <= 0 || limit > MaxEncargos {
 		limit = 100
 	}
 	rows, err := s.pool.Query(ctx, `SELECT `+encargoCols+encargoFrom+`

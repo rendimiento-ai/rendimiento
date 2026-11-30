@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -385,8 +386,8 @@ func (s *Store) CreateRun(ctx context.Context, r *Run, steps []pipeline.Step) er
 
 // --8<-- [start:claim]
 
-// ClaimRun takes the oldest queued run, of an app not in skip (those with a
-// run going), and marks it running. It returns ErrNotFound when there is
+// ClaimRun takes the next queued run (in ClaimRunFor's order), of an app not
+// in skip (those with a run going), and marks it running. It returns ErrNotFound when there is
 // none. Safe across replicas.
 func (s *Store) ClaimRun(ctx context.Context, skip []int64) (*Run, error) {
 	return s.ClaimRunFor(ctx, Busy{Full: skip})
@@ -403,8 +404,15 @@ type Busy struct {
 	Branches  []string
 }
 
-// ClaimRunFor takes the oldest queued run that b does not rule out, and marks
-// it running (ErrNotFound when there is none).
+// branchAging is how long a branch's run waits in the queue before it counts
+// as a deploy: deploys of the main branch go first, but a branch is not left
+// behind them forever.
+const branchAging = 30 * time.Minute
+
+// ClaimRunFor takes the next queued run that b does not rule out, and marks
+// it running (ErrNotFound when there is none). Deploys go first, and branch
+// runs queued longer than branchAging with them; among those, and among the
+// rest, the oldest first.
 func (s *Store) ClaimRunFor(ctx context.Context, b Busy) (*Run, error) {
 	for _, l := range []*[]int64{&b.Full, &b.Deploying} {
 		if *l == nil {
@@ -418,8 +426,9 @@ func (s *Store) ClaimRunFor(ctx context.Context, b Busy) (*Run, error) {
 		UPDATE runs SET status = 'running', started_at = now()
 		WHERE id = (SELECT id FROM runs WHERE status = 'queued' AND NOT (app_id = ANY($1))
 			AND NOT (deploy AND app_id = ANY($2)) AND NOT ((app_id::text || ':' || branch) = ANY($3))
-			ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 1)
-		RETURNING `+runCols, b.Full, b.Deploying, b.Branches))
+			ORDER BY (deploy OR created_at < now() - make_interval(secs => $4::float8)) DESC, id
+			FOR UPDATE SKIP LOCKED LIMIT 1)
+		RETURNING `+runCols, b.Full, b.Deploying, b.Branches, branchAging.Seconds()))
 }
 
 // --8<-- [end:claim]
@@ -434,6 +443,9 @@ func (s *Store) RequeueOrphans(ctx context.Context) (requeued, failed int64, err
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `UPDATE steps SET status = 'pending', digest = '', message = '', started_at = NULL, finished_at = NULL, log = ''
 			WHERE run_id IN (SELECT id FROM runs WHERE status = 'running' AND attempts < $1)`, maxAttempts); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM step_log_chunks WHERE run_id IN (SELECT id FROM runs WHERE status = 'running' AND attempts < $1)`, maxAttempts); err != nil {
 			return err
 		}
 		tag, err := tx.Exec(ctx, `UPDATE runs SET status = 'queued', attempts = attempts + 1, started_at = NULL,
@@ -634,21 +646,59 @@ func (s *Store) UpdateStepTimes(ctx context.Context, runID int64, stepID string,
 	return started, finished, err
 }
 
-// maxLog caps stored log size per step; the head is dropped, the tail (where errors are) kept.
+// maxLog caps stored log size per step, in bytes; the head is dropped, the
+// tail (where errors are) kept.
 const maxLog = 1 << 20
 
-// AppendLog adds output to a step's log, keeping at most maxLog bytes (the tail, where errors are).
+// AppendLog adds output to a step's log, keeping at most maxLog bytes (the
+// tail, where errors are). Each call adds one row to step_log_chunks and
+// drops the oldest chunks that are no longer needed for the last maxLog
+// bytes: the log is never rewritten, so a flush writes only what it adds.
+// A step that does not exist is left alone, as before.
 func (s *Store) AppendLog(ctx context.Context, runID int64, stepID, chunk string) error {
-	_, err := s.pool.Exec(ctx, `UPDATE steps SET log = right(log || $3, $4) WHERE run_id = $1 AND step_id = $2`, runID, stepID, chunk, maxLog)
+	if chunk == "" {
+		return nil
+	}
+	_, err := s.pool.Exec(ctx, `WITH added AS (
+			INSERT INTO step_log_chunks (run_id, step_id, chunk)
+			SELECT run_id, step_id, $3::bytea FROM steps WHERE run_id = $1 AND step_id = $2
+			RETURNING seq),
+		later AS (
+			SELECT seq, COALESCE(sum(octet_length(chunk)) OVER (ORDER BY seq DESC ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS bytes
+			FROM step_log_chunks WHERE run_id = $1 AND step_id = $2)
+		DELETE FROM step_log_chunks c USING later
+		WHERE c.run_id = $1 AND c.step_id = $2 AND c.seq = later.seq
+			AND EXISTS (SELECT 1 FROM added) AND later.bytes + octet_length($3::bytea) >= $4`,
+		runID, stepID, []byte(chunk), maxLog)
 	return err
 }
 
+// logTail is a step's log from its chunks, joined: the last maxLog bytes,
+// starting at a whole character.
+func logTail(b []byte) string {
+	if len(b) > maxLog {
+		b = b[len(b)-maxLog:]
+		for i := 0; i < utf8.UTFMax && len(b) > 0 && !utf8.RuneStart(b[0]); i++ {
+			b = b[1:]
+		}
+	}
+	return string(b)
+}
+
+// chunksOf joins a step's chunks, oldest first; NULL when it has none.
+const chunksOf = `(SELECT string_agg(c.chunk, ''::bytea ORDER BY c.seq) FROM step_log_chunks c WHERE c.run_id = st.run_id AND c.step_id = st.step_id)`
+
 // StepLog returns a step's stored log, or, once archived, the key of its
-// object in the log archive (and an empty log).
+// object in the log archive (and an empty log). The log is its chunks or,
+// for a step written by a version before them, the steps.log column.
 func (s *Store) StepLog(ctx context.Context, runID int64, stepID string) (log, ref string, err error) {
-	err = s.pool.QueryRow(ctx, `SELECT log, log_ref FROM steps WHERE run_id = $1 AND step_id = $2`, runID, stepID).Scan(&log, &ref)
+	var chunks []byte
+	err = s.pool.QueryRow(ctx, `SELECT st.log, st.log_ref, `+chunksOf+` FROM steps st WHERE st.run_id = $1 AND st.step_id = $2`, runID, stepID).Scan(&log, &ref, &chunks)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", "", ErrNotFound
+	}
+	if chunks != nil {
+		log = logTail(chunks)
 	}
 	return log, ref, err
 }
@@ -659,14 +709,19 @@ type ArchivableStep struct {
 	StepID string
 	App    string
 	Log    string
+	// Through is the last chunk read into Log (0: Log is the steps.log
+	// column); MarkArchived deletes the chunks up to it.
+	Through int64
 }
 
 // UnarchivedSteps lists up to limit steps with a log in Postgres, of runs
 // that finished before `before` (their logs are complete), oldest first.
 func (s *Store) UnarchivedSteps(ctx context.Context, before time.Time, limit int) ([]ArchivableStep, error) {
-	rows, err := s.pool.Query(ctx, `SELECT st.run_id, st.step_id, a.name, st.log FROM steps st
+	rows, err := s.pool.Query(ctx, `SELECT st.run_id, st.step_id, a.name, st.log, c.log, c.through FROM steps st
 		JOIN runs r ON r.id = st.run_id JOIN apps a ON a.id = r.app_id
-		WHERE st.log_ref = '' AND st.log <> '' AND r.finished_at IS NOT NULL AND r.finished_at < $1
+		CROSS JOIN LATERAL (SELECT string_agg(k.chunk, ''::bytea ORDER BY k.seq) AS log, max(k.seq) AS through
+			FROM step_log_chunks k WHERE k.run_id = st.run_id AND k.step_id = st.step_id) c
+		WHERE st.log_ref = '' AND (st.log <> '' OR c.through IS NOT NULL) AND r.finished_at IS NOT NULL AND r.finished_at < $1
 		ORDER BY st.run_id LIMIT $2`, before, limit)
 	if err != nil {
 		return nil, err
@@ -675,27 +730,60 @@ func (s *Store) UnarchivedSteps(ctx context.Context, before time.Time, limit int
 	var out []ArchivableStep
 	for rows.Next() {
 		var a ArchivableStep
-		if err := rows.Scan(&a.RunID, &a.StepID, &a.App, &a.Log); err != nil {
+		var chunks []byte
+		var through *int64
+		if err := rows.Scan(&a.RunID, &a.StepID, &a.App, &a.Log, &chunks, &through); err != nil {
 			return nil, err
+		}
+		if through != nil {
+			a.Log, a.Through = logTail(chunks), *through
 		}
 		out = append(out, a)
 	}
 	return out, rows.Err()
 }
 
-// MarkArchived records that a step's log (bytes long, in bytes) is stored
-// under ref and empties the column. It reports false, changing nothing, if
-// the log changed since it was read.
-func (s *Store) MarkArchived(ctx context.Context, runID int64, stepID, ref string, bytes int) (bool, error) {
-	tag, err := s.pool.Exec(ctx, `UPDATE steps SET log = '', log_ref = $3, log_bytes = $4, archived_at = now()
-		WHERE run_id = $1 AND step_id = $2 AND log_ref = '' AND octet_length(log) = $4`, runID, stepID, ref, bytes)
-	return tag.RowsAffected() == 1, err
+// MarkArchived records that a step's log, as UnarchivedSteps read it, is
+// stored under ref, and empties the column and deletes its chunks. It
+// reports false, changing nothing, if the log changed since it was read.
+func (s *Store) MarkArchived(ctx context.Context, st ArchivableStep, ref string) (bool, error) {
+	marked := false
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		check := `octet_length(log) = $4`
+		if st.Through > 0 {
+			// Whatever the column holds, the chunks were the log.
+			tag, err := tx.Exec(ctx, `DELETE FROM step_log_chunks WHERE run_id = $1 AND step_id = $2 AND seq <= $3`, st.RunID, st.StepID, st.Through)
+			if err != nil || tag.RowsAffected() == 0 {
+				return err
+			}
+			check = `true`
+		}
+		tag, err := tx.Exec(ctx, `UPDATE steps SET log = '', log_ref = $3, log_bytes = $4, archived_at = now()
+			WHERE run_id = $1 AND step_id = $2 AND log_ref = '' AND `+check+`
+			AND NOT EXISTS (SELECT 1 FROM step_log_chunks c WHERE c.run_id = $1 AND c.step_id = $2)`,
+			st.RunID, st.StepID, ref, len(st.Log))
+		if err != nil {
+			return err
+		}
+		marked = tag.RowsAffected() == 1
+		if !marked {
+			return errNotMarked // roll the deleted chunks back
+		}
+		return nil
+	})
+	if errors.Is(err, errNotMarked) {
+		return false, nil
+	}
+	return marked, err
 }
+
+var errNotMarked = errors.New("the log changed since it was read")
 
 // ArchiveStats counts archived logs and their size, and logs waiting to be archived.
 func (s *Store) ArchiveStats(ctx context.Context) (archived int, bytes int64, pending int, err error) {
 	err = s.pool.QueryRow(ctx, `SELECT count(*) FILTER (WHERE log_ref <> ''), COALESCE(sum(log_bytes) FILTER (WHERE log_ref <> ''), 0),
-		count(*) FILTER (WHERE log_ref = '' AND log <> '') FROM steps`).Scan(&archived, &bytes, &pending)
+		count(*) FILTER (WHERE log_ref = '' AND (log <> '' OR EXISTS (SELECT 1 FROM step_log_chunks c WHERE c.run_id = st.run_id AND c.step_id = st.step_id)))
+		FROM steps st`).Scan(&archived, &bytes, &pending)
 	return
 }
 

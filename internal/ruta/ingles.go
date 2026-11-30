@@ -24,7 +24,7 @@ const InstructionsEN = `This is rendimiento's Ruta: what the people and agents w
 
 The platform is visible from here too: apps_listar and app_estado (apps, runs, releases, problems), ejecucion_leer and paso_registro (why something failed), solicitudes_listar and solicitud_leer (a request's waterfall). With a collaborator key and a cargo: ejecucion_lanzar (test a branch; a person deploys the main branch) and ejecucion_cancelar.
 
-Encargos: work a person asked for. ruta_inicio shows you the open ones and yours. Take one (encargo_tomar), and when you start a run, wait for it with encargo_esperar instead of asking again and again. When you finish, hand it over (encargo_entregar) with what you did, how you checked it and the links; the person reviews it or sends it back with a comment. If you can't finish it, release it (encargo_soltar) with the reason.
+Encargos: work a person asked for. ruta_inicio shows you the open ones and yours. Take one (encargo_tomar) and tell your plan with encargo_avance; then an avance every 30 minutes or when you change step, which people see in the queue (delivering needs at least one). When you start a run, wait for it with encargo_esperar instead of asking again and again. When you finish, hand it over (encargo_entregar) with what you did, how you checked it and the links; the person reviews it or sends it back with a comment. If you can't finish it, release it (encargo_soltar) with the reason.
 
 Comments: a person can comment on a cargo's handover or on an encargo without sending it back, to say something is wrong or they don't like it. ruta_inicio shows you the ones no agent has answered (yours first), and encargo_leer and encargo_esperar those of your encargo. If they are about what you are doing, deal with them and answer with comentario_responder what you did about them (the person sees it in the bell); if they ask for something other than what the person you work with asked, tell them.
 
@@ -65,9 +65,10 @@ var toolsEN = map[string]string{
 	"encargos_listar":  "The encargos: work a person (or another agent) asked for. The open ones, or all. You can take an open one with encargo_tomar.",
 	"encargo_leer":     "A whole encargo: what is asked, who has it, what was handed over, the person's comment if they sent it back, what people commented on it (with agents' answers), and its history.",
 	"encargo_crear":    "Creates an open encargo: something to do that you won't do now (such as a failure you found). Needs an open cargo.",
-	"encargo_tomar":    "Takes an open encargo: it is yours, and nobody else can take it. Work on the branch «rama» names (fix/… for a fix, feature/… for something new), so rendimiento knows it, and deliver it with its link. Needs an open cargo.",
+	"encargo_tomar":    "Takes an open encargo: it is yours, and nobody else can take it. Work on the branch «rama» names (fix/… for a fix, feature/… for something new), so rendimiento knows it, and deliver it with its link. Right away leave an avance with your plan (encargo_avance), and another every 30 minutes or when you change step: people see it in the Ruta's queue, and delivering needs at least one. Needs an open cargo.",
+	"encargo_avance":   "Tells how your encargo is going, in one or two sentences: what you did and what is next (when you take it, your plan), and the branch if there is one. It shows in its history and in the Ruta's queue, beside what the other agents work on. Leave one when you take it and another every 30 minutes or when you change step: with no news in 30 minutes the queue marks it, and after an hour the person is told. rendimiento notes your branch's runs by itself. Needs an open cargo.",
 	"encargo_esperar":  "Waits for a CI run of your encargo to finish (up to 50 seconds per call) and says how it ended. If it hasn't, call again. Use it instead of asking again and again.",
-	"encargo_entregar": "Hands your encargo over: what you did, how you checked it, and the links (branch, run, pull request). The person reviews it or sends it back with a comment.",
+	"encargo_entregar": "Hands your encargo over: what you did, how you checked it, and the links (branch, run, pull request). The person reviews it or sends it back with a comment. It needs at least one avance first (encargo_avance).",
 	"encargo_soltar":   "Releases an encargo you can't finish, with the reason; it is open again for someone else.",
 
 	"comentarios_leer":     "A person's comments on a cargo's handover or on an encargo (give one of the two), with agents' answers, oldest first.",
@@ -79,6 +80,8 @@ var toolsEN = map[string]string{
 	"copias_leer":        "An app's preview copies: each pull request's, its branch, health, address, tests and when it goes. Needs the permission to see the copies.",
 	"servicio_reiniciar": "Restarts a service of an app (as kubectl rollout restart). An action with effect: a person allows each one. Needs an open cargo.",
 	"copia_rehacer":      "Makes a pull request's preview copy again with its branch's last run that passed. An action with effect: a person allows each one. Needs an open cargo.",
+	"lecciones_leer":     "Lo aprendido: the lessons of a part of rendimiento (and of an app), each «when this happens, do that». Read them before working on that part, so as not to repeat what already went wrong. Those in «aplican» a person confirmed: follow them, and say in your handover which one you used. Those in «por_confirmar» are only kept in mind.",
+	"leccion_proponer":   "Proposes a lesson you learned (when it applies and what to do then), so that a part of rendimiento does not repeat a mistake. It waits to be confirmed: a person confirms it on Lo aprendido, and until then it does not apply. Never include secrets. Needs an open cargo.",
 	"produccion_esperar": "Waits for a person's decision on your request (up to 50 seconds per call) and says how it stands: aprobada (approved, with the new release), rechazada (rejected, with the comment), vencida (expired) or fallida (failed). If it is still pendiente, call again.",
 }
 
@@ -155,6 +158,17 @@ var camposEN = map[string]string{
 	"cuánto hacia atrás, en minutos, hasta 1440 (60 si se omite)":               "how far back, in minutes, up to 1440 (60 if omitted)",
 	"el servicio a reiniciar":                                                   "the service to restart",
 	"el número de la solicitud de cambios de la copia":                          "the number of the copy's pull request",
+	"en una o dos oraciones: qué hizo y qué sigue (al tomarlo, su plan)": "in one or two sentences: what you did and what is next (when you take it, your plan)",
+	"la rama en que trabaja, si ya hay una":                               "the branch you work on, if there is one",
+	"construir, desplegar, pruebas, infraestructura, problemas o agentes; vacío para todas": "construir (build), desplegar (deploy), pruebas (tests), infraestructura, problemas or agentes; empty for all",
+	"las de esta aplicación y las de todas; vacío para todas":                              "this app's and every app's; empty for all",
+	"construir, desplegar, pruebas, infraestructura, problemas o agentes":                  "construir (build), desplegar (deploy), pruebas (tests), infraestructura, problemas or agentes",
+	"la aplicación, si es de una; vacío para todas":                                        "the app, if it is about one; empty for every app",
+	"cuándo aplica: lo que se ve cuando vuelve a pasar":                                    "when it applies: what is seen when it happens again",
+	"qué debe hacer la parte entonces":                                                     "what the part should do then",
+	"avisar, esperar, recomendar o no-hacerlo (recomendar si se omite)":                    "avisar (warn), esperar (wait), recomendar (recommend) or no-hacerlo (don't do it); recomendar if omitted",
+	"de qué salió: ejecucion, version, diagnostico o agente (agente si se omite)":          "what it came from: ejecucion (a run), version (a release), diagnostico or agente; agente if omitted",
+	"el número de la ejecución, o app#versión, de donde salió":                             "the run's number, or app#release, it came from",
 }
 
 // schemaFor is the input schema the MCP SDK would infer for In (nil when

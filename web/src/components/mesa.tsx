@@ -156,7 +156,7 @@ function accion(l: MesaLine, app: App, repo: string) {
  * Closing a spare line: its pull request without merging, and its branch. A person's choice, as merging is; it asks
  * once more before it does it.
  */
-function Cerrar({ app, l, onClosed }: { app: App; l: MesaLine; onClosed: () => void }) {
+export function Cerrar({ app, l, onClosed }: { app: App; l: MesaLine; onClosed: () => void }) {
   const [busy, setBusy] = useState(false);
   const close = () => {
     const what = l.pull ? (forjaOf(app) === "gitlab" ? t("Close merge request !{n} without merging it, and delete the branch {branch}?", { n: l.pull, branch: l.branch ?? "" })

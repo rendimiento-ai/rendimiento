@@ -373,6 +373,7 @@ func passedRun(t *testing.T, p *Platform, app *store.App, sp *spec.Spec, sha, br
 	if err := p.Store.CreateRun(context.Background(), run, pipeline.Plan(app.Name, p.Config.Registry, *sp)); err != nil {
 		t.Fatal(err)
 	}
+	p.despertar() // queued by hand: ring, as QueueRun does
 	if got := waitRun(t, p, run.ID); got.Status != store.RunSucceeded {
 		t.Fatalf("run %d: %s %s", run.ID, got.Status, got.Message)
 	}

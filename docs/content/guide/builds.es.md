@@ -134,9 +134,20 @@ A veces un paso falla por el clúster y no por el código: un entorno de pruebas
 - **El registro** de un paso reintentado conserva el intento anterior, bajo una línea `=== retry 1: running again what did not pass ===`, y el paso dice qué intento es.
 - **Pasos inestables:** un paso que falló y luego pasó con el mismo commit tropezó. Tres tropiezos en 30 días lo hacen **inestable**: la página de la ejecución lo marca y aparece como problema. Reintentar esconde una prueba inestable; arreglarla no.
 
+## Ejecuciones por rama {#runs-by-branch}
+
+La pestaña **Ejecuciones** de la aplicación abre **Por rama**: una fila por rama, de sus últimas 50 ejecuciones y de su mesa de trabajo, con el estado de su última ejecución y sus ejecuciones como puntos, de la más vieja a la última (la última más grande, y la que corre late). Las filas vienen en grupos, primero lo que necesita de usted:
+
+- **Le toca a usted**: **Por revisar** (trabajo que entregó un agente), **Lo que falló** (una ejecución que falló, o un choque con la rama principal), **Para integrar** (pasó) y **Dependencias**, plegado.
+- **Corriendo o en cola**: una ejecución en marcha o esperando su turno, o un agente que tiene el encargo. Ahí no hay nada que hacer.
+- **Integradas hoy**, plegado: lo que entró en el último día, con su versión, y la rama principal.
+- **Otras ramas**, plegado: integradas antes de hoy, cerradas o sobrantes.
+
+Los botones de arriba saltan a un grupo. Abra una rama para ver los pasos de su última ejecución (el que falló, en rojo; se actualizan mientras corre), sus ejecuciones (cada una abre su página) y su siguiente paso: **Revisar la entrega**, **Integrar #…** (su solicitud), **Ver qué falló**, **Abrir la solicitud**, **Volver a correr** después de una ejecución cancelada, o **Cerrar** para una sobrante. Las ramas que abre siguen abiertas mientras navega en esta pestaña. El buscador encuentra una rama por su nombre, su título, su encargo, el número de su solicitud o una confirmación. **Todas las ejecuciones** es la lista completa, con sus filtros por tipo.
+
 ## Tipos de rama {#kinds-of-branch}
 
-La pestaña **Ejecuciones** de la aplicación ordena sus últimas 50 ejecuciones por el tipo de su rama, con cuántas hay de cada uno: **Todas**, **Rama principal** (las que despliegan), **Con solicitud de incorporación** (una abierta), **Arreglos**, **Funciones**, **Versiones**, **Dependencias** y **Otras ramas**. Solo aparecen los tipos que tienen ejecuciones. El filtro queda en la dirección (`?tipo=fix`), así que un enlace lo abre.
+En **Todas las ejecuciones**, la pestaña **Ejecuciones** de la aplicación ordena sus últimas 50 ejecuciones por el tipo de su rama, con cuántas hay de cada uno: **Todas**, **Rama principal** (las que despliegan), **Con solicitud de incorporación** (una abierta), **Arreglos**, **Funciones**, **Versiones**, **Dependencias** y **Otras ramas**. Solo aparecen los tipos que tienen ejecuciones. El filtro queda en la dirección (`?tipo=fix`), así que un enlace lo abre.
 
 El tipo de una rama sale primero de las etiquetas de su solicitud de incorporación (la abierta o, si no hay, la más reciente), y cuando ninguna lo dice, del principio de su nombre:
 

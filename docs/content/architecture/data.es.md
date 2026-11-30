@@ -156,6 +156,10 @@ Las ejecuciones de integración continua son una **cola en Postgres**, sin neces
 
 `FOR UPDATE SKIP LOCKED` deja que cualquier número de trabajadores tome de la cola al mismo tiempo: cada uno aparta una fila distinta y ninguno espera a otro. Es el patrón estándar para colas de trabajo en Postgres.
 
+La cola no va estrictamente por orden de llegada: **los despliegues de la rama principal van primero**, para que una versión no espere detrás de todas las ramas encoladas antes (Renovate puede encolar decenas). Una ejecución de rama que lleva más de 30 minutos esperando cuenta como despliegue, así que ninguna rama se queda atrás para siempre; entre las del mismo rango, sale primero la más antigua.
+
+Un trabajador desocupado no le pregunta a la cola una y otra vez: espera un **timbre**. Encolar una ejecución (un envío, un reintento, despertar del sueño) toca el timbre de los trabajadores del mismo proceso de inmediato, y el de los otros procesos por el [puente de eventos en vivo](api-ui.md) (un `NOTIFY` de Postgres), así que un envío que recibe el proceso de la API lo toma en milisegundos el del trabajador. Una ejecución que termina también toca: puede seguir otra que esperaba por su aplicación, su rama o un lugar libre. El trabajador que toma una ejecución le toca el timbre al siguiente, así que una cola de varias la toman tantos como haya. Por si se pierde un timbre, cada trabajador desocupado igual se fija cada 30 segundos.
+
 ### Datos de disponibilidad {#uptime-data}
 
 Las [comprobaciones de disponibilidad](../guide/reliability.md) escriben una fila por comprobación en `probes` (insertadas en bloque con `COPY`), que se guardan **7 días**. Cada 5 minutos, `RollupProbes` vuelve a calcular las últimas 3 horas de **resúmenes por hora** en `probe_hourly` (total, exitosas, tiempo de respuesta p50 y p95), que se guardan **400 días**. La gráfica de 24 horas lee las comprobaciones sueltas; las de 7 y 30 días leen los resúmenes. Cada servicio comprobado una vez por minuto son 1,440 filas al día, así que una docena de aplicaciones se queda muy por debajo de un millón de filas sueltas.

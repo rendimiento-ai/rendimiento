@@ -113,6 +113,18 @@ func (f *fakeEncargos) ReleaseEncargo(_ context.Context, id, keyID int64, who, n
 	}, who, "released", note)
 }
 
+func (f *fakeEncargos) AvanceEncargo(_ context.Context, id, keyID int64, who, note, rama string) (store.Encargo, error) {
+	e, err := f.move(id, &keyID, []string{store.EncargoTaken, store.EncargoWaiting}, func(*store.Encargo) {}, who, "avance", note)
+	if err == nil {
+		f.mu.Lock()
+		p, _ := f.find(id)
+		p.Log[len(p.Log)-1].Rama = rama
+		e = *p
+		f.mu.Unlock()
+	}
+	return e, err
+}
+
 // An agent finds a pending encargo at the start, takes it (and nobody else
 // can), tests a branch, waits on the run (woken when it ends) and hands the
 // encargo over with links. A reader only sees them.
@@ -209,8 +221,22 @@ func TestEncargoTools(t *testing.T) {
 		}
 	}
 
-	out, msg = call(t, uno, "encargo_entregar", map[string]any{"id": 1, "resultado": "Arreglado en la rama carrito; la ejecución pasó.",
-		"enlaces": []string{"https://github.com/o/shop/pull/new/carrito"}})
+	// Delivering needs an avance first; one tells what it did, with its branch.
+	entrega := map[string]any{"id": 1, "resultado": "Arreglado en la rama carrito; la ejecución pasó.", "enlaces": []string{"https://github.com/o/shop/pull/new/carrito"}}
+	if _, msg := call(t, uno, "encargo_entregar", entrega); !strings.Contains(msg, "encargo_avance") {
+		t.Fatalf("delivered without an avance: %q", msg)
+	}
+	if _, msg := call(t, uno, "encargo_avance", map[string]any{"id": 1, "texto": "token ghp_abcdefghijklmnopqrstuvwxyz0123456789"}); !strings.Contains(msg, "secreto") {
+		t.Fatalf("a secret in an avance: %q", msg)
+	}
+	if _, msg := call(t, dos, "encargo_avance", map[string]any{"id": 1, "texto": "yo también"}); !strings.Contains(msg, "lo tiene uno") {
+		t.Fatalf("another agent's avance: %q", msg)
+	}
+	out, msg = call(t, uno, "encargo_avance", map[string]any{"id": 1, "texto": "La prueba del carrito pasa; entrego.", "rama": "carrito"})
+	if h, _ := out["historia"].([]any); msg != "" || len(h) == 0 || h[len(h)-1].(map[string]any)["rama"] != "carrito" {
+		t.Fatalf("avance = %v %q", out["historia"], msg)
+	}
+	out, msg = call(t, uno, "encargo_entregar", entrega)
 	if msg != "" || out["estado"] != "entregado" {
 		t.Fatalf("delivered = %v %q", out, msg)
 	}
@@ -219,7 +245,7 @@ func TestEncargoTools(t *testing.T) {
 	for _, h := range out["historia"].([]any) {
 		steps = append(steps, h.(map[string]any)["que"].(string))
 	}
-	if got := strings.Join(steps, ", "); got != "creado, tomado, esperando, terminó la espera, esperando, esperando, terminó la espera, entregado" {
+	if got := strings.Join(steps, ", "); got != "creado, tomado, esperando, terminó la espera, esperando, esperando, terminó la espera, avance, entregado" {
 		t.Fatalf("history = %s", got)
 	}
 

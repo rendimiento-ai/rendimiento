@@ -15,7 +15,7 @@ test("the Ruta on a phone: For you, an encargo without its app, the agent and th
   await page.goto("/ruta");
   await expect(page.locator("main h1").first()).toBeVisible();
   const lugares = page.getByRole("navigation", { name: es ? "Lugares de la Ruta" : "Places of the Ruta" });
-  await expect(lugares.getByRole("link")).toHaveCount(4);
+  await expect(lugares.getByRole("link")).toHaveCount(5);
   await expect(lugares.getByRole("link", { name: es ? "Para usted" : "For you" })).toHaveAttribute("aria-current", "page");
   // The bar sits above the menu sheet, not under it.
   const barra = (await lugares.boundingBox())!;

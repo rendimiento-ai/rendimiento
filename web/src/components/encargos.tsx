@@ -5,7 +5,8 @@
 // the bottom. Every target is at least 44 px.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { api, dollars, timeAgo, type Cola, type Comentario, type Encargo, type EncargoStatus } from "../api";
+import { api, dollars, timeAgo, type Cola, type Comentario, type Encargo, type EncargoDelivery, type EncargoStatus } from "../api";
+import { branchURL, forjaOf, newPullURL, pullURL } from "../forja";
 import { ErrorBox, usePoll } from "./ui";
 import { t, tn } from "../i18n";
 import { TextoConFormato } from "./texto";
@@ -26,7 +27,7 @@ export const eventLabel: Record<string, string> = {
   created: "created", taken: "taken", waiting: "waiting", resumed: "done waiting", delivered: "delivered",
   reviewed: "reviewed", routed: "routed", estimate: "asked to estimate it again", sent: "sent it to the coding agent", returned: "sent back", released: "let go", cancelled: "dropped",
   noted: "added to it", fixed: "ran a fix", ran: "ran a command", app: "chose its app", stop: "asked the coding agent to stop",
-  asked: "asked a question", answered: "answered the question", told: "told it",
+  asked: "asked a question", answered: "answered the question", told: "told it", avance: "said how it goes",
 };
 
 export const routeLabel = { platform: "For the platform's AI", local: "For your own agent" };
@@ -178,6 +179,28 @@ function Menu({ label, items }: { label: string; items: { label: string; onClick
 }
 
 /** One encargo as a card: who asked, its app and route, how hard, its one main action, comments and the «⋯» menu. */
+/**
+ * Where a delivered encargo's work is: its branch and its pull request, so what is not merged yet shows
+ * (open, merged, closed, or none yet with the link that opens it).
+ */
+function Entrega({ d }: { d: EncargoDelivery }) {
+  const gitlab = forjaOf(d) === "gitlab";
+  const sigla = gitlab ? "!" : "#";
+  const abrir = gitlab ? t("Open the merge request") : t("Open the pull request");
+  let pull: ReactNode;
+  if (d.pull && d.merged) pull = <span className="et-entrega-pull integrada"><a href={pullURL(d, d.pull)} target="_blank" rel="noreferrer">{sigla}{d.pull}</a> {t("merged")}</span>;
+  else if (d.pull && d.open) pull = <span className="et-entrega-pull abierta"><a href={pullURL(d, d.pull)} target="_blank" rel="noreferrer">{sigla}{d.pull}</a> {t("open, not merged yet")}</span>;
+  else if (d.pull && d.known) pull = <span className="et-entrega-pull cerrada"><a href={pullURL(d, d.pull)} target="_blank" rel="noreferrer">{sigla}{d.pull}</a> {t("closed without merging")}</span>;
+  else if (d.pull) pull = <span className="et-entrega-pull"><a href={pullURL(d, d.pull)} target="_blank" rel="noreferrer">{sigla}{d.pull}</a></span>;
+  else if (d.known) pull = <span className="et-entrega-pull sin">{gitlab ? t("no merge request yet") : t("no pull request yet")} · <a href={newPullURL(d, d.branch)} target="_blank" rel="noreferrer">{abrir}</a></span>;
+  else pull = <span className="et-entrega-pull small muted">{t("The forja did not answer: whether it has a pull request is not known.")}</span>;
+  return (
+    <p className="et-entrega small">
+      <span className="muted">{t("Branch")}</span> <a className="mono" href={branchURL(d, d.branch)} target="_blank" rel="noreferrer">{d.branch}</a> · {pull}
+    </p>
+  );
+}
+
 export function EncargoCard({ e, cola, onChange, chosen, onChoose, comentarios }: {
   e: Encargo; cola?: Cola; onChange: () => void; chosen: boolean; onChoose: (on: boolean) => void; comentarios: Comentario[];
 }) {
@@ -279,6 +302,7 @@ export function EncargoCard({ e, cola, onChange, chosen, onChoose, comentarios }
       {!!e.spentMicros && <EstimateBar estimate={e.estimateMicros ?? 0} spent={e.spentMicros} />}
       {e.result && <div className="encargo-result"><TextoConFormato text={e.result} />
         {e.links.map((l) => <div key={l}><a className="small" href={l} target="_blank" rel="noreferrer">{l}</a></div>)}</div>}
+      {e.status === "delivered" && e.delivery && <Entrega d={e.delivery} />}
       {e.comment && pending && <p className="small"><strong>{t("Sent back:")}</strong> {e.comment}</p>}
       {e.question && <p className="small"><strong>{t("The coding agent asks:")}</strong> {e.question.question} <Link to="/ruta">{t("Answer it")}</Link></p>}
       <ErrorBox error={err} />
@@ -436,6 +460,10 @@ function Cifras({ list }: { list: Encargo[] }) {
   );
 }
 
+/** How many encargos a page of the list brings; a link looks this far for its encargo (the server's MaxEncargos is more). */
+const PAGINA = 100;
+const MAS_PAGINAS = 500;
+
 const grupos: { id: string; label: string; de: (e: Encargo) => boolean }[] = [
   { id: "revisar", label: "To review", de: (e) => e.status === "delivered" || e.status === "asking" },
   { id: "hacer", label: "Still to do", de: (e) => e.status === "pending" },
@@ -449,19 +477,24 @@ const grupos: { id: string; label: string; de: (e: Encargo) => boolean }[] = [
  */
 export function Encargos({ cola, onCola }: { cola?: Cola; onCola: () => void }) {
   const [all, setAll] = useState(false);
-  const { data, error, reload: reloadList } = usePoll(() => api.encargos(all), [all], 15000);
+  // The most recently changed first, a page at a time: one more is asked for, to know whether there are more.
+  const [limite, setLimite] = useState(PAGINA);
+  const { data, error, reload: reloadList } = usePoll(() => api.encargos(all, limite + 1, true), [all, limite], 15000);
+  const mas = (data?.length ?? 0) > limite;
   const { data: comentarios, reload: reloadComentarios } = usePoll(api.comentarios, [], 15000);
   const hilos = porTrabajo(comentarios, "encargoId");
   const reload = () => { reloadList(); reloadComentarios(); onCola(); };
   const [chosen, setChosen] = useState<number[]>([]);
   const [sent, setSent] = useState<string>();
   const [pidiendo, setPidiendo] = useState(false);
-  // A link to a closed encargo (#encargo-N) shows the closed ones too.
+  // A link to an encargo that is not on the page (#encargo-N) shows the closed ones too, then more pages until it is.
   useEffect(() => {
     const m = /^#encargo-(\d+)$/.exec(location.hash);
-    if (m && data && !all && !data.some((e) => e.id === Number(m[1]))) setAll(true);
-  }, [data, all]);
-  const list = data ?? [];
+    if (!m || !data || data.some((e) => e.id === Number(m[1]))) return;
+    if (!all) setAll(true);
+    else if (mas && limite < MAS_PAGINAS) setLimite(limite + PAGINA);
+  }, [data, all, mas, limite]);
+  const list = (data ?? []).slice(0, limite);
   const chosenList = list.filter((e) => chosen.includes(e.id));
   const choosable = list.filter((e) => e.status === "pending" && !porQueNo(e, cola));
   const easy = choosable.filter((e) => e.route === "platform");
@@ -500,6 +533,12 @@ export function Encargos({ cola, onCola }: { cola?: Cola; onCola: () => void }) 
           </section>
         );
       })}
+      {mas && (
+        <p className="et-mas">
+          <span className="small muted">{t("These are the {n} that changed last.", { n: list.length })}</span>
+          <button type="button" className="et-boton" onClick={() => setLimite(limite + PAGINA)}>{t("See more encargos")}</button>
+        </p>
+      )}
       <label className="et-todos"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> {t("Show reviewed and dropped")}</label>
       <Cifras list={list} />
       <BarraMandar chosen={chosenList} onClear={() => setChosen([])} onSent={(n) => {

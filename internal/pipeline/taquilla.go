@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"sort"
+	"strconv"
 	"sync"
 	"time"
 
@@ -205,7 +206,7 @@ func afin(pod *corev1.Pod, n corev1.Node) bool {
 		return true
 	}
 	for _, term := range a.NodeAffinity.RequiredDuringSchedulingIgnoredDuringExecution.NodeSelectorTerms {
-		if cumple(term, l) {
+		if cumple(term, n.Name, l) {
 			return true
 		}
 	}
@@ -220,31 +221,61 @@ func etiquetas(n corev1.Node) map[string]string {
 	return l
 }
 
-func cumple(term corev1.NodeSelectorTerm, l map[string]string) bool {
+// cumple says whether a node meets one node selector term, the way the
+// scheduler reads it: every expression and field must hold, Gt and Lt
+// compare whole numbers (a value that is not one does not match), and a
+// term with nothing in it matches no node.
+func cumple(term corev1.NodeSelectorTerm, nombre string, l map[string]string) bool {
+	if len(term.MatchExpressions) == 0 && len(term.MatchFields) == 0 {
+		return false
+	}
 	for _, e := range term.MatchExpressions {
 		v, tiene := l[e.Key]
-		switch e.Operator {
-		case corev1.NodeSelectorOpIn:
-			if !tiene || !slicesContains(e.Values, v) {
-				return false
-			}
-		case corev1.NodeSelectorOpNotIn:
-			if tiene && slicesContains(e.Values, v) {
-				return false
-			}
-		case corev1.NodeSelectorOpExists:
-			if !tiene {
-				return false
-			}
-		case corev1.NodeSelectorOpDoesNotExist:
-			if tiene {
-				return false
-			}
-		default:
-			return true // Gt, Lt: the scheduler decides
+		if !casa(e.Operator, e.Values, v, tiene) {
+			return false
+		}
+	}
+	for _, f := range term.MatchFields {
+		if f.Key != "metadata.name" {
+			return false // the only field Kubernetes knows here
+		}
+		if !casa(f.Operator, f.Values, nombre, true) {
+			return false
 		}
 	}
 	return true
+}
+
+// casa is one requirement: the value v (and whether the node has it at
+// all) against the operator and its values.
+func casa(op corev1.NodeSelectorOperator, valores []string, v string, tiene bool) bool {
+	switch op {
+	case corev1.NodeSelectorOpIn:
+		return tiene && slicesContains(valores, v)
+	case corev1.NodeSelectorOpNotIn:
+		return !tiene || !slicesContains(valores, v)
+	case corev1.NodeSelectorOpExists:
+		return tiene
+	case corev1.NodeSelectorOpDoesNotExist:
+		return !tiene
+	case corev1.NodeSelectorOpGt, corev1.NodeSelectorOpLt:
+		if !tiene || len(valores) != 1 {
+			return false
+		}
+		a, err := strconv.ParseInt(v, 10, 64)
+		if err != nil {
+			return false
+		}
+		b, err := strconv.ParseInt(valores[0], 10, 64)
+		if err != nil {
+			return false
+		}
+		if op == corev1.NodeSelectorOpGt {
+			return a > b
+		}
+		return a < b
+	}
+	return false
 }
 
 // prefiere is the weight of the pod's preferred node affinity the node meets.
@@ -256,7 +287,7 @@ func prefiere(pod *corev1.Pod, n corev1.Node) int32 {
 	var w int32
 	l := etiquetas(n)
 	for _, p := range a.NodeAffinity.PreferredDuringSchedulingIgnoredDuringExecution {
-		if cumple(p.Preference, l) {
+		if cumple(p.Preference, n.Name, l) {
 			w += p.Weight
 		}
 	}
@@ -289,18 +320,37 @@ func (k *KubeExecutor) colocar(ctx context.Context, w io.Writer, name string, po
 		t.mu.Unlock()
 	}
 	defer salir()
+	// A panic (in a look, in alt, writing to the log) must not keep the
+	// decision locked or the room set aside: every other step would wait
+	// for them, and the run's slot is given back by the Runner.
+	decidiendo, aparto := false, false
+	defer func() {
+		if decidiendo {
+			t.decide.Unlock()
+		}
+		if aparto {
+			k.liberar(name)
+		}
+	}()
+	decidir := func() { t.decide.Lock(); decidiendo = true }
+	decidido := func() { decidiendo = false; t.decide.Unlock() }
 	soltado, dicho := false, false
 	sol := soltadorDe(ctx)
 	defer func() {
-		if soltado && sol != nil {
-			_ = sol.Volver(context.WithoutCancel(ctx))
+		// A step that goes on without room (no lists, fits nowhere) takes a
+		// slot again first. A cancelled one does not, wherever the cancel
+		// found it (in line, in a look, waiting for a slot with room found):
+		// it ends now, and a slot held by a long step of another run would
+		// keep it, its run and that app's next run waiting (pendiente 210).
+		if soltado && sol != nil && ctx.Err() == nil {
+			_ = sol.Volver(ctx)
 		}
 	}()
 	for {
-		t.decide.Lock()
+		decidir()
 		f, err := k.mirar(ctx)
 		if err != nil {
-			t.decide.Unlock()
+			decidido()
 			return pod, "", nada, nil // without the cluster's lists, as before
 		}
 		c, m := pide(pod)
@@ -320,21 +370,22 @@ func (k *KubeExecutor) colocar(ctx context.Context, w io.Writer, name string, po
 				t.mu.Lock()
 				t.apartados[name] = apartado{nodo, ac, am}
 				t.mu.Unlock()
-				t.decide.Unlock()
+				aparto = true
+				decidido()
 				if soltado && sol != nil {
 					if err := sol.Volver(ctx); err != nil {
-						k.liberar(name)
-						return pod, "", nada, err
+						return pod, "", nada, err // the defer gives the room back
 					}
 					soltado = false
 				}
 				if dicho {
 					fmt.Fprintf(w, "rendimiento: there is room on %s; the step starts\n", nodo)
 				}
+				aparto = false // the caller gives it back
 				return listo, nodo, func() { k.liberar(name) }, nil
 			}
 		}
-		t.decide.Unlock()
+		decidido()
 		if _, alguno := f.donde(pod); !alguno {
 			return pod, "", nada, nil // it fits on no node: the scheduler will say why
 		}
@@ -352,6 +403,10 @@ func (k *KubeExecutor) colocar(ctx context.Context, w io.Writer, name string, po
 		t.mu.Unlock()
 		select {
 		case <-ctx.Done():
+			// Cancelled while waiting: the step does not run, so it takes no
+			// slot back (waiting for one could keep Run from returning while
+			// long steps hold them all); the Runner's Soltar finds none to give.
+			soltado = false
 			return pod, "", nada, ctx.Err()
 		case <-ch:
 		case <-time.After(taquillaMira):

@@ -1035,10 +1035,18 @@ export interface Encargo {
   question?: EncargoPregunta;
   /** Pending, and the last thing that changed who has it is an agent giving it back. */
   givenBack?: boolean;
+  /** Delivered, in the list: the branch of its work and its pull request (api.EncargoDelivery). */
+  delivery?: EncargoDelivery;
   createdAt: string;
   updatedAt: string;
-  log?: { at: string; who: string; what: string; note?: string; permiso?: PermisoId }[];
+  log?: EncargoLog[];
 }
+
+/**
+ * Where a delivered encargo's work is: its branch, and its pull request (pull 0 or missing: none). known is false
+ * when the forja did not answer, so whether it has one is not known; repo and forja make the links.
+ */
+export interface EncargoDelivery { branch: string; pull?: number; open?: boolean; merged?: boolean; known: boolean; repo: string; forja?: Forja }
 
 /** A known failure the diagnostician wrote that nobody rated yet, with the run to rate it on. */
 export interface UnconfirmedManual { id: number; title: string; runId: number; app: string; at: string }
@@ -1057,11 +1065,27 @@ export interface Portada {
   rate: UnconfirmedManual[];
   unanswered: Comentario[];
   unowned: Encargo[];
+  /** Encargos an agent took and nothing was heard of for an hour. */
+  sinNoticias?: EncargoTrabajo[];
   counts: { withAgents: number; pendientes: number; doneToday: number; vividoNew: number };
   latest: RutaEntry[];
 }
 
 /** The coding agent's queue (api.Cola). */
+/** One thing that happened to an encargo; rama: the branch an avance said. */
+export interface EncargoLog { at: string; who: string; what: string; note?: string; permiso?: PermisoId; rama?: string }
+
+/** An encargo an agent outside the platform works on (store.EncargoTrabajo). */
+export interface EncargoTrabajo extends Encargo {
+  avances: number;
+  ultimoAvance?: EncargoLog;
+  rama: string;
+  ejecucion?: { id: number; status: "queued" | "running" | "succeeded" | "failed" | "cancelled" };
+  ultimaNoticia: string;
+  /** Nothing heard for 30 minutes: no avance, no wait, no run of its branch. */
+  sinNoticias: boolean;
+}
+
 export interface Cola {
   mode: CodeAgent;
   concurrency: number;
@@ -1069,6 +1093,8 @@ export interface Cola {
   next: Encargo[];
   delivered: Encargo[];
   returned: Encargo[];
+  /** What agents outside the platform work on now. */
+  fuera?: EncargoTrabajo[];
   spentTodayMicros: number;
   capMicros: number;
 }
@@ -1656,7 +1682,7 @@ export type BranchKind = "main" | "fix" | "feature" | "release" | "deps" | "othe
 
 /** The kind of each branch of an app's last runs, and its pull request; github is false when GitHub did not answer. */
 export interface BranchKinds {
-  branches: Record<string, { kind: BranchKind; pull?: number; open?: boolean }>;
+  branches: Record<string, { kind: BranchKind; pull?: number; open?: boolean; merged?: boolean }>;
   github: boolean;
 }
 
@@ -1947,11 +1973,24 @@ export const api = {
   decidirAprobacion: (id: number, aprobar: boolean, comentario = "") =>
     request<Aprobacion>("POST", `/api/aprobaciones/${id}/decidir`, { aprobar, comentario }),
   agentKeys: () => request<AgentKey[]>("GET", "/api/agent-keys"),
-  encargos: (all = false) => request<Encargo[]>("GET", `/api/encargos${all ? "?all=1" : ""}`),
+  /**
+   * The most recently changed encargos: the open ones (all: also reviewed and dropped), at most limit (100 when none);
+   * entregas: where each delivered one's work is (it may ask the forja, so only the Encargos page asks).
+   */
+  encargos: (all = false, limit?: number, entregas = false) => {
+    const q = new URLSearchParams();
+    if (all) q.set("all", "1");
+    if (limit) q.set("limit", String(limit));
+    if (entregas) q.set("entregas", "1");
+    const qs = q.toString();
+    return request<Encargo[]>("GET", `/api/encargos${qs ? `?${qs}` : ""}`);
+  },
   encargo: (id: number) => request<Encargo>("GET", `/api/encargos/${id}`),
   createEncargo: (e: { title: string; body: string; app?: string; runId?: number }) => request<Encargo>("POST", "/api/encargos", e),
   reviewEncargo: (id: number, accept: boolean, comment = "") => request<Encargo>("POST", `/api/encargos/${id}/review`, { accept, comment }),
   cancelEncargo: (id: number, reason?: string) => request<Encargo>("POST", `/api/encargos/${id}/cancel`, reason ? { reason } : undefined),
+  /** A person lets go of an agent's encargo, pending again for another agent. */
+  soltarEncargo: (id: number, reason?: string) => request<Encargo>("POST", `/api/encargos/${id}/soltar`, reason ? { reason } : undefined),
   setEncargoApp: (id: number, app: string) => request<Encargo>("POST", `/api/encargos/${id}/app`, { app }),
   stopEncargo: (id: number) => request<Encargo>("POST", `/api/encargos/${id}/stop`),
   answerEncargo: (id: number, answer: string) => request<Encargo>("POST", `/api/encargos/${id}/answer`, { answer }),
@@ -2980,3 +3019,52 @@ export interface AlDiaAjustes {
   updatedAt?: string;
 }
 export interface AlDiaView { informes: AlDiaInforme[]; ajustes: AlDiaAjustes; coderOff?: boolean }
+
+/** Lo aprendido: a lesson of a part of rendimiento, «when this happens, do that» (store.Leccion). */
+export type LeccionParte = "construir" | "desplegar" | "pruebas" | "infraestructura" | "problemas" | "agentes";
+export type LeccionAccion = "avisar" | "esperar" | "recomendar" | "no-hacerlo";
+export type LeccionEstado = "por-confirmar" | "confirmada" | "pausada" | "descartada";
+export interface Leccion {
+  id: number;
+  parte: LeccionParte;
+  app?: string;
+  cuando: string;
+  hace: string;
+  accion: LeccionAccion;
+  estado: LeccionEstado;
+  /** Where it came from: persona, ejecucion, version, diagnostico, agente; origenRef its run or app#release. */
+  origen: "persona" | "ejecucion" | "version" | "diagnostico" | "agente";
+  origenRef?: string;
+  autor: string;
+  autorTipo: "persona" | "agente" | "plataforma";
+  confirmadaPor?: string;
+  confirmadaAt?: string;
+  creada: string;
+  actualizada: string;
+  /** How many times it was used (it avoided something), the last at ultimoUso. */
+  usos: number;
+  ultimoUso?: string;
+}
+/** The page's list (api.LeccionesVista). */
+export interface LeccionesVista {
+  lecciones: Leccion[];
+  partes: LeccionParte[];
+  acciones: LeccionAccion[];
+  /** Times a lesson avoided something in the last 30 days. */
+  usosMes: number;
+}
+/** What the form sends: a lesson taught, or an edit (only the fields given change). */
+export interface LeccionInput {
+  parte?: LeccionParte;
+  app?: string;
+  cuando?: string;
+  hace?: string;
+  accion?: LeccionAccion;
+}
+
+export const leccionesApi = {
+  lista: () => request<LeccionesVista>("GET", "/api/lecciones"),
+  ensenar: (l: LeccionInput) => request<Leccion>("POST", "/api/lecciones", l),
+  editar: (id: number, l: LeccionInput) => request<Leccion>("PUT", `/api/lecciones/${id}`, l),
+  estado: (id: number, estado: "confirmada" | "pausada" | "descartada") => request<Leccion>("POST", `/api/lecciones/${id}/estado`, { estado }),
+};
