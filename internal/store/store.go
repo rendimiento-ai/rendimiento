@@ -385,8 +385,8 @@ func (s *Store) CreateRun(ctx context.Context, r *Run, steps []pipeline.Step) er
 
 // --8<-- [start:claim]
 
-// ClaimRun takes the oldest queued run, of an app not in skip (those with a
-// run going), and marks it running. It returns ErrNotFound when there is
+// ClaimRun takes the next queued run (in ClaimRunFor's order), of an app not
+// in skip (those with a run going), and marks it running. It returns ErrNotFound when there is
 // none. Safe across replicas.
 func (s *Store) ClaimRun(ctx context.Context, skip []int64) (*Run, error) {
 	return s.ClaimRunFor(ctx, Busy{Full: skip})
@@ -403,8 +403,15 @@ type Busy struct {
 	Branches  []string
 }
 
-// ClaimRunFor takes the oldest queued run that b does not rule out, and marks
-// it running (ErrNotFound when there is none).
+// branchAging is how long a branch's run waits in the queue before it counts
+// as a deploy: deploys of the main branch go first, but a branch is not left
+// behind them forever.
+const branchAging = 30 * time.Minute
+
+// ClaimRunFor takes the next queued run that b does not rule out, and marks
+// it running (ErrNotFound when there is none). Deploys go first, and branch
+// runs queued longer than branchAging with them; among those, and among the
+// rest, the oldest first.
 func (s *Store) ClaimRunFor(ctx context.Context, b Busy) (*Run, error) {
 	for _, l := range []*[]int64{&b.Full, &b.Deploying} {
 		if *l == nil {
@@ -418,8 +425,9 @@ func (s *Store) ClaimRunFor(ctx context.Context, b Busy) (*Run, error) {
 		UPDATE runs SET status = 'running', started_at = now()
 		WHERE id = (SELECT id FROM runs WHERE status = 'queued' AND NOT (app_id = ANY($1))
 			AND NOT (deploy AND app_id = ANY($2)) AND NOT ((app_id::text || ':' || branch) = ANY($3))
-			ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 1)
-		RETURNING `+runCols, b.Full, b.Deploying, b.Branches))
+			ORDER BY (deploy OR created_at < now() - make_interval(secs => $4::float8)) DESC, id
+			FOR UPDATE SKIP LOCKED LIMIT 1)
+		RETURNING `+runCols, b.Full, b.Deploying, b.Branches, branchAging.Seconds()))
 }
 
 // --8<-- [end:claim]

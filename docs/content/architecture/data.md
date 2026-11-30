@@ -154,6 +154,8 @@ CI runs are a **queue in Postgres**, no message broker needed:
 
 `FOR UPDATE SKIP LOCKED` lets any number of workers pull from the queue at the same time: each claims a different row, and none waits for another. This is the standard pattern for job queues on Postgres.
 
+The queue is not strictly first come, first served: **deploys of the main branch go first**, so a release does not wait behind every branch queued before it (Renovate can queue dozens). A branch's run that has waited more than 30 minutes counts as a deploy, so branches are never left behind for good; among runs of the same rank, the oldest goes first.
+
 An idle worker does not ask the queue over and over: it waits for a **ring**. Queueing a run (a push, a retry, waking from sleep) rings the workers of the same process at once, and the other processes through the [live-events bridge](api-ui.md) (a Postgres `NOTIFY`), so a push received by the API's process is taken in milliseconds by the worker's. A run that ends rings too: a run waiting for its app, its branch or a free place may go. A worker that takes a run rings the next, so a queue of several is taken by as many. In case a ring is lost, each idle worker still looks every 30 seconds.
 
 ### Uptime data
