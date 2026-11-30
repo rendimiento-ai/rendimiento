@@ -3441,6 +3441,15 @@ button.ajuste-probado:hover, button.ajuste-probado:focus-visible { border-style:
 .et-grupo h2 { margin: 8px 0 0; font-size: 20px; }
 .et-todos { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; }
 .et-todos input { width: 22px; height: 22px; }
+/* The list a page at a time, and where a delivered encargo's work is. */
+.et-mas { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 4px 0; }
+.et-mas .et-boton { min-height: 44px; }
+.et-entrega { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: baseline; overflow-wrap: anywhere; }
+.et-entrega .mono { font-family: var(--mono); }
+.et-entrega-pull.abierta { color: var(--warn); }
+.et-entrega-pull.integrada { color: var(--ok); }
+.et-entrega-pull.cerrada, .et-entrega-pull.sin { color: var(--muted); }
+.et-entrega-pull a { color: inherit; font-weight: 600; }
 .encargo-tarjeta { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 20px; background: var(--surface); border: 1px solid var(--border); scroll-margin: 90px; }
 .encargo-tarjeta.escogido { border: 3px solid var(--cempasuchil); padding: 12px; }
 .encargo-tarjeta.entregado { border: 2px solid var(--nopal); padding: 13px; }

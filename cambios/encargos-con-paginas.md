@@ -1,0 +1,1 @@
+- **Encargos:** the Ruta's Encargos list has **See more encargos** under it (it brought the last 100 and no more), and a link to an encargo looks further back until it finds it. A delivered card says where its work is: its branch and its pull request, open, merged or closed, or the link that opens one.

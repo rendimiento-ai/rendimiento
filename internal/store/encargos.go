@@ -172,10 +172,14 @@ func (s *Store) Encargo(ctx context.Context, id int64) (Encargo, error) {
 	return e, err
 }
 
+// MaxEncargos is the most encargos one list brings (the Ruta's "See more").
+const MaxEncargos = 1000
+
 // ListEncargos lists an organization's encargos, the most recently changed
-// first: the open ones (not reviewed or cancelled), or all.
+// first: the open ones (not reviewed or cancelled), or all; at most limit
+// (up to MaxEncargos, 100 when it says none).
 func (s *Store) ListEncargos(ctx context.Context, orgID int64, openOnly bool, limit int) ([]Encargo, error) {
-	if limit <= 0 || limit > 200 {
+	if limit <= 0 || limit > MaxEncargos {
 		limit = 100
 	}
 	rows, err := s.pool.Query(ctx, `SELECT `+encargoCols+encargoFrom+`
