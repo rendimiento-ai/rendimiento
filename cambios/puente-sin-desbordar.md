@@ -1,0 +1,2 @@
+- **Tests:** the live-events bridge test no longer fails on a busy node: it sends fewer events than a subscriber can hold, since the hub drops what a slow subscriber has no room for.
+- **Previews:** a push right after a person deletes a pull request's copy makes it again for good: the platform waits for the old copy to finish going instead of writing over it while Kubernetes deletes it.

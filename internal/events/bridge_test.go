@@ -200,7 +200,10 @@ func TestBridgeBatches(t *testing.T) {
 	inB, stopB := b.Subscribe("run/8")
 	defer stopB()
 
-	const lines = 300
+	// Fewer than a subscriber's buffer (256): the hub drops what a slow
+	// subscriber has no room for, by design, and on a busy node this test
+	// read slower than the bridge delivered (run 2188, on main).
+	const lines = 200
 	big := strings.Repeat("línea larga ", 1000) // stored, not inline
 	for i := 0; i < lines; i++ {
 		text := fmt.Sprintf("line %d: %s\n", i, strings.Repeat("x", i%200))

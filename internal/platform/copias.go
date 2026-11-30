@@ -143,6 +143,18 @@ func (k kubeCopias) put(ctx context.Context, name string, a *store.App, org stri
 		if err != nil && !creating {
 			return err
 		}
+		if !creating && !cr.DeletionTimestamp.IsZero() {
+			// A copy a person just deleted is still going (its finalizer):
+			// writing over it would be lost with it, so wait until it is
+			// gone and make it anew. Workers take the next run at once
+			// now, and a push right after a delete lost its copy (runs
+			// 2175, 2196 and 2197, TestCopiasEnCaminos).
+			if err := k.esperarQueSeVaya(ctx, name); err != nil {
+				return err
+			}
+			attempt = -1
+			continue
+		}
 		cr.Name = name
 		cr.Labels = map[string]string{"rendimiento.ai/app-id": strconv.FormatInt(a.ID, 10), render.LabelOrg: org, labelPreviewOf: a.Name}
 		for k, v := range labels {
@@ -165,10 +177,35 @@ func (k kubeCopias) put(ctx context.Context, name string, a *store.App, org stri
 		} else {
 			err = k.kube.Update(ctx, &cr)
 		}
-		if apierrors.IsConflict(err) && attempt < 5 {
+		if (apierrors.IsConflict(err) || apierrors.IsAlreadyExists(err)) && attempt < 5 {
 			continue
 		}
 		return err
+	}
+}
+
+// copiaSeVa is how long a deleted copy may take to go before writing it
+// again gives up.
+const copiaSeVa = time.Minute
+
+// esperarQueSeVaya waits until the App object name, being deleted, is gone.
+func (k kubeCopias) esperarQueSeVaya(ctx context.Context, name string) error {
+	ctx, cancel := context.WithTimeout(ctx, copiaSeVa)
+	defer cancel()
+	for {
+		var cr v1alpha1.App
+		err := k.kube.Get(ctx, client.ObjectKey{Name: name}, &cr)
+		if apierrors.IsNotFound(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("the copy %s is still being deleted: %w", name, ctx.Err())
+		case <-time.After(200 * time.Millisecond):
+		}
 	}
 }
 
