@@ -249,6 +249,8 @@ var catalog = map[string]string{
 	"an encargo opens for failures off, on branches or on all":                              "un encargo se abre para las fallas: off, branches o all",
 	"an encargo opens for failures off, on branches or on all, or as the organization says": "un encargo se abre para las fallas: off, branches, all, o como diga la organización",
 	"stopped: %s failed": "detenido: falló %s",
+	"the step panicked: %v": "el paso entró en pánico: %v",
+	"the platform failed while running it: %v": "la plataforma falló al ejecutarla: %v",
 	"%s failed two checks in a row. rendimiento keeps checking every minute and will email you when it recovers.": "Fallaron dos comprobaciones seguidas de %s. rendimiento sigue comprobando cada minuto y le enviará un correo cuando se recupere.",
 	"%s installed on %s": "%s instalada en %s",
 	"%s is cordoned":     "%s está acordonado",

@@ -1,0 +1,2 @@
+- **Runs:** a panic in a step (its executor or the log store) fails that step, with the panic and its stack in its log, and stops its run; it no longer takes down the worker with every run it has going. Its slot and its room in the taquilla are given back.
+- **Runs:** a panic in the platform's work around a run fails that run ("the platform failed while running it") and the worker goes on taking from the queue; the stack goes to the process's log.

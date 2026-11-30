@@ -289,6 +289,20 @@ func (k *KubeExecutor) colocar(ctx context.Context, w io.Writer, name string, po
 		t.mu.Unlock()
 	}
 	defer salir()
+	// A panic (in a look, in alt, writing to the log) must not keep the
+	// decision locked or the room set aside: every other step would wait
+	// for them, and the run's slot is given back by the Runner.
+	decidiendo, aparto := false, false
+	defer func() {
+		if decidiendo {
+			t.decide.Unlock()
+		}
+		if aparto {
+			k.liberar(name)
+		}
+	}()
+	decidir := func() { t.decide.Lock(); decidiendo = true }
+	decidido := func() { decidiendo = false; t.decide.Unlock() }
 	soltado, dicho := false, false
 	sol := soltadorDe(ctx)
 	defer func() {
@@ -302,10 +316,10 @@ func (k *KubeExecutor) colocar(ctx context.Context, w io.Writer, name string, po
 		}
 	}()
 	for {
-		t.decide.Lock()
+		decidir()
 		f, err := k.mirar(ctx)
 		if err != nil {
-			t.decide.Unlock()
+			decidido()
 			return pod, "", nada, nil // without the cluster's lists, as before
 		}
 		c, m := pide(pod)
@@ -325,21 +339,22 @@ func (k *KubeExecutor) colocar(ctx context.Context, w io.Writer, name string, po
 				t.mu.Lock()
 				t.apartados[name] = apartado{nodo, ac, am}
 				t.mu.Unlock()
-				t.decide.Unlock()
+				aparto = true
+				decidido()
 				if soltado && sol != nil {
 					if err := sol.Volver(ctx); err != nil {
-						k.liberar(name)
-						return pod, "", nada, err
+						return pod, "", nada, err // the defer gives the room back
 					}
 					soltado = false
 				}
 				if dicho {
 					fmt.Fprintf(w, "rendimiento: there is room on %s; the step starts\n", nodo)
 				}
+				aparto = false // the caller gives it back
 				return listo, nodo, func() { k.liberar(name) }, nil
 			}
 		}
-		t.decide.Unlock()
+		decidido()
 		if _, alguno := f.donde(pod); !alguno {
 			return pod, "", nada, nil // it fits on no node: the scheduler will say why
 		}
