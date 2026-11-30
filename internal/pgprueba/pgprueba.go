@@ -11,6 +11,7 @@ package pgprueba
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -18,7 +19,9 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -55,14 +58,14 @@ func Base(t testing.TB, migrar Migrar) string {
 	// gained by racing.
 	plantilla.mu.Lock()
 	defer plantilla.mu.Unlock()
-	if _, err := admin.Exec(ctx, `DROP DATABASE IF EXISTS `+quoteIdent(name)+` WITH (FORCE)`); err != nil {
+	if err := exec(ctx, admin, `DROP DATABASE IF EXISTS `+quoteIdent(name)+` WITH (FORCE)`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := admin.Exec(ctx, `CREATE DATABASE `+quoteIdent(name)+` TEMPLATE `+quoteIdent(base+"_plantilla")); err != nil {
+	if err := copiar(ctx, admin, name, base+"_plantilla"); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		_, _ = admin.Exec(context.Background(), `DROP DATABASE IF EXISTS `+quoteIdent(name)+` WITH (FORCE)`)
+		_ = exec(context.Background(), admin, `DROP DATABASE IF EXISTS `+quoteIdent(name)+` WITH (FORCE)`)
 	})
 	copia, err := conBase(dsn, name)
 	if err != nil {
@@ -99,10 +102,13 @@ func hacerPlantilla(ctx context.Context, dsn string, migrar Migrar) (*pgxpool.Po
 		return nil, "", err
 	}
 	name := base + "_plantilla"
-	if _, err := admin.Exec(ctx, `DROP DATABASE IF EXISTS `+quoteIdent(name)+` WITH (FORCE)`); err != nil {
+	// A template left by an earlier run is closed to connections; open it
+	// again so it can be dropped (it may not exist: that is no error).
+	_ = exec(ctx, admin, `ALTER DATABASE `+quoteIdent(name)+` WITH ALLOW_CONNECTIONS true`)
+	if err := exec(ctx, admin, `DROP DATABASE IF EXISTS `+quoteIdent(name)+` WITH (FORCE)`); err != nil {
 		return fail(err)
 	}
-	if _, err := admin.Exec(ctx, `CREATE DATABASE `+quoteIdent(name)); err != nil {
+	if err := exec(ctx, admin, `CREATE DATABASE `+quoteIdent(name)); err != nil {
 		return fail(err)
 	}
 	target, err := conBase(dsn, name)
@@ -117,7 +123,50 @@ func hacerPlantilla(ctx context.Context, dsn string, migrar Migrar) (*pgxpool.Po
 	if err := migrar(ctx, target); err != nil {
 		return fail(fmt.Errorf("migrate must be idempotent: %w", err))
 	}
+	// Closed to connections from now on: autovacuum, or a migration's
+	// connection the server has not finished closing on a busy node, kept
+	// a session on it, and CREATE DATABASE … TEMPLATE gave up after 5 s
+	// ("being accessed by other users"; runs 2135, 2142 and 2174). The
+	// copies are made without connecting to it.
+	if err := exec(ctx, admin, `ALTER DATABASE `+quoteIdent(name)+` WITH ALLOW_CONNECTIONS false`); err != nil {
+		return fail(err)
+	}
 	return admin, base, nil
+}
+
+// esperaSQL bounds each statement on the admin connection: a statement
+// waiting on a lock fails the test that asked, with its reason, instead of
+// running out the whole package's time (run 2142 hung there until go test's
+// 10 minutes).
+const esperaSQL = 2 * time.Minute
+
+func exec(ctx context.Context, admin *pgxpool.Pool, sql string) error {
+	ctx, cancel := context.WithTimeout(ctx, esperaSQL)
+	defer cancel()
+	_, err := admin.Exec(ctx, sql)
+	return err
+}
+
+// copiar makes the database name from the template, again a few times
+// while another session still holds the template: with the template
+// closed to connections that should not happen, but a session that was
+// there before it closed may take a moment to leave.
+func copiar(ctx context.Context, admin *pgxpool.Pool, name, template string) error {
+	var err error
+	for intento := 0; intento < 5; intento++ {
+		err = exec(ctx, admin, `CREATE DATABASE `+quoteIdent(name)+` TEMPLATE `+quoteIdent(template))
+		if !enUso(err) {
+			return err
+		}
+		time.Sleep(time.Duration(intento+1) * time.Second)
+	}
+	return fmt.Errorf("copy %s: %w", template, err)
+}
+
+// enUso says the template had another session on it (SQLSTATE 55006).
+func enUso(err error) bool {
+	var pg *pgconn.PgError
+	return errors.As(err, &pg) && pg.Code == "55006"
 }
 
 // conBase is dsn with another database of the same server.
