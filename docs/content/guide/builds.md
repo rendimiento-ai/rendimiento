@@ -134,9 +134,20 @@ Sometimes a step fails for the cluster, not for the code: a test environment tha
 - **The log** of a retried step keeps the earlier attempt, under a line `=== retry 1: running again what did not pass ===`, and the step says which try it is.
 - **Flaky steps:** a step that failed and then passed on the same commit stumbled. Three stumbles in 30 days make it **flaky**: the run page marks it, and it shows as a problem. Retrying hides a flaky test; fixing it does not.
 
+## Runs by branch {#runs-by-branch}
+
+The app's **Runs** tab opens **By branch**: one row per branch, from its last 50 runs and its work board, with the state of its last run and its runs as dots, from the oldest to the last (the last one bigger, a running one pulsing). The rows come in groups, what needs you first:
+
+- **Your turn**: **To review** (work an agent delivered), **What failed** (a run that failed, or a conflict with the main branch), **To merge** (it passed) and **Dependencies**, folded.
+- **Running or queued**: a run going on or waiting its turn, or an agent that has the encargo. Nothing to do there.
+- **Branches merged today**, folded: what went in during the last day, with its release, and the main branch.
+- **Other branches**, folded: merged before today, closed, or spare.
+
+The buttons above jump to a group. Open a branch for the steps of its last run (the one that failed in red; they update while it runs), its runs (each opens its page) and its next step: **Review the delivery**, **Merge #…** (its pull request), **See what failed**, **Open the pull request**, **Run it again** after a cancelled run, or **Close** for a spare one. The branches you open stay open while you browse in this tab. The search finds a branch by its name, its title, its encargo, its pull request's number or a commit. **All runs** is the flat list, with its filters by kind.
+
 ## Kinds of branch {#kinds-of-branch}
 
-The app's **Runs** tab sorts its last 50 runs by the kind of their branch, with how many of each: **All**, **Main branch** (the runs that deploy), **With a pull request** (an open one), **Fixes**, **Features**, **Releases**, **Dependencies** and **Other branches**. Only the kinds that have runs show. The filter stays in the address (`?tipo=fix`), so a link opens it.
+In **All runs**, the app's **Runs** tab sorts its last 50 runs by the kind of their branch, with how many of each: **All**, **Main branch** (the runs that deploy), **With a pull request** (an open one), **Fixes**, **Features**, **Releases**, **Dependencies** and **Other branches**. Only the kinds that have runs show. The filter stays in the address (`?tipo=fix`), so a link opens it.
 
 A branch's kind comes first from the labels of its pull request (the open one, or else the latest), and when none of them says, from the start of its name:
 
