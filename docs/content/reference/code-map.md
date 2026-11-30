@@ -2724,7 +2724,7 @@ Package store persists apps, CI runs, step logs, releases and sessions in Postgr
 | `Step` | struct | Step is one test or build step of a run, with its result. |
 | `scanRun` | func | scanRun reads a run row, without its steps. |
 | `(*Store) CreateRun` | method | CreateRun queues a run with its planned steps. |
-| `(*Store) ClaimRun` | method | ClaimRun takes the oldest queued run, of an app not in skip (those with a run going), and marks it running. |
+| `(*Store) ClaimRun` | method | ClaimRun takes the next queued run (in ClaimRunFor's order), of an app not in skip (those with a run going), and marks it running. |
 | `(*Store) RequeueOrphans` | method | RequeueOrphans handles runs left "running" by a process that died: they are queued again from scratch (builds are repeatable), up to maxAttempts, after which they are marked failed. |
 | `(*Store) SetCheckRun` | method | SetCheckRun remembers the GitHub check run that mirrors a run. |
 | `(*Store) CreateRejectedRun` | method | CreateRejectedRun records a run that failed before it could start (its rendimiento.yaml was invalid): it is created finished, with no steps, so no worker ever claims it. |

@@ -1,0 +1,1 @@
+- **Cola:** los despliegues de la rama principal salen de la cola antes que las ramas, así una versión ya no espera detrás de todas las ramas de Renovate encoladas antes. Una rama que lleva más de 30 minutos en la cola cuenta como despliegue, para que ninguna se quede atrás.
