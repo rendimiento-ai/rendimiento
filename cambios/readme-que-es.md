@@ -1,0 +1,1 @@
+- **README:** says why rendimiento exists, how it compares with hosted, self-hosted and hand-assembled setups, and what it provides today and next.
