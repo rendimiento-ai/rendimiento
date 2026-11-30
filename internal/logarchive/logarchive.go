@@ -38,7 +38,7 @@ type Objects interface {
 // Store is what the archiver needs from the database.
 type Store interface {
 	UnarchivedSteps(ctx context.Context, before time.Time, limit int) ([]store.ArchivableStep, error)
-	MarkArchived(ctx context.Context, runID int64, stepID, ref string, bytes int) (bool, error)
+	MarkArchived(ctx context.Context, st store.ArchivableStep, ref string) (bool, error)
 }
 
 // Archive moves finished runs' step logs to Objects every Every.
@@ -98,7 +98,7 @@ func (a *Archive) Sweep(ctx context.Context) (int, error) {
 			if err := a.Objects.Put(ctx, key, data); err != nil {
 				return total, fmt.Errorf("store %s: %w", key, err)
 			}
-			marked, err := a.Store.MarkArchived(ctx, st.RunID, st.StepID, key, len(st.Log))
+			marked, err := a.Store.MarkArchived(ctx, st, key)
 			if err != nil {
 				return total, err
 			}

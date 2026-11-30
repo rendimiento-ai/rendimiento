@@ -42,11 +42,11 @@ func (s *memStore) UnarchivedSteps(_ context.Context, before time.Time, limit in
 	}
 	return out, nil
 }
-func (s *memStore) MarkArchived(_ context.Context, _ int64, stepID, ref string, _ int) (bool, error) {
+func (s *memStore) MarkArchived(_ context.Context, st store.ArchivableStep, ref string) (bool, error) {
 	if s.stuck {
 		return false, nil
 	}
-	s.archived[stepID] = ref
+	s.archived[st.StepID] = ref
 	return true, nil
 }
 
