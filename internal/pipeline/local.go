@@ -175,8 +175,10 @@ func (l *LocalExecutor) Execute(ctx context.Context, runID string, src Source, s
 			main.Montajes = append(main.Montajes, motor.Montaje{Volumen: path.Dir(sock), Ruta: "/run/buildkit"})
 			addr, main.Red = "unix:///run/buildkit/"+path.Base(sock), ""
 		}
+		cacheRef, cacheFrom, cacheMode := buildCache(src)
 		main.Env = map[string]string{"RAILPACK_FRONTEND": l.RailpackFrontend, "BUILDKIT_ADDR": addr, "CONTEXT": workdir,
-			"DOCKERFILE": step.Dockerfile, "IMAGE": step.Target, "TAG": tag, "GIT_SHA": src.SHA, "INSECURE": insecure}
+			"DOCKERFILE": step.Dockerfile, "IMAGE": step.Target, "TAG": tag, "GIT_SHA": src.SHA, "INSECURE": insecure,
+			"CACHE_REF": cacheRef, "CACHE_FROM": cacheFrom, "CACHE_MODE": cacheMode}
 	default:
 		return fail("unknown step kind %q", step.Kind)
 	}
