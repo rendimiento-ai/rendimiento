@@ -1,0 +1,1 @@
+- **Capacity:** the step queue reads a pod's node affinity the way Kubernetes does: `Gt` and `Lt` compare whole numbers (a value that isn't one doesn't match), `MatchFields` on `metadata.name` is the node's name, and an empty term matches no node. Before, a `Gt`/`Lt` made the whole term match, so a step asking for a GPU could be pinned to a node without one.
