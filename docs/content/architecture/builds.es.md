@@ -114,7 +114,11 @@ flowchart LR
     h2 --> win["gana el mayor → buildkitd-2"]
 ```
 
-Cada imagen tiene un **favorito estable**, así que siempre encuentra ahí su caché caliente, mientras que imágenes distintas se reparten por el grupo y se construyen en paralelo. Si un demonio desaparece, solo se mueven las imágenes que lo preferían; todo lo demás se queda donde estaba. Si ningún demonio está listo, las construcciones usan `BUILDKIT_ADDR`. Los demonios en nodos que no corren ejecuciones (`BUILD_EXCLUDE_NODES`, o apagados en la [Capacidad](../environment/deploy.md#capacity) de la página Entorno) quedan fuera mientras haya otro listo, así que apagar un nodo lento u ocupado manda sus imágenes a otro lado. El registro de la construcción dice qué demonio construyó cada imagen.
+Cada imagen tiene un **favorito estable**, así que siempre encuentra ahí su caché caliente, mientras que imágenes distintas se reparten por el grupo y se construyen en paralelo. Si un demonio desaparece, solo se mueven las imágenes que lo preferían; todo lo demás se queda donde estaba.
+
+El favorito no se toma a ciegas: la plataforma cuenta las construcciones que tiene cada demonio en ese momento, y una construcción va al primer demonio, en el orden del hash de la imagen, con menos de ⌈1.25 × el promedio⌉ (*cargas acotadas*, Mirrokni, Thorup y Zadimoghaddam, 2018). Así, dos o tres construcciones a la vez caen en demonios distintos en vez de compartir uno mientras otro está desocupado, la mayoría sigue cayendo en su favorito, y ningún demonio tiene nunca más de ⌈1.25·N/D⌉ de N construcciones en D demonios. Una construcción devuelve su lugar al terminar, termine como termine.
+
+Si ningún demonio está listo, las construcciones usan `BUILDKIT_ADDR`. Los demonios en nodos que no corren ejecuciones (`BUILD_EXCLUDE_NODES`, o apagados en la [Capacidad](../environment/deploy.md#capacity) de la página Entorno) quedan fuera mientras haya otro listo, así que apagar un nodo lento u ocupado manda sus imágenes a otro lado. El registro de la construcción dice qué demonio construyó cada imagen.
 
 ```go
 --8<-- "internal/pipeline/kube.go:buildkitFor"

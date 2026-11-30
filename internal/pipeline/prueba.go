@@ -32,7 +32,8 @@ printf '%s' "$digest" > /dev/termination-log
 func (k *KubeExecutor) PushTestImage(ctx context.Context, image, nonce string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
-	addr, _ := k.buildkitFor(ctx, "rendimiento-prueba")
+	addr, _, soltar := k.buildkitFor(ctx, "rendimiento-prueba")
+	defer soltar()
 	insecure := ""
 	if k.InsecureRegistry {
 		insecure = ",registry.insecure=true"

@@ -107,6 +107,7 @@ Las especificaciones y los ajustes son estructuras simples; un método `Default(
 ```
 
 - **Por qué:** la misma imagen siempre cae en el mismo demonio (caché caliente), y agregar o quitar un demonio solo mueve las imágenes que le tocaban. No hace falta un coordinador.
+- **Cargas acotadas:** un favorito ya ocupado pasa la construcción al siguiente demonio en el orden de la imagen cuando ya tiene su parte (⌈1.25 × el promedio⌉), contada en memoria y devuelta con `defer soltar()`.
 
 ### La propiedad y las etiquetas como índice {#ownership-and-labels-as-the-index}
 

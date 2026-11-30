@@ -1,0 +1,1 @@
+- **Builds:** the BuildKit pool counts the builds each daemon has now: a build goes to the first daemon in its image's order with fewer than ⌈1.25 × the average⌉, so two or three builds at once no longer share a daemon while another is idle, and most images still build on their favourite (warm cache).
