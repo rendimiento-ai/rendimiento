@@ -38,3 +38,26 @@ func (s *Store) RunHistory(ctx context.Context, appID int64, since time.Time) ([
 	}
 	return out, rows.Err()
 }
+
+// LastRunByBranch is each branch's last run of an app, however old, with its
+// failed steps: what the Abiertas tab says of a branch that waited.
+func (s *Store) LastRunByBranch(ctx context.Context, appID int64) (map[string]HistoryRun, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT DISTINCT ON (r.branch) r.id, r.sha, r.branch, r.status, r.created_at,
+		       COALESCE((SELECT array_agg(st.step_id ORDER BY st.step_id) FROM steps st WHERE st.run_id = r.id AND st.status = 'failed'), '{}')
+		FROM runs r WHERE r.app_id = $1 ORDER BY r.branch, r.id DESC`, appID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]HistoryRun{}
+	for rows.Next() {
+		var h HistoryRun
+		r := &h.Run
+		if err := rows.Scan(&r.ID, &r.SHA, &r.Branch, &r.Status, &r.CreatedAt, &h.Failed); err != nil {
+			return nil, err
+		}
+		out[r.Branch] = h
+	}
+	return out, rows.Err()
+}

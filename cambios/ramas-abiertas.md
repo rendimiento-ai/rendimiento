@@ -1,0 +1,3 @@
+- **Open branches:** a new section under an app's Deliveries lists every branch not yet in the default branch and every open pull request, however old, with its last run, whether the default branch moved since it left, whether it conflicts, its encargo and when it last moved; after 30 days without moving it is marked dormant. Filters for those ready to merge, with a pull request and dormant; Renovate is hidden unless asked for.
+- **Roads:** says how many open branches are older than its two weeks, with a link to them.
+- **API:** `GET /api/apps/{app}/abiertas`.

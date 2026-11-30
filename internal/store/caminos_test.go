@@ -53,3 +53,37 @@ func TestRunHistory(t *testing.T) {
 		t.Fatalf("runs before since were listed: %+v", old)
 	}
 }
+
+// Each branch's last run, however old, with the steps that failed in it.
+func TestLastRunByBranch(t *testing.T) {
+	s := open(t)
+	ctx := context.Background()
+	var appID int64
+	if err := s.pool.QueryRow(ctx, `INSERT INTO apps (name, repo, installation_id, spec) VALUES ('abiertas-ultimas', 'x/abiertas-ultimas', 1, '{}') RETURNING id`).Scan(&appID); err != nil {
+		t.Fatal(err)
+	}
+	run := func(branch, status string, age time.Duration) int64 {
+		var id int64
+		if err := s.pool.QueryRow(ctx, `INSERT INTO runs (app_id, sha, branch, event, deploy, status, created_at) VALUES ($1, 'abc', $2, 'push', false, $3, $4) RETURNING id`,
+			appID, branch, status, time.Now().Add(-age)).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	run("vieja", "failed", 60*24*time.Hour)
+	ultima := run("vieja", "failed", 40*24*time.Hour)
+	if _, err := s.pool.Exec(ctx, `INSERT INTO steps (run_id, step_id, service, kind, status) VALUES ($1, 'web:test', 'web', 'test', 'failed'), ($1, 'web:build', 'web', 'build', 'succeeded')`, ultima); err != nil {
+		t.Fatal(err)
+	}
+	nueva := run("nueva", "succeeded", time.Hour)
+	got, err := s.LastRunByBranch(ctx, appID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got["vieja"].ID != ultima || got["nueva"].ID != nueva {
+		t.Fatalf("got %+v", got)
+	}
+	if f := got["vieja"].Failed; len(f) != 1 || f[0] != "web:test" {
+		t.Errorf("failed steps %v", f)
+	}
+}

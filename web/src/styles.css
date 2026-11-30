@@ -4167,3 +4167,15 @@ a.et-insignia:hover { text-decoration: none; filter: brightness(.97); }
   .ramas-ejecuciones li > :nth-child(5) { margin-left: auto; }
   .ramas-buscar { width: 100%; }
 }
+
+/* The Open branches section (components/abiertas-tab.tsx) and its warning on Roads. */
+.abiertas { display: flex; flex-direction: column; gap: 12px; }
+.abiertas > p { margin: 0; max-width: 70ch; }
+.abiertas-tabla th { text-align: left; font-size: 12px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+.abiertas-tabla td, .abiertas-tabla th { padding: 10px 12px; vertical-align: top; border-top: 1px solid var(--border); }
+.abiertas-tabla .abierta-rama { max-width: 420px; }
+.abiertas-tabla .abierta-rama code { overflow-wrap: anywhere; }
+.abiertas-tabla .badge { white-space: nowrap; text-decoration: none; }
+.abiertas-tabla td > div { margin-top: 4px; }
+.abiertas-tabla tr.abierta-dormida .abierta-rama code { opacity: .75; }
+.aviso-abiertas { margin: 0 0 12px; padding: 10px 14px; border-radius: var(--radius); background: var(--warn-bg); color: var(--text); border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent); }

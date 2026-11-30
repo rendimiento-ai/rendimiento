@@ -7,6 +7,7 @@ import { ErrorBox, PhaseBadge, ResourceTree, RunBadge, Switch, usePoll } from ".
 import { fmtPct, ReliabilityTab } from "../components/reliability";
 import { VisitsTab } from "../components/visits";
 import { CaminosTab } from "../components/caminos-tab";
+import { AbiertasTab } from "../components/abiertas-tab";
 import { LibretaTab } from "../components/libreta";
 import { tecnicoPrimero, Vistazo } from "../components/vistazo";
 import { MesaTab } from "../components/mesa";
@@ -32,6 +33,7 @@ const tabs = [
   { id: "mesa", label: "Work board" },
   { id: "runs", label: "Runs" },
   { id: "caminos", label: "Roads" },
+  { id: "abiertas", label: "Open branches" },
   { id: "releases", label: "Releases" },
   { id: "overview", label: "Services" },
   { id: "reliability", label: "Reliability" },
@@ -48,7 +50,7 @@ type Seccion = (typeof tabs)[number]["id"];
  */
 const grupos: { id: string; label: string; icon: string; secciones: Seccion[] }[] = [
   { id: "hoy", label: "Today", icon: "M3 18.5h18M6.5 18.5a5.5 5.5 0 0 1 11 0M12 6.5V4M6.3 9.8 4.6 8.1M17.7 9.8l1.7-1.7", secciones: ["", "mesa"] },
-  { id: "entregas", label: "Deliveries", icon: "M6 3v12a3 3 0 0 0 3 3h9M6 9h6a3 3 0 0 1 3 3v6", secciones: ["runs", "caminos", "releases"] },
+  { id: "entregas", label: "Deliveries", icon: "M6 3v12a3 3 0 0 0 3 3h9M6 9h6a3 3 0 0 1 3 3v6", secciones: ["runs", "caminos", "abiertas", "releases"] },
   { id: "envivo", label: "Running live", icon: "M2.5 10.5 12 4l9.5 6.5M5.5 9.5v11h13v-11M10 20.5v-4a2 2 0 0 1 4 0v4", secciones: ["overview", "reliability", "visits"] },
   { id: "libreta", label: "Notebook", icon: "M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6zM6 3v18M10 8h6M10 12h6M10 16h3", secciones: ["libreta"] },
   { id: "ajustes", label: "Settings", icon: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z", secciones: ["settings"] },
@@ -57,7 +59,7 @@ const grupoDe = (sec: string) => grupos.find((g) => (g.secciones as string[]).in
 
 /** How each section is noted in the interface's use (uso.ts): only its name. */
 const usoDe: Record<Seccion, Accion> = {
-  "": "open_glance", mesa: "open_board", runs: "open_runs", caminos: "open_roads", releases: "open_releases",
+  "": "open_glance", mesa: "open_board", runs: "open_runs", caminos: "open_roads", abiertas: "open_open", releases: "open_releases",
   overview: "open_services", reliability: "open_reliability", visits: "open_visits", libreta: "open_notebook", settings: "open_settings",
 };
 
@@ -164,6 +166,7 @@ export function AppPage() {
       {tab === "overview" && <Overview name={name} app={app} />}
       {tab === "runs" && <Runs app={app} />}
       {tab === "caminos" && <CaminosTab name={name} app={app} />}
+      {tab === "abiertas" && <AbiertasTab app={app} />}
       {tab === "libreta" && <LibretaTab app={app} />}
       {tab === "releases" && <Releases name={name} current={app.status.release} />}
       {tab === "reliability" && <ReliabilityTab app={app} />}

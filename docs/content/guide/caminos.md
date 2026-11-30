@@ -37,6 +37,20 @@ A person who may merge (a collaborator or an administrator of the app) has a **�
 
 Drag to travel the road; zoom with the **+ / −** buttons or Ctrl and the wheel. The map keeps its shape at any zoom. It follows the day or night theme of the top bar, and holds still when motion is off.
 
+## Open {#open}
+
+Roads draws two weeks, so a branch that waits longer than that leaves the map while it is still open. The **Open** section, beside Runs, Roads and Releases under Deliveries, lists everything still open in the repository however old it is: each branch not yet in the default branch, and each open pull request, from a fork too. When Roads leaves some out, it says how many and links here.
+
+| Column | What it says |
+|---|---|
+| **Branch** | its name and its pull request, if it has one (*draft*, *from a fork*) |
+| **Last run** | passed or failed, with its number and the steps that failed |
+| **Against the default branch** | *up to date*, or *behind since* the day it left (the default branch moved after that); *conflicts* when its pull request does not merge cleanly |
+| **Encargo** | the encargo it was made for, from its name (`feature/encargo-59-…`) |
+| **Moved** | its last run or, without runs, when its pull request was opened; after 30 days without moving it is **dormant** |
+
+The filters show all, those **ready to merge** (last run passed, no conflicts, not dormant), those **with a pull request** and the **dormant** ones. Dependency updates (Renovate) are hidden unless you ask for them. The longest still come first; you can turn the order around. A branch whose commits are all in the default branch already is not listed: it only waits to be deleted.
+
 ## Where the data comes from {#where-the-data-comes-from}
 
 - **Runs** come from rendimiento's own database: every run of the last 14 days, with the steps that failed and the release it made.
@@ -53,6 +67,7 @@ Drag to travel the road; zoom with the **+ / −** buttons or Ctrl and the wheel
 | GitHub calls and the cache | `platform/caminos.go` (`Platform.Caminos`), `github` (`RecentPullRequests`, `MergeBase`, `FirstParent`) |
 | The API | `GET /api/apps/{app}/caminos` |
 | The canvas and the panel | `web/src/components/caminos.ts`, `caminos-tab.tsx` |
+| Open branches and pull requests, however old | `internal/abiertas` (`Build`), `platform/abiertas.go` (`Platform.Abiertas`), `store.LastRunByBranch`, `GET /api/apps/{app}/abiertas`, `web/src/components/abiertas-tab.tsx` |
 | The live copies: what each runs, its memory, those deleted and why | `platform/copias_vista.go` (`CopiasOf`, `RemakeCopy`, `ExtendCopy`, `DeleteCopy`), `store.Copias` (table `copias`) |
 | Their API | `GET /api/apps/{app}/copias`; `POST …/copias/{n}/rehacer`, `POST …/copias/{n}/extender`, `DELETE …/copias/{n}` |
 | Their section | `web/src/components/copias.tsx` |
