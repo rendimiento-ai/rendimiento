@@ -27,6 +27,35 @@ https://github.com/user-attachments/assets/cc33f1e6-b708-4b8e-8aca-6118f357d278
 
 Read the book in [English](https://learn.rendimiento.ai) or [Spanish](https://aprende.rendimiento.ai), and see [Built for agents](docs/content/guide/agents.md) and `/llms.txt`.
 
+## Why it exists
+
+Coding agents write code around the clock, and teams are left with two bad options: give the agents real cloud credentials, with no record of what they did, or make every change wait for a person, which throws the speed away. The tools between the code and production (a CI server, a GitOps tool, DNS, certificates, permissions) were built for people: they have no agent role, no audit of what an agent did, and no memory from one agent session to the next. Hosted platforms are easy, but they cost more as you grow and keep your code and data on someone else's cloud.
+
+rendimiento hosts your apps, and above all it governs how they get there: a safe, recorded path from "an agent wrote this" to "it is in production", where agents do the work and a person decides what ships.
+
+|  | Hosted platform | Self-hosted platform | Assembled by hand | rendimiento |
+|---|---|---|---|---|
+| Runs on your own hardware | No | Yes | Yes | Yes, from one computer to a cluster |
+| Agents are users, with roles (MCP) | No | No | No | Yes |
+| Every agent action on a tamper-evident record | No | No | No | Yes (a hash chain) |
+| Agents can't ship or roll back on their own | Partly | No | Up to you | Built in |
+| Memory shared across agent sessions | No | No | No | Yes (la Ruta) |
+| Explains its own failures and rolls back | Logs | Logs | Logs | AI diagnosis and releases that check themselves |
+| Pieces to install and run | — | 1 | 4–6 | 1 |
+| Product and docs in Spanish | No | No | No | Yes, English and Spanish |
+
+## What it provides
+
+- **Any repository live with one file.** It detects the stack, opens a pull request with `rendimiento.yaml`, builds on BuildKit (or Railpack when there is no Dockerfile) and deploys with TLS, DNS and health checks. `needs: [postgres]` gives the app a database and its `DATABASE_URL`.
+- **Agents that work but don't ship.** Each agent connects over MCP with a key: reader or collaborator, and optionally only some apps. A collaborator reads apps, runs, logs and request traces and tests any branch in CI; it can't push to the main branch, deploy or roll back. To roll back it asks, with its reason, and an administrator approves.
+- **A work queue for agents, with proof.** A person files an **encargo** (a task); an agent takes it, works on its own branch, posts progress and delivers with the run that passed. rendimiento can open the pull request; a person merges. Anyone can see who is on each task, on which branch, its last run and its last update.
+- **Memory that outlives a session.** **La Ruta** keeps handovers, decisions with their reasons, to-dos and people's comments; confirmed lessons ("on this cluster, X fails when Y") are handed to every new agent when it starts.
+- **Everything on the record.** The **bitácora** keeps every change a person makes and every tool call an agent makes in a hash chain, with filters and an export, so you can show who changed what and when, and that the log wasn't edited.
+- **Releases that check themselves.** After each deploy it runs health checks and the app's own tests; a release that fails is rolled back and says why. A failed CI run gets an AI diagnosis and a proposed fix.
+- **Whatever hardware you have.** It schedules across mixed nodes, ARM and amd64, including laptops that are on only sometimes: it reserves room for each step before creating it, guards disks, cleans caches, and can put the cluster to sleep and wake it. A computer turned off mid-run doesn't fail the run; its steps move elsewhere.
+
+Next on the [roadmap](docs/content/future/roadmap.md): many clusters from one place, each with a small outbound-only agent (no inbound ports, no VPN); a policy file per app for what agents may touch and spend; and AI-written tests that the app keeps and runs after every release.
+
 ## How it fits together
 
 rendimiento runs a small home k3s cluster and deploys every app on it, including its own book, and it tests and builds itself on every push.
