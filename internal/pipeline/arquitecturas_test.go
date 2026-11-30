@@ -223,7 +223,7 @@ func TestNodoSinCIEnVivo(t *testing.T) {
 	// The keys whose favourite daemon is the one on gpu-node.
 	var suyas []string
 	for i := 0; i < 50; i++ {
-		if key := fmt.Sprintf("reg/app-%d", i); func() bool { _, d := k.buildkitFor(ctx, key); return d == "buildkitd-1" }() {
+		if key := fmt.Sprintf("reg/app-%d", i); func() bool { _, d := k.favorito(ctx, key); return d == "buildkitd-1" }() {
 			suyas = append(suyas, key)
 		}
 	}
@@ -255,7 +255,7 @@ func TestNodoSinCIEnVivo(t *testing.T) {
 		t.Fatal("construye=no put while running is not honoured")
 	}
 	for _, key := range suyas {
-		if _, d := k.buildkitFor(ctx, key); d != "buildkitd-0" {
+		if _, d := k.favorito(ctx, key); d != "buildkitd-0" {
 			t.Fatalf("%s builds on %q, a node kept out of CI", key, d)
 		}
 	}
@@ -271,7 +271,7 @@ func TestNodoSinCIEnVivo(t *testing.T) {
 	// The label taken off: the daemon builds again.
 	etiquetar("")
 	ahora = ahora.Add(etiquetasCaducan)
-	if _, d := k.buildkitFor(ctx, suyas[0]); d != "buildkitd-1" {
+	if _, d := k.favorito(ctx, suyas[0]); d != "buildkitd-1" {
 		t.Fatalf("with the label off, %s builds on %q", suyas[0], d)
 	}
 }

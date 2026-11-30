@@ -1,0 +1,1 @@
+- **Tests:** main's `platform:test` compiles again. The live `construye=no` test (from #367) still called `buildkitFor` with two results after the bounded-load change (#382) gave it a third, `soltar`; it now asks through the tests' `favorito`, which gives the daemon's place back at once.
