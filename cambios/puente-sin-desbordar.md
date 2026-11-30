@@ -1,0 +1,1 @@
+- **Tests:** the live-events bridge test no longer fails on a busy node: it sends fewer events than a subscriber can hold, since the hub drops what a slow subscriber has no room for.
