@@ -58,8 +58,11 @@ func TestLogChunks(t *testing.T) {
 	// real build output, so the old way's TOAST rewrite is measured whole.
 	var all strings.Builder
 	var chunks []string
-	const measured = 8
-	for all.Len() < maxLog+measured<<14 {
+	// The WAL is the whole server's: other packages' tests write to it at
+	// the same time and land in either measure. So up to three rounds are
+	// measured and the least of each kept, which is what this test wrote.
+	const measured, rounds = 8, 3
+	for all.Len() < maxLog+rounds*measured<<14 {
 		var c strings.Builder
 		for c.Len() < 16<<10 {
 			b := make([]byte, 40)
@@ -74,32 +77,48 @@ func TestLogChunks(t *testing.T) {
 	// (rewriting it once per flush made this test two minutes long on
 	// CI's Postgres); then the last flushes are measured, each one as a
 	// step with a full log pays it.
-	full := len(chunks) - measured
+	full := len(chunks) - rounds*measured
 	if _, err := s.pool.Exec(ctx, `UPDATE steps SET log = right($3, $4) WHERE run_id = $1 AND step_id = $2`,
 		run.ID, "viejo", strings.Join(chunks[:full], ""), maxLog); err != nil {
 		t.Fatal(err)
 	}
+	var sent strings.Builder // what both logs were given
 	for _, c := range chunks[:full] {
 		if err := s.AppendLog(ctx, run.ID, "nuevo", c); err != nil {
 			t.Fatal(err)
 		}
+		sent.WriteString(c)
 	}
-	before := walNow(ctx, t, s)
-	for _, c := range chunks[full:] {
-		if err := oldAppendLog(ctx, s, run.ID, "viejo", c); err != nil {
-			t.Fatal(err)
+	var oldWAL, newWAL int64
+	for r := 0; r < rounds; r++ {
+		these := chunks[full+r*measured : full+(r+1)*measured]
+		before := walNow(ctx, t, s)
+		for _, c := range these {
+			if err := oldAppendLog(ctx, s, run.ID, "viejo", c); err != nil {
+				t.Fatal(err)
+			}
+		}
+		o := walSince(ctx, t, s, before)
+		before = walNow(ctx, t, s)
+		for _, c := range these {
+			if err := s.AppendLog(ctx, run.ID, "nuevo", c); err != nil {
+				t.Fatal(err)
+			}
+			sent.WriteString(c)
+		}
+		n := walSince(ctx, t, s, before)
+		if r == 0 || o < oldWAL {
+			oldWAL = o
+		}
+		if r == 0 || n < newWAL {
+			newWAL = n
+		}
+		if newWAL*4 <= oldWAL {
+			break
 		}
 	}
-	oldWAL := walSince(ctx, t, s, before)
-	before = walNow(ctx, t, s)
-	for _, c := range chunks[full:] {
-		if err := s.AppendLog(ctx, run.ID, "nuevo", c); err != nil {
-			t.Fatal(err)
-		}
-	}
-	newWAL := walSince(ctx, t, s, before)
-	t.Logf("WAL for the last %d flushes of 16 KiB to a full log: %d bytes rewriting steps.log, %d bytes in chunks (%.1f×)",
-		measured, oldWAL, newWAL, float64(oldWAL)/float64(newWAL))
+	t.Logf("WAL for %d flushes of 16 KiB to a full log, the least of up to %d rounds: %d bytes rewriting steps.log, %d bytes in chunks (%.1f×)",
+		measured, rounds, oldWAL, newWAL, float64(oldWAL)/float64(newWAL))
 	if newWAL*4 > oldWAL {
 		t.Errorf("chunks wrote %d bytes of WAL, rewriting %d: expected far less", newWAL, oldWAL)
 	}
@@ -110,7 +129,7 @@ func TestLogChunks(t *testing.T) {
 	}
 	var old string
 	_ = s.pool.QueryRow(ctx, `SELECT log FROM steps WHERE run_id = $1 AND step_id = 'viejo'`, run.ID).Scan(&old)
-	if len(got) != maxLog || got != old || !strings.HasSuffix(all.String(), got) {
+	if len(got) != maxLog || got != old || !strings.HasSuffix(sent.String(), got) {
 		t.Fatalf("log in chunks: %d bytes, same as the column's %v", len(got), got == old)
 	}
 	var n, stored int
