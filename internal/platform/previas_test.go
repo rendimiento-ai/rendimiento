@@ -363,6 +363,76 @@ func TestPreviewCatchUp(t *testing.T) {
 	}
 }
 
+// With more open pull requests than previews.max, catching up made the
+// copy taken out to make room again, which took out another, every sweep
+// (goconcalma, Dec 2026). Now one taken out comes back only into a free
+// place.
+func TestPreviewCatchUpNoCircle(t *testing.T) {
+	p, fake, _, _ := setup(t)
+	ctx := context.Background()
+	copias := &fakeCopias{copies: map[string]copia{}, images: map[string]map[string]string{}}
+	p.Copias = copias
+	yaml := "services:\n  - name: web\n    port: 3000\npreviews:\n  max: 1\n"
+	sp, err := spec.Parse([]byte(yaml))
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := &store.App{Name: "vaiven", Repo: "o/vaiven", DefaultBranch: "main", Spec: *sp}
+	if err := p.Store.CreateApp(ctx, app); err != nil {
+		t.Fatal(err)
+	}
+	var prs []forja.Change
+	for i, branch := range []string{"una", "otra"} {
+		sha := strings.Repeat(string(rune('5'+i)), 40)
+		fake.files[sha] = fstest.MapFS{spec.FileName: {Data: []byte(yaml)}}
+		passedRun(t, p, app, sp, sha, branch)
+		var pr forja.Change
+		pr.Number, pr.State = 7+i, "open"
+		pr.Head.Ref, pr.Base.Ref = branch, "main"
+		prs = append(prs, pr)
+	}
+	fake.recent = prs
+	forget := func() {
+		p.branchPullsCache.mu.Lock()
+		delete(p.branchPullsCache.byApp, app.ID)
+		p.branchPullsCache.mu.Unlock()
+	}
+	have := func() (bool, bool) {
+		_, siete := copias.Get(ctx, "vaiven", 7)
+		_, ocho := copias.Get(ctx, "vaiven", 8)
+		return siete, ocho
+	}
+
+	// Each pull request's push already made its copy, the second taking out
+	// the first; or catching up makes them now, in the same way.
+	forget()
+	p.catchUpPreviews(ctx)
+	siete, ocho := have()
+	if siete == ocho {
+		t.Fatalf("one copy under max 1: #7 %v, #8 %v", siete, ocho)
+	}
+	for i := 0; i < 3; i++ {
+		forget()
+		p.catchUpPreviews(ctx)
+		if s, o := have(); s != siete || o != ocho {
+			t.Fatalf("sweep %d moved the copies: #7 %v→%v, #8 %v→%v", i+1, siete, s, ocho, o)
+		}
+	}
+
+	// The one kept closes: the other comes back into its place.
+	kept, back := 7, 8
+	if ocho {
+		kept, back = 8, 7
+	}
+	fake.recent[kept-7].State = "closed"
+	forget()
+	p.sweepPreviews(ctx, time.Now())
+	p.catchUpPreviews(ctx)
+	if _, ok := copias.Get(ctx, "vaiven", back); !ok {
+		t.Fatalf("#%d did not come back into the free place: %+v", back, copias.copies)
+	}
+}
+
 // passedRun is a push of sha on branch that setup's worker ran and passed;
 // its fake build's digest is sha256:<sha[:8]>. Marking a queued run passed
 // by hand raced with that worker: when it took the run first, it built the

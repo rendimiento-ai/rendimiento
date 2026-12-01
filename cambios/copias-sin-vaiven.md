@@ -1,0 +1,2 @@
+- **Previews:** with more open pull requests than `previews.max`, the sweep no longer makes again, every 10 minutes, the copy taken out to make room (which took out another, in a circle, each one built, started and tested). A copy taken out comes back on its branch's next push, or by itself once there is a free place.
+- **Previews:** a copy deleted before it was healthy no longer waits 10 minutes for it, nor fills Problems with «verification: reading the rollout … not found».

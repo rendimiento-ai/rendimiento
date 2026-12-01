@@ -139,7 +139,7 @@ func TestCopiasEnCaminos(t *testing.T) {
 	if row, err := p.Store.LastCopia(ctx, app.ID, 31); err != nil || row.GoneWhy != store.CopiaPerson || row.GoneBy != "p0dxD" || row.RunID != newer.ID {
 		t.Fatalf("its row: %+v %v", row, err)
 	}
-	if !p.deletedByPerson(ctx, app, 31, "reservas") {
+	if p.goneOnPurpose(ctx, app, 31, "reservas") != store.CopiaPerson {
 		t.Fatal("catching up would make it again before a push")
 	}
 	if _, err := p.RemakeCopy(ctx, app, 31, "p0dxD"); !errors.Is(err, store.ErrNotFound) {
@@ -149,7 +149,7 @@ func TestCopiasEnCaminos(t *testing.T) {
 	// The next push makes it again; merged, it says so.
 	forget()
 	passedRun(t, p, app, sp, strings.Repeat("4", 40), "reservas")
-	if p.deletedByPerson(ctx, app, 31, "reservas") {
+	if p.goneOnPurpose(ctx, app, 31, "reservas") != "" {
 		t.Fatal("after a push, a person's delete still holds")
 	}
 	if _, ok := p.copias().Get(ctx, "caminitos", 31); !ok {

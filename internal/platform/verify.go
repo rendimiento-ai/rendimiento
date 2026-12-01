@@ -15,6 +15,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/spec"
 	"github.com/rendimiento-ai/rendimiento/internal/store"
 	"github.com/rendimiento-ai/rendimiento/internal/uptime"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 
 	. "github.com/rendimiento-ai/rendimiento/internal/i18n" //nolint:revive // M marks messages for people
 )
@@ -52,6 +53,10 @@ const (
 
 // errSuperseded stops a verification when a newer release replaces it.
 var errSuperseded = errors.New("superseded")
+
+// errGone ends a wait for a rollout whose app (or copy) no longer exists:
+// a copy taken out to make room, or closed with its pull request.
+var errGone = errors.New("it no longer exists")
 
 // startVerification watches a new release in the background. Manual and
 // automatic rollbacks, first releases with nothing to return to, and apps
@@ -182,6 +187,10 @@ func (p *Platform) verify(ctx context.Context, app *store.App, rel *store.Releas
 	if why == errSuperseded.Error() {
 		p.setVerification(app, rel, store.VerifySuperseded, "a newer release replaced it before verification finished")
 		return
+	}
+	if why == errGone.Error() {
+		log.Info("verification ended: the app was deleted")
+		return // nothing is left to roll back
 	}
 	if !healthy {
 		p.verificationFailed(ctx, app, rel, why)
@@ -372,6 +381,8 @@ func (p *Platform) waitRollout(ctx context.Context, app string, number int64) (b
 	for {
 		st, msg, err := state(ctx, app, number)
 		switch {
+		case apierrors.IsNotFound(err):
+			return false, errGone.Error()
 		case err != nil:
 			p.Log.Warn("verification: reading the rollout", "app", app, "err", err)
 		case st == RolloutHealthy:
