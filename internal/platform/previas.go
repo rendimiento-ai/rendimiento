@@ -185,6 +185,10 @@ func (p *Platform) testPreview(ctx context.Context, app *store.App, run *store.R
 	url := p.copias().URL(copy, copia{App: app.Name, Number: number})
 	say := func(section string) { p.sayOnPull(ctx, app, run, sp, url, number, commentID, section) }
 	if ok, why := p.waitRollout(ctx, name, run.ID); !ok {
+		if why == errGone.Error() {
+			log.Info("preview not tested: it was deleted before it was healthy", "run", run.ID)
+			return
+		}
 		say(M("**Tests:** not run, the copy did not become healthy: %s.", why))
 		return
 	}
@@ -376,16 +380,16 @@ func (p *Platform) OpenedPreview(ctx context.Context, repo string, number int, b
 
 // previewFromLastRun gives pull request number its copy from its branch's
 // last run, when that run passed (and is not a deploy of the main branch),
-// unless the pull request is a dependency update.
-func (p *Platform) previewFromLastRun(ctx context.Context, a *store.App, number int, branch string) {
+// unless the pull request is a dependency update; false when it made none.
+func (p *Platform) previewFromLastRun(ctx context.Context, a *store.App, number int, branch string) bool {
 	last, err := p.Store.LastRunOf(ctx, a.ID, branch)
 	if err != nil || last.Status != store.RunSucceeded || last.Deploy || branch == a.DefaultBranch {
-		return
+		return false
 	}
 	if p.depsBranch(ctx, a, number, branch) {
-		return // a dependency update gets no copy by itself
+		return false // a dependency update gets no copy by itself
 	}
-	p.previewFromRun(ctx, a, number, last.ID)
+	return p.previewFromRun(ctx, a, number, last.ID)
 }
 
 // previewFromRun writes pull request number's copy from a run that passed,
@@ -427,26 +431,56 @@ func (p *Platform) catchUpPreviews(ctx context.Context) {
 		if !ok {
 			continue
 		}
+		// A copy taken out to make room comes back only into a free place:
+		// making it otherwise would take out another, and with more open
+		// pull requests than previews.max each sweep made and deleted copies
+		// in a circle, every one of them built, started and tested.
+		room := -1
+		if list, err := copias.List(ctx, a.Name); err == nil {
+			room = a.Spec.Previews.Copies()
+			for _, c := range list {
+				if c.Run == 0 {
+					room--
+				}
+			}
+		}
 		for _, pr := range got.prs {
 			if pr.State != "open" || (pr.Head.Repo.FullName != "" && pr.Head.Repo.FullName != a.Repo) {
 				continue
 			}
-			if _, has := copias.Get(ctx, a.Name, pr.Number); !has && !p.deletedByPerson(ctx, a, pr.Number, pr.Head.Ref) {
-				p.previewFromLastRun(ctx, a, pr.Number, pr.Head.Ref)
+			if _, has := copias.Get(ctx, a.Name, pr.Number); has {
+				continue
+			}
+			switch p.goneOnPurpose(ctx, a, pr.Number, pr.Head.Ref) {
+			case store.CopiaPerson:
+				continue
+			case store.CopiaMax:
+				if room <= 0 {
+					continue
+				}
+			}
+			if p.previewFromLastRun(ctx, a, pr.Number, pr.Head.Ref) {
+				room--
 			}
 		}
 	}
 }
 
-// deletedByPerson says a person deleted pull request number's copy after
-// its branch's last run: the next push makes it again, not the sweep.
-func (p *Platform) deletedByPerson(ctx context.Context, a *store.App, number int, branch string) bool {
+// goneOnPurpose says why pull request number's copy went, when it went
+// on purpose after its branch's last run: a person deleted it
+// (store.CopiaPerson: the next push makes it again, not the sweep) or it
+// made room for a newer one (store.CopiaMax: the sweep makes it again only
+// into a free place). "" otherwise.
+func (p *Platform) goneOnPurpose(ctx context.Context, a *store.App, number int, branch string) string {
 	row, err := p.Store.LastCopia(ctx, a.ID, number)
-	if err != nil || row.GoneWhy != store.CopiaPerson {
-		return false
+	if err != nil || (row.GoneWhy != store.CopiaPerson && row.GoneWhy != store.CopiaMax) {
+		return ""
 	}
 	last, err := p.Store.LastRunOf(ctx, a.ID, branch)
-	return err == nil && last.ID <= row.RunID
+	if err != nil || last.ID > row.RunID {
+		return ""
+	}
+	return row.GoneWhy
 }
 
 // imagesOfRun are the images a finished run passed, from its recorded
