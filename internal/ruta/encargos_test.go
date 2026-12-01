@@ -3,6 +3,7 @@ package ruta
 import (
 	"context"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -236,11 +237,20 @@ func TestEncargoTools(t *testing.T) {
 	if h, _ := out["historia"].([]any); msg != "" || len(h) == 0 || h[len(h)-1].(map[string]any)["rama"] != "carrito" {
 		t.Fatalf("avance = %v %q", out["historia"], msg)
 	}
+	fp.choques = mapaDePrueba()
 	out, msg = call(t, uno, "encargo_entregar", entrega)
 	if msg != "" || out["estado"] != "entregado" {
 		t.Fatalf("delivered = %v %q", out, msg)
 	}
+	// Delivered: whether its branch goes in cleanly, and in what order.
+	ch, _ := out["choques"].(map[string]any)
+	if ch == nil || ch["turno"] != "2 de 2" || ch["con_main"].(map[string]any)["limpio"] != false || len(ch["con_listos"].([]any)) != 1 || ch["aviso"] == "" {
+		t.Fatalf("delivered, its conflicts = %v", out["choques"])
+	}
 	out, _ = call(t, uno, "encargo_leer", map[string]any{"id": 1})
+	if ch, _ := out["choques"].(map[string]any); ch == nil || !reflect.DeepEqual(ch["orden_sugerido"], []any{float64(2), float64(1)}) {
+		t.Fatalf("read, its conflicts = %v", out["choques"])
+	}
 	var steps []string
 	for _, h := range out["historia"].([]any) {
 		steps = append(steps, h.(map[string]any)["que"].(string))

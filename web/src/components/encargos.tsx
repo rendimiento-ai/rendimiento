@@ -11,6 +11,7 @@ import { ErrorBox, usePoll } from "./ui";
 import { t, tn } from "../i18n";
 import { TextoConFormato } from "./texto";
 import { Comentarios, porTrabajo } from "./comentarios";
+import { ChoquesFila, OrdenSugerido } from "./choques";
 import { EstimateBar } from "./boleta";
 import { EsqTarjetas } from "./esqueleto";
 import { useConexion } from "../conexion";
@@ -303,6 +304,7 @@ export function EncargoCard({ e, cola, onChange, chosen, onChoose, comentarios }
       {e.result && <div className="encargo-result"><TextoConFormato text={e.result} />
         {e.links.map((l) => <div key={l}><a className="small" href={l} target="_blank" rel="noreferrer">{l}</a></div>)}</div>}
       {e.status === "delivered" && e.delivery && <Entrega d={e.delivery} />}
+      {e.status === "delivered" && e.delivery?.choques && <ChoquesFila c={e.delivery.choques} onChange={onChange} />}
       {e.comment && pending && <p className="small"><strong>{t("Sent back:")}</strong> {e.comment}</p>}
       {e.question && <p className="small"><strong>{t("The coding agent asks:")}</strong> {e.question.question} <Link to="/ruta">{t("Answer it")}</Link></p>}
       <ErrorBox error={err} />
@@ -460,6 +462,10 @@ function Cifras({ list }: { list: Encargo[] }) {
   );
 }
 
+/** The apps with ready (delivered) encargos whose merges are known, each once: each gets the order to merge them. */
+const appsListas = (items: Encargo[]) =>
+  [...new Set(items.filter((e) => e.status === "delivered" && e.app && e.delivery?.choques).map((e) => e.app!))];
+
 /** How many encargos a page of the list brings; a link looks this far for its encargo (the server's MaxEncargos is more). */
 const PAGINA = 100;
 const MAS_PAGINAS = 500;
@@ -500,6 +506,7 @@ export function Encargos({ cola, onCola }: { cola?: Cola; onCola: () => void }) 
   const easy = choosable.filter((e) => e.route === "platform");
   const hard = choosable.filter((e) => e.route !== "platform");
   const escoger = (l: Encargo[]) => setChosen([...new Set([...chosen, ...l.map((e) => e.id)])]);
+  const titulos = new Map(list.map((e) => [e.id, e.title]));
   return (
     <div className="vista-encargos">
       <div className="vista-cabeza">
@@ -526,6 +533,7 @@ export function Encargos({ cola, onCola }: { cola?: Cola; onCola: () => void }) 
         return (
           <section key={g.id} className="et-grupo" aria-label={t(g.label)}>
             <h2>{t(g.label)} <span className="muted">{items.length}</span></h2>
+            {g.id === "revisar" && appsListas(items).map((app) => <OrdenSugerido key={app} app={app} titulos={titulos} />)}
             {items.map((e) => (
               <EncargoCard key={e.id} e={e} cola={cola} onChange={reload} chosen={chosen.includes(e.id)} comentarios={hilos.get(e.id) ?? []}
                 onChoose={(on) => setChosen(on ? [...chosen, e.id] : chosen.filter((id) => id !== e.id))} />

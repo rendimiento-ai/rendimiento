@@ -79,6 +79,9 @@ type Platform struct {
 	// mesaCounts keeps how many lines of each app's board wait for a
 	// person, for the home page (MesaWaiting).
 	mesaCounts mesaCountCache
+	// choques keeps the heads of the branches of each app's ready encargos
+	// and works out which of them conflict (choques_listos.go).
+	choques choquesState
 	// Verify configures release verification and automatic rollback.
 	Verify VerifySettings
 	// VerifyElsewhere, in a process that does not watch releases (the CI
@@ -512,6 +515,7 @@ func (p *Platform) HandlePush(ctx context.Context, e PushEvent) ([]*store.Run, e
 	var runs []*store.Run
 	for _, app := range apps {
 		p.linkRutaTrailers(ctx, app, e) // even when the push is not run
+		p.choquesPushed(ctx, app, e.Branch)
 		event := "push"
 		if e.Branch != app.DefaultBranch {
 			event = "branch"

@@ -84,6 +84,10 @@ type EncargoOut struct {
 	// what people told it since, sending it again (store.Encargo.GaveBack).
 	Solto         string   `json:"solto,omitempty"`
 	LaPersonaDijo []string `json:"la_persona_dijo,omitempty"`
+	// Choques: de uno entregado, si su rama entra limpia en main, con qué
+	// otros encargos listos de su aplicación choca y en qué archivos, y su
+	// turno para integrarlo (en encargo_leer y encargo_entregar).
+	Choques *ChoquesOut `json:"choques,omitempty"`
 }
 
 // SucesoOut is one step of an encargo's history.
@@ -234,6 +238,7 @@ func (s *Server) encargoLeer(ctx context.Context, k store.AgentKey, in encargoIn
 		return EncargoOut{}, err
 	}
 	out := encargoOut(e, true)
+	out.Choques = s.choquesDe(ctx, k, e)
 	out.Comentarios, err = s.hiloEncargo(ctx, k, e.ID)
 	return out, err
 }
@@ -416,7 +421,11 @@ func (s *Server) encargoEntregar(ctx context.Context, k store.AgentKey, in entre
 	if err != nil {
 		return EncargoOut{}, err
 	}
-	return encargoOut(d, true), nil
+	out := encargoOut(d, true)
+	// Whether its branch goes in cleanly, and with which ready ones it
+	// conflicts: asking works it out for the person's list too.
+	out.Choques = s.choquesDe(ctx, k, d)
+	return out, nil
 }
 
 // encargoAvance (encargo_avance) notes how the agent's encargo goes.

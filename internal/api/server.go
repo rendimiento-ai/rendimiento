@@ -458,6 +458,7 @@ func (s *Server) Handler() http.Handler {
 	auth(store.MemberCollaborator, "POST /api/encargos/cola/orden", s.reorderCola)
 	auth(store.MemberCollaborator, "POST /api/encargos/{id}/app", s.setEncargoApp)
 	auth(store.MemberCollaborator, "POST /api/encargos/{id}/stop", s.stopEncargo)
+	auth(store.MemberCollaborator, "POST /api/encargos/{id}/actualizar", s.pedirActualizar)
 	// What the coding agent asks: a person answers, or passes it to their agent (preguntas.go).
 	auth(store.MemberCollaborator, "POST /api/encargos/{id}/answer", s.answerEncargo)
 	auth(store.MemberCollaborator, "POST /api/encargos/{id}/pass", s.passEncargo)
@@ -519,6 +520,7 @@ func (s *Server) Handler() http.Handler {
 	auth(store.MemberGuest, "GET /api/apps/{app}/branch-kinds", s.branchKinds)
 	auth(store.MemberGuest, "GET /api/apps/{app}/caminos", s.appCaminos)
 	auth(store.MemberGuest, "GET /api/apps/{app}/abiertas", s.appAbiertas)
+	auth(store.MemberGuest, "GET /api/apps/{app}/choques", s.appChoques)
 	// Its live copies, on the Caminos tab (copias.go).
 	s.copiasRoutes(auth)
 	// Its dependency updates' reports, and putting it up to date (al_dia.go, decision 191).
