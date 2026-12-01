@@ -5,8 +5,10 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
-	"github.com/rendimiento-ai/rendimiento/internal/mesa"
+	"github.com/rendimiento-ai/rendimiento/internal/choques"
+	"github.com/rendimiento-ai/rendimiento/internal/platform"
 	"github.com/rendimiento-ai/rendimiento/internal/ruta"
 	"github.com/rendimiento-ai/rendimiento/internal/store"
 )
@@ -40,7 +42,15 @@ type EncargoDelivery struct {
 	Known  bool   `json:"known"`
 	Repo   string `json:"repo"`
 	Forja  string `json:"forja,omitempty"`
+	// Choques is whether its branch goes into the default branch cleanly,
+	// and with which other ready encargos of its app it conflicts, and its
+	// turn among them (nil: not known, as when the forja did not answer).
+	Choques *choques.Encargo `json:"choques,omitempty"`
 }
+
+// choquesWait is how long the list waits for merges not worked out yet; the
+// page asks again soon and gets the rest.
+const choquesWait = 2 * time.Second
 
 // listEncargos lists the open encargos, the most recently changed first
 // (?all=1: also reviewed and cancelled; ?limit=: how many, 100 when it
@@ -107,27 +117,21 @@ func (s *Server) entregas(r *http.Request, list []EncargoEnLista) {
 			}
 			list[i].Delivery = d
 		}
+		mapa, err := s.Platform.Choques(r.Context(), a, choquesWait)
+		if err != nil {
+			continue // the rows still say where the work is
+		}
+		for _, i := range is {
+			if c, ok := mapa.Of(list[i].ID); ok {
+				list[i].Delivery.Choques = &c
+			}
+		}
 	}
 }
 
 // ramaEntregada is the branch a delivered encargo's work is on, and the pull
-// request its links name (0 when none): the branch its links name, else its
-// run's, else the one the encargo gives (store.RamaDeEncargo).
-func ramaEntregada(e store.Encargo) (string, int) {
-	branch, pull := "", 0
-	for _, l := range e.Links {
-		if b := mesa.LinkBranch(l); b != "" && branch == "" {
-			branch = b
-		}
-		if n := mesa.LinkPull(l); n != 0 && pull == 0 {
-			pull = n
-		}
-	}
-	if branch == "" {
-		branch = store.RamaDeEncargo(e)
-	}
-	return branch, pull
-}
+// request its links name (platform.RamaEntregada).
+func ramaEntregada(e store.Encargo) (string, int) { return platform.RamaEntregada(e) }
 
 // createEncargo leaves work for agents, pending until one takes it.
 func (s *Server) createEncargo(w http.ResponseWriter, r *http.Request, login string) {
@@ -420,4 +424,55 @@ func (s *Server) encargoAnswer(w http.ResponseWriter, e store.Encargo, err error
 	default:
 		writeJSON(w, e)
 	}
+}
+
+// appChoques is the map of an app's ready encargos (encargo 109): which go
+// into the default branch cleanly, which conflict and where, the order to
+// merge them, and what the default branch brought since.
+func (s *Server) appChoques(w http.ResponseWriter, r *http.Request, _ string) {
+	a := s.app(w, r)
+	if a == nil {
+		return
+	}
+	m, err := s.Platform.Choques(r.Context(), a, choquesWait)
+	if err != nil {
+		httpError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	writeJSON(w, m)
+}
+
+// pedirActualizar asks the agent of a ready encargo whose branch conflicts
+// with the default branch to update it (a comment of the person, which its
+// agent reads).
+func (s *Server) pedirActualizar(w http.ResponseWriter, r *http.Request, login string) {
+	id, ok := s.encargoID(w, r)
+	if !ok {
+		return
+	}
+	e, err := s.Store.Encargo(r.Context(), id)
+	if err != nil {
+		s.encargoAnswer(w, e, err)
+		return
+	}
+	if e.Status != store.EncargoDelivered || e.App == "" || s.Platform == nil {
+		httpError(w, http.StatusConflict, "only a delivered encargo's branch is updated")
+		return
+	}
+	a, err := s.Store.GetApp(r.Context(), e.App)
+	if err != nil || a.OrgID != e.OrgID {
+		httpError(w, http.StatusNotFound, "no such app")
+		return
+	}
+	c, err := s.Platform.PedirActualizar(r.Context(), a, e, login)
+	if errors.Is(err, platform.ErrNoChoca) {
+		httpError(w, http.StatusConflict, "its branch goes into the default branch cleanly")
+		return
+	}
+	if err != nil {
+		httpError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	s.Log.Info("asked to update a branch", "encargo", e.ID, "by", login)
+	writeJSONStatus(w, http.StatusCreated, c)
 }

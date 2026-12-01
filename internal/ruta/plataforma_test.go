@@ -12,6 +12,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/rendimiento-ai/rendimiento/internal/choques"
 	"github.com/rendimiento-ai/rendimiento/internal/libreta"
 	"github.com/rendimiento-ai/rendimiento/internal/mesa"
 	"github.com/rendimiento-ai/rendimiento/internal/spec"
@@ -24,6 +25,7 @@ type fakePlataforma struct {
 	runs      map[int64]*store.Run
 	queued    []string // app + " " + branch
 	cancelled []int64
+	choques   choques.Mapa // what Choques answers, of every app
 }
 
 func (f *fakePlataforma) ListApps(context.Context) ([]*store.App, error) { return f.apps, nil }
@@ -146,6 +148,10 @@ func (f *fakePlataforma) Libreta(_ context.Context, a *store.App) (libreta.Libre
 
 func ptrTime(t time.Time) *time.Time { return &t }
 
+func (f *fakePlataforma) Choques(_ context.Context, a *store.App) (choques.Mapa, error) {
+	return f.choques, nil
+}
+
 func (f *fakePlataforma) RetryRun(_ context.Context, id int64) (*store.Run, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -190,6 +196,7 @@ func TestPlataformaTools(t *testing.T) {
 			10: {ID: 10, AppID: 1, Branch: "main", SHA: "1234567890", Deploy: true, Status: store.RunFailed, Steps: []store.Step{{ID: "web:test", Kind: "test", Status: "failed"}}},
 			20: {ID: 20, AppID: 2, Branch: "main", Status: store.RunSucceeded},
 		},
+		choques: mapaDePrueba(),
 	}
 	srv := httptest.NewServer((&Server{Store: m, Plataforma: fp}).Handler())
 	defer srv.Close()
@@ -255,6 +262,10 @@ func TestPlataformaTools(t *testing.T) {
 	if len(abiertos) != 2 || len(hechos) != 1 || abiertos[0].(map[string]any)["estado"] != "en_curso" ||
 		abiertos[1].(map[string]any)["progreso"] != "1 de 5 versiones limpias" || hechos[0].(map[string]any)["version"] != float64(70) {
 		t.Fatalf("libreta = %v", lib)
+	}
+	// And the order to merge its ready encargos, with what main brought.
+	if avisos, _ := lib["avisos"].([]any); len(avisos) != 1 || lib["orden_nota"] == "" || len(lib["orden_sugerido"].([]any)) != 2 {
+		t.Fatalf("libreta's order = %v", lib)
 	}
 	out, msg = call(t, col, "ejecucion_leer", map[string]any{"id": 10})
 	if msg != "" || out["estado"] != store.RunFailed || out["commit"] != "1234567" {

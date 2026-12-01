@@ -1046,7 +1046,38 @@ export interface Encargo {
  * Where a delivered encargo's work is: its branch, and its pull request (pull 0 or missing: none). known is false
  * when the forja did not answer, so whether it has one is not known; repo and forja make the links.
  */
-export interface EncargoDelivery { branch: string; pull?: number; open?: boolean; merged?: boolean; known: boolean; repo: string; forja?: Forja }
+export interface EncargoDelivery { branch: string; pull?: number; open?: boolean; merged?: boolean; known: boolean; repo: string; forja?: Forja; choques?: ChoquesEncargo }
+
+/**
+ * What merging one ready (delivered) encargo's branch would do (internal/choques.Encargo, encargo 109): the files where
+ * it conflicts with the default branch (it has to be updated first), the other ready encargos of its app it conflicts
+ * with and where, the merges not known yet (encargo 0: the default branch; why: why it could not be worked out), and its
+ * turn in the order to merge them. despues: the ones before it that it conflicts with; desde: the encargos merged since,
+ * that brought its conflict with the default branch; pedido: a person asked its agent to update it.
+ */
+export interface ChoquesEncargo {
+  encargo: number;
+  branch: string;
+  sha: string;
+  main?: string[];
+  desde?: number[];
+  con?: { encargo: number; branch: string; files: string[] }[];
+  sin?: { encargo?: number; why?: string }[];
+  clean: boolean;
+  turn: number;
+  of: number;
+  despues?: number[];
+  pedido?: { at: string; answered: boolean };
+}
+
+/** An app's ready encargos in the order to merge them (internal/choques.Mapa): avances are the encargos merged since some ready ones conflicted with them, which now conflict with the default branch. */
+export interface ChoquesMapa {
+  mainSha: string;
+  encargos: ChoquesEncargo[];
+  complete: boolean;
+  probado?: string;
+  avances?: { encargo: number; ramas: number[] }[];
+}
 
 /** A known failure the diagnostician wrote that nobody rated yet, with the run to rate it on. */
 export interface UnconfirmedManual { id: number; title: string; runId: number; app: string; at: string }
@@ -1934,6 +1965,7 @@ export const api = {
   nodos: (app: string) => request<NodosDeApp>("GET", `/api/apps/${app}/nodos`),
   caminos: (app: string) => request<Caminos>("GET", `/api/apps/${app}/caminos`),
   abiertas: (app: string) => request<Abiertas>("GET", `/api/apps/${app}/abiertas`),
+  choques: (app: string) => request<ChoquesMapa>("GET", `/api/apps/${app}/choques`),
   copias: (app: string) => request<Copias>("GET", `/api/apps/${app}/copias`),
   alDia: (app: string) => request<AlDiaView>("GET", `/api/apps/${app}/al-dia`),
   ponerAlDia: (app: string, id: number) => request<{ encargo: number }>("POST", `/api/apps/${app}/al-dia/${id}/poner`),
@@ -2026,6 +2058,7 @@ export const api = {
   encargo: (id: number) => request<Encargo>("GET", `/api/encargos/${id}`),
   createEncargo: (e: { title: string; body: string; app?: string; runId?: number }) => request<Encargo>("POST", "/api/encargos", e),
   reviewEncargo: (id: number, accept: boolean, comment = "") => request<Encargo>("POST", `/api/encargos/${id}/review`, { accept, comment }),
+  pedirActualizar: (id: number) => request<Comentario>("POST", `/api/encargos/${id}/actualizar`),
   cancelEncargo: (id: number, reason?: string) => request<Encargo>("POST", `/api/encargos/${id}/cancel`, reason ? { reason } : undefined),
   /** A person lets go of an agent's encargo, pending again for another agent. */
   soltarEncargo: (id: number, reason?: string) => request<Encargo>("POST", `/api/encargos/${id}/soltar`, reason ? { reason } : undefined),

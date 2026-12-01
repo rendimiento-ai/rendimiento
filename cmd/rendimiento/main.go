@@ -41,6 +41,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/arreglos"
 	"github.com/rendimiento-ai/rendimiento/internal/bitbucket"
 	"github.com/rendimiento-ai/rendimiento/internal/catalog"
+	"github.com/rendimiento-ai/rendimiento/internal/choques"
 	"github.com/rendimiento-ai/rendimiento/internal/controller"
 	"github.com/rendimiento-ai/rendimiento/internal/dns"
 	"github.com/rendimiento-ai/rendimiento/internal/environment"
@@ -1031,6 +1032,12 @@ func (m plataformaMCP) Mesa(ctx context.Context, a *store.App) (mesa.Board, erro
 
 func (m plataformaMCP) Libreta(ctx context.Context, a *store.App) (libreta.Libreta, error) {
 	return m.p.Libreta(ctx, a)
+}
+
+// Choques waits a few seconds for the merges not worked out yet: an agent
+// that reads again later gets the rest.
+func (m plataformaMCP) Choques(ctx context.Context, a *store.App) (choques.Mapa, error) {
+	return m.p.Choques(ctx, a, 10*time.Second)
 }
 
 func (m plataformaMCP) RetryRun(ctx context.Context, id int64) (*store.Run, error) {

@@ -9,6 +9,7 @@ import { branchURL, forjaOf, newPullURL, pullLabel, pullURL } from "../forja";
 import { locale, t, tn } from "../i18n";
 import { ErrorBox, usePoll } from "./ui";
 import { EsqTabla } from "./esqueleto";
+import { TablaChoques } from "./choques";
 
 type Filtro = "todas" | "listas" | "conpr" | "dormidas";
 type Orden = "viejas" | "recientes";
@@ -118,6 +119,7 @@ export function AbiertasTab({ app }: { app: App }) {
           )}
         </>
       )}
+      <TablaChoques app={app.name} />
     </section>
   );
 }

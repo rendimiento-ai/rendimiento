@@ -9,6 +9,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/rendimiento-ai/rendimiento/internal/choques"
 	"github.com/rendimiento-ai/rendimiento/internal/libreta"
 	"github.com/rendimiento-ai/rendimiento/internal/mesa"
 	"github.com/rendimiento-ai/rendimiento/internal/store"
@@ -46,6 +47,10 @@ type Plataforma interface {
 	// Libreta is the app's notebook: what was asked for it and whether it
 	// is done.
 	Libreta(ctx context.Context, app *store.App) (libreta.Libreta, error)
+	// Choques is the map of the app's delivered encargos: which go into the
+	// default branch cleanly, which conflict and where, and the order to
+	// merge them (choques.Mapa). It waits a little for what is not known.
+	Choques(ctx context.Context, app *store.App) (choques.Mapa, error)
 }
 
 // ---- inputs and outputs ----
@@ -395,6 +400,11 @@ func (s *Server) appEstado(ctx context.Context, k store.AgentKey, in appIn) (est
 	// The libreta is a help, not the answer: without it the rest still is.
 	if l, err := s.Plataforma.Libreta(ctx, a); err == nil {
 		out.Libreta = libretaOut(l, time.Now())
+		if m, err := s.Plataforma.Choques(ctx, a); err == nil {
+			out.Libreta.conChoques(m)
+		} else {
+			s.Log.Warn("app_estado: conflicts", "app", a.Name, "err", err)
+		}
 	} else {
 		s.Log.Warn("app_estado: libreta", "app", a.Name, "err", err)
 	}

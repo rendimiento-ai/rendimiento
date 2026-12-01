@@ -33,6 +33,9 @@ type PedidoOut struct {
 	Pedido    *time.Time `json:"pedido,omitempty"`
 	Terminado *time.Time `json:"terminado,omitempty"`
 	Progreso  string     `json:"progreso,omitempty"` // p. ej. "1 de 5 versiones limpias"
+	// Choques: de un encargo entregado, si su rama entra limpia en main y
+	// con qué otros encargos listos choca (encargo 109).
+	Choques *ChoquesOut `json:"choques,omitempty"`
 }
 
 // LibretaOut is an app's libreta: what is open, and what was finished or
@@ -44,6 +47,13 @@ type LibretaOut struct {
 	// GitHub es falso si no se pudo preguntar: las integraciones salen solo
 	// de las ejecuciones y faltan las solicitudes de Renovate.
 	GitHub bool `json:"github"`
+	// OrdenSugerido: los encargos entregados en el orden en que conviene
+	// integrarlos, y OrdenNota cómo leerlo.
+	OrdenSugerido []int64 `json:"orden_sugerido,omitempty"`
+	OrdenNota     string  `json:"orden_nota,omitempty"`
+	// Avisos: lo que trajo main al integrar un encargo, p. ej. «Main avanzó
+	// con el encargo 85: estas ramas listas ya no entran limpias: 86, 83.»
+	Avisos []string `json:"avisos,omitempty"`
 }
 
 // libretaMax caps each list of the libreta in app_estado.

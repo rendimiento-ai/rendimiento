@@ -45,6 +45,21 @@ func before(a, b hunk) bool { return a.to < b.from }
 // oursName) above theirs (theirsName), and conflict is true. A binary file
 // (a NUL byte) is not merged: ok is false.
 func Merge(base, ours, theirs []byte, oursName, theirsName string) (merged []byte, conflict, ok bool) {
+	return merge(base, ours, theirs, oursName, theirsName, true)
+}
+
+// Conflicts says whether ours and theirs conflict as git sees it: like
+// Merge, except that lines both added at the same place, when they differ,
+// are a conflict too, as they are for git (and for the forja's merge
+// button). ok is false for a binary file, which is not merged.
+func Conflicts(base, ours, theirs []byte) (conflict, ok bool) {
+	_, conflict, ok = merge(base, ours, theirs, "", "", false)
+	return conflict, ok
+}
+
+// merge is Merge; joinAdds says whether lines both added at one place join
+// (theirs first) or are a conflict.
+func merge(base, ours, theirs []byte, oursName, theirsName string, joinAdds bool) (merged []byte, conflict, ok bool) {
 	if bytes.IndexByte(base, 0) >= 0 || bytes.IndexByte(ours, 0) >= 0 || bytes.IndexByte(theirs, 0) >= 0 {
 		return nil, false, false
 	}
@@ -68,7 +83,7 @@ func Merge(base, ours, theirs []byte, oursName, theirsName string) (merged []byt
 		case sameHunk(ho[i], ht[j]):
 			emit(ho[i])
 			i, j = i+1, j+1
-		case ho[i].from == ho[i].to && ht[j].from == ht[j].to && ho[i].from == ht[j].from:
+		case joinAdds && ho[i].from == ho[i].to && ht[j].from == ht[j].to && ho[i].from == ht[j].from:
 			emit(hunk{from: ht[j].from, to: ht[j].to, lines: append(append([]string{}, ht[j].lines...), ho[i].lines...)})
 			i, j = i+1, j+1
 		default:

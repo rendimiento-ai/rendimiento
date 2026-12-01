@@ -30,3 +30,31 @@ func TestMerge(t *testing.T) {
 		t.Error("a binary file was merged")
 	}
 }
+
+// Conflicts is git's view: what Merge joins without a person, git joins
+// too, except lines both added at the same place, which git calls a
+// conflict (and so does the forja's merge button).
+func TestConflicts(t *testing.T) {
+	base := "a\nb\nc\nd\ne\n"
+	cases := []struct {
+		name, ours, theirs string
+		conflict           bool
+	}{
+		{"different places", "A\nb\nc\nd\ne\n", "a\nb\nc\nd\nE\n", false},
+		{"the same change", "a\nB\nc\nd\ne\n", "a\nB\nc\nd\ne\n", false},
+		{"the same lines added at one place", "a\nb\nx\nc\nd\ne\n", "a\nb\nx\nc\nd\ne\n", false},
+		{"different lines added at one place", "a\nb\nours\nc\nd\ne\n", "a\nb\ntheirs\nc\nd\ne\n", true},
+		{"both changed one line", "a\nb\nC1\nd\ne\n", "a\nb\nC2\nd\ne\n", true},
+		{"touching changes", "a\nB\nc\nd\ne\n", "a\nb\nC\nd\ne\n", true},
+		{"a line between them", "a\nB\nc\nd\ne\n", "a\nb\nc\nD\ne\n", false},
+	}
+	for _, c := range cases {
+		conflict, ok := Conflicts([]byte(base), []byte(c.ours), []byte(c.theirs))
+		if !ok || conflict != c.conflict {
+			t.Errorf("%s: conflict=%v ok=%v, want %v", c.name, conflict, ok, c.conflict)
+		}
+	}
+	if _, ok := Conflicts([]byte("a\x00"), []byte("b"), []byte("c")); ok {
+		t.Error("a binary file was looked at")
+	}
+}
