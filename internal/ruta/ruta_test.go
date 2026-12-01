@@ -25,6 +25,10 @@ type memory struct {
 	actions  []store.AgentAction
 	bitacora []store.Bitacora
 	ramas    map[int64][]string // entry → its branches
+	// merged: entry → branch → when it was merged; declared: cargo → the
+	// to-dos it said it is doing (avisa_test.go).
+	merged   map[int64]map[string]time.Time
+	declared map[int64][]int64
 }
 
 func (m *memory) AgentKeyByHash(_ context.Context, h string) (store.AgentKey, error) {

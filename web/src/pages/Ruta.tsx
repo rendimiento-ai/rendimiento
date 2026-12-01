@@ -3,7 +3,7 @@
 // key made on the Keys tab; lo vivido (what people lived) only people write.
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { api, session, timeAgo, type AgentKey, type AgentRole, type CreatedAgentKey, type RutaEntry, type RutaInput, type RutaKind } from "../api";
+import { api, session, timeAgo, type AgentKey, type AgentRole, type CreatedAgentKey, type EstadoPendiente, type RutaEntry, type RutaInput, type RutaKind } from "../api";
 import { Encargos } from "../components/encargos";
 import { Agente, useCola } from "../components/cola";
 import { ParaUsted } from "../components/portada";
@@ -164,10 +164,15 @@ function Entries({ kind, me = "" }: { kind?: RutaKind; me?: string }) {
   const [adding, setAdding] = useState(() => params.get("nueva") === "1");
   const [open, setOpen] = useState<number | undefined>(() => Number(params.get("entrada")) || undefined);
   const { data, error, reload } = usePoll(() => api.ruta({ q, kind }), [q, kind], 30000);
+  // What is known of the open to-dos: their branches, who has them, what to confirm (Ruta 267).
+  const conPendientes = !kind || kind === "pendiente";
+  const { data: estados, reload: reloadEstados } = usePoll(() => (conPendientes ? api.rutaEstado() : Promise.resolve({} as Record<string, EstadoPendiente>)), [conPendientes], 30000);
   const list = (data ?? []).filter((e) => e.kind !== "vivido");
   const shown = list.find((e) => e.id === open);
-  if (shown) return <Pagina e={shown} me={me} onBack={() => setOpen(undefined)} onChange={reload} />;
-  const toggleDone = (e: RutaEntry) => api.updateRuta(e.id, { ...e, done: !e.done }).then(reload, (x) => alert(x.message));
+  const recargar = () => { reload(); reloadEstados(); };
+  if (shown) return <Pagina e={shown} me={me} estado={estados?.[shown.id]} onBack={() => setOpen(undefined)} onChange={recargar} />;
+  const toggleDone = (e: RutaEntry) => api.updateRuta(e.id, { ...e, done: !e.done }).then(recargar, (x) => alert(x.message));
+  const porConfirmar = list.filter((e) => e.kind === "pendiente" && !e.done && (estados?.[e.id]?.porConfirmar.length ?? 0) > 0);
   return (
     <div className="hoja-vista">
       <div className="hoja-cabeza">
@@ -179,6 +184,7 @@ function Entries({ kind, me = "" }: { kind?: RutaKind; me?: string }) {
       </div>
       {adding && <EntryForm kind={kind ?? "nota"} onDone={() => { setAdding(false); reload(); }} onCancel={() => setAdding(false)} />}
       <ErrorBox error={error} />
+      {porConfirmar.length > 0 && <YaQuedaron list={porConfirmar} estados={estados ?? {}} onOpen={setOpen} onChange={recargar} />}
       {!data && !error && <EsqRenglones n={8} />}
       {data && list.length === 0 && <p className="renglon-texto muted">{q ? t("Nothing matches.") : t("Nothing here yet. Agents add decisions, manuals and to-dos as they work; you can too.")}</p>}
       {kinds.map((k) => {
@@ -196,6 +202,7 @@ function Entries({ kind, me = "" }: { kind?: RutaKind; me?: string }) {
                 ) : <span className="marca" style={{ ["--c" as string]: kindColor[e.kind] }} />}
                 <button className="renglon" onClick={() => setOpen(e.id)}>
                   <strong className={e.done ? "tachado" : undefined}>{e.title}</strong>
+                  {!e.done && <LoTiene q={estados?.[e.id]?.tienen[0]} corto />}
                   <span className="puntos" />
                   <span className="small muted">{timeAgo(e.updatedAt)}</span>
                 </button>
@@ -213,7 +220,7 @@ function Entries({ kind, me = "" }: { kind?: RutaKind; me?: string }) {
  * archive) and «Platicarla · N», the conversation about it (components/platica). ?platica=1 opens the second.
  * Lo vivido is never talked over with an AI.
  */
-function Pagina({ e, me, onBack, onChange }: { e: RutaEntry; me: string; onBack: () => void; onChange: () => void }) {
+function Pagina({ e, me, estado, onBack, onChange }: { e: RutaEntry; me: string; estado?: EstadoPendiente; onBack: () => void; onChange: () => void }) {
   const [editing, setEditing] = useState(false);
   const [params] = useSearchParams();
   const platicable = e.kind !== "vivido";
@@ -248,6 +255,7 @@ function Pagina({ e, me, onBack, onChange }: { e: RutaEntry; me: string; onBack:
               <>
                 {e.body && <TextoConFormato text={e.body} className="renglon-texto ruta-body" />}
                 <div className="renglon-texto"><Tags tags={e.tags} /> <Author e={e} /></div>
+                {e.kind === "pendiente" && !e.done && estado && <EstadoDePendiente estado={estado} />}
                 {e.app && (
                   <p className="renglon-texto small">
                     {t("About {app}:", { app: e.app })} <Link to={`/apps/${e.app}/libreta`}>{t("see it in its libreta")}</Link>
@@ -264,6 +272,84 @@ function Pagina({ e, me, onBack, onChange }: { e: RutaEntry; me: string; onBack:
         </>
       )}
     </div>
+  );
+}
+
+/** «Lo tiene <agent> · <when>»: an agent's open cargo said it is doing this to-do (Ruta 267). */
+function LoTiene({ q, corto }: { q?: EstadoPendiente["tienen"][number]; corto?: boolean }) {
+  if (!q) return null;
+  return (
+    <span className="ruta-tiene" title={corto ? t("Cargo #{n}: {purpose}", { n: q.cargo, purpose: q.purpose }) : undefined}>
+      <span className="punto" aria-hidden="true" />
+      {t("{who} has it · {ago}", { who: q.llave, ago: timeAgo(q.since) })}
+    </span>
+  );
+}
+
+/** A merged branch, as «<branch> in main since <date> · release N». */
+function RamaIntegrada({ r }: { r: EstadoPendiente["ramas"][number] }) {
+  return (
+    <>
+      <code>{r.branch}</code>{" "}
+      {r.mergedAt ? t("in main since {date}", { date: new Date(r.mergedAt).toLocaleDateString() }) : t("not merged yet")}
+      {r.release ? <> · {t("release {n}", { n: r.release })}</> : null}
+    </>
+  );
+}
+
+/** On a to-do's page: who has it, and the branches it is worked on. */
+function EstadoDePendiente({ estado }: { estado: EstadoPendiente }) {
+  return (
+    <div className="renglon-texto small ruta-estado">
+      {estado.tienen.map((q) => (
+        <p key={q.cargo}><LoTiene q={q} /> {t("Cargo #{n}: {purpose}", { n: q.cargo, purpose: q.purpose })}</p>
+      ))}
+      {estado.ramas.length > 0 && (
+        <>
+          <p><strong>{t("Its branches")}</strong></p>
+          <ul>{estado.ramas.map((r) => <li key={r.branch}><RamaIntegrada r={r} /></li>)}</ul>
+        </>
+      )}
+    </div>
+  );
+}
+
+/**
+ * «¿Ya quedaron?»: open to-dos a merged branch names (Ruta 267). They are not marked done by themselves, since a
+ * branch may name a to-do it leaves for later: a person says «Yes, it's done» or «Still open», which keeps it out
+ * until another of its branches is merged.
+ */
+function YaQuedaron({ list, estados, onOpen, onChange }: { list: RutaEntry[]; estados: Record<string, EstadoPendiente>; onOpen: (id: number) => void; onChange: () => void }) {
+  const [busy, setBusy] = useState<number>();
+  const [err, setErr] = useState<unknown>();
+  const conexion = useConexion();
+  const act = (id: number, p: Promise<unknown>) => {
+    setBusy(id);
+    setErr(undefined);
+    p.then(() => { setBusy(undefined); onChange(); }, (x) => { setBusy(undefined); setErr(x); });
+  };
+  return (
+    <section className="quedaron" aria-labelledby="quedaron-titulo">
+      <h3 id="quedaron-titulo">{t("Done already?")} <span className="muted">{list.length}</span></h3>
+      <p className="small">{t("A branch that names them is in main. They are not marked by themselves: a branch may name a to-do it leaves for later.")}</p>
+      {list.map((e) => {
+        const st = estados[e.id];
+        const r = st?.porConfirmar[0];
+        return (
+          <div key={e.id} className="quedaron-fila">
+            <div className="quedaron-texto">
+              <button type="button" className="linkish" onClick={() => onOpen(e.id)}><strong>{e.title}</strong></button>
+              {r && <div className="small muted"><RamaIntegrada r={r} />{st.porConfirmar.length > 1 && <> · {tn(st.porConfirmar.length - 1, "and one more branch", "and {n} more branches")}</>}</div>}
+            </div>
+            <div className="quedaron-botones">
+              <button className="primary" {...apagado(conexion, busy === e.id)} onClick={() => act(e.id, api.updateRuta(e.id, { ...e, done: true }))}>{t("Yes, it's done")}</button>
+              <button {...apagado(conexion, busy === e.id)} onClick={() => act(e.id, api.sigueAbierto(e.id))}>{t("Still open")}</button>
+            </div>
+          </div>
+        );
+      })}
+      <ErrorBox error={err} />
+    </section>
   );
 }
 

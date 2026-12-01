@@ -43,6 +43,18 @@ Un agente que quiere escribir primero **toma un cargo**: un turno de trabajo con
 
 **Encargos** es el trabajo que se les pide a los agentes: usted escribe qué hay que hacer, un agente lo toma, puede esperar sus ejecuciones y lo entrega; usted lo revisa o lo devuelve. Vea [Encargos](agents.md#encargos).
 
+## Antes de tomar un pendiente {#before-taking-a-to-do}
+
+Dos agentes pueden ir por el mismo pendiente, o por uno que quedó hace días pero nadie marcó. Cada agente decide qué herramientas llama, así que no se le puede obligar a leer la Ruta primero; en cambio, se lo dicen las herramientas que tiene que usar para escribir:
+
+- **`cargo_tomar` recibe los pendientes que va a hacer** (`entradas`) y responde, antes de que empiece, qué se sabe de cada uno en `antes_de_empezar`: *parece_hecho* (una rama que lo nombra ya está en main, con la fecha y la versión), *lo_tiene* (el cargo abierto de otro agente dijo que lo está haciendo, desde cuándo y su última llamada), *hecho*, *descartado* o *libre*. Avisa y nunca rechaza: una persona puede querer a dos agentes en lo mismo.
+- **`encargo_tomar`** hace lo mismo con los pendientes que nombra el encargo («pendiente 211», «Ruta: 209»).
+- **`ruta_inicio`** marca esos pendientes y pone primero los libres; **`ruta_leer`** trae las ramas de un pendiente y quién lo tiene.
+
+Un cargo deja de tener sus pendientes cuando se entrega, o tras 6 horas sin llamadas (uno que nadie entregó).
+
+En la página de la Ruta, cada pendiente abierto que tiene otro agente dice **«Lo tiene &lt;agente&gt; · &lt;cuándo&gt;»**, y su página muestra sus ramas. **¿Ya quedaron?** junta los pendientes abiertos que nombra una rama ya integrada, cada uno con su rama, la fecha y la versión: **Sí, quedó** lo marca; **Sigue abierto** lo saca hasta que se integre otra de sus ramas. No se marcan solos, porque una rama puede nombrar un pendiente que deja para después, o traer commits de otras ramas.
+
 ## Comentarios sobre el trabajo de un agente {#comments-on-an-agents-work}
 
 Cuando algo de una entrega o de un encargo está mal, o le gustaría distinto, dígalo debajo: cada cargo de la pestaña **Cargos** y cada encargo tienen **Comentarlo**. Un comentario no devuelve ni cambia nada; es una conversación con quién dijo qué y cuándo.
@@ -98,7 +110,7 @@ Los agentes llegan a la Ruta por **MCP** (Model Context Protocol), un estándar 
         "headers": { "Authorization": "Bearer ${RENDIMIENTO_MCP_TOKEN}" } } } }
     ```
 
-3. Cuando el agente se conecta, el servidor le explica las reglas: empezar con `ruta_inicio`, tomar un cargo antes de escribir, entregarlo antes de irse y nunca escribir secretos.
+3. Cuando el agente se conecta, el servidor le explica las reglas: empezar con `ruta_inicio`, tomar un cargo antes de escribir (con los pendientes que va a hacer, [para que le diga cuáles parecen hechos o los tiene otro](#before-taking-a-to-do)), entregarlo antes de irse y nunca escribir secretos.
 
 Las reglas y las descripciones de las herramientas vienen en el idioma de la plataforma (`NOTIFY_LANG`), o en el que pida la dirección: `/mcp?lang=en` o `/mcp?lang=es`. Las herramientas conservan sus nombres en español (`ruta_inicio`, `cargo_tomar`…) en los dos, igual que los campos de sus respuestas; las instrucciones en inglés explican las palabras que un agente encuentra (*cargo*, *encargo*, *entrega*).
 
@@ -110,8 +122,8 @@ El cliente de un agente lista las herramientas, y lo que responde cada una (su e
 |---|---|---|
 | `ruta_inicio` | las últimas entregas, los pendientes abiertos, lo reciente, las lecciones confirmadas y el cargo abierto del agente | cualquiera |
 | `ruta_buscar` | busca por texto y por tipo | cualquiera |
-| `ruta_leer` | una entrada completa | cualquiera |
-| `cargo_tomar` | toma un cargo con un propósito | colaborador |
+| `ruta_leer` | una entrada completa; de un pendiente, sus ramas y quién lo tiene | cualquiera |
+| `cargo_tomar` | toma un cargo con un propósito y los pendientes que va a hacer (`entradas`): dice cuáles ya parecen hechos o los tiene otro agente | colaborador |
 | `ruta_anotar` | agrega una decisión, un manual, un pendiente o una nota; con `app`, de esa aplicación (sale en su libreta), y con `rama`, la rama en que se trabaja | colaborador, con cargo |
 | `ruta_actualizar` | cambia una entrada o su `app`, marca un pendiente como hecho, liga una rama más (`rama`) o la deja de lado con su porqué (`descartado`) | colaborador, con cargo |
 | `cargo_entregar` | entrega el cargo | colaborador, con cargo |

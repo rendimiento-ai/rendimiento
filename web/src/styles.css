@@ -1040,6 +1040,21 @@ body { background-image: var(--bg-image); background-attachment: fixed; min-heig
 .renglon strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .renglon .puntos{flex:1;min-width:16px;border-bottom:2px dotted var(--border);transform:translateY(-4px)}
 .renglon:hover strong{color:var(--grana)}
+/* Before taking a to-do (Ruta 267): who has it, and «¿Ya quedaron?». On a phone the buttons go below the text. */
+.ruta-tiene{flex:none;display:inline-flex;align-items:center;gap:6px;padding:1px 10px;border-radius:999px;font-size:12.5px;font-weight:700;
+  background:color-mix(in srgb,var(--cempasuchil) 18%,var(--card));color:var(--text)}
+.ruta-tiene .punto{width:8px;height:8px;border-radius:50%;background:var(--cempasuchil)}
+.renglon .ruta-tiene{max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ruta-estado p{margin:0}
+.ruta-estado ul{margin:0;padding-left:20px}
+.quedaron{display:flex;flex-direction:column;gap:10px;margin:8px 0 16px;padding:14px 16px;border-radius:14px;
+  border:1px solid color-mix(in srgb,var(--cempasuchil) 45%,var(--border));background:color-mix(in srgb,var(--cempasuchil) 10%,var(--card))}
+.quedaron h3{margin:0}
+.quedaron p{margin:0}
+.quedaron-fila{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px 16px;padding:10px 12px;border-radius:10px;background:var(--card)}
+.quedaron-texto{flex:1 1 280px;min-width:0;overflow-wrap:anywhere}
+.quedaron-botones{display:flex;flex-wrap:wrap;gap:8px}
+.quedaron-botones button{min-height:44px}
 .marca{width:10px;height:10px;border-radius:50%;flex:none;background:var(--c)}
 .check{width:22px;height:22px;min-height:0;border-radius:6px;border:2px solid var(--cempasuchil);background:var(--card);cursor:pointer;display:grid;place-items:center;padding:0;flex:none;transition:background .2s}
 .check svg{fill:none;stroke:#fff;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:20;stroke-dashoffset:20;transition:stroke-dashoffset .3s}

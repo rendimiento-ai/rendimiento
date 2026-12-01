@@ -329,3 +329,67 @@ func (s *Server) revokeAgentKey(w http.ResponseWriter, r *http.Request, login st
 	s.Log.Info("agent key revoked", "id", id, "by", login)
 	w.WriteHeader(http.StatusNoContent)
 }
+
+// EstadoPendiente is what the Ruta page shows beside an open to-do (Ruta
+// 267): its branches, the agents doing it, and the merged branches a
+// person has to confirm («¿Ya quedaron?»): none, nothing to confirm.
+type EstadoPendiente struct {
+	Ramas        []store.RamaDeEntrada `json:"ramas"`
+	Tienen       []store.QuienTiene    `json:"tienen"`
+	PorConfirmar []store.RamaDeEntrada `json:"porConfirmar"`
+}
+
+// rutaEstado is, by entry, what is known of the open to-dos the person
+// sees: the ones with no branch and nobody on them are left out.
+func (s *Server) rutaEstado(w http.ResponseWriter, r *http.Request, _ string) {
+	all, err := s.Store.SearchRuta(r.Context(), orgOf(r), store.KindPendiente, "", 500)
+	if err != nil {
+		httpError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	var ids []int64
+	for _, e := range all {
+		if !e.Done && e.Discarded == "" && !rutaAboutHidden(accessOf(r), e) {
+			ids = append(ids, e.ID)
+		}
+	}
+	st, err := s.Store.EstadoEntradas(r.Context(), ids)
+	if err != nil {
+		httpError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	out := map[int64]EstadoPendiente{}
+	for id, e := range st {
+		if len(e.Ramas) == 0 && len(e.Tienen) == 0 {
+			continue
+		}
+		p := EstadoPendiente{Ramas: e.Ramas, Tienen: e.Tienen, PorConfirmar: e.Integradas()}
+		if p.PorConfirmar == nil {
+			p.PorConfirmar = []store.RamaDeEntrada{}
+		}
+		out[id] = p
+	}
+	writeJSON(w, out)
+}
+
+// sigueAbierto is a person's «Sigue abierto» on a to-do whose branch was
+// merged: it leaves «¿Ya quedaron?» until another of its branches is.
+func (s *Server) sigueAbierto(w http.ResponseWriter, r *http.Request, login string) {
+	id, ok := rutaID(w, r)
+	if !ok {
+		return
+	}
+	if e, err := s.Store.Ruta(r.Context(), id); err != nil || e.OrgID != orgOf(r) || e.ArchivedAt != nil || rutaAboutHidden(accessOf(r), e) {
+		httpError(w, http.StatusNotFound, "no such entry")
+		return
+	}
+	if err := s.Store.SigueAbierta(r.Context(), id); errors.Is(err, store.ErrNotFound) {
+		httpError(w, http.StatusConflict, "only a to-do stays open")
+		return
+	} else if err != nil {
+		httpError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	s.Log.Info("ruta to-do still open", "id", id, "by", login)
+	w.WriteHeader(http.StatusNoContent)
+}
