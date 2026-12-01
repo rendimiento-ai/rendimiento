@@ -477,7 +477,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	// nodes too full then take no new steps or builds.
 	capacity := &platform.CapacityHolder{Store: st, Kube: clientset, Exclude: executor.ExcludeNodes, Encendidos: st, MetricsURL: os.Getenv("METRICS_URL")}
 	go capacity.Run(ctx)
-	executor.Limits, executor.Busy, p.Capacity = capacity.Limits, capacity.Busy, capacity.Runs
+	executor.Limits, executor.Busy, executor.Aparto, p.Capacity = capacity.Limits, capacity.Busy, capacity.Apartado, capacity.Runs
 	executor.Disco = capacity.Disco
 	executor.ARatos = capacity.ARatos
 	executor.Caches = capacity.Caches

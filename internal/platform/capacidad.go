@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -47,6 +48,12 @@ type CapacityHolder struct {
 	HTTP       *http.Client // nil: http.DefaultClient
 	v          atomic.Pointer[store.Capacity]
 	busy       atomic.Pointer[[]string]
+	// What the last measure found, to count on it what the taquilla sets
+	// aside until the next one (Apartado).
+	mu         sync.Mutex
+	medida     map[string]carga // node → its last measure
+	apartado   map[string][2]int64
+	busyPct    int
 	disco      atomic.Pointer[map[string]float64]
 	discoVisto time.Time
 	visto      map[string]bool // nodes «a ratos»: on at the last measure
@@ -152,6 +159,79 @@ func BusyNodes(loads []NodeLoad, pct int) []string {
 	return busy
 }
 
+// carga is what a node had at the last measure: what its pods ask for and
+// what it can give (milli-CPU and bytes), and what it used (-1: unknown).
+type carga struct {
+	cpu, mem, allocCPU, allocMem int64
+	usedCPU, usedMem             int64
+}
+
+// load is the node's NodeLoad with extra CPU and memory set aside on it.
+func (c carga) load(name string, extraCPU, extraMem int64) NodeLoad {
+	l := NodeLoad{Name: name, Reserved: int((c.cpu + extraCPU) * 100 / c.allocCPU), Used: -1, MemUsed: -1}
+	if c.usedCPU >= 0 {
+		l.Used = int(c.usedCPU * 100 / c.allocCPU)
+	}
+	if c.allocMem > 0 {
+		l.MemReserved = int((c.mem + extraMem) * 100 / c.allocMem)
+		if c.usedMem >= 0 {
+			l.MemUsed = int(c.usedMem * 100 / c.allocMem)
+		}
+	}
+	return l
+}
+
+// rebusy works out the busy nodes from the last measure plus what was set
+// aside since. Called with h.mu held.
+func (h *CapacityHolder) rebusy() {
+	loads := make([]NodeLoad, 0, len(h.medida))
+	for name, c := range h.medida {
+		x := h.apartado[name]
+		loads = append(loads, c.load(name, x[0], x[1]))
+	}
+	sort.Slice(loads, func(i, j int) bool { return loads[i].Name < loads[j].Name })
+	busy := BusyNodes(loads, h.busyPct)
+	h.busy.Store(&busy)
+}
+
+// Apartado is a step this process's taquilla just pinned to node, with what
+// it asks for. Until the next measure sees its pod, it counts on that node:
+// otherwise every step placed in the same 15 seconds would avoid the same
+// busy nodes and pile onto the one that looked free (the herd effect of
+// old information; Mitzenmacher, «How Useful Is Old Information?», 2000).
+// A node the measure left out (it takes no runs) is ignored.
+func (h *CapacityHolder) Apartado(node string, cpu, mem int64) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if _, ok := h.medida[node]; !ok {
+		return
+	}
+	if h.apartado == nil {
+		h.apartado = map[string][2]int64{}
+	}
+	x := h.apartado[node]
+	h.apartado[node] = [2]int64{x[0] + cpu, x[1] + mem}
+	h.rebusy()
+}
+
+// reservado is what the pods ask of each node, counted as the taquilla
+// counts it (pipeline.Pide: sidecars and init containers too); a pod the
+// taquilla pinned that the scheduler has not bound yet counts on its node
+// already. Pods on no node are left out.
+func reservado(pods []corev1.Pod) (cpu, mem map[string]int64) {
+	cpu, mem = map[string]int64{}, map[string]int64{}
+	for i := range pods {
+		node := pipeline.NodoFijado(&pods[i])
+		if node == "" {
+			continue
+		}
+		c, m := pipeline.Pide(&pods[i])
+		cpu[node] += c
+		mem[node] += m
+	}
+	return cpu, mem
+}
+
 // measure finds the busy nodes among those that take runs: not tainted
 // against pods (the control plane), not cordoned, not turned off.
 func (h *CapacityHolder) measure(ctx context.Context) {
@@ -167,20 +247,14 @@ func (h *CapacityHolder) measure(ctx context.Context) {
 	if err != nil {
 		return
 	}
-	reserved, memReserved := map[string]int64{}, map[string]int64{}
-	for _, p := range pods.Items {
-		for _, ct := range p.Spec.Containers {
-			reserved[p.Spec.NodeName] += ct.Resources.Requests.Cpu().MilliValue()
-			memReserved[p.Spec.NodeName] += ct.Resources.Requests.Memory().Value()
-		}
-	}
+	reserved, memReserved := reservado(pods.Items)
 	h.marcar(ctx, nodes.Items)
 	if time.Since(h.discoVisto) >= time.Minute {
 		h.discoVisto = time.Now()
 		h.medirDisco(ctx, nodes.Items)
 	}
 	used, memUsed := h.nodeUse(ctx)
-	var loads []NodeLoad
+	medida := map[string]carga{}
 	for _, n := range nodes.Items {
 		if n.Spec.Unschedulable || slices.Contains(c.NodesOff, n.Name) || slices.Contains(h.Exclude, n.Name) || n.Labels[pipeline.LabelConstruye] == pipeline.SinCI ||
 			slices.ContainsFunc(n.Spec.Taints, func(t corev1.Taint) bool { return t.Effect == corev1.TaintEffectNoSchedule }) {
@@ -190,20 +264,20 @@ func (h *CapacityHolder) measure(ctx context.Context) {
 		if alloc <= 0 {
 			continue
 		}
-		l := NodeLoad{Name: n.Name, Reserved: int(reserved[n.Name] * 100 / alloc), Used: -1, MemUsed: -1}
+		cg := carga{cpu: reserved[n.Name], mem: memReserved[n.Name], allocCPU: alloc, allocMem: n.Status.Allocatable.Memory().Value(), usedCPU: -1, usedMem: -1}
 		if u, ok := used[n.Name]; ok {
-			l.Used = int(u * 100 / alloc)
+			cg.usedCPU = u
 		}
-		if mem := n.Status.Allocatable.Memory().Value(); mem > 0 {
-			l.MemReserved = int(memReserved[n.Name] * 100 / mem)
-			if u, ok := memUsed[n.Name]; ok {
-				l.MemUsed = int(u * 100 / mem)
-			}
+		if u, ok := memUsed[n.Name]; ok {
+			cg.usedMem = u
 		}
-		loads = append(loads, l)
+		medida[n.Name] = cg
 	}
-	busy := BusyNodes(loads, c.BusyPercent)
-	h.busy.Store(&busy)
+	// This measure sees the pods set aside before it: they start over.
+	h.mu.Lock()
+	h.medida, h.apartado, h.busyPct = medida, nil, c.BusyPercent
+	h.rebusy()
+	h.mu.Unlock()
 }
 
 // Disco is the share of the node's root disk free (0 to 1) at the last
