@@ -1562,6 +1562,43 @@ export interface Libreta {
   github: boolean;
 }
 
+// ---- abiertas: every branch and pull request still open, however old (the Open tab) ----
+
+/** An open branch's last run. */
+export interface AbiertaRun {
+  id: number;
+  sha: string;
+  status: string;
+  failed?: string[];
+  at: string;
+}
+
+/** One branch not yet in the default branch, or one open pull request. */
+export interface Abierta {
+  name: string;
+  sha: string;
+  pr?: number;
+  title?: string;
+  draft?: boolean;
+  fork?: boolean; // its pull request comes from another repository
+  renovate?: boolean;
+  base?: { sha: string; at: string }; // where it left the default branch
+  behind?: boolean; // the default branch moved since
+  conflicts?: boolean; // absent: not known
+  encargo?: number;
+  run?: AbiertaRun;
+  moved: string;
+  dormant?: boolean;
+}
+
+/** Everything still open in an app's repository, the longest still first. */
+export interface Abiertas {
+  defaultBranch: string;
+  dormantDays: number;
+  ramas: Abierta[];
+  partial?: boolean;
+}
+
 // ---- caminos: an app's branches as roads (the Caminos tab) ----
 
 /** One run, as a stop on the road. */
@@ -1896,6 +1933,7 @@ export const api = {
   runs: (app: string) => request<Run[]>("GET", `/api/apps/${app}/runs`),
   nodos: (app: string) => request<NodosDeApp>("GET", `/api/apps/${app}/nodos`),
   caminos: (app: string) => request<Caminos>("GET", `/api/apps/${app}/caminos`),
+  abiertas: (app: string) => request<Abiertas>("GET", `/api/apps/${app}/abiertas`),
   copias: (app: string) => request<Copias>("GET", `/api/apps/${app}/copias`),
   alDia: (app: string) => request<AlDiaView>("GET", `/api/apps/${app}/al-dia`),
   ponerAlDia: (app: string, id: number) => request<{ encargo: number }>("POST", `/api/apps/${app}/al-dia/${id}/poner`),

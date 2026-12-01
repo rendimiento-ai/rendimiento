@@ -37,6 +37,20 @@ Una persona con permiso de integrar (colaboradora o administradora de la aplicac
 
 Arrastre para recorrer el camino; acerque o aleje con los botones **+ / −** o con Ctrl y la rueda. El mapa conserva su forma a cualquier distancia. Sigue el tema de día o de noche de la barra de arriba y se queda quieto cuando el movimiento está apagado.
 
+## Abiertas {#open}
+
+Caminos dibuja dos semanas, así que una rama que espera más que eso sale del mapa aunque siga abierta. La sección **Abiertas**, junto a Ejecuciones, Caminos y Versiones en Entregas, lista todo lo que sigue abierto en el repositorio, sin importar su edad: cada rama que todavía no está en la rama principal y cada solicitud de incorporación abierta, también las que vienen de un *fork*. Cuando Caminos deja algunas fuera, dice cuántas y enlaza aquí.
+
+| Columna | Qué dice |
+|---|---|
+| **Rama** | su nombre y su solicitud, si tiene (*borrador*, *de un fork*) |
+| **Última ejecución** | pasó o falló, con su número y los pasos que fallaron |
+| **Contra la principal** | *al día*, o *atrás desde* el día en que salió (la principal avanzó después); *choca* cuando su solicitud no se integra limpia |
+| **Encargo** | el encargo para el que se hizo, por su nombre (`feature/encargo-59-…`) |
+| **Se movió** | su última ejecución o, sin ejecuciones, cuándo se abrió su solicitud; tras 30 días sin moverse está **dormida** |
+
+Los filtros muestran todas, las **listas para integrar** (su última ejecución pasó, no choca y no está dormida), las **que tienen solicitud** y las **dormidas**. Las actualizaciones de dependencias (Renovate) se esconden si no las pide. Primero van las que llevan más tiempo quietas; puede invertir el orden. Una rama cuyas confirmaciones ya están todas en la principal no sale: solo espera que la borren.
+
 ## De dónde salen los datos {#where-the-data-comes-from}
 
 - **Las ejecuciones** salen de la base de datos de rendimiento: todas las de los últimos 14 días, con los pasos que fallaron y la versión que crearon.
@@ -53,6 +67,7 @@ Arrastre para recorrer el camino; acerque o aleje con los botones **+ / −** o 
 | Las llamadas a GitHub y la caché | `platform/caminos.go` (`Platform.Caminos`), `github` (`RecentPullRequests`, `MergeBase`, `FirstParent`) |
 | La API | `GET /api/apps/{app}/caminos` |
 | El lienzo y el panel | `web/src/components/caminos.ts`, `caminos-tab.tsx` |
+| Las ramas y solicitudes abiertas, sin importar su edad | `internal/abiertas` (`Build`), `platform/abiertas.go` (`Platform.Abiertas`), `store.LastRunByBranch`, `GET /api/apps/{app}/abiertas`, `web/src/components/abiertas-tab.tsx` |
 | Las copias vivas: qué tiene cada una, su memoria, las borradas y por qué | `platform/copias_vista.go` (`CopiasOf`, `RemakeCopy`, `ExtendCopy`, `DeleteCopy`), `store.Copias` (tabla `copias`) |
 | Su API | `GET /api/apps/{app}/copias`; `POST …/copias/{n}/rehacer`, `POST …/copias/{n}/extender`, `DELETE …/copias/{n}` |
 | Su sección | `web/src/components/copias.tsx` |

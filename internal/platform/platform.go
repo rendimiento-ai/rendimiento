@@ -69,6 +69,7 @@ type Platform struct {
 	Config    Config
 	Log       *slog.Logger
 	caminos   caminosCache
+	abiertas  abiertasCache
 	// branchPullsCache keeps what GitHub said of each app's pull requests,
 	// for the kinds of branch on the Runs tab.
 	branchPullsCache branchPullsCache

@@ -518,6 +518,7 @@ func (s *Server) Handler() http.Handler {
 	auth(store.MemberGuest, "GET /api/apps/{app}/nodos", s.appNodos)
 	auth(store.MemberGuest, "GET /api/apps/{app}/branch-kinds", s.branchKinds)
 	auth(store.MemberGuest, "GET /api/apps/{app}/caminos", s.appCaminos)
+	auth(store.MemberGuest, "GET /api/apps/{app}/abiertas", s.appAbiertas)
 	// Its live copies, on the Caminos tab (copias.go).
 	s.copiasRoutes(auth)
 	// Its dependency updates' reports, and putting it up to date (al_dia.go, decision 191).
@@ -1871,6 +1872,21 @@ func (s *Server) appCaminos(w http.ResponseWriter, r *http.Request, _ string) {
 		return
 	}
 	writeJSON(w, h)
+}
+
+// appAbiertas is the Abiertas tab: every branch and pull request still
+// open in the app's repository, however old.
+func (s *Server) appAbiertas(w http.ResponseWriter, r *http.Request, _ string) {
+	a := s.app(w, r)
+	if a == nil {
+		return
+	}
+	out, err := s.Platform.Abiertas(r.Context(), a)
+	if err != nil {
+		httpError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, out)
 }
 
 // triggerRun queues a run by hand ("Run now"), of the default branch unless

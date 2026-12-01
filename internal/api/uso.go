@@ -38,7 +38,7 @@ var accionesUso = map[string]bool{
 	"ask_agent": true, "select_step": true, "switch_theme": true, "switch_language": true, "rollback": true,
 	"customize_home": true, "save_home": true, "talk_entry": true, "make_encargos": true,
 	// Which section of an app's page was opened (decision 194), to see how the five tabs are used.
-	"open_glance": true, "open_board": true, "open_runs": true, "open_roads": true, "open_releases": true,
+	"open_glance": true, "open_board": true, "open_runs": true, "open_roads": true, "open_open": true, "open_releases": true,
 	"open_services": true, "open_reliability": true, "open_visits": true, "open_notebook": true, "open_settings": true,
 }
 

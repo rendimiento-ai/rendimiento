@@ -13,7 +13,7 @@ const diaCorto = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(la
 
 /** How each app section reads (the uso.ts actions «open_…»). */
 const seccionName: Record<string, string> = {
-  open_glance: "At a glance", open_board: "Work board", open_runs: "Runs", open_roads: "Roads", open_releases: "Releases",
+  open_glance: "At a glance", open_board: "Work board", open_runs: "Runs", open_roads: "Roads", open_open: "Open branches", open_releases: "Releases",
   open_services: "Services", open_reliability: "Reliability", open_visits: "Visits", open_notebook: "Notebook", open_settings: "Settings",
 };
 
