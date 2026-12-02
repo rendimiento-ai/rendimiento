@@ -4,7 +4,7 @@
 // only after a moment, so a page that arrives quickly never flashes it.
 import type { ReactNode } from "react";
 import { matchPath, useLocation } from "react-router-dom";
-import { EsqCosa, EsqListaDetalle, EsqMosaico, EsqPortada, EsqPueblo } from "./esqueleto";
+import { EsqBandeja, EsqCosa, EsqListaDetalle, EsqMosaico, EsqPortada, EsqPueblo } from "./esqueleto";
 
 /** Which skeleton each page has; the first pattern that matches wins. Any other page: a page of one thing. */
 const porRuta: [string[], () => ReactNode][] = [
@@ -19,6 +19,7 @@ const porRuta: [string[], () => ReactNode][] = [
   [["/addons", "/addons/:name", "/mercado", "/buzon"], () => <EsqListaDetalle codigo />],
   [["/problems"], () => <EsqListaDetalle codigo cuentas />],
   [["/ruta"], () => <EsqPortada codigo />],
+  [["/integrar"], () => <EsqBandeja codigo />],
 ];
 
 export function Cargando() {

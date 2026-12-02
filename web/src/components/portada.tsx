@@ -6,12 +6,12 @@
 // what goes on meanwhile.
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { api, dollars, session, timeAgo, type Cola, type Encargo, type Portada } from "../api";
+import { api, dollars, session, timeAgo, type AhoraLlave, type Cola, type Encargo, type Portada } from "../api";
 import { ErrorBox, usePoll } from "./ui";
 import { t, tn } from "../i18n";
 import { AgenteTira, doingText } from "./cola";
 import { BarraMandar, Dificultad, EscogerApp, porQueNo, routeLabel } from "./encargos";
-import { EsqPortada } from "./esqueleto";
+import { EsqAhora, EsqPortada } from "./esqueleto";
 import { PidePermiso } from "./permisos";
 import { tituloHallazgo } from "./agente_infra";
 
@@ -182,6 +182,71 @@ function AgenteLado({ cola }: { cola?: Cola }) {
   );
 }
 
+/** A call this recent says the agent is at work; an open cargo quieter than this, that it went quiet. */
+const TRABAJANDO_MS = 15 * 60 * 1000;
+
+/** How one key is: working (a call in the last minutes), quiet with a cargo open, or done for now. */
+function estadoDe(l: AhoraLlave): { tono: string; texto: string } {
+  const hace = l.ultima ? Date.now() - new Date(l.ultima.at).getTime() : Infinity;
+  if (hace < TRABAJANDO_MS) return { tono: "trabaja", texto: t("Working") };
+  if (l.cargo || l.encargos.length > 0) return { tono: "callado", texto: t("Quiet") };
+  return { tono: "libre", texto: t("No cargo") };
+}
+
+/**
+ * «Ahora» (Ruta 267): which agent works on what. Each key with its state, what its cargo is for and the to-dos it
+ * said it does, the encargos it has, and its last call. A cargo with no call in six hours closes by itself.
+ */
+function Ahora() {
+  const { data, error } = usePoll(api.rutaAhora, [], 20000);
+  const llaves = data ?? [];
+  return (
+    <section className="pu-lado-caja ahora" aria-labelledby="pu-ahora">
+      <h2 id="pu-ahora">{t("Now")}</h2>
+      {!data && !error && <EsqAhora />}
+      {!!error && !data && <p className="small muted">{t("Who is working could not be read now.")}</p>}
+      {data && llaves.length === 0 && <p className="small muted">{t("No agent is working, nor worked today.")}</p>}
+      {llaves.length > 0 && (
+        <ul className="ahora-lista">
+          {llaves.map((l) => {
+            const e = estadoDe(l);
+            return (
+              <li key={l.keyId} className={`ahora-llave ${e.tono}`}>
+                <span className="ahora-inicial" aria-hidden="true">{(l.llave.trim()[0] ?? "?").toUpperCase()}</span>
+                <div className="ahora-texto">
+                  <div className="ahora-cabeza">
+                    <strong>{l.llave}</strong>
+                    <span className={`ahora-estado ${e.tono}`}><i aria-hidden="true" />{e.texto}</span>
+                  </div>
+                  {l.cargo && <p className="ahora-que">{l.cargo.purpose}</p>}
+                  {l.cargo && l.cargo.entradas.length > 0 && (
+                    <p className="ahora-entradas">
+                      {l.cargo.entradas.map((x) => (
+                        <Link key={x.id} to={`/ruta?tab=ruta&entrada=${x.id}`} title={x.title} className={x.done ? "hecha" : undefined}>#{x.id}</Link>
+                      ))}
+                    </p>
+                  )}
+                  {l.encargos.map((x) => (
+                    <p key={x.id} className="ahora-encargo small">
+                      <Link to={`/ruta?tab=encargos#encargo-${x.id}`}><span className="muted">#{x.id}</span> {x.title}</Link>
+                      {(x.doing || (x.status === "waiting" && x.waitingRun)) && <span className="muted"> · {doingText(x as unknown as Encargo)}</span>}
+                    </p>
+                  ))}
+                  <p className="small muted">
+                    {l.ultima
+                      ? <>{t("Last call")} <code>{l.ultima.tool}</code>{!l.ultima.ok && <> ✕</>} · {timeAgo(l.ultima.at)}</>
+                      : l.cargo ? t("Took its cargo {time}, no call since", { time: timeAgo(l.cargo.since) }) : null}
+                  </p>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 /** «Para usted»: the Ruta's front page. */
 export function ParaUsted({ me, cola, onCola }: { me: string; cola?: Cola; onCola: () => void }) {
   const { data, error, reload } = usePoll(api.portada, [], 20000);
@@ -250,6 +315,7 @@ export function ParaUsted({ me, cola, onCola }: { me: string; cola?: Cola; onCol
             ))}
           </div>
           <aside className="pu-lado">
+            <Ahora />
             <AgenteLado cola={cola} />
             <section className="pu-lado-caja" aria-labelledby="pu-mientras">
               <h2 id="pu-mientras">{t("Meanwhile")}</h2>

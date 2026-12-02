@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { api, type Etapa, type MedidasEtapa } from "../api";
 import { ErrorBox, usePoll } from "./ui";
+import { EsqBloques } from "./esqueleto";
 import { lang, t, tn } from "../i18n";
 
 const tonos = ["var(--cempasuchil)", "var(--anil)", "var(--nopal)", "var(--rosa)", "#7B2F8E", "var(--grana)"];
@@ -46,7 +47,7 @@ export function EtapasUso({ dias }: { dias: number }) {
   const { data, error } = usePoll(() => api.usoEtapas(Math.max(dias, 30)), [dias], 0);
   const [elegida, setElegida] = useState<number>();
   if (error) return <ErrorBox error={error} />;
-  if (!data) return null;
+  if (!data) return <EsqBloques alturas={[220]} />;
   const etapas = data.etapas;
   const e: Etapa | undefined = etapas.find((x) => x.release === elegida) ?? etapas[etapas.length - 1];
   const max = Math.max(1, ...data.dias.map((d) => d.vistas));

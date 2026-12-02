@@ -7,6 +7,7 @@
 import { Fragment, useState, type FormEvent, type ReactNode } from "react";
 import { leccionesApi, session, timeAgo, type Leccion, type LeccionAccion, type LeccionEstado, type LeccionParte } from "../api";
 import { ErrorBox, usePoll } from "./ui";
+import { EsqTarjetas } from "./esqueleto";
 import { t, tn } from "../i18n";
 
 /** Each part: its color and its drawing (stroke paths on a 24 grid). */
@@ -168,7 +169,7 @@ export function LoAprendido() {
   const { data, error, setData } = usePoll(leccionesApi.lista, [], 60000);
   const [filtro, setFiltro] = useState<Filtro>({});
   const puede = session.role === "collaborator" || session.role === "admin";
-  if (!data) return <ErrorBox error={error} />;
+  if (!data) return error ? <ErrorBox error={error} /> : <EsqTarjetas />;
   const todas = data.lecciones;
   const cambio = (n: Leccion) => setData({ ...data, lecciones: todas.some((l) => l.id === n.id) ? todas.map((l) => (l.id === n.id ? n : l)) : [n, ...todas] });
   const cumple = (l: Leccion, f: Filtro) =>

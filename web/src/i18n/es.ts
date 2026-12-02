@@ -3953,4 +3953,11 @@ export const es: Record<string, string> = {
   "trying…": "probando…",
   "the same commit": "el mismo commit",
   "clean": "limpio",
+  // «Ahora» on the Ruta's front page (Ruta 267).
+  "Quiet": "Callado",
+  "No cargo": "Sin cargo",
+  "Last call": "Última llamada",
+  "Who is working could not be read now.": "Ahora no se pudo leer quién está trabajando.",
+  "No agent is working, nor worked today.": "Ningún agente está trabajando, ni trabajó hoy.",
+  "Took its cargo {time}, no call since": "Tomó su cargo {time}; no ha llamado desde entonces",
 };

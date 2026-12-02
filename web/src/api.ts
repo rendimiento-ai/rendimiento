@@ -448,6 +448,8 @@ export interface Pregon {
   /** A short summary of each branch that says nothing of itself, by "app/branch". */
   resumenes?: Record<string, string>;
   hecho?: string;
+  /** Its words for this inbox are being written now: the page shows where they go, and looks again soon. */
+  escribiendo?: boolean;
 }
 export interface Bandeja { items: BandejaItem[]; limpias: number; topes: BandejaTope[]; partial?: boolean; pregon?: Pregon }
 /** When El Pregonero's summary of the day goes out by email. */
@@ -456,6 +458,15 @@ export interface PregoneroAjustes { apagado: boolean; horas: string[]; horasEfec
 export interface RamaDeEntrada { branch: string; mergedAt?: string; release?: number }
 /** An agent's open cargo that said it is doing a to-do. */
 export interface QuienTiene { cargo: number; keyId: number; llave: string; purpose: string; since: string; lastCall: string }
+/** «Ahora» (Ruta 267): what one agent key is doing — its open cargo and the to-dos it said it does, its encargos, its last call. */
+export interface AhoraLlave {
+  keyId: number;
+  llave: string;
+  role: string;
+  cargo?: { id: number; purpose: string; since: string; entradas: { id: number; title: string; done: boolean }[] };
+  encargos: { id: number; title: string; app?: string; status: string; doing?: string; waitingRun?: number }[];
+  ultima?: { tool: string; at: string; ok: boolean };
+}
 /** What the Ruta page shows beside an open to-do: its branches, who is on it, and the merged branches to confirm. */
 export interface EstadoPendiente { ramas: RamaDeEntrada[]; tienen: QuienTiene[]; porConfirmar: RamaDeEntrada[] }
 
@@ -2063,6 +2074,7 @@ export const api = {
   archiveRuta: (id: number) => request<void>("POST", `/api/ruta/${id}/archive`),
   /** By to-do: its branches, who has it, and what to confirm («¿Ya quedaron?»). */
   rutaEstado: () => request<Record<string, EstadoPendiente>>("GET", "/api/ruta/estado"),
+  rutaAhora: () => request<AhoraLlave[]>("GET", "/api/ruta/ahora"),
   /** A person's «Sigue abierto»: out of «¿Ya quedaron?» until another of its branches is merged. */
   sigueAbierto: (id: number) => request<void>("POST", `/api/ruta/${id}/sigue-abierto`),
   ayudante: () => request<AyudanteView>("GET", "/api/ayudante"),

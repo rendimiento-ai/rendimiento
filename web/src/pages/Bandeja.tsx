@@ -1,10 +1,11 @@
 // «Para integrar» (Ruta 272): what is ready to merge in every app, in one place and in the order to merge it, so a
 // person does not go from the runs to the Ruta to the pull requests for each branch. The clean ones merge from here,
 // one by one or all in order; Renovate's go together; each app's deliveries waiting are shown against its limit.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, session, type BandejaItem, type BandejaTope, type Pregon } from "../api";
 import { ErrorBox, usePoll } from "../components/ui";
+import { EsqBandeja, EsqPregon, EsqRenglones } from "../components/esqueleto";
 import { t, tn } from "../i18n";
 import { useConexion } from "../conexion";
 import { apagado, PorQueApagado } from "../components/conexion-aviso";
@@ -113,10 +114,12 @@ function Pregonero({ p }: { p: Pregon }) {
         <b>EL PREGONERO</b>
       </div>
       <div className="pregonero-texto">
-        <p className="pregonero-titular">
-          {p.titular || t("{n} ready to merge: {limpias} go in cleanly, {cuidado} need care.", { n: p.listas, limpias: p.limpias, cuidado: p.cuidado })}
-        </p>
-        {p.migraciones > 0 && !p.titular && <p className="small">{tn(p.migraciones, "One changes a database.", "{n} change a database.")}</p>}
+        {p.escribiendo && !p.titular ? <EsqPregon /> : (
+          <p className="pregonero-titular">
+            {p.titular || t("{n} ready to merge: {limpias} go in cleanly, {cuidado} need care.", { n: p.listas, limpias: p.limpias, cuidado: p.cuidado })}
+          </p>
+        )}
+        {p.migraciones > 0 && !p.titular && !p.escribiendo && <p className="small">{tn(p.migraciones, "One changes a database.", "{n} change a database.")}</p>}
         {p.puntos && p.puntos.length > 0 && <ul>{p.puntos.map((x, i) => <li key={i}>{x}</li>)}</ul>}
       </div>
     </section>
@@ -129,7 +132,7 @@ function ResumenDelDia() {
   const [horas, setHoras] = useState<string>();
   const [err, setErr] = useState<unknown>();
   const conexion = useConexion();
-  if (!data) return <ErrorBox error={error} />;
+  if (!data) return error ? <ErrorBox error={error} /> : <EsqRenglones n={3} />;
   const valor = horas ?? data.horasEfectivas.join(", ");
   const guardar = (apagado: boolean) => {
     setErr(undefined);
@@ -191,6 +194,13 @@ export function Bandeja() {
   const [corriendo, setCorriendo] = useState<string>();
   const [enOrden, setEnOrden] = useState(false);
   const conexion = useConexion();
+  // While El Pregonero writes, look again soon: its words come in seconds, not at the next minute.
+  const escribiendo = !!data?.pregon?.escribiendo;
+  useEffect(() => {
+    if (!escribiendo) return;
+    const id = setTimeout(reload, 4000);
+    return () => clearTimeout(id);
+  }, [escribiendo, data, reload]);
   const clave = (it: BandejaItem) => `${it.app}/${it.branch}`;
   const integrar = async (it: BandejaItem): Promise<boolean> => {
     setCorriendo(clave(it));
@@ -228,6 +238,7 @@ export function Bandeja() {
         <span className="muted">{t("in every app, in the suggested order")}</span>
       </div>
       <ErrorBox error={error} />
+      {!data && !error && <EsqBandeja />}
       {data?.partial && <p className="small muted">{t("Some app's branches could not be read now; they show on the next look.")}</p>}
       {data && items.length === 0 && <p className="bandeja-vacia">{t("Nothing is waiting for you: no branch has passed and waits to be merged.")}</p>}
       {data?.pregon && items.length > 0 && <Pregonero p={data.pregon} />}

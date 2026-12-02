@@ -67,3 +67,23 @@ test("the inbox: merge the clean ones in order, Renovate together, the limit per
   }
   expect(problemas).toEqual([]);
 });
+
+// While El Pregonero writes (encargo 127), his card shows where the words go, and the page looks again in seconds
+// rather than at the next minute.
+test("El Pregonero: a skeleton while he writes, then his words", async ({ page, problemas }) => {
+  let vistas = 0;
+  const base = { limpias: 1, items: [item("rendimiento-ai", "feature/encargo-90-algo", { encargo: 90, title: "Algo" })], topes: [] };
+  await page.route("**/api/bandeja", (r) => {
+    vistas++;
+    const pregon = vistas === 1
+      ? { listas: 1, limpias: 1, cuidado: 0, migraciones: 0, escribiendo: true }
+      : { listas: 1, limpias: 1, cuidado: 0, migraciones: 0, titular: "Una entra limpia y no toca la base." };
+    return r.fulfill({ json: { ...base, pregon } });
+  });
+  await page.goto("/integrar");
+  const pregonero = page.getByRole("region", { name: "El Pregonero" });
+  await expect(pregonero.locator('[aria-busy="true"]')).toBeAttached();
+  await expect(pregonero).toContainText("Una entra limpia y no toca la base.", { timeout: 10000 });
+  await expect(pregonero.locator('[aria-busy="true"]')).toHaveCount(0);
+  expect(problemas).toEqual([]);
+});

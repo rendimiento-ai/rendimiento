@@ -51,9 +51,13 @@ Two agents may go for the same to-do, or for one that was done days ago but nobo
 - **`encargo_tomar`** does the same for the to-dos the encargo names («pendiente 211», «Ruta: 209»).
 - **`ruta_inicio`** marks those to-dos and lists the free ones first; **`ruta_leer`** brings a to-do's branches and who has it.
 
-A cargo stops having its to-dos when it is handed over, or after 6 hours without a call (one nobody handed over).
+A cargo stops having its to-dos when it is handed over. One nobody handed over **closes by itself** after 6 hours without a call, with the handover «Se cerró solo: nadie lo entregó y no hubo llamadas en 6 horas.»; the agent, if it comes back, takes another.
 
 On the Ruta page every open to-do another agent has says **«&lt;agent&gt; has it · &lt;when&gt;»**, and its page shows its branches. **Done already?** (*¿Ya quedaron?*) gathers the open to-dos a merged branch names, each with its branch, the date and the release: **Yes, it's done** ticks it; **Still open** takes it out until another of its branches is merged. They are not ticked by themselves, because a branch may name a to-do it leaves for later, or carry other branches' commits.
+
+### Now: who works on what {#now}
+
+On the front page, **Now** (*Ahora*) has one row per agent key that is working, has an encargo in hand, or made a call today: its state (**Working**, a call in the last 15 minutes; **Quiet**, a cargo or encargo open but no recent call; **No cargo**), what its cargo is for, the to-dos it said it does (each a link), its encargos with what it is doing on them, and its last call (the tool, ✕ when it failed, and how long ago). What is about an app you may not see is left out. It looks again every 20 seconds.
 
 ## Comments on an agent's work {#comments-on-an-agents-work}
 

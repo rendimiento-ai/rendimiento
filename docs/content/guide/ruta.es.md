@@ -51,9 +51,13 @@ Dos agentes pueden ir por el mismo pendiente, o por uno que quedó hace días pe
 - **`encargo_tomar`** hace lo mismo con los pendientes que nombra el encargo («pendiente 211», «Ruta: 209»).
 - **`ruta_inicio`** marca esos pendientes y pone primero los libres; **`ruta_leer`** trae las ramas de un pendiente y quién lo tiene.
 
-Un cargo deja de tener sus pendientes cuando se entrega, o tras 6 horas sin llamadas (uno que nadie entregó).
+Un cargo deja de tener sus pendientes cuando se entrega. Uno que nadie entregó **se cierra solo** tras 6 horas sin llamadas, con la entrega «Se cerró solo: nadie lo entregó y no hubo llamadas en 6 horas.»; el agente, si vuelve, toma otro.
 
 En la página de la Ruta, cada pendiente abierto que tiene otro agente dice **«Lo tiene &lt;agente&gt; · &lt;cuándo&gt;»**, y su página muestra sus ramas. **¿Ya quedaron?** junta los pendientes abiertos que nombra una rama ya integrada, cada uno con su rama, la fecha y la versión: **Sí, quedó** lo marca; **Sigue abierto** lo saca hasta que se integre otra de sus ramas. No se marcan solos, porque una rama puede nombrar un pendiente que deja para después, o traer commits de otras ramas.
+
+### Ahora: quién trabaja en qué {#now}
+
+En la portada, **Ahora** tiene un renglón por cada llave de agente que está trabajando, tiene un encargo en la mano o hizo alguna llamada hoy: su estado (**Trabajando**, una llamada en los últimos 15 minutos; **Callado**, un cargo o encargo abierto pero sin llamadas recientes; **Sin cargo**), para qué es su cargo, los pendientes que dijo que hace (cada uno es un enlace), sus encargos con lo que está haciendo en ellos y su última llamada (la herramienta, ✕ si falló, y hace cuánto). Lo que trata de una aplicación que usted no puede ver queda fuera. Vuelve a mirar cada 20 segundos.
 
 ## Comentarios sobre el trabajo de un agente {#comments-on-an-agents-work}
 

@@ -55,6 +55,9 @@ type Pregon struct {
 	Hecho     time.Time         `json:"hecho"`
 	// Provider is who paid for the model's words ("" without them).
 	Provider string `json:"provider,omitempty"`
+	// Escribiendo: the words for this inbox are being written now (the
+	// page shows where they go, and looks again soon).
+	Escribiendo bool `json:"escribiendo,omitempty"`
 }
 
 // Cifras are an inbox's numbers: what is ready, what goes in cleanly from
@@ -89,7 +92,20 @@ type Pregonero struct {
 	hecho  map[string]Pregon // org|lang → the last one written
 	huella map[string]string // org|lang → the inbox it was written for
 	going  map[string]bool
+	// fallo: org|lang → the inbox the model could not write for, and
+	// when; it is not asked again for that inbox for reintentarEn.
+	fallo map[string]fallido
 }
+
+// fallido is an inbox the model could not write for.
+type fallido struct {
+	huella string
+	at     time.Time
+}
+
+// reintentarEn is how long after failing the model is asked again for the
+// same inbox (a new inbox asks at once).
+const reintentarEn = 10 * time.Minute
 
 // huellaDe is an inbox's fingerprint: its branches at their commits.
 func huellaDe(b bandeja.Bandeja) string {
@@ -115,25 +131,34 @@ func (p *Pregonero) Pregon(orgID int64, b bandeja.Bandeja, lang Lang) Pregon {
 	p.mu.Lock()
 	last, ok := p.hecho[key]
 	same := ok && p.huella[key] == h
+	f := p.fallo[key]
+	failed := f.huella == h && time.Since(f.at) < reintentarEn
 	p.mu.Unlock()
 	if same {
 		out.Titular, out.Puntos, out.Resumenes, out.Hecho, out.Provider = last.Titular, last.Puntos, last.Resumenes, last.Hecho, last.Provider
 		return out
 	}
-	p.empezar(orgID, b, lang, key, h)
+	if failed {
+		return out // the numbers alone, until the inbox changes
+	}
+	out.Escribiendo = p.empezar(orgID, b, lang, key, h)
 	return out
 }
 
 // empezar writes the words for an inbox in the background, one at a time
-// per organization and language.
-func (p *Pregonero) empezar(orgID int64, b bandeja.Bandeja, lang Lang, key, h string) {
+// per organization and language. It says whether they are being written
+// (false without a model).
+func (p *Pregonero) empezar(orgID int64, b bandeja.Bandeja, lang Lang, key, h string) bool {
+	if p.Model == nil {
+		return false
+	}
 	p.mu.Lock()
 	if p.going == nil {
 		p.going = map[string]bool{}
 	}
 	if p.going[key] {
 		p.mu.Unlock()
-		return
+		return true
 	}
 	p.going[key] = true
 	p.mu.Unlock()
@@ -146,6 +171,12 @@ func (p *Pregonero) empezar(orgID int64, b bandeja.Bandeja, lang Lang, key, h st
 			if p.Log != nil {
 				p.Log.Info("el pregonero: no words this time", "org", orgID, "err", err)
 			}
+			p.mu.Lock()
+			if p.fallo == nil {
+				p.fallo = map[string]fallido{}
+			}
+			p.fallo[key] = fallido{huella: h, at: time.Now()}
+			p.mu.Unlock()
 			return
 		}
 		p.mu.Lock()
@@ -155,6 +186,7 @@ func (p *Pregonero) empezar(orgID int64, b bandeja.Bandeja, lang Lang, key, h st
 		p.hecho[key], p.huella[key] = w, h
 		p.mu.Unlock()
 	}()
+	return true
 }
 
 // pregonItem is a branch as the model reads it.
