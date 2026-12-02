@@ -49,8 +49,8 @@ type CapacityHolder struct {
 	// BuildNamespace is where CI's pods run: what they reserve is CI's own,
 	// not taken from it (Libres).
 	BuildNamespace string
-	v          atomic.Pointer[store.Capacity]
-	busy       atomic.Pointer[[]string]
+	v              atomic.Pointer[store.Capacity]
+	busy           atomic.Pointer[[]string]
 	// What the last measure found, to count on it what the taquilla sets
 	// aside until the next one (Apartado).
 	mu         sync.Mutex
