@@ -309,12 +309,7 @@ func runLocal(ctx context.Context, log *slog.Logger, problemLog *problems.Record
 
 	errc := make(chan error, 2)
 	// The agents and the CI queue, each in the one process holding its lock.
-	go func() {
-		release, err := st.LockAgents(ctx, 5*time.Second)
-		if err != nil {
-			return
-		}
-		defer release()
+	go conCandado(ctx, log, "agents", st.LockAgents, func(ctx context.Context) {
 		lang := env("NOTIFY_LANG", "en")
 		diag := &agentes.Diagnostician{Store: st, Model: srv.IA, Logs: srv.StepLogText, Changes: p.Repos(), Lang: lang, Log: log.With("component", "agents")}
 		coder := &agentes.Coder{Store: st, Repos: p.Repos(), Model: srv.IA, Logs: srv.StepLogText, BaseURL: baseURL, Lang: lang, Log: log.With("component", "agents")}
@@ -328,17 +323,12 @@ func runLocal(ctx context.Context, log *slog.Logger, problemLog *problems.Record
 		go (&agentes.AlDia{Store: st, Model: srv.IA, Diag: diag, Est: est, Lang: lang, Log: log.With("component", "agents")}).Run(ctx)
 		go srv.Vigia.Run(ctx) // the weekly review
 		diag.Run(ctx)
-	}()
+	})
 	if err := sueno.Arrancar(ctx); err != nil {
 		log.Error("could not read whether rendimiento sleeps", "err", err)
 	}
 	go sueno.Run(ctx) // it wakes at its hour, when one is set
-	go func() {
-		release, err := st.LockQueue(ctx, 5*time.Second)
-		if err != nil {
-			return
-		}
-		defer release()
+	go conCandado(ctx, log, "run queue", st.LockQueue, func(ctx context.Context) {
 		if requeued, failed, err := st.RequeueOrphans(ctx); err != nil {
 			log.Error("could not recover interrupted runs", "err", err)
 		} else if requeued+failed > 0 {
@@ -346,7 +336,7 @@ func runLocal(ctx context.Context, log *slog.Logger, problemLog *problems.Record
 		}
 		log.Info("starting CI", "engine", m.Bin, "buildkit", buildkit, "registry", registry)
 		p.Work(ctx)
-	}()
+	})
 
 	proxySrv := &http.Server{Addr: env("PROXY_LISTEN", "127.0.0.1:8000"), Handler: loc.Proxy(), ReadHeaderTimeout: 10 * time.Second}
 	if _, port, err := net.SplitHostPort(proxySrv.Addr); err == nil {
