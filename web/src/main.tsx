@@ -36,6 +36,7 @@ const Registro = perezosa(() => import("./pages/Registro").then((m) => m.Registr
 const NewApp = perezosa(() => import("./pages/NewApp").then((m) => m.NewApp));
 const AppPage = perezosa(() => import("./pages/AppPage").then((m) => m.AppPage));
 const RunPage = perezosa(() => import("./pages/RunPage").then((m) => m.RunPage));
+const Bandeja = perezosa(() => import("./pages/Bandeja").then((m) => m.Bandeja));
 const Environment = perezosa(() => import("./pages/Environment").then((m) => m.Environment));
 const Llaves = perezosa(() => import("./pages/Llaves").then((m) => m.Llaves));
 const Services = perezosa(() => import("./pages/Services").then((m) => m.Services));
@@ -120,6 +121,7 @@ function Shell() {
       {state.operator && state.cluster && <NavLink to="/services" className="nav-link"><Dibujo de="servicios" />{t("Services")}</NavLink>}
       {state.operator && state.cluster && <NavLink to="/addons" className="nav-link"><Dibujo de="complementos" />{t("Add-ons")}</NavLink>}
       {state.operator && (state.cluster || state.sistema?.modo === "local") && <EnvironmentNavLink dibujo={<Dibujo de="entorno" />} />}
+      <NavLink to="/integrar" className="nav-link"><Dibujo de="integrar" />{t("To merge")}</NavLink>
       <NavLink to="/ruta" className="nav-link"><Dibujo de="ruta" />{t("Ruta")}</NavLink>
       {state.role && state.role !== "guest" && <NavLink to="/bitacora" className="nav-link"><Dibujo de="bitacora" />{t("Bitácora")}</NavLink>}
       <NavLink to="/ia" className="nav-link"><Dibujo de="ia" />{t("AI")}</NavLink>
@@ -153,6 +155,7 @@ function Shell() {
     { to: "/numeros", nombre: t("Numbers") },
     ...(muestra.servicios ? [{ to: "/services", nombre: t("Services") }, { to: "/addons", nombre: t("Add-ons") }] : []),
     ...(muestra.entorno ? [{ to: "/environment", nombre: t("Environment") }] : []),
+    { to: "/integrar", nombre: t("To merge") },
     { to: "/ruta", nombre: t("Ruta") },
     ...(muestra.bitacora ? [{ to: "/bitacora", nombre: t("Bitácora") }] : []),
     { to: "/ia", nombre: t("AI") },
@@ -210,6 +213,7 @@ function Shell() {
           <Route path="/problems" element={<Problems />} />
           <Route path="/registro" element={<Registro />} />
           <Route path="/ruta" element={<Ruta me={state.login ?? ""} />} />
+          <Route path="/integrar" element={<Bandeja />} />
           <Route path="/bitacora" element={<Bitacora />} />
           <Route path="/senales" element={<SenalesPage />} />
           <Route path="/uso" element={<UsoPage />} />

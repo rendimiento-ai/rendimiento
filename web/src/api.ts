@@ -413,6 +413,32 @@ export interface RutaEntry {
   discarded?: string;
 }
 
+/** A branch ready to merge, in the inbox «Para integrar» (Ruta 272). */
+export interface BandejaItem {
+  app: string;
+  branch: string;
+  sha: string;
+  title: string;
+  summary?: string;
+  encargo?: number;
+  renovate?: boolean;
+  pr?: number;
+  run: number;
+  /** What it touches: migracion, deploy, dependencias, interfaz, pruebas (only tests), libro (only the book). */
+  toca: string[];
+  /** Files where it conflicts with the default branch (present, maybe empty: it conflicts with it). */
+  main?: string[];
+  con?: { encargo: number; branch: string; files: string[] }[];
+  despues?: number[];
+  clean: boolean;
+  /** The app merges by itself and the person may merge: the inbox merges it. */
+  merges: boolean;
+  moved: string;
+}
+/** An app's deliveries waiting for a person, against its limit (0: none). */
+export interface BandejaTope { app: string; esperando: number; tope: number }
+export interface Bandeja { items: BandejaItem[]; limpias: number; topes: BandejaTope[]; partial?: boolean }
+
 export interface RutaInput {
   kind: RutaKind;
   title: string;
@@ -2106,6 +2132,10 @@ export const api = {
   cancelRun: (id: number) => request<void>("POST", `/api/runs/${id}/cancel`),
   retryRun: (id: number) => request<Run>("POST", `/api/runs/${id}/retry`),
   approveMerge: (id: number) => request<Run>("POST", `/api/runs/${id}/merge`),
+  /** The inbox «Para integrar»: what is ready in every app, in order (Ruta 272). */
+  bandeja: () => request<Bandeja>("GET", "/api/bandeja"),
+  /** Merges one ready branch from the inbox. */
+  bandejaIntegrar: (app: string, branch: string) => request<Run>("POST", "/api/bandeja/integrar", { app, branch }),
   openPull: (id: number) => request<PullOpened>("POST", `/api/runs/${id}/pull`),
   stepLog: (id: number, step: string) => request<string>("GET", `/api/runs/${id}/steps/${encodeURIComponent(step)}/log`),
   dryLog: (id: number, task: string, onCopy = false) =>
@@ -2240,6 +2270,8 @@ export interface Capacity {
   /** How many caches each test keeps (0: the default). */
   testCaches: number;
   busyPercent: number;
+  /** How many delivered encargos of one app may wait for a person before agents take no more of it (0: the default; -1: no limit). */
+  waitingPerApp?: number;
   /** What each node «a ratos» does while it is on, by name: set from its drawer, kept when the capacity is saved. */
   aRatos?: Record<string, ARatosNodo>;
   updatedBy?: string;
@@ -2295,6 +2327,7 @@ export interface CapacityView {
   maxTestCaches: number;
   busy: string[];
   defaultBusyPercent: number;
+  defaultWaitingPerApp: number;
 }
 
 // A platform setting that changes live (api.SettingView): the value in

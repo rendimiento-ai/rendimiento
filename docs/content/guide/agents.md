@@ -76,6 +76,16 @@ Everything that happens to an encargo is in its **history**. For now an encargo 
 
 `https://<your rendimiento>/llms.txt` describes all this for an agent that finds the platform on its own.
 
+## Ready to merge: one inbox {#ready-to-merge}
+
+Agents deliver faster than a person reviews: one weekend can leave forty branches at once. **To merge** (*Para integrar*, in the top bar) gathers what is ready in every app you see, so you don't go from the runs to the Ruta to the pull requests for each branch:
+
+- **One list, in order.** A branch is ready when its last run passed on its head commit. The ones that go in cleanly come first, each app's delivered encargos in the order of their [conflicts](#encargos), then the rest; the ones that conflict come last and say with what.
+- **Each card says what it changes**, from the branch's `cambios/<branch>.md` or what its encargo delivered, and **what it touches**: a migration, the deploy, the dependencies, the interface, only tests or only the book.
+- **Merge**, **Send back** (an encargo, with what is missing for its agent) and **Detail** (its run). Merging approves the branch's last run, as *Merge this branch* does, and marks its encargo reviewed. An app that doesn't merge by itself (its Settings) is merged on the forja instead.
+- **Merge the N clean ones, in order** approves them one by one and stops at the first that does not go in. Renovate's updates go together in one card.
+- **Deliveries waiting** shows each app's delivered encargos against its limit (**Environment → Capacity → Deliveries waiting for you, per app**, 5 if not set, -1 for none). At the limit, agents take no more encargos of that app: `encargo_tomar` says so and the platform's coding agent waits, unless you sent one with *do it now*. That way they work at the pace you review.
+
 ## Agents inside the platform {#agents-inside-the-platform}
 
 Some agents don't wait for a person's session: they run inside the platform (the `rendimiento-agents` service, `ROLE=agents`) and wake on what happens in it. Each asks the organization's model through the [AI gateway](ai.md), so it stays within the organization's caps, and falls back to the local model.

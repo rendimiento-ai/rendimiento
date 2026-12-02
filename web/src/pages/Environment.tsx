@@ -711,6 +711,11 @@ function Capacidad({ nodes }: { nodes: EnvNode[] }) {
             onChange={(e) => set({ busyPercent: Number(e.target.value) })} />
           <span className="small muted">{t("CPU or memory, reserved or in use; a busy node takes nothing new until it eases. 100: never busy")}</span>
         </label>
+        <label className="field"><span>{t("Deliveries waiting for you, per app")}</span>
+          <input type="number" min={-1} max={50} disabled={!admin} value={c.waitingPerApp || ""} placeholder={String(v.defaultWaitingPerApp)}
+            onChange={(e) => set({ waitingPerApp: Number(e.target.value) })} />
+          <span className="small muted">{t("at that many, agents take no more encargos of that app until you merge or send one back; -1: no limit; empty: {n}", { n: v.defaultWaitingPerApp })}</span>
+        </label>
         <label className="field"><span>{t("Most CPU a step reserves (cores)")}</span>
           <input type="number" min={0} step={0.25} disabled={!admin} value={c.stepCpuMillis ? c.stepCpuMillis / 1000 : ""} placeholder={t("what each app asks")}
             onChange={(e) => set({ stepCpuMillis: Math.round(Number(e.target.value) * 1000) })} />

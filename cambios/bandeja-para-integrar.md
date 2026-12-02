@@ -1,0 +1,2 @@
+- **Ready to merge:** a new page in the top bar, **To merge**, gathers what is ready in every app, in the order to merge it: what each branch changes and touches (a migration, the deploy, the interface…), what it conflicts with, and Merge, Send back and Detail. **Merge the N clean ones, in order** approves them one by one and stops at the first that does not go in; Renovate's updates go together.
+- **Capacity:** **Deliveries waiting for you, per app** (5 if not set): at that many delivered encargos of an app, agents take no more of it until a person merges or sends one back.

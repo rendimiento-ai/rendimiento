@@ -4196,3 +4196,43 @@ a.et-insignia:hover { text-decoration: none; filter: brightness(.97); }
 .abiertas-tabla td > div { margin-top: 4px; }
 .abiertas-tabla tr.abierta-dormida .abierta-rama code { opacity: .75; }
 .aviso-abiertas { margin: 0 0 12px; padding: 10px 14px; border-radius: var(--radius); background: var(--warn-bg); color: var(--text); border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent); }
+
+/* The inbox «Para integrar» (pages/Bandeja.tsx, Ruta 272): the lotería's beans for the order, each app with its
+   color, and papel picado flags for the deliveries waiting. On a phone the buttons go below the text. */
+.bandeja{display:flex;flex-direction:column;gap:16px}
+.bandeja-cabeza{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.bandeja-cabeza h1{margin:0}
+.bandeja-cuenta{padding:2px 12px;border-radius:999px;background:var(--grana);color:#fff;font-weight:800}
+.bandeja-vacia{padding:24px;border:2px dashed var(--border);border-radius:16px;text-align:center}
+.bandeja-pregon{display:flex;flex-direction:column;gap:10px;padding:16px 18px;border:3px solid var(--text);border-radius:18px;background:var(--card);box-shadow:5px 5px 0 var(--maiz, #E9B824)}
+.bandeja-pregon p{margin:0}
+.bandeja-pregon > p:first-child{font-size:20px;font-weight:700}
+button.grande{min-height:48px;padding:0 20px;font-size:16px}
+.bandeja-columnas{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+.bandeja-lista{flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:12px}
+.bandeja-lado{flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:12px;padding:16px;border:2px solid var(--border);border-radius:16px;background:var(--card)}
+.bandeja-lado h2{margin:0;font-size:19px}
+.bandeja-lado p{margin:0}
+.bandeja-tarjeta{display:flex;flex-wrap:wrap;gap:12px 14px;align-items:flex-start;padding:14px 16px;background:var(--card);border:2px solid var(--border);border-left:8px solid var(--c, var(--cempasuchil));border-radius:16px}
+.bandeja-tarjeta.choca{border-color:color-mix(in srgb,var(--grana) 35%,var(--border));border-left-color:var(--c, var(--grana))}
+.bandeja-tarjeta.grupo{border-style:dashed;border-left-style:solid;border-left-color:var(--muted)}
+.bandeja-cuerpo{flex:1 1 320px;min-width:0;display:flex;flex-direction:column;gap:6px;overflow-wrap:anywhere}
+.bandeja-cuerpo h3{margin:0;font-size:16.5px}
+.bandeja-app{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:12.5px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--c, var(--muted))}
+.bandeja-toca{padding:1px 9px;border-radius:999px;font-size:12px;font-weight:700;text-transform:none;letter-spacing:0;background:var(--idle-bg);color:var(--text)}
+.bandeja-toca.migracion{background:color-mix(in srgb,var(--grana) 16%,var(--card));color:var(--grana)}
+.bandeja-toca.deploy{background:color-mix(in srgb,var(--anil) 14%,var(--card));color:var(--anil)}
+.bandeja-toca.interfaz{background:color-mix(in srgb,var(--rosa) 14%,var(--card))}
+.bandeja-toca.pruebas,.bandeja-toca.libro{background:color-mix(in srgb,var(--nopal) 14%,var(--card))}
+.bandeja-resumen{margin:0;color:var(--muted);max-width:72ch}
+.bandeja-estado{margin:0;font-size:13.5px;font-weight:700}
+.bandeja-estado.bien{color:var(--nopal)}
+.bandeja-estado.ojo{color:var(--teja, #B5532A)}
+.bandeja-estado.mal,.bandeja-lado .mal{color:var(--grana)}
+.bandeja-botones{display:flex;flex-wrap:wrap;gap:8px}
+.bandeja-botones button,.bandeja-botones .btn{min-height:44px}
+.frijol{flex:none;width:34px;height:34px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:800;color:#FBF5EA;
+  background:radial-gradient(circle at 35% 30%,#A8744A,#6B3F22);box-shadow:inset -2px -3px 0 rgba(0,0,0,.25)}
+.bandeja-tope{display:flex;flex-direction:column;gap:4px}
+.banderitas{display:flex;gap:4px;flex-wrap:wrap}
+.banderitas span{width:18px;height:22px;background:var(--idle-bg);clip-path:polygon(0 0,100% 0,100% 75%,50% 100%,0 75%)}
