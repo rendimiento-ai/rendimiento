@@ -4262,3 +4262,19 @@ button.grande{min-height:48px;padding:0 20px;font-size:16px}
 .pregonero-titular{font-size:20px;font-weight:700;line-height:1.3;text-wrap:balance}
 .corneta{vertical-align:-3px}
 .bandeja-lado h2{margin:0}
+
+/* «Sugerir» in the Capacity (encargo 128). */
+.sugerir { display: flex; flex-direction: column; gap: 10px; padding-top: 14px; border-top: 1px solid var(--border); }
+.sugerir h3 { margin: 0; }
+.sugerir p { margin: 0; }
+.sugerir .row.between { flex-wrap: wrap; gap: 8px 16px; align-items: flex-start; }
+.sugerir .row.between > div { flex: 1 1 260px; min-width: 0; }
+.sugerir button { min-height: 44px; }
+.sugerir-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.sugerir-tarjeta { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 12px 14px; border: 1px solid var(--border); border-left: 6px solid var(--warn); border-radius: 12px; background: var(--surface); }
+.sugerir-tarjeta.nodo-fuera { border-left-color: var(--bad); }
+.sugerir-tarjeta.hecha { border-left-color: var(--ok); opacity: .8; }
+.sugerir-texto { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
+.sugerir-nada { padding: 12px; border: 1px dashed var(--border); border-radius: 12px; }
+.sugerir-nodos { width: 100%; }
+.sugerir-nodos td, .sugerir-nodos th { text-align: left; }

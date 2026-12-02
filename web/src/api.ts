@@ -2555,6 +2555,8 @@ export const envApi = {
   capacity: () => request<CapacityView>("GET", "/api/environment/capacity"),
   // The nodes «a ratos» are left out: their drawers set them.
   saveCapacity: (c: Capacity) => request<CapacityView>("PUT", "/api/environment/capacity", { ...c, aRatos: undefined }),
+  /** «Sugerir» (encargo 128): what the last two weeks say of the capacity; it changes nothing. */
+  sugerir: () => request<SugerirCapacidad>("GET", "/api/environment/capacity/sugerir"),
   cifrasNodo: (node: string) => request<CifrasNodo>("GET", `/api/environment/nodes/${encodeURIComponent(node)}/cifras`),
   saveARatos: (node: string, a: ARatosNodo) => request<CapacityView>("PUT", `/api/environment/a-ratos/${encodeURIComponent(node)}`, a),
   settings: () => request<SettingsView>("GET", "/api/environment/settings"),
@@ -3199,3 +3201,31 @@ export const leccionesApi = {
   editar: (id: number, l: LeccionInput) => request<Leccion>("PUT", `/api/lecciones/${id}`, l),
   estado: (id: number, estado: "confirmada" | "pausada" | "descartada") => request<Leccion>("POST", `/api/lecciones/${id}/estado`, { estado }),
 };
+
+/** One change «Sugerir» proposes, with the numbers behind it (encargo 128). */
+export interface SugerenciaCapacidad {
+  que: "nodo-fuera" | "a-la-vez" | "por-app" | "cpu-paso" | "ocupado";
+  porque: "" | "infra" | "fallas" | "nucleos" | "choques" | "espera" | "tiempo" | "desalojo" | "a-la-vez";
+  nodo?: string;
+  ahora: number;
+  sugiere: number;
+  pasos?: number;
+  fallas?: number;
+  infra?: number;
+  tasa?: number;
+  tasaOtros?: number;
+  nucleos?: number;
+  porCorrida?: number;
+  hastaN?: number;
+  tasaHasta?: number;
+  tasaMas?: number;
+  veces?: number;
+}
+/** What «Sugerir» read and proposes. */
+export interface SugerirCapacidad {
+  desde: string;
+  pasos: number;
+  corridas: number;
+  nodos: { nodo: string; pasos: number; fallas: number; infra: number; tasa: number; fuera: boolean }[];
+  sugerencias: SugerenciaCapacidad[];
+}
