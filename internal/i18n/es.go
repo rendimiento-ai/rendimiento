@@ -518,6 +518,7 @@ var catalog = map[string]string{
 	"this looks like it contains a secret (a password, token or key); the Ruta keeps no secrets": "esto parece contener un secreto (una contraseña, un token o una llave); la Ruta no guarda secretos",
 	"bad entry id":                        "número de entrada inválido",
 	"no such entry":                       "no existe esa entrada",
+	"only a to-do stays open":             "solo un pendiente puede seguir abierto",
 	"the name must be 1 to 60 characters": "el nombre debe tener de 1 a 60 caracteres",
 	"a key lives 1 to 90 days":            "una llave dura de 1 a 90 días",
 	"bad key id":                          "número de llave inválido",

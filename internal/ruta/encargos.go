@@ -80,6 +80,9 @@ type EncargoOut struct {
 	// Comentarios: what people said about it, with agents' answers (in
 	// encargo_leer and encargo_tomar).
 	Comentarios []ComentarioOut `json:"comentarios,omitempty"`
+	// AntesDeEmpezar, in encargo_tomar: the to-dos the encargo names that
+	// look done already or another cargo has (Ruta 267).
+	AntesDeEmpezar []AvisoOut `json:"antes_de_empezar,omitempty"`
 	// Solto is why the last agent that gave it back stopped, and LaPersonaDijo
 	// what people told it since, sending it again (store.Encargo.GaveBack).
 	Solto         string   `json:"solto,omitempty"`
@@ -181,7 +184,7 @@ func (s *Server) addEncargoTools(srv herramientas, write bool) {
 		return
 	}
 	addTool(s, srv, &mcp.Tool{Name: "encargo_crear", Description: "Crea un encargo pendiente: algo que hay que hacer y que usted no va a hacer ahora (p. ej. una falla que encontró). Necesita un cargo abierto."}, s.encargoCrear)
-	addTool(s, srv, &mcp.Tool{Name: "encargo_tomar", Description: "Toma un encargo pendiente: queda a su nombre y nadie más lo puede tomar. Trabaje en la rama que dice «rama» (fix/… para un arreglo, feature/… para algo nuevo), así rendimiento la reconoce, y entréguela con su enlace. En seguida deje un avance con su plan (encargo_avance), y otro cada 30 minutos o al cambiar de paso: las personas lo ven en la fila de la Ruta, y para entregar hace falta al menos uno. Necesita un cargo abierto."}, s.encargoTomar)
+	addTool(s, srv, &mcp.Tool{Name: "encargo_tomar", Description: "Toma un encargo pendiente: queda a su nombre y nadie más lo puede tomar. Trabaje en la rama que dice «rama» (fix/… para un arreglo, feature/… para algo nuevo), así rendimiento la reconoce, y entréguela con su enlace. En seguida deje un avance con su plan (encargo_avance), y otro cada 30 minutos o al cambiar de paso: las personas lo ven en la fila de la Ruta, y para entregar hace falta al menos uno. Si el encargo nombra pendientes que ya parecen hechos o que tiene otro agente, se lo dice en antes_de_empezar. Necesita un cargo abierto."}, s.encargoTomar)
 	addTool(s, srv, &mcp.Tool{Name: "encargo_avance", Description: "Cuenta cómo va su encargo, en una o dos oraciones: qué hizo y qué sigue (al tomarlo, su plan), y la rama si ya hay. Sale en su historia y en la fila de la Ruta, junto a lo que trabajan los demás agentes. Deje uno al tomarlo y otro cada 30 minutos o al cambiar de paso: sin noticias en 30 minutos la fila lo marca, y a la hora se le avisa a la persona. Las ejecuciones de su rama las anota rendimiento solo. Necesita un cargo abierto."}, s.encargoAvance)
 	addTool(s, srv, &mcp.Tool{Name: "encargo_esperar", Description: "Espera a que termine una ejecución de CI de su encargo (hasta 50 segundos por llamada) y le dice cómo terminó. Si no terminó, vuelva a llamar. Úsela en vez de consultar una y otra vez."}, s.encargoEsperar)
 	addTool(s, srv, &mcp.Tool{Name: "encargo_entregar", Description: "Entrega su encargo: qué hizo, cómo lo comprobó, y los enlaces (rama, ejecución, solicitud de cambios). La persona lo revisa o lo devuelve con un comentario. Hace falta haber dejado al menos un avance (encargo_avance)."}, s.encargoEntregar)
@@ -293,8 +296,19 @@ func (s *Server) encargoTomar(ctx context.Context, k store.AgentKey, in encargoI
 		return EncargoOut{}, err
 	}
 	out := encargoOut(taken, true)
-	out.Comentarios, err = s.hiloEncargo(ctx, k, taken.ID)
-	return out, err
+	if out.Comentarios, err = s.hiloEncargo(ctx, k, taken.ID); err != nil {
+		return out, err
+	}
+	// The to-dos it names are this cargo's now; what is known of them is
+	// said before the work starts. A help: a failure here never fails it.
+	if refs := refsDe(taken.Title + "\n" + taken.Body); len(refs) > 0 {
+		if _, err := s.Store.DeclararEntradas(ctx, c.ID, k.OrgID, refs); err != nil {
+			s.Log.Warn("ruta: declare the encargo's to-dos", "encargo", taken.ID, "err", err)
+		} else if as, err := s.antesDeEmpezar(ctx, k, c.ID, refs); err == nil {
+			out.AntesDeEmpezar = conAviso(as)
+		}
+	}
+	return out, nil
 }
 
 // mine checks the encargo is the agent's, taken or waiting.

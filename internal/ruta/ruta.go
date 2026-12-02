@@ -53,6 +53,11 @@ type Backend interface {
 	// app it ran earlier in the cargo.
 	LinkCargoEntries(ctx context.Context, cargoID, orgID int64, app, branch, who string) (int64, error)
 	LinkCargoLaunches(ctx context.Context, cargoID, entryID int64, who string) (int64, error)
+	// EstadoEntradas is what is known of each to-do before anyone takes it
+	// (its branches, the cargos doing it), and DeclararEntradas notes that
+	// a cargo is doing these (Ruta 267).
+	EstadoEntradas(ctx context.Context, ids []int64) (map[int64]store.EstadoEntrada, error)
+	DeclararEntradas(ctx context.Context, cargoID, orgID int64, ids []int64) (int64, error)
 }
 
 // TokenPrefix starts every agent key, so a leaked one is easy to recognise.
@@ -90,7 +95,7 @@ const Instructions = `Esta es la Ruta de rendimiento: lo que saben las personas 
 
 1. Empiece con ruta_inicio: lea las últimas entregas, los pendientes y lo reciente.
 2. Busque antes de suponer (ruta_buscar, ruta_leer).
-3. Para escribir, tome un cargo (cargo_tomar) con su propósito.
+3. Para escribir, tome un cargo (cargo_tomar) con su propósito y los pendientes que va a hacer (entradas): le dice si ya parecen hechos o si los tiene otro agente. No empiece uno así sin revisarlo.
 4. Anote las decisiones con su porqué, los manuales y los pendientes (ruta_anotar, ruta_actualizar).
 5. Antes de irse, entregue el cargo (cargo_entregar): qué hizo y qué queda.
 
@@ -238,12 +243,20 @@ type Summary struct {
 	Descartado string    `json:"descartado,omitempty"` // why it was set aside
 	Cambio     time.Time `json:"actualizado"`
 	Inicio     string    `json:"inicio"` // the body's first characters
+	// Estado and Aviso, on a to-do in ruta_inicio: parece_hecho (a branch
+	// of it is merged) or lo_tiene (another cargo is on it), and what to do.
+	Estado string `json:"estado,omitempty"`
+	Aviso  string `json:"aviso,omitempty"`
 }
 
 // Entry is a full entry.
 type Entry struct {
 	Summary
 	Cuerpo string `json:"cuerpo"`
+	// Ramas and LoTiene, on a to-do in ruta_leer: the branches it is worked
+	// on (merged, in which release) and the open cargos that are doing it.
+	Ramas   []RamaOut  `json:"ramas,omitempty"`
+	LoTiene []TieneOut `json:"lo_tiene,omitempty"`
 }
 
 // CargoOut is a cargo as agents see it.
@@ -293,12 +306,16 @@ type leerIn struct {
 }
 
 type tomarIn struct {
-	Proposito string `json:"proposito" jsonschema:"para qué toma el cargo, en una oración"`
+	Proposito string  `json:"proposito" jsonschema:"para qué toma el cargo, en una oración"`
+	Entradas  []int64 `json:"entradas,omitempty" jsonschema:"los números de los pendientes que va a hacer en este cargo: le dice antes de empezar si ya parecen hechos o si los tiene otro agente"`
 }
 
 type tomarOut struct {
 	Cargo           CargoOut   `json:"cargo"`
 	UltimasEntregas []CargoOut `json:"ultimas_entregas"`
+	// AntesDeEmpezar: what is known of each to-do it named (entradas):
+	// whether it looks done already or another cargo has it.
+	AntesDeEmpezar []AvisoOut `json:"antes_de_empezar,omitempty"`
 }
 
 type anotarIn struct {
@@ -403,7 +420,7 @@ func (s *Server) newServer(write, ingles bool) *mcp.Server {
 	addTool(s, srv, &mcp.Tool{Name: "ruta_buscar", Description: "Busca entradas de la Ruta por texto y tipo (decision, manual, pendiente, nota, vivido). Devuelve resúmenes; use ruta_leer para el contenido completo."}, s.buscar)
 	addTool(s, srv, &mcp.Tool{Name: "ruta_leer", Description: "Lee una entrada completa de la Ruta por su número."}, s.leer)
 	if write {
-		addTool(s, srv, &mcp.Tool{Name: "cargo_tomar", Description: "Toma un cargo (un turno de trabajo) con su propósito. Hace falta para escribir. Devuelve las últimas entregas para que sepa dónde quedó quien estuvo antes."}, s.tomar)
+		addTool(s, srv, &mcp.Tool{Name: "cargo_tomar", Description: "Toma un cargo (un turno de trabajo) con su propósito y los pendientes que va a hacer (entradas). Hace falta para escribir. Devuelve las últimas entregas, para que sepa dónde quedó quien estuvo antes, y en antes_de_empezar qué se sabe de cada pendiente: si ya parece hecho (una rama suya está en main) o si lo tiene otro agente. Léalo antes de empezar."}, s.tomar)
 		addTool(s, srv, &mcp.Tool{Name: "ruta_anotar", Description: "Anota una entrada nueva: una decisión (con su porqué), un manual, un pendiente o una nota. Con app, la entrada trata de esa aplicación y sale en su libreta; con rama, la rama en que se trabaja, cuyas ejecuciones, integración y versión dan su estado. Si espera la palabra de una persona, etiquétela por-decidir; si solo una persona puede hacerlo, para-usted (o con su usuario): así sale en su portada de la Ruta. Nunca incluya secretos. Necesita un cargo abierto."}, s.anotar)
 		addTool(s, srv, &mcp.Tool{Name: "ruta_actualizar", Description: "Cambia una entrada (título, cuerpo, etiquetas, su aplicación, o marca un pendiente como hecho), le liga una rama más (rama) o la deja de lado con su porqué (descartado). La versión anterior se conserva. Lo vivido no se puede cambiar desde aquí. Necesita un cargo abierto."}, s.actualizar)
 		addTool(s, srv, &mcp.Tool{Name: "cargo_entregar", Description: "Entrega su cargo antes de irse: qué hizo y qué queda pendiente, para quien siga."}, s.entregar)
@@ -548,10 +565,15 @@ func (s *Server) inicio(ctx context.Context, k store.AgentKey, _ empty) (InicioO
 		return out, err
 	}
 	out.Pendientes = []Summary{}
+	abiertos := map[int64]store.RutaEntry{}
 	for _, e := range pend {
 		if !e.Done {
 			out.Pendientes = append(out.Pendientes, summary(e))
+			abiertos[e.ID] = e
 		}
+	}
+	if err := s.estadoDePendientes(ctx, k, out.Pendientes, abiertos); err != nil {
+		return out, err
 	}
 	recent, err := s.Store.SearchRuta(ctx, k.OrgID, "", "", 10)
 	if err != nil {
@@ -601,7 +623,23 @@ func (s *Server) leer(ctx context.Context, k store.AgentKey, in leerIn) (Entry, 
 	if err != nil {
 		return Entry{}, err
 	}
-	return Entry{Summary: summary(e), Cuerpo: e.Body}, nil
+	out := Entry{Summary: summary(e), Cuerpo: e.Body}
+	if e.Kind == store.KindPendiente {
+		st, err := s.Store.EstadoEntradas(ctx, []int64{e.ID})
+		if err != nil {
+			return out, err
+		}
+		mine := int64(0)
+		if c, err := s.Store.OpenCargo(ctx, k.ID); err == nil {
+			mine = c.ID
+		}
+		a := avisar(e.ID, &e, st[e.ID], mine, time.Now())
+		out.Ramas, out.LoTiene = a.Ramas, a.LoTiene
+		if a.Estado == estadoPareceHecho || a.Estado == estadoLoTiene {
+			out.Estado, out.Aviso = a.Estado, a.Aviso
+		}
+	}
+	return out, nil
 }
 
 // writing needs a write key and an open cargo.
@@ -637,8 +675,19 @@ func (s *Server) tomar(ctx context.Context, k store.AgentKey, in tomarIn) (tomar
 	if err != nil {
 		return tomarOut{}, err
 	}
-	prev, err := s.lastHandovers(ctx, k.OrgID, 3)
-	return tomarOut{Cargo: cargoOut(c), UltimasEntregas: prev}, err
+	out := tomarOut{Cargo: cargoOut(c)}
+	if out.UltimasEntregas, err = s.lastHandovers(ctx, k.OrgID, 3); err != nil {
+		return out, err
+	}
+	ids := unicos(in.Entradas)
+	if len(ids) > maxEntradas {
+		ids = ids[:maxEntradas]
+	}
+	if _, err := s.Store.DeclararEntradas(ctx, c.ID, k.OrgID, ids); err != nil {
+		return out, err
+	}
+	out.AntesDeEmpezar, err = s.antesDeEmpezar(ctx, k, c.ID, ids)
+	return out, err
 }
 
 // cleanTags lowercases and trims tags, dropping empty ones.

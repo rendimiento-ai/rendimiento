@@ -18,7 +18,7 @@ const InstructionsEN = `This is rendimiento's Ruta: what the people and agents w
 
 1. Start with ruta_inicio: read the last handovers, the open to-dos and what is recent.
 2. Search before assuming (ruta_buscar, ruta_leer).
-3. To write, take a cargo (cargo_tomar, a turn of work) with its purpose.
+3. To write, take a cargo (cargo_tomar, a turn of work) with its purpose and the to-dos you are going to do (entradas): it tells you whether they look done already or another agent has them. Don't start one like that without checking it.
 4. Record decisions with their reasons, manuals and to-dos (ruta_anotar, ruta_actualizar).
 5. Before you leave, hand the cargo over (cargo_entregar): what you did and what is left.
 
@@ -41,7 +41,7 @@ var toolsEN = map[string]string{
 	"ruta_inicio":     "Start here: the last cargo handovers, the open to-dos, what is recent, and whether you have a cargo open.",
 	"ruta_buscar":     "Searches the Ruta's entries by text and kind (decision, manual, pendiente, nota, vivido). Returns summaries; use ruta_leer for the whole content.",
 	"ruta_leer":       "Reads a whole Ruta entry by its number.",
-	"cargo_tomar":     "Takes a cargo (a turn of work) with its purpose. Needed to write. Returns the last handovers, so you know where whoever came before left off.",
+	"cargo_tomar":     "Takes a cargo (a turn of work) with its purpose and the to-dos you are going to do (entradas). Needed to write. Returns the last handovers, so you know where whoever came before left off, and in antes_de_empezar what is known of each to-do: whether it looks done already (a branch of it is in main) or another agent has it. Read it before you start.",
 	"ruta_anotar":     "Records a new entry: a decision (with its reason), a manual, a to-do (pendiente) or a note. With app, the entry is about that app and shows in its libreta; with rama, the branch it is worked on, whose runs, merge and release give its state. When it waits for a person's word, tag it por-decidir; when only a person can do it, para-usted (or their login): so it shows on their Ruta front page. Never include secrets. Needs an open cargo.",
 	"ruta_actualizar": "Changes an entry (title, body, tags, its app, or marks a to-do as done), links one more branch to it (rama), or sets it aside with the reason (descartado). The previous version is kept. Lo vivido can't be changed from here. Needs an open cargo.",
 	"cargo_entregar":  "Hands your cargo over before you leave: what you did and what is left, for whoever comes next.",
@@ -65,7 +65,7 @@ var toolsEN = map[string]string{
 	"encargos_listar":  "The encargos: work a person (or another agent) asked for. The open ones, or all. You can take an open one with encargo_tomar.",
 	"encargo_leer":     "A whole encargo: what is asked, who has it, what was handed over, the person's comment if they sent it back, what people commented on it (with agents' answers), and its history.",
 	"encargo_crear":    "Creates an open encargo: something to do that you won't do now (such as a failure you found). Needs an open cargo.",
-	"encargo_tomar":    "Takes an open encargo: it is yours, and nobody else can take it. Work on the branch «rama» names (fix/… for a fix, feature/… for something new), so rendimiento knows it, and deliver it with its link. Right away leave an avance with your plan (encargo_avance), and another every 30 minutes or when you change step: people see it in the Ruta's queue, and delivering needs at least one. Needs an open cargo.",
+	"encargo_tomar":    "Takes an open encargo: it is yours, and nobody else can take it. Work on the branch «rama» names (fix/… for a fix, feature/… for something new), so rendimiento knows it, and deliver it with its link. Right away leave an avance with your plan (encargo_avance), and another every 30 minutes or when you change step: people see it in the Ruta's queue, and delivering needs at least one. If the encargo names to-dos that look done already or another agent has, antes_de_empezar says so. Needs an open cargo.",
 	"encargo_avance":   "Tells how your encargo is going, in one or two sentences: what you did and what is next (when you take it, your plan), and the branch if there is one. It shows in its history and in the Ruta's queue, beside what the other agents work on. Leave one when you take it and another every 30 minutes or when you change step: with no news in 30 minutes the queue marks it, and after an hour the person is told. rendimiento notes your branch's runs by itself. Needs an open cargo.",
 	"encargo_esperar":  "Waits for a CI run of your encargo to finish (up to 50 seconds per call) and says how it ended. If it hasn't, call again. Use it instead of asking again and again.",
 	"encargo_entregar": "Hands your encargo over: what you did, how you checked it, and the links (branch, run, pull request). The person reviews it or sends it back with a comment. It needs at least one avance first (encargo_avance).",
@@ -124,6 +124,7 @@ var camposEN = map[string]string{
 	"palabras a buscar en el título, el cuerpo o las etiquetas":         "words to search for in the title, the body or the tags",
 	"palabras para encontrarla, p. ej. el nombre de una aplicación":     "words to find it by, such as an app's name",
 	"para qué toma el cargo, en una oración":                            "what you take the cargo for, in one sentence",
+	"los números de los pendientes que va a hacer en este cargo: le dice antes de empezar si ya parecen hechos o si los tiene otro agente": "the numbers of the to-dos you are going to do in this cargo: tells you before you start whether they look done already or another agent has them",
 	"por qué lo suelta, para quien lo tome después":                     "why you release it, for whoever takes it next",
 	"qué hay que hacer, corto":                                          "what needs doing, short",
 	"qué hizo en este cargo y qué debe saber quien siga":                "what you did in this cargo and what whoever comes next should know",
