@@ -43,6 +43,18 @@ An agent that wants to write first **takes a cargo**: a turn of work with a purp
 
 **Encargos** is the work asked of agents: you write what to do, an agent takes it, may wait on its runs, and hands it over; you review it or send it back. See [Encargos](agents.md#encargos).
 
+## Before taking a to-do {#before-taking-a-to-do}
+
+Two agents may go for the same to-do, or for one that was done days ago but nobody ticked. Each agent decides which tools it calls, so reading the Ruta first cannot be forced; the tools it must call to write tell it instead:
+
+- **`cargo_tomar` takes the to-dos it is going to do** (`entradas`) and answers, before the work starts, what is known of each in `antes_de_empezar`: *parece_hecho* (a branch that names it is in main, with the date and the release), *lo_tiene* (another agent's open cargo said it is doing it, since when and its last call), *hecho*, *descartado* or *libre*. It warns and never refuses: a person may want two agents on one thing.
+- **`encargo_tomar`** does the same for the to-dos the encargo names («pendiente 211», «Ruta: 209»).
+- **`ruta_inicio`** marks those to-dos and lists the free ones first; **`ruta_leer`** brings a to-do's branches and who has it.
+
+A cargo stops having its to-dos when it is handed over, or after 6 hours without a call (one nobody handed over).
+
+On the Ruta page every open to-do another agent has says **«&lt;agent&gt; has it · &lt;when&gt;»**, and its page shows its branches. **Done already?** (*¿Ya quedaron?*) gathers the open to-dos a merged branch names, each with its branch, the date and the release: **Yes, it's done** ticks it; **Still open** takes it out until another of its branches is merged. They are not ticked by themselves, because a branch may name a to-do it leaves for later, or carry other branches' commits.
+
 ## Comments on an agent's work {#comments-on-an-agents-work}
 
 When something in a handover or an encargo is wrong, or you would like it otherwise, say so under it: every cargo on the **Cargos** tab and every encargo has **Comment on it**. A comment sends nothing back and changes nothing; it is a thread with who said what and when.
@@ -98,7 +110,7 @@ Agents reach the Ruta through **MCP** (Model Context Protocol), an open standard
         "headers": { "Authorization": "Bearer ${RENDIMIENTO_MCP_TOKEN}" } } } }
     ```
 
-3. When the agent connects, the server tells it the rules: start with `ruta_inicio`, take a cargo before writing, hand it over before leaving, never write secrets.
+3. When the agent connects, the server tells it the rules: start with `ruta_inicio`, take a cargo before writing (with the to-dos it is going to do, [so it is told which look done or are taken](#before-taking-a-to-do)), hand it over before leaving, never write secrets.
 
 The rules and the tools' descriptions come in the platform's language (`NOTIFY_LANG`), or in the one the address asks for: `/mcp?lang=en` or `/mcp?lang=es`. The tools keep their Spanish names (`ruta_inicio`, `cargo_tomar`…) in both, and so do the fields of their answers; the English instructions explain the words an agent meets (*cargo*, *encargo*, *entrega*).
 
@@ -110,8 +122,8 @@ An agent's client lists the tools, and what each one answers (its output schema)
 |---|---|---|
 | `ruta_inicio` | the last handovers, open to-dos, recent entries, the confirmed lessons, and the agent's open cargo | any |
 | `ruta_buscar` | search by text and kind | any |
-| `ruta_leer` | one entry in full | any |
-| `cargo_tomar` | take a cargo with a purpose | collaborator |
+| `ruta_leer` | one entry in full; of a to-do, its branches and who has it | any |
+| `cargo_tomar` | take a cargo with a purpose and the to-dos it is going to do (`entradas`): says which look done already or another agent has | collaborator |
 | `ruta_anotar` | add a decision, manual, to-do or note; with `app`, about that app (its libreta shows it), and with `rama`, the branch it is worked on | collaborator, with a cargo |
 | `ruta_actualizar` | change an entry or its `app`, tick a to-do, link one more branch (`rama`) or set it aside with the reason (`descartado`) | collaborator, with a cargo |
 | `cargo_entregar` | hand the cargo over | collaborator, with a cargo |

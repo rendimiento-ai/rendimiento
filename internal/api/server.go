@@ -417,6 +417,9 @@ func (s *Server) Handler() http.Handler {
 	auth(store.MemberCollaborator, "PUT /api/ruta/{id}", s.updateRuta)
 	auth(store.MemberCollaborator, "POST /api/ruta/{id}/archive", s.archiveRuta)
 	auth(store.MemberGuest, "GET /api/ruta/activity", s.rutaActivity)
+	// What is known of the open to-dos, and a person's «Sigue abierto» (Ruta 267).
+	auth(store.MemberGuest, "GET /api/ruta/estado", s.rutaEstado)
+	auth(store.MemberCollaborator, "POST /api/ruta/{id}/sigue-abierto", s.sigueAbierto)
 	auth(store.MemberGuest, "GET /api/ruta/portada", s.portada)
 	// Lo aprendido: the lessons each part learned, and what people teach it (lecciones.go).
 	auth(store.MemberGuest, "GET /api/lecciones", s.listLecciones)

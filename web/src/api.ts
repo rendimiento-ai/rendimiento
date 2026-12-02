@@ -438,6 +438,12 @@ export interface BandejaItem {
 /** An app's deliveries waiting for a person, against its limit (0: none). */
 export interface BandejaTope { app: string; esperando: number; tope: number }
 export interface Bandeja { items: BandejaItem[]; limpias: number; topes: BandejaTope[]; partial?: boolean }
+/** A branch a to-do is worked on: merged (when) and in which release, or neither yet (Ruta 267). */
+export interface RamaDeEntrada { branch: string; mergedAt?: string; release?: number }
+/** An agent's open cargo that said it is doing a to-do. */
+export interface QuienTiene { cargo: number; keyId: number; llave: string; purpose: string; since: string; lastCall: string }
+/** What the Ruta page shows beside an open to-do: its branches, who is on it, and the merged branches to confirm. */
+export interface EstadoPendiente { ramas: RamaDeEntrada[]; tienen: QuienTiene[]; porConfirmar: RamaDeEntrada[] }
 
 export interface RutaInput {
   kind: RutaKind;
@@ -2041,6 +2047,10 @@ export const api = {
   addRuta: (e: RutaInput) => request<RutaEntry>("POST", "/api/ruta", e),
   updateRuta: (id: number, e: RutaInput) => request<RutaEntry>("PUT", `/api/ruta/${id}`, e),
   archiveRuta: (id: number) => request<void>("POST", `/api/ruta/${id}/archive`),
+  /** By to-do: its branches, who has it, and what to confirm («¿Ya quedaron?»). */
+  rutaEstado: () => request<Record<string, EstadoPendiente>>("GET", "/api/ruta/estado"),
+  /** A person's «Sigue abierto»: out of «¿Ya quedaron?» until another of its branches is merged. */
+  sigueAbierto: (id: number) => request<void>("POST", `/api/ruta/${id}/sigue-abierto`),
   ayudante: () => request<AyudanteView>("GET", "/api/ayudante"),
   buscar: () => request<IndiceBuscable>("GET", "/api/buscar"),
   preguntarAyudante: (texto: string, pagina: string, ia?: AIProvider) =>
