@@ -66,6 +66,11 @@ type KubeExecutor struct {
 	// fixed when it is made, and a node busy then is often free a minute
 	// later.
 	Busy func() []string
+	// Aparto, when set, hears each step the taquilla pins to a node, with
+	// what it asks for: until the next measure sees its pod, the busy nodes
+	// count it (nil: they don't), so the steps placed in the same 15 seconds
+	// do not all go to the node that looked free then (Ruta 223).
+	Aparto func(nodo string, cpu, mem int64)
 	// ARatos is what a node «a ratos» does while it is on, as its drawer on
 	// the Environment page sets it (nil: everything, without waiting).
 	ARatos func(node string) AjustesARatos

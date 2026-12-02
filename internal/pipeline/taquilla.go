@@ -116,7 +116,7 @@ func (k *KubeExecutor) mirar(ctx context.Context) (*foto, error) {
 			continue
 		}
 		puestos[p.Name] = true
-		c, m := pide(&p)
+		c, m := Pide(&p)
 		l := f.libre[p.Spec.NodeName]
 		f.libre[p.Spec.NodeName] = [2]int64{l[0] - c, l[1] - m}
 	}
@@ -139,7 +139,7 @@ func (k *KubeExecutor) mirar(ctx context.Context) (*foto, error) {
 // donde are the nodes the pod may go to, the ones it prefers first and
 // then by room, with whether it fits there now.
 func (f *foto) donde(pod *corev1.Pod) (cabe []string, alguno bool) {
-	c, m := pide(pod)
+	c, m := Pide(pod)
 	type op struct {
 		nodo  string
 		peso  int32
@@ -353,7 +353,7 @@ func (k *KubeExecutor) colocar(ctx context.Context, w io.Writer, name string, po
 			decidido()
 			return pod, "", nada, nil // without the cluster's lists, as before
 		}
-		c, m := pide(pod)
+		c, m := Pide(pod)
 		if k.miTurno(yo) {
 			listo, nodo := (*corev1.Pod)(nil), ""
 			if alt != nil {
@@ -366,10 +366,13 @@ func (k *KubeExecutor) colocar(ctx context.Context, w io.Writer, name string, po
 				}
 			}
 			if nodo != "" {
-				ac, am := pide(listo)
+				ac, am := Pide(listo)
 				t.mu.Lock()
 				t.apartados[name] = apartado{nodo, ac, am}
 				t.mu.Unlock()
+				if k.Aparto != nil {
+					k.Aparto(nodo, ac, am)
+				}
 				aparto = true
 				decidido()
 				if soltado && sol != nil {

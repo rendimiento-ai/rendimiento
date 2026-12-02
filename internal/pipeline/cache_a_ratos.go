@@ -68,7 +68,7 @@ func (k *KubeExecutor) cacheARatos(ctx context.Context, pod *corev1.Pod, step St
 		if a := n.Labels["kubernetes.io/arch"]; a != archPrincipal && !k.imagenesDe(ctx, pod, a) {
 			continue
 		}
-		c, m := pide(pod)
+		c, m := Pide(pod)
 		if l := f.libre[n.Name]; l[0] >= c && l[1] >= m {
 			cabe = append(cabe, candidato{n.Name, l[0] - c})
 		}
@@ -173,30 +173,6 @@ func (k *KubeExecutor) imagenesDe(ctx context.Context, pod *corev1.Pod, arch str
 		}
 	}
 	return true
-}
-
-// pide is what a pod asks for: its containers and its sidecars (init
-// containers that keep running) together, or its largest init container
-// when that is more.
-func pide(p *corev1.Pod) (int64, int64) {
-	var cpu, mem, initCPU, initMem int64
-	suma := func(r corev1.ResourceList) (int64, int64) {
-		c, m := r[corev1.ResourceCPU], r[corev1.ResourceMemory]
-		return c.MilliValue(), m.Value()
-	}
-	for _, c := range p.Spec.Containers {
-		a, b := suma(c.Resources.Requests)
-		cpu, mem = cpu+a, mem+b
-	}
-	for _, c := range p.Spec.InitContainers {
-		a, b := suma(c.Resources.Requests)
-		if c.RestartPolicy != nil && *c.RestartPolicy == corev1.ContainerRestartPolicyAlways {
-			cpu, mem = cpu+a, mem+b
-			continue
-		}
-		initCPU, initMem = max(initCPU, a), max(initMem, b)
-	}
-	return max(cpu, initCPU), max(mem, initMem)
 }
 
 // fijarNodo requires the pod to run on node.

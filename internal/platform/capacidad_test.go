@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/rendimiento-ai/rendimiento/internal/pipeline"
@@ -141,5 +142,55 @@ func TestDiscoDeLosNodos(t *testing.T) {
 	}
 	if _, ok := (&CapacityHolder{}).Disco("desktop-node"); ok {
 		t.Error("without METRICS_URL a disk is known")
+	}
+}
+
+// The busy measure counts pods as the taquilla does (init containers and
+// sidecars, and pods pinned but not bound yet), and what the taquilla sets
+// aside between two measures makes a node busy at once, so the steps of
+// those 15 seconds do not all pile onto it (Ruta 223).
+func TestOcupadosCuentanLoApartado(t *testing.T) {
+	always := corev1.ContainerRestartPolicyAlways
+	req := func(cpu string) corev1.ResourceRequirements {
+		return corev1.ResourceRequirements{Requests: corev1.ResourceList{corev1.ResourceCPU: resource.MustParse(cpu)}}
+	}
+	conInit := corev1.Pod{Spec: corev1.PodSpec{NodeName: "nodo-a",
+		InitContainers: []corev1.Container{{Resources: req("300m"), RestartPolicy: &always}, {Resources: req("2")}},
+		Containers:     []corev1.Container{{Resources: req("500m")}}}}
+	fijado := corev1.Pod{Spec: corev1.PodSpec{Containers: []corev1.Container{{Resources: req("1")}}}}
+	fijado.Spec.Affinity = &corev1.Affinity{NodeAffinity: &corev1.NodeAffinity{RequiredDuringSchedulingIgnoredDuringExecution: &corev1.NodeSelector{
+		NodeSelectorTerms: []corev1.NodeSelectorTerm{{MatchExpressions: []corev1.NodeSelectorRequirement{{Key: "kubernetes.io/hostname", Operator: corev1.NodeSelectorOpIn, Values: []string{"nodo-b"}}}}}}}}
+	suelto := corev1.Pod{Spec: corev1.PodSpec{Containers: []corev1.Container{{Resources: req("4")}}}}
+	cpu, _ := reservado([]corev1.Pod{conInit, fijado, suelto})
+	if cpu["nodo-a"] != 2300 || cpu["nodo-b"] != 1000 || len(cpu) != 2 {
+		t.Fatalf("reserved: %v (want the init with its sidecar on nodo-a, the pinned pod on nodo-b, the loose one nowhere)", cpu)
+	}
+
+	h := &CapacityHolder{}
+	h.mu.Lock()
+	h.medida = map[string]carga{
+		"nodo-a": {cpu: 2000, allocCPU: 4000, allocMem: 1 << 30, usedCPU: -1, usedMem: -1},
+		"nodo-b": {cpu: 1000, allocCPU: 4000, allocMem: 1 << 30, usedCPU: -1, usedMem: -1},
+	}
+	h.busyPct = 85
+	h.rebusy()
+	h.mu.Unlock()
+	if b := h.Busy(); len(b) != 0 {
+		t.Fatalf("busy after the measure: %v", b)
+	}
+	// Two steps pinned to nodo-a in the same 15 seconds fill it: it is busy
+	// now, not at the next measure.
+	h.Apartado("nodo-a", 800, 0)
+	if b := h.Busy(); len(b) != 0 {
+		t.Fatalf("70%%: %v", b)
+	}
+	h.Apartado("nodo-a", 800, 0)
+	if b := h.Busy(); len(b) != 1 || b[0] != "nodo-a" {
+		t.Fatalf("90%%: %v", b)
+	}
+	// A node that takes no runs is not counted.
+	h.Apartado("control-plane", 4000, 0)
+	if b := h.Busy(); len(b) != 1 {
+		t.Fatalf("a node the measure left out: %v", b)
 	}
 }

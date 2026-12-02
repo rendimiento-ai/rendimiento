@@ -1,0 +1,1 @@
+- **Capacity:** the busy measure counts a pod's reserve as the scheduler and the taquilla do (init and sidecar containers, and pods pinned but not bound yet), and a step the taquilla just placed counts on its node at once instead of at the next measure, so the steps placed in the same 15 seconds no longer all go to the one node that looked free.
