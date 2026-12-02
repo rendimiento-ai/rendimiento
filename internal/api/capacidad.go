@@ -26,6 +26,9 @@ type CapacityView struct {
 	// Busy are the nodes too full right now to take new steps or builds.
 	Busy               []string `json:"busy"`
 	DefaultBusyPercent int      `json:"defaultBusyPercent"`
+	// DefaultWaitingPerApp is how many deliveries of one app wait for a
+	// person when nothing is set (Capacity.WaitingPerApp).
+	DefaultWaitingPerApp int `json:"defaultWaitingPerApp"`
 }
 
 func (s *Server) capacityView(w http.ResponseWriter, r *http.Request) {
@@ -37,6 +40,7 @@ func (s *Server) capacityView(w http.ResponseWriter, r *http.Request) {
 	}
 	v.MaxWorkers, v.DefaultBusyPercent, v.Busy = platform.MaxWorkers, platform.DefaultBusyPercent, []string{}
 	v.MaxTestCaches, v.Defaults.TestCaches = pipeline.MaxCaches, pipeline.DefaultCaches
+	v.DefaultWaitingPerApp = store.DefaultWaitingPerApp
 	if s.Capacity != nil {
 		v.Busy = s.Capacity.Busy()
 	}
@@ -65,6 +69,10 @@ func (s *Server) putCapacity(w http.ResponseWriter, r *http.Request, login strin
 		in.BusyPercent < 0 || (in.BusyPercent > 0 && in.BusyPercent < 50) || in.BusyPercent > 100 ||
 		in.TestCaches < 0 || in.TestCaches > pipeline.MaxCaches {
 		httpError(w, http.StatusBadRequest, "runs at once and per app go from 1 to 8, a step's CPU from 0.25 cores, a busy node from 50% to 100%, and the caches of a test from 1 to 6")
+		return
+	}
+	if in.WaitingPerApp < -1 || in.WaitingPerApp > 50 {
+		httpError(w, http.StatusBadRequest, "an app's deliveries waiting for a person go from 1 to 50 (-1: no limit)")
 		return
 	}
 	nodes := []string{}

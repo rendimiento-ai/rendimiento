@@ -82,6 +82,9 @@ type Platform struct {
 	// choques keeps the heads of the branches of each app's ready encargos
 	// and works out which of them conflict (choques_listos.go).
 	choques choquesState
+	// bandeja keeps what the inbox «Para integrar» read of each commit
+	// (bandeja.go).
+	bandeja bandejaCache
 	// Verify configures release verification and automatic rollback.
 	Verify VerifySettings
 	// VerifyElsewhere, in a process that does not watch releases (the CI

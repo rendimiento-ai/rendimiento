@@ -27,6 +27,14 @@ type Encargos interface {
 	AvanceEncargo(ctx context.Context, id, keyID int64, who, note, rama string) (store.Encargo, error)
 }
 
+// topeEncargos, when the store has it, says how many of an app's encargos
+// wait for a person and how many may: at the limit, encargo_tomar takes no
+// more of that app, so agents work at the pace the person reviews (Ruta
+// 272).
+type topeEncargos interface {
+	TopeDeApp(ctx context.Context, orgID int64, app string) (esperando, tope int, err error)
+}
+
 // Waits on a run: the default, and the longest one call may wait (the agent
 // calls again to keep waiting). Under a minute, because MCP clients give up
 // on a tool call after about that long (Claude Code does at 60 seconds):
@@ -287,6 +295,15 @@ func (s *Server) encargoTomar(ctx context.Context, k store.AgentKey, in encargoI
 	e, err := s.encargoFor(ctx, k, in.ID)
 	if err != nil {
 		return EncargoOut{}, err
+	}
+	if t, ok := s.Encargos.(topeEncargos); ok && e.App != "" {
+		esperando, tope, err := t.TopeDeApp(ctx, e.OrgID, e.App)
+		if err != nil {
+			return EncargoOut{}, err
+		}
+		if tope > 0 && esperando >= tope {
+			return EncargoOut{}, fmt.Errorf("%s ya tiene %d entregas esperando a la persona (el tope es %d): espere a que integre o devuelva alguna, o tome un encargo de otra app", e.App, esperando, tope)
+		}
 	}
 	taken, err := s.Encargos.TakeEncargo(ctx, e.ID, k.ID, c.ID, k.Name)
 	if errors.Is(err, store.ErrEncargoState) {

@@ -76,6 +76,16 @@ Todo lo que le pasa a un encargo queda en su **historia**. Por ahora un encargo 
 
 `https://<su rendimiento>/llms.txt` describe todo esto para un agente que encuentre la plataforma por su cuenta.
 
+## Para integrar: una sola bandeja {#ready-to-merge}
+
+Los agentes entregan más rápido de lo que una persona revisa: un fin de semana puede dejar cuarenta ramas a la vez. **Para integrar** (en la barra de arriba) junta lo que está listo en todas las apps que usted ve, para no ir de las ejecuciones a la Ruta y a los PR con cada rama:
+
+- **Una lista, en orden.** Una rama está lista cuando su última ejecución pasó en su último commit. Primero van las que entran limpias: los encargos entregados de cada app en el orden de sus [choques](#encargos), y luego las demás; al final, las que chocan, diciendo con qué.
+- **Cada tarjeta dice qué cambia**, de `cambios/<rama>.md` o de lo que entregó su encargo, y **qué toca**: una migración, el despliegue, las dependencias, la interfaz, solo pruebas o solo el libro.
+- **Integrar**, **Devolver** (un encargo, con lo que le falta para su agente) y **Detalle** (su ejecución). Integrar aprueba la última ejecución de la rama, como *Integrar esta rama*, y marca su encargo como revisado. Una app que no se integra sola (sus Ajustes) se integra en la forja.
+- **Integrar las N limpias, en orden** las aprueba una por una y se detiene en la primera que no entra. Las actualizaciones de Renovate van juntas en una tarjeta.
+- **Entregas esperando** muestra las entregas de cada app contra su tope (**Entorno → Capacidad → Entregas esperándolo, por app**; 5 si no se cambia, -1 para ninguno). Llegando al tope, los agentes no toman otro encargo de esa app: `encargo_tomar` lo dice y el agente de código de la plataforma espera, salvo lo que usted mandó con *hacerlo ya*. Así trabajan al ritmo en que usted revisa.
+
 ## Agentes dentro de la plataforma {#agents-inside-the-platform}
 
 Algunos agentes no esperan la sesión de una persona: corren dentro de la plataforma (el servicio `rendimiento-agents`, `ROLE=agents`) y despiertan con lo que pasa en ella. Cada uno le pregunta al modelo de la organización por la [pasarela de IA](ai.md), así que se queda dentro de los topes de la organización y cae al modelo local.

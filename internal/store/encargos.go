@@ -345,10 +345,19 @@ const (
 
 // EncargoForCoder is the first encargo of the coding agent's queue, in any
 // organization (ErrNotFound when there is none).
+// One whose app already has as many delivered encargos waiting for a
+// person as the Environment page allows (Capacity.Tope) waits, unless a
+// person asked for it now (do_now).
 func (s *Store) EncargoForCoder(ctx context.Context) (Encargo, error) {
+	c, err := s.GetCapacity(ctx)
+	if err != nil {
+		return Encargo{}, err
+	}
 	return scanEncargo(s.pool.QueryRow(ctx, `SELECT `+encargoCols+encargoFrom+`
 		JOIN ai_settings a ON a.org_id = e.org_id
-		WHERE `+coderWhere+` ORDER BY `+coderOrder+` LIMIT 1`))
+		WHERE `+coderWhere+`
+			AND (e.do_now OR $1 <= 0 OR (SELECT count(*) FROM encargos d WHERE d.org_id = e.org_id AND d.app = e.app AND d.status = 'delivered') < $1)
+		ORDER BY `+coderOrder+` LIMIT 1`, c.Tope()))
 }
 
 // CoderEncargo is an encargo a platform agent took, with what became of it:

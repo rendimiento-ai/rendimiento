@@ -14,7 +14,7 @@ import { session } from "./api";
 export const RUTAS = [
   "/", "/new", "/mercado", "/mercado/nuevo", "/mercado/:app",
   "/environment", "/environment/llaves", "/universe", "/universe/requests/:id", "/services",
-  "/addons", "/problems", "/ruta", "/bitacora", "/senales", "/registro",
+  "/addons", "/problems", "/integrar", "/ruta", "/bitacora", "/senales", "/registro",
   "/ia", "/buzon", "/escribir", "/cuentas", "/members", "/instalacion", "/addons/:name",
   "/services/:ns/:name", "/apps/:name", "/apps/:name/:tab",
   "/apps/:name/runs/:id", "/uso", "/numeros",

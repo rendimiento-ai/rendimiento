@@ -558,6 +558,9 @@ func (s *Server) Handler() http.Handler {
 	auth(store.MemberCollaborator, "POST /api/runs/{id}/cancel", s.cancelRun)
 	auth(store.MemberCollaborator, "POST /api/runs/{id}/retry", s.retryRun)
 	auth(store.MemberCollaborator, "POST /api/runs/{id}/merge", s.approveMerge)
+	// The inbox «Para integrar»: what is ready in every app, merged from one place (bandeja.go, Ruta 272).
+	auth(store.MemberGuest, "GET /api/bandeja", s.getBandeja)
+	auth(store.MemberCollaborator, "POST /api/bandeja/integrar", s.bandejaIntegrar)
 	auth(store.MemberCollaborator, "POST /api/runs/{id}/pull", s.openPull)
 	auth(store.MemberGuest, "GET /api/runs/{id}/fix", s.getRunFix)
 	auth(store.MemberCollaborator, "POST /api/runs/{id}/fix", s.runFix)
