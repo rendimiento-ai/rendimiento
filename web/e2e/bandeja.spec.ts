@@ -23,6 +23,11 @@ test("the inbox: merge the clean ones in order, Renovate together, the limit per
       item("goconcalma", "feature/encargo-97-alertas", { encargo: 97, title: "Alertas en la hora del lugar", clean: false, con: [{ encargo: 106, branch: "feature/encargo-106-grupos", files: ["AlertService.java"] }], despues: [106] }),
     ],
     topes: [{ app: "rendimiento-ai", esperando: 5, tope: 5 }, { app: "goconcalma", esperando: 2, tope: 5 }],
+    // What El Pregonero says (encargo 127): his words, and a summary of a branch that says nothing of itself.
+    pregon: {
+      listas: 5, limpias: 4, cuidado: 1, migraciones: 1, titular: "Cuatro entran limpias; Grupos cambia la base de datos.",
+      puntos: ["Los dos parches de Renovate van juntos."], resumenes: { "goconcalma/feature/encargo-106-grupos": "Encuesta de fechas para los grupos." },
+    },
   };
   await page.route("**/api/bandeja", (r) => r.fulfill({ json: bandeja }));
   const integradas: string[] = [];
@@ -36,6 +41,11 @@ test("the inbox: merge the clean ones in order, Renovate together, the limit per
   await page.goto("/integrar");
   await expect(page.locator("main h1")).toHaveText(es ? "Para integrar" : "To merge");
   const pregon = page.getByRole("region", { name: es ? "Integrar las limpias" : "Merge the clean ones" });
+  const pregonero = page.getByRole("region", { name: "El Pregonero" });
+  await expect(pregonero).toContainText("Cuatro entran limpias; Grupos cambia la base de datos.");
+  await expect(pregonero).toContainText("Los dos parches de Renovate van juntos.");
+  await expect(page.getByText("Encuesta de fechas para los grupos.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: es ? "Resumen del día" : "Summary of the day" })).toBeVisible();
   await expect(pregon).toContainText(es ? "4 ramas entran limpias" : "4 branches go in cleanly");
   // Renovate's two go in one card; the conflicting one says with what, and after which.
   await expect(page.getByText(es ? "2 actualizaciones de dependencias, juntas" : "2 dependency updates, together")).toBeVisible();

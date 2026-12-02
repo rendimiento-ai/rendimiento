@@ -4,8 +4,11 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
+	"github.com/rendimiento-ai/rendimiento/internal/agentes"
 	"github.com/rendimiento-ai/rendimiento/internal/bandeja"
+	"github.com/rendimiento-ai/rendimiento/internal/i18n"
 	"github.com/rendimiento-ai/rendimiento/internal/platform"
 	"github.com/rendimiento-ai/rendimiento/internal/store"
 )
@@ -34,7 +37,8 @@ func (s *Server) getBandeja(w http.ResponseWriter, r *http.Request, _ string) {
 		}
 	}
 	if s.Platform == nil {
-		writeJSON(w, bandeja.Bandeja{Items: []bandeja.Item{}, Topes: []bandeja.Tope{}})
+		b := bandeja.Bandeja{Items: []bandeja.Item{}, Topes: []bandeja.Tope{}}
+		writeJSON(w, BandejaView{Bandeja: b, Pregon: agentes.Cifras(b)})
 		return
 	}
 	b := s.Platform.Bandeja(r.Context(), apps)
@@ -48,7 +52,62 @@ func (s *Server) getBandeja(w http.ResponseWriter, r *http.Request, _ string) {
 			b.Limpias++
 		}
 	}
-	writeJSON(w, b)
+	writeJSON(w, BandejaView{Bandeja: b, Pregon: s.Pregonero.Pregon(orgOf(r), b, i18n.FromRequest(r))})
+}
+
+// BandejaView is the inbox with what El Pregonero says of it: the numbers
+// always, and its words once written for this same inbox.
+type BandejaView struct {
+	bandeja.Bandeja
+	Pregon agentes.Pregon `json:"pregon"`
+}
+
+// PregoneroView is when the summary of the day goes out, and whether it
+// can (emails are set up).
+type PregoneroView struct {
+	store.PregoneroAjustes
+	Horas    []string `json:"horasEfectivas"`
+	TimeZone string   `json:"timeZone"`
+	Correo   bool     `json:"correo"`
+}
+
+func (s *Server) pregoneroView(w http.ResponseWriter, r *http.Request) {
+	a, err := s.Store.GetPregonero(r.Context())
+	if err != nil {
+		httpError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, PregoneroView{PregoneroAjustes: a, Horas: a.Horas(), TimeZone: s.summaryTZ().String(), Correo: s.Notify.Enabled()})
+}
+
+// getPregonero is when El Pregonero's summary of the day goes out.
+func (s *Server) getPregonero(w http.ResponseWriter, r *http.Request, _ string) {
+	s.pregoneroView(w, r)
+}
+
+// putPregonero sets when the summary of the day goes out: at most two
+// hours a day, as «15:04», or off.
+func (s *Server) putPregonero(w http.ResponseWriter, r *http.Request, login string) {
+	var in store.PregoneroAjustes
+	if !readJSON(w, r, &in) {
+		return
+	}
+	if len(in.HorasSet) > 2 {
+		httpError(w, http.StatusBadRequest, "the summary of the day goes out at most twice a day, at hours like 09:00")
+		return
+	}
+	for _, h := range in.HorasSet {
+		if _, err := time.Parse("15:04", strings.TrimSpace(h)); err != nil {
+			httpError(w, http.StatusBadRequest, "the summary of the day goes out at most twice a day, at hours like 09:00")
+			return
+		}
+	}
+	if err := s.Store.SavePregonero(r.Context(), in, login); err != nil {
+		httpError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	s.Log.Info("el pregonero's hours saved", "hours", in.HorasSet, "off", in.Apagado, "by", login)
+	s.pregoneroView(w, r)
 }
 
 // bandejaIntegrar merges one ready branch from the inbox: its last run is

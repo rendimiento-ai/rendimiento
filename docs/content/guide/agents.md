@@ -86,6 +86,12 @@ Agents deliver faster than a person reviews: one weekend can leave forty branche
 - **Merge the N clean ones, in order** approves them one by one and stops at the first that does not go in. Renovate's updates go together in one card.
 - **Deliveries waiting** shows each app's delivered encargos against its limit (**Environment → Capacity → Deliveries waiting for you, per app**, 5 if not set, -1 for none). At the limit, agents take no more encargos of that app: `encargo_tomar` says so and the platform's coding agent waits, unless you sent one with *do it now*. That way they work at the pace you review.
 
+### El Pregonero {#el-pregonero}
+
+**El Pregonero**, the town crier, is a platform agent that tells the inbox. It writes and never merges. It reads what the inbox already put in order and says, above it, on a card of the lotería: a headline (how many go in cleanly, which change a database, what needs you), what else matters (updates that go together, two branches that seem to do the same, an app at its limit), and a short summary of each branch that says nothing of itself. It calls the model through the platform's AI gateway (its caps, and the local model when there is one) once per inbox: the same branches at the same commits are not told twice. Without a model it gives the numbers alone, and the inbox works the same.
+
+**The summary of the day** goes out by email at the hours set under the inbox (09:00 and 19:00 if not set, at most two, in `PUBLIC_STATS_TZ`), when something is ready: the numbers, El Pregonero's words and each branch, with one link that opens the inbox. The email merges nothing. It needs the platform's emails set up, and goes once per turn however many copies of the platform run.
+
 ## Agents inside the platform {#agents-inside-the-platform}
 
 Some agents don't wait for a person's session: they run inside the platform (the `rendimiento-agents` service, `ROLE=agents`) and wake on what happens in it. Each asks the organization's model through the [AI gateway](ai.md), so it stays within the organization's caps, and falls back to the local model.

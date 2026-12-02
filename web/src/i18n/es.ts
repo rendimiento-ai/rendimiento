@@ -3850,6 +3850,18 @@ export const es: Record<string, string> = {
   "it avoided it {n} time": "lo evitó {n} vez",
   "it avoided it {n} times": "lo evitó {n} veces",
   "Learned": "Lo aprendido",
+  // El Pregonero above the inbox and its summary of the day (pages/Bandeja.tsx, encargo 127).
+  " and ": " y ",
+  "{n} ready to merge: {limpias} go in cleanly, {cuidado} need care.": "{n} para integrar: {limpias} entran limpias, {cuidado} con cuidado.",
+  "Written by El Pregonero": "Lo escribió El Pregonero",
+  "Summary of the day": "Resumen del día",
+  "One changes a database.": "Una cambia una base de datos.",
+  "{n} change a database.": "{n} cambian una base de datos.",
+  "Off: no summary by email.": "Apagado: no hay resumen por correo.",
+  "El Pregonero": "El Pregonero",
+  "Hours (at most two)": "Horas (dos a lo más)",
+  "By email at {hours} ({zone}), when something is ready. Its one link opens this inbox.": "Por correo a las {hours} ({zone}), cuando hay algo listo. Su único enlace abre esta bandeja.",
+  "Emails are not set up, so it goes nowhere.": "El correo no está configurado, así que no sale a ningún lado.",
   // The inbox «Para integrar» and the limit of deliveries waiting (pages/Bandeja.tsx, decision Ruta 272).
   "Approved: it merges in a moment": "Aprobada: se integra en un momento",
   "Change the limit": "Cambiar el tope",

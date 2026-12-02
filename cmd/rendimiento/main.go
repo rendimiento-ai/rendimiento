@@ -39,6 +39,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/analytics"
 	"github.com/rendimiento-ai/rendimiento/internal/api"
 	"github.com/rendimiento-ai/rendimiento/internal/arreglos"
+	"github.com/rendimiento-ai/rendimiento/internal/bandeja"
 	"github.com/rendimiento-ai/rendimiento/internal/bitbucket"
 	"github.com/rendimiento-ai/rendimiento/internal/catalog"
 	"github.com/rendimiento-ai/rendimiento/internal/choques"
@@ -559,6 +560,8 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	// other language, once, by the same gateway.
 	srv.Translator, srv.AgentLang = &agentes.Translator{Model: srv.IA}, env("NOTIFY_LANG", "en")
 	srv.Summarizer = &agentes.Summarizer{Store: st, Model: srv.IA, Log: log.With("component", "summary")}
+	// El Pregonero tells the inbox «Para integrar» (encargo 127).
+	srv.Pregonero = &agentes.Pregonero{Model: srv.IA, Log: log.With("component", "pregonero")}
 	// The lookout reads the week's log, runs and use and proposes a few
 	// findings; a review an administrator asks for runs where it is asked.
 	srv.Vigia = &agentes.Vigia{Store: st, Model: srv.IA, Lang: env("NOTIFY_LANG", "en"), Log: log.With("component", "lookout")}
@@ -830,6 +833,21 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 			go est.Run(ctx)
 			go coder.Run(ctx)
 			go alDia.Run(ctx)
+			// El Pregonero's summary of the day, by email, at the hours chosen
+			// on the inbox (encargo 127).
+			pregonTZ, err := time.LoadLocation(env("PUBLIC_STATS_TZ", "UTC"))
+			if err != nil {
+				pregonTZ = time.UTC
+			}
+			go (&agentes.DelDia{Pregonero: srv.Pregonero, Store: st, Notify: p.Notify, BaseURL: baseURL, TimeZone: pregonTZ,
+				Log: log.With("component", "pregonero"),
+				Bandeja: func(ctx context.Context) bandeja.Bandeja {
+					apps, err := st.ListApps(ctx)
+					if err != nil {
+						return bandeja.Bandeja{}
+					}
+					return p.Bandeja(ctx, apps)
+				}}).Run(ctx)
 			if sandboxes != nil {
 				go sandboxes.Janitor(ctx) // what an earlier process left, and the idle ones
 			}

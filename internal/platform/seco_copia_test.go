@@ -248,9 +248,17 @@ func TestEnSecoConCopia(t *testing.T) {
 	if !falla.DryFailed() || !falla.Dry.Copy.Failed || falla.Dry.Copy.Pull != 42 {
 		t.Fatalf("a test that fails against the copy: %+v", falla.Dry)
 	}
-	fake.mu.Lock()
-	c := fake.checks[*falla.CheckRun]
-	fake.mu.Unlock()
+	// The check is closed a moment after the run ends: under load, more
+	// than the push takes to return (run 2329). Wait for it, a while.
+	var c forja.Check
+	for deadline := time.Now().Add(testWait); ; time.Sleep(50 * time.Millisecond) {
+		fake.mu.Lock()
+		c = fake.checks[*falla.CheckRun]
+		fake.mu.Unlock()
+		if c.Status == "completed" || time.Now().After(deadline) {
+			break
+		}
+	}
 	if c.Conclusion != "action_required" || c.Output == nil || !strings.Contains(c.Output.Title, "`pruebas` failed en seco against the copy of pull request #42: a person must merge this") {
 		t.Fatalf("the check of a failing dry run against the copy: %+v %+v", c, c.Output)
 	}

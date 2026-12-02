@@ -86,6 +86,12 @@ Los agentes entregan más rápido de lo que una persona revisa: un fin de semana
 - **Integrar las N limpias, en orden** las aprueba una por una y se detiene en la primera que no entra. Las actualizaciones de Renovate van juntas en una tarjeta.
 - **Entregas esperando** muestra las entregas de cada app contra su tope (**Entorno → Capacidad → Entregas esperándolo, por app**; 5 si no se cambia, -1 para ninguno). Llegando al tope, los agentes no toman otro encargo de esa app: `encargo_tomar` lo dice y el agente de código de la plataforma espera, salvo lo que usted mandó con *hacerlo ya*. Así trabajan al ritmo en que usted revisa.
 
+### El Pregonero {#el-pregonero}
+
+**El Pregonero** es un agente de la plataforma que cuenta lo que hay en la bandeja. Escribe y nunca integra. Lee lo que la bandeja ya ordenó y lo dice arriba de ella, en una carta de lotería: un titular (cuántas entran limpias, cuáles cambian una base de datos, qué necesita de usted), lo demás que importa (actualizaciones que van juntas, dos ramas que parecen hacer lo mismo, una app en su tope) y un resumen corto de cada rama que no dice nada de sí misma. Llama al modelo por la puerta de IA de la plataforma (sus topes, y el modelo local cuando lo hay) una vez por bandeja: las mismas ramas en los mismos commits no se cuentan dos veces. Sin modelo da solo las cifras, y la bandeja funciona igual.
+
+**El resumen del día** sale por correo a las horas que se ponen debajo de la bandeja (09:00 y 19:00 si no se cambian, dos a lo más, en `PUBLIC_STATS_TZ`), cuando hay algo listo: las cifras, las palabras del Pregonero y cada rama, con un solo enlace que abre la bandeja. El correo no integra nada. Necesita el correo de la plataforma configurado, y sale una vez por turno aunque corran varias copias de la plataforma.
+
 ## Agentes dentro de la plataforma {#agents-inside-the-platform}
 
 Algunos agentes no esperan la sesión de una persona: corren dentro de la plataforma (el servicio `rendimiento-agents`, `ROLE=agents`) y despiertan con lo que pasa en ella. Cada uno le pregunta al modelo de la organización por la [pasarela de IA](ai.md), así que se queda dentro de los topes de la organización y cae al modelo local.
