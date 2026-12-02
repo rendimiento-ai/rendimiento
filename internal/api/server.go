@@ -119,6 +119,8 @@ type Server struct {
 	Translator *agentes.Translator
 	// Summarizer writes the day's summary on the home page (nil: none).
 	Summarizer *agentes.Summarizer
+	// Pregonero tells the inbox «Para integrar» (nil: the numbers alone).
+	Pregonero *agentes.Pregonero
 	// Vigia is the lookout, for a review an administrator asks for (nil:
 	// this platform does not run it).
 	Vigia      *agentes.Vigia
@@ -561,6 +563,9 @@ func (s *Server) Handler() http.Handler {
 	// The inbox «Para integrar»: what is ready in every app, merged from one place (bandeja.go, Ruta 272).
 	auth(store.MemberGuest, "GET /api/bandeja", s.getBandeja)
 	auth(store.MemberCollaborator, "POST /api/bandeja/integrar", s.bandejaIntegrar)
+	// When El Pregonero's summary of the day goes out (encargo 127).
+	auth(store.MemberGuest, "GET /api/bandeja/pregonero", s.getPregonero)
+	auth(store.MemberAdmin, "PUT /api/bandeja/pregonero", s.putPregonero)
 	auth(store.MemberCollaborator, "POST /api/runs/{id}/pull", s.openPull)
 	auth(store.MemberGuest, "GET /api/runs/{id}/fix", s.getRunFix)
 	auth(store.MemberCollaborator, "POST /api/runs/{id}/fix", s.runFix)

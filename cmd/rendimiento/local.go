@@ -247,6 +247,7 @@ func runLocal(ctx context.Context, log *slog.Logger, problemLog *problems.Record
 	srv.IAKeys = aiKeys
 	srv.Translator, srv.AgentLang = &agentes.Translator{Model: srv.IA}, env("NOTIFY_LANG", "en")
 	srv.Summarizer = &agentes.Summarizer{Store: st, Model: srv.IA, Log: log.With("component", "summary")}
+	srv.Pregonero = &agentes.Pregonero{Model: srv.IA, Log: log.With("component", "pregonero")}
 	// The lookout reads the week's log, runs and use and proposes a few
 	// findings; a review an administrator asks for runs where it is asked.
 	srv.Vigia = &agentes.Vigia{Store: st, Model: srv.IA, Lang: env("NOTIFY_LANG", "en"), Log: log.With("component", "lookout")}

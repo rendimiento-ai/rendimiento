@@ -437,7 +437,21 @@ export interface BandejaItem {
 }
 /** An app's deliveries waiting for a person, against its limit (0: none). */
 export interface BandejaTope { app: string; esperando: number; tope: number }
-export interface Bandeja { items: BandejaItem[]; limpias: number; topes: BandejaTope[]; partial?: boolean }
+/** What El Pregonero says of the inbox: the numbers always; its words once written for this same inbox (encargo 127). */
+export interface Pregon {
+  listas: number;
+  limpias: number;
+  cuidado: number;
+  migraciones: number;
+  titular?: string;
+  puntos?: string[];
+  /** A short summary of each branch that says nothing of itself, by "app/branch". */
+  resumenes?: Record<string, string>;
+  hecho?: string;
+}
+export interface Bandeja { items: BandejaItem[]; limpias: number; topes: BandejaTope[]; partial?: boolean; pregon?: Pregon }
+/** When El Pregonero's summary of the day goes out by email. */
+export interface PregoneroAjustes { apagado: boolean; horas: string[]; horasEfectivas: string[]; timeZone: string; correo: boolean; updatedBy?: string }
 /** A branch a to-do is worked on: merged (when) and in which release, or neither yet (Ruta 267). */
 export interface RamaDeEntrada { branch: string; mergedAt?: string; release?: number }
 /** An agent's open cargo that said it is doing a to-do. */
@@ -2146,6 +2160,9 @@ export const api = {
   bandeja: () => request<Bandeja>("GET", "/api/bandeja"),
   /** Merges one ready branch from the inbox. */
   bandejaIntegrar: (app: string, branch: string) => request<Run>("POST", "/api/bandeja/integrar", { app, branch }),
+  /** When El Pregonero's summary of the day goes out. */
+  pregonero: () => request<PregoneroAjustes>("GET", "/api/bandeja/pregonero"),
+  guardarPregonero: (a: { apagado: boolean; horas: string[] }) => request<PregoneroAjustes>("PUT", "/api/bandeja/pregonero", a),
   openPull: (id: number) => request<PullOpened>("POST", `/api/runs/${id}/pull`),
   stepLog: (id: number, step: string) => request<string>("GET", `/api/runs/${id}/steps/${encodeURIComponent(step)}/log`),
   dryLog: (id: number, task: string, onCopy = false) =>

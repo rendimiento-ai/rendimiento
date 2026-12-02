@@ -3,7 +3,7 @@
 // one by one or all in order; Renovate's go together; each app's deliveries waiting are shown against its limit.
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { api, type BandejaItem, type BandejaTope } from "../api";
+import { api, session, type BandejaItem, type BandejaTope, type Pregon } from "../api";
 import { ErrorBox, usePoll } from "../components/ui";
 import { t, tn } from "../i18n";
 import { useConexion } from "../conexion";
@@ -38,8 +38,8 @@ function Estado({ it }: { it: BandejaItem }) {
 }
 
 /** One branch ready to merge. */
-function Tarjeta({ it, n, resultado, onIntegrar, onChange, busy }: {
-  it: BandejaItem; n: number | string; resultado?: Resultado; onIntegrar: () => void; onChange: () => void; busy: boolean;
+function Tarjeta({ it, n, resultado, onIntegrar, onChange, busy, suyo }: {
+  it: BandejaItem; n: number | string; resultado?: Resultado; onIntegrar: () => void; onChange: () => void; busy: boolean; suyo?: string;
 }) {
   const [devolver, setDevolver] = useState(false);
   const [nota, setNota] = useState("");
@@ -60,7 +60,8 @@ function Tarjeta({ it, n, resultado, onIntegrar, onChange, busy }: {
           {it.toca.map((x) => <span key={x} className={`bandeja-toca ${x}`}>{t(tocaLabel[x] ?? x)}</span>)}
         </div>
         <h3>{it.title}</h3>
-        {it.summary && <p className="bandeja-resumen">{it.summary}</p>}
+        {it.summary ? <p className="bandeja-resumen">{it.summary}</p>
+          : suyo && <p className="bandeja-resumen" title={t("Written by El Pregonero")}><Corneta /> {suyo}</p>}
         <Estado it={it} />
         {resultado && (resultado.ok
           ? <p className="bandeja-estado bien">✓ {t("Approved: it merges in a moment")}</p>
@@ -86,6 +87,75 @@ function Tarjeta({ it, n, resultado, onIntegrar, onChange, busy }: {
         <Link className="btn" to={`/apps/${it.app}/runs/${it.run}`}>{t("Detail")}</Link>
       </div>
     </article>
+  );
+}
+
+/** El Pregonero: the town crier with his horn. */
+function Corneta({ size = 16 }: { size?: number }) {
+  return (
+    <svg className="corneta" width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
+      <circle cx="24" cy="16" r="9" fill="#E9B824" stroke="#2B1B12" strokeWidth="2.5" />
+      <path d="M14 13c2-8 18-8 20 0z" fill="#8E1B2C" stroke="#2B1B12" strokeWidth="2.5" />
+      <path d="M12 58c0-16 5-26 12-26s12 10 12 26z" fill="#23408E" stroke="#2B1B12" strokeWidth="2.5" />
+      <path d="M32 36l14-10v22z" fill="#E8890C" stroke="#2B1B12" strokeWidth="2.5" strokeLinejoin="round" />
+      <path d="M50 30c4 3 4 11 0 14M55 26c6 5 6 17 0 22" stroke="#D6246E" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** What El Pregonero says above the inbox, as a card of the lotería: his words, or the numbers alone. */
+function Pregonero({ p }: { p: Pregon }) {
+  return (
+    <section className="pregonero" aria-label={t("El Pregonero")}>
+      <div className="pregonero-carta" aria-hidden="true">
+        <span>27</span>
+        <Corneta size={64} />
+        <b>EL PREGONERO</b>
+      </div>
+      <div className="pregonero-texto">
+        <p className="pregonero-titular">
+          {p.titular || t("{n} ready to merge: {limpias} go in cleanly, {cuidado} need care.", { n: p.listas, limpias: p.limpias, cuidado: p.cuidado })}
+        </p>
+        {p.migraciones > 0 && !p.titular && <p className="small">{tn(p.migraciones, "One changes a database.", "{n} change a database.")}</p>}
+        {p.puntos && p.puntos.length > 0 && <ul>{p.puntos.map((x, i) => <li key={i}>{x}</li>)}</ul>}
+      </div>
+    </section>
+  );
+}
+
+/** When the summary of the day goes out by email: at most two hours, or off. Administrators change it. */
+function ResumenDelDia() {
+  const { data, error, reload } = usePoll(() => api.pregonero(), [], 0);
+  const [horas, setHoras] = useState<string>();
+  const [err, setErr] = useState<unknown>();
+  const conexion = useConexion();
+  if (!data) return <ErrorBox error={error} />;
+  const valor = horas ?? data.horasEfectivas.join(", ");
+  const guardar = (apagado: boolean) => {
+    setErr(undefined);
+    api.guardarPregonero({ apagado, horas: valor.split(",").map((h) => h.trim()).filter(Boolean) }).then(() => { setHoras(undefined); reload(); }, setErr);
+  };
+  return (
+    <section className="bandeja-tope">
+      <h2>{t("Summary of the day")}</h2>
+      <p className="small muted">
+        {!data.correo ? t("Emails are not set up, so it goes nowhere.")
+          : data.apagado ? t("Off: no summary by email.")
+          : t("By email at {hours} ({zone}), when something is ready. Its one link opens this inbox.", { hours: data.horasEfectivas.join(t(" and ")), zone: data.timeZone })}
+      </p>
+      {session.operator && (
+        <>
+          <label className="field"><span>{t("Hours (at most two)")}</span>
+            <input value={valor} onChange={(e) => setHoras(e.target.value)} placeholder="09:00, 19:00" />
+          </label>
+          <div className="row">
+            <button {...apagado(conexion, false)} onClick={() => guardar(false)}>{t("Save")}</button>
+            <button {...apagado(conexion, false)} onClick={() => guardar(!data.apagado)}>{data.apagado ? t("Turn on") : t("Turn off")}</button>
+          </div>
+        </>
+      )}
+      <ErrorBox error={err} />
+    </section>
   );
 }
 
@@ -160,6 +230,7 @@ export function Bandeja() {
       <ErrorBox error={error} />
       {data?.partial && <p className="small muted">{t("Some app's branches could not be read now; they show on the next look.")}</p>}
       {data && items.length === 0 && <p className="bandeja-vacia">{t("Nothing is waiting for you: no branch has passed and waits to be merged.")}</p>}
+      {data?.pregon && items.length > 0 && <Pregonero p={data.pregon} />}
       {limpias.length > 0 && (
         <section className="bandeja-pregon" aria-label={t("Merge the clean ones")}>
           <p>
@@ -192,16 +263,21 @@ export function Bandeja() {
             </article>
           )}
           {(renovate.length > 1 ? resto : items).map((it, i) => (
-            <Tarjeta key={clave(it)} it={it} n={i + 1} resultado={resultados[clave(it)]} busy={corriendo === clave(it) || enOrden}
+            <Tarjeta key={clave(it)} it={it} n={i + 1} resultado={resultados[clave(it)]} busy={corriendo === clave(it) || enOrden} suyo={data?.pregon?.resumenes?.[clave(it)]}
               onIntegrar={() => { void integrar(it).then(reload); }} onChange={reload} />
           ))}
         </div>
-        {data && data.topes.length > 0 && (
+        {data && (
           <aside className="bandeja-lado">
-            <h2>{t("Deliveries waiting")}</h2>
-            <p className="small muted">{t("Per app, against its limit: at the limit, agents take no more encargos of it until you merge or send one back.")}</p>
-            {data.topes.map((x) => <Tope key={x.app} x={x} />)}
-            <Link className="small" to="/environment">{t("Change the limit")}</Link>
+            {data.topes.length > 0 && (
+              <>
+                <h2>{t("Deliveries waiting")}</h2>
+                <p className="small muted">{t("Per app, against its limit: at the limit, agents take no more encargos of it until you merge or send one back.")}</p>
+                {data.topes.map((x) => <Tope key={x.app} x={x} />)}
+                <Link className="small" to="/environment">{t("Change the limit")}</Link>
+              </>
+            )}
+            <ResumenDelDia />
           </aside>
         )}
       </div>
