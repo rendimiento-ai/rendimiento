@@ -8,6 +8,7 @@ import { useConexion } from "../conexion";
 import { apagado } from "../components/conexion-aviso";
 import { AvisoDeploy, BotonActualizar, Publicada, useActualizar } from "./Version";
 import { EsqCosa, Esqueleto, Hueso } from "../components/esqueleto";
+import { Sugerir } from "../components/sugerir";
 import { Forjas } from "../components/forjas";
 import { LoQueCorrio } from "../components/nodos";
 import { AgenteInfraSeccion } from "../components/agente_infra";
@@ -730,6 +731,7 @@ function Capacidad({ nodes }: { nodes: EnvNode[] }) {
         </div>
       ) : <p className="small muted" style={{ margin: 0 }}>{t("Only administrators change this.")}</p>}
       {v.saved.updatedBy && <span className="small muted">{t("changed by {who} {when}", { who: v.saved.updatedBy, when: timeAgo(v.saved.updatedAt!) })}</span>}
+      {admin && <Sugerir v={v} onSaved={(nv) => { setEdit(undefined); setData(nv); }} />}
     </section>
   );
 }

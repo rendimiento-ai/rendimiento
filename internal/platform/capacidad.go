@@ -46,8 +46,11 @@ type CapacityHolder struct {
 	// minute (Disco).
 	MetricsURL string
 	HTTP       *http.Client // nil: http.DefaultClient
-	v          atomic.Pointer[store.Capacity]
-	busy       atomic.Pointer[[]string]
+	// BuildNamespace is where CI's pods run: what they reserve is CI's own,
+	// not taken from it (Libres).
+	BuildNamespace string
+	v              atomic.Pointer[store.Capacity]
+	busy           atomic.Pointer[[]string]
 	// What the last measure found, to count on it what the taquilla sets
 	// aside until the next one (Apartado).
 	mu         sync.Mutex
@@ -164,6 +167,7 @@ func BusyNodes(loads []NodeLoad, pct int) []string {
 type carga struct {
 	cpu, mem, allocCPU, allocMem int64
 	usedCPU, usedMem             int64
+	ciCPU                        int64 // of cpu, what CI's own pods reserve
 }
 
 // load is the node's NodeLoad with extra CPU and memory set aside on it.
@@ -248,6 +252,13 @@ func (h *CapacityHolder) measure(ctx context.Context) {
 		return
 	}
 	reserved, memReserved := reservado(pods.Items)
+	var ciPods []corev1.Pod
+	for _, p := range pods.Items {
+		if h.BuildNamespace != "" && p.Namespace == h.BuildNamespace {
+			ciPods = append(ciPods, p)
+		}
+	}
+	ciReserved, _ := reservado(ciPods)
 	h.marcar(ctx, nodes.Items)
 	if time.Since(h.discoVisto) >= time.Minute {
 		h.discoVisto = time.Now()
@@ -264,7 +275,7 @@ func (h *CapacityHolder) measure(ctx context.Context) {
 		if alloc <= 0 {
 			continue
 		}
-		cg := carga{cpu: reserved[n.Name], mem: memReserved[n.Name], allocCPU: alloc, allocMem: n.Status.Allocatable.Memory().Value(), usedCPU: -1, usedMem: -1}
+		cg := carga{cpu: reserved[n.Name], mem: memReserved[n.Name], allocCPU: alloc, allocMem: n.Status.Allocatable.Memory().Value(), usedCPU: -1, usedMem: -1, ciCPU: ciReserved[n.Name]}
 		if u, ok := used[n.Name]; ok {
 			cg.usedCPU = u
 		}
@@ -278,6 +289,24 @@ func (h *CapacityHolder) measure(ctx context.Context) {
 	h.medida, h.apartado, h.busyPct = medida, nil, c.BusyPercent
 	h.rebusy()
 	h.mu.Unlock()
+}
+
+// Libres is, for each node that takes runs, the milli-CPU it could give CI
+// under the busy limit: its allocatable share up to that percent, less
+// what pods other than CI's reserve (encargo 128). Empty before the first
+// measure.
+func (h *CapacityHolder) Libres() map[string]int64 {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	pct := int64(h.busyPct)
+	if pct <= 0 {
+		pct = DefaultBusyPercent
+	}
+	out := map[string]int64{}
+	for n, c := range h.medida {
+		out[n] = max(c.allocCPU*pct/100-(c.cpu-c.ciCPU), 0)
+	}
+	return out
 }
 
 // Disco is the share of the node's root disk free (0 to 1) at the last
