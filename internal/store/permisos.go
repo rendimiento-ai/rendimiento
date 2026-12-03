@@ -462,6 +462,18 @@ func (s *Store) PermisoPedidoDe(ctx context.Context, id int64) (PermisoPedido, e
 	return scanPedido(s.pool.QueryRow(ctx, `SELECT `+pedidoCols+` FROM agente_permiso_pedidos p WHERE p.id = $1`, id))
 }
 
+// PedidosAbiertos are a subject's requests nobody answered yet, of the last
+// PermisoPedidoWait, oldest first: what a waiting agent listens for.
+func (s *Store) PedidosAbiertos(ctx context.Context, orgID int64, sujeto string) ([]PermisoPedido, error) {
+	rows, err := s.pool.Query(ctx, `SELECT `+pedidoCols+` FROM agente_permiso_pedidos p
+		WHERE p.org_id = $1 AND p.sujeto = $2 AND p.answered_at IS NULL AND p.asked_at > now() - $3::interval
+		ORDER BY p.id LIMIT 20`, orgOr(orgID), sujeto, fmt.Sprintf("%d seconds", int(PermisoPedidoWait.Seconds())))
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (PermisoPedido, error) { return scanPedido(r) })
+}
+
 // PermisoPedidoWait is how long an MCP key's request waits for an answer.
 const PermisoPedidoWait = 7 * 24 * time.Hour
 

@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -30,6 +31,7 @@ type Permisos interface {
 	UsarPermisoDado(ctx context.Context, id int64) (bool, error)
 	PedirPermiso(ctx context.Context, p store.PermisoPedido) (store.PermisoPedido, error)
 	PermisoPedidoDe(ctx context.Context, id int64) (store.PermisoPedido, error)
+	PedidosAbiertos(ctx context.Context, orgID int64, sujeto string) ([]store.PermisoPedido, error)
 }
 
 // Infra is what infra_leer, copias_leer and the effects tools use
@@ -113,8 +115,8 @@ func (s *Server) permitir(ctx context.Context, k store.AgentKey, permiso string,
 	if quien == "" || quien == "rendimiento" {
 		quien = "una persona de su organización"
 	}
-	return fmt.Errorf("necesita permiso: «%s» para %s (%s). Se le pidió a %s en «Para usted» (pedido %d). Diga por qué con permiso_pedir (pedido %d y por_que): así decide mejor. Mientras, siga con lo demás; cuando le dé permiso, vuelva a llamar",
-		nombrePermiso[permiso], a.Name, que, quien, p.ID, p.ID)
+	return fmt.Errorf("necesita permiso: «%s» para %s (%s). Se le pidió a %s en «Para usted» (pedido %d). Diga por qué con permiso_pedir (pedido %d y por_que): así decide mejor. Luego espere la respuesta con permiso_esperar (pedido %d), que vuelve en cuanto la persona responde, o siga con lo demás (encargo_esperar también le avisa); cuando le dé permiso, vuelva a llamar esta herramienta",
+		nombrePermiso[permiso], a.Name, que, quien, p.ID, p.ID, p.ID)
 }
 
 // toolPermiso is the permission each MCP tool beyond code_read needs, for
@@ -142,6 +144,53 @@ type pedidoOut struct {
 	Permiso string `json:"permiso"`
 	App     string `json:"app"`
 	Estado  string `json:"estado"`
+}
+
+type permisoEsperarIn struct {
+	Pedido   int64 `json:"pedido" jsonschema:"el número del pedido"`
+	Segundos int   `json:"segundos,omitempty" jsonschema:"cuánto esperar como máximo en esta llamada, hasta 50 (50 si se omite)"`
+}
+
+// RespuestaOut is a request and, once a person answered, their answer.
+type RespuestaOut struct {
+	Pedido     int64  `json:"pedido"`
+	Permiso    string `json:"permiso"`
+	App        string `json:"app"`
+	Que        string `json:"que"`
+	Respondido bool   `json:"respondido"`
+	// Respuesta is once, encargo, cargo, always or no; Dice says it in words.
+	Respuesta string `json:"respuesta,omitempty"`
+	Dice      string `json:"dice,omitempty"`
+	Quien     string `json:"quien,omitempty"`
+	Nota      string `json:"nota"`
+}
+
+// respuestaDe is a request as an agent reads it, with what to do next.
+func respuestaDe(p store.PermisoPedido) RespuestaOut {
+	out := RespuestaOut{Pedido: p.ID, Permiso: p.Permiso, App: p.App, Que: p.Que, Respondido: p.AnsweredAt != nil}
+	if !out.Respondido {
+		out.Nota = fmt.Sprintf("nadie ha respondido el pedido %d; vuelva a llamar permiso_esperar para seguir esperando, o siga con lo demás", p.ID)
+		return out
+	}
+	out.Respuesta, out.Quien = p.Answer, p.AnsweredBy
+	switch p.Answer {
+	case store.PedidoNo:
+		out.Dice = "no"
+		out.Nota = "la persona dijo que no: siga sin eso y dígalo en su entrega"
+		return out
+	case store.AlcanceOnce:
+		out.Dice = "sí, solo esta vez"
+	case store.AlcanceEncargo:
+		out.Dice = "sí, mientras dure su encargo"
+	case store.AlcanceCargo:
+		out.Dice = "sí, mientras dure su cargo"
+	case store.AlcanceAlways:
+		out.Dice = "sí, siempre para " + p.App
+	default:
+		out.Dice = p.Answer
+	}
+	out.Nota = "ya tiene permiso: vuelva a llamar la herramienta que lo pidió (" + p.Que + ")"
+	return out
 }
 
 type infraIn struct {
@@ -185,7 +234,8 @@ type hechoOut struct {
 // and effects tools when the platform gives them.
 func (s *Server) addPermisoTools(srv herramientas, write bool) {
 	if s.Permisos != nil {
-		addTool(s, srv, &mcp.Tool{Name: "permiso_pedir", Description: "Pide permiso a una persona para algo que su llave hace solo con permiso (ver la infraestructura, una acción con efecto…), o dice por qué al pedido que abrió una herramienta. La persona lo ve en «Para usted» y da permiso solo esta vez, mientras dure su cargo, siempre para esa app, o no."}, s.permisoPedir)
+		addTool(s, srv, &mcp.Tool{Name: "permiso_pedir", Description: "Pide permiso a una persona para algo que su llave hace solo con permiso (ver la infraestructura, una acción con efecto…), o dice por qué al pedido que abrió una herramienta. La persona lo ve en «Para usted» y da permiso solo esta vez, mientras dure su cargo, siempre para esa app, o no. Una acción con efecto la pide la herramienta misma al llamarla. Espere la respuesta con permiso_esperar."}, s.permisoPedir)
+		addTool(s, srv, &mcp.Tool{Name: "permiso_esperar", Description: "Espera la respuesta de una persona a su pedido de permiso (hasta 50 segundos por llamada) y vuelve en cuanto responde: sí (solo esta vez, mientras dure su cargo o siempre para esa app) o no. Si nadie ha respondido, vuelva a llamar. Úsela en vez de pedirle a la persona que le avise."}, s.permisoEsperar)
 	}
 	if s.Infra == nil || s.Plataforma == nil {
 		return
@@ -211,6 +261,12 @@ func (s *Server) permisoPedir(ctx context.Context, k store.AgentKey, in permisoP
 	sujeto := store.SujetoLlave(k.ID)
 	p := store.PermisoPedido{OrgID: k.OrgID, Sujeto: sujeto, Permiso: strings.TrimSpace(in.Permiso), App: strings.TrimSpace(in.App),
 		Que: recortar(in.Que, 500), PorQue: recortar(por, 2000), Ventana: recortar(in.Ventana, 200), AskedBy: k.Name}
+	if in.Pedido == 0 && p.Permiso == store.PermEffects {
+		// A yes for an action with effect is for that very action; only the
+		// tool knows it, and opens its own request (pedido 35 was approved
+		// and unlocked nothing).
+		return pedidoOut{}, errors.New("una acción con efecto no se pide aquí: llame a la herramienta que la hace (ejecucion_reintentar, ejecucion_lanzar…) y ella abre el pedido con la acción exacta; luego dígale por qué con permiso_pedir y ese número")
+	}
 	if in.Pedido > 0 {
 		old, err := s.Permisos.PermisoPedidoDe(ctx, in.Pedido)
 		if err != nil || old.Sujeto != sujeto || old.OrgID != k.OrgID {
@@ -235,6 +291,97 @@ func (s *Server) permisoPedir(ctx context.Context, k store.AgentKey, in permisoP
 		return pedidoOut{}, err
 	}
 	return pedidoOut{Pedido: got.ID, Permiso: got.Permiso, App: got.App, Estado: "pedido: espera a una persona en «Para usted»"}, nil
+}
+
+// permisoEsperar (permiso_esperar) waits for a person's answer to one of
+// the key's requests, up to 50 seconds a call, looking every half second.
+func (s *Server) permisoEsperar(ctx context.Context, k store.AgentKey, in permisoEsperarIn) (RespuestaOut, error) {
+	wait := time.Duration(in.Segundos) * time.Second
+	if wait <= 0 || wait > 50*time.Second {
+		wait = 50 * time.Second
+	}
+	deadline := time.Now().Add(wait)
+	sujeto := store.SujetoLlave(k.ID)
+	for {
+		p, err := s.Permisos.PermisoPedidoDe(ctx, in.Pedido)
+		if errors.Is(err, store.ErrNotFound) || err == nil && (p.Sujeto != sujeto || p.OrgID != k.OrgID) {
+			return RespuestaOut{}, fmt.Errorf("no existe el pedido %d de esta llave", in.Pedido)
+		}
+		if err != nil {
+			return RespuestaOut{}, err
+		}
+		if p.AnsweredAt != nil || !time.Now().Before(deadline) {
+			return respuestaDe(p), nil
+		}
+		select {
+		case <-ctx.Done():
+			return respuestaDe(p), nil
+		case <-time.After(s.pausaPermiso()):
+		}
+	}
+}
+
+// pausaPermiso is the wait between looks at a request: half a second, so
+// an agent learns of a person's answer at once (short in tests).
+func (s *Server) pausaPermiso() time.Duration {
+	if s.PausaAprobacion > 0 {
+		return s.PausaAprobacion
+	}
+	return 500 * time.Millisecond
+}
+
+// mirarPedidos watches the key's open requests while it waits for
+// something else: when a person answers one, it calls despertar once and
+// keeps the answers for the wait's reply.
+type mirarPedidos struct {
+	mu        sync.Mutex
+	respuesta []RespuestaOut
+	done      chan struct{}
+}
+
+func (s *Server) mirarPedidos(ctx context.Context, k store.AgentKey, despertar func()) *mirarPedidos {
+	m := &mirarPedidos{done: make(chan struct{})}
+	if s.Permisos == nil {
+		close(m.done)
+		return m
+	}
+	abiertos, err := s.Permisos.PedidosAbiertos(ctx, k.OrgID, store.SujetoLlave(k.ID))
+	if err != nil || len(abiertos) == 0 {
+		close(m.done)
+		return m
+	}
+	go func() {
+		defer close(m.done)
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(s.pausaPermiso()):
+			}
+			var got []RespuestaOut
+			for _, p := range abiertos {
+				if now, err := s.Permisos.PermisoPedidoDe(ctx, p.ID); err == nil && now.AnsweredAt != nil {
+					got = append(got, respuestaDe(now))
+				}
+			}
+			if len(got) > 0 {
+				m.mu.Lock()
+				m.respuesta = got
+				m.mu.Unlock()
+				despertar()
+				return
+			}
+		}
+	}()
+	return m
+}
+
+// respondidos are the answers seen, once the watch stopped.
+func (m *mirarPedidos) respondidos() []RespuestaOut {
+	<-m.done
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.respuesta
 }
 
 func recortar(s string, n int) string {

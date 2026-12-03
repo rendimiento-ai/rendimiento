@@ -163,6 +163,9 @@ type esperarOut struct {
 	// ComentariosNuevos: people's comments on the encargo no agent has
 	// answered, so one said while the agent works reaches it.
 	ComentariosNuevos []ComentarioOut `json:"comentarios_nuevos,omitempty"`
+	// PedidosRespondidos: the key's requests for permission a person
+	// answered during the wait, which woke it (encargo 131).
+	PedidosRespondidos []RespuestaOut `json:"pedidos_respondidos,omitempty"`
 }
 
 type entregarEncargoIn struct {
@@ -366,24 +369,31 @@ func (s *Server) encargoEsperar(ctx context.Context, k store.AgentKey, in espera
 	if in.Segundos > 0 {
 		wait = min(time.Duration(in.Segundos)*time.Second, maxWait)
 	}
+	var respondidos []RespuestaOut
 	if !finished(run.Status) {
 		if e, err = s.Encargos.WaitEncargo(ctx, e.ID, k.ID, run.ID, k.Name); err != nil {
 			return esperarOut{}, err
 		}
 		wctx, cancel := context.WithTimeout(ctx, wait)
+		// A person answering one of the key's requests wakes the wait too.
+		mira := s.mirarPedidos(wctx, k, cancel)
 		got, werr := s.Plataforma.WaitRun(wctx, run.ID)
 		cancel()
+		respondidos = mira.respondidos()
 		if got != nil {
 			run = got
 		}
-		if werr != nil && !errors.Is(werr, context.DeadlineExceeded) {
+		if werr != nil && !errors.Is(werr, context.DeadlineExceeded) && !(errors.Is(werr, context.Canceled) && ctx.Err() == nil) {
 			return esperarOut{}, werr
 		}
 	}
-	out := esperarOut{Terminada: finished(run.Status), Ejecucion: corrida(run, app.Name)}
+	out := esperarOut{Terminada: finished(run.Status), Ejecucion: corrida(run, app.Name), PedidosRespondidos: respondidos}
 	if !out.Terminada {
 		out.Encargo = encargoOut(e, false)
 		out.Nota = fmt.Sprintf("la ejecución %d sigue %s; vuelva a llamar encargo_esperar para seguir esperando", run.ID, run.Status)
+		if len(respondidos) > 0 {
+			out.Nota = fmt.Sprintf("una persona respondió su pedido %d (%s); ", respondidos[0].Pedido, respondidos[0].Dice) + out.Nota
+		}
 		err := s.comentariosNuevos(ctx, k, &out)
 		return out, err
 	}
