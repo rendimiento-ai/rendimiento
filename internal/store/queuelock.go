@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync"
 	"time"
 
@@ -19,10 +20,18 @@ const agentsLock = 0x6167656e
 // Latido is how often an owner checks that it still holds its lock.
 const Latido = 5 * time.Second
 
-// fallosSeguidos is how many heartbeats in a row may fail (the database
-// slow, a query that timed out) before an owner gives its lock up as lost.
+// fallosSeguidos is how many heartbeats in a row may fail with an error
+// that leaves the connection up before an owner gives its lock up as lost.
 // A connection that is gone is lost at once.
 const fallosSeguidos = 3
+
+// paciencia is how many heartbeats long one heartbeat may take (a minute
+// at Latido) before the lock is given up. A query that runs out of time
+// closes its connection (pgx cancels it that way), and with it goes the
+// lock: a heartbeat that waited only one Latido made a database slow for
+// five seconds cost the owner its lock, and every run it was doing
+// (2026-12-03, runs 2381 and 2403).
+const paciencia = 12
 
 // ErrFenced is returned by a write of the queue's owner whose fencing token
 // is no longer the current one: another process took the lock since.
@@ -39,6 +48,8 @@ type Lease struct {
 	Token int64
 	// Lost is closed with Ctx when the lock was lost rather than released.
 	Lost <-chan struct{}
+	// Why says how it was lost, once Lost is closed.
+	Why error
 
 	cancel context.CancelFunc
 	once   sync.Once
@@ -148,8 +159,8 @@ func (s *Store) lock(ctx context.Context, key int64, every, latido time.Duration
 	beat := make(chan struct{})
 	l := &Lease{Ctx: lctx, Token: token, Lost: lost, cancel: cancel}
 	var lostOnce sync.Once
-	perder := func() {
-		lostOnce.Do(func() { close(lost) })
+	perder := func(why error) {
+		lostOnce.Do(func() { l.Why = why; close(lost) })
 		cancel()
 	}
 	go func() { // the heartbeat, on the lock's own connection
@@ -165,16 +176,21 @@ func (s *Store) lock(ctx context.Context, key int64, every, latido time.Duration
 				return
 			case <-t.C:
 			}
-			held, err := heldBy(ctx, conn, key, token, latido)
+			empezo := time.Now()
+			held, err := heldBy(ctx, conn, key, token, paciencia*latido)
 			switch {
 			case err == nil && held:
 				fallos = 0
-			case err == nil, conn.Conn().IsClosed():
-				perder() // gone: another may have it already
+			case err == nil:
+				perder(errors.New("another process took the lock: its fencing token is newer"))
+				return
+			case conn.Conn().IsClosed():
+				// gone: another may have it already
+				perder(fmt.Errorf("its connection closed (the heartbeat took %s): %w", time.Since(empezo).Round(time.Millisecond), err))
 				return
 			default:
 				if fallos++; fallos >= fallosSeguidos {
-					perder()
+					perder(fmt.Errorf("%d heartbeats in a row failed: %w", fallos, err))
 					return
 				}
 			}
@@ -191,15 +207,17 @@ func (s *Store) lock(ctx context.Context, key int64, every, latido time.Duration
 	return l, nil
 }
 
-// heldBy reports whether conn still holds the advisory lock key, and token
-// is still its current fencing token.
+// heldBy reports whether conn still holds the advisory lock key and token
+// is still its current fencing token. A session's advisory lock lasts as
+// long as its connection, and nothing else unlocks it on this one, so a
+// query that answers on it says the lock is still held; the token says no
+// other process took it since. It is a lookup by primary key, with no
+// scan of pg_locks to wait on when the database is busy.
 func heldBy(ctx context.Context, conn *pgxpool.Conn, key, token int64, within time.Duration) (bool, error) {
 	qctx, cancel := context.WithTimeout(ctx, within)
 	defer cancel()
 	var held bool
-	err := conn.QueryRow(qctx, `SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND granted
-			AND pid = pg_backend_pid() AND classid::bigint = ($1::bigint >> 32) AND objid::bigint = ($1::bigint & 4294967295) AND objsubid = 1)
-		AND COALESCE((SELECT token FROM lock_tokens WHERE lock_key = $1), 0) = $2`, key, token).Scan(&held)
+	err := conn.QueryRow(qctx, `SELECT COALESCE((SELECT token FROM lock_tokens WHERE lock_key = $1), 0) = $2`, key, token).Scan(&held)
 	return held, err
 }
 

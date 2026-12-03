@@ -40,7 +40,7 @@ func conCandado(ctx context.Context, log *slog.Logger, what string, lock func(co
 			return
 		}
 		if lost {
-			log.Error("lost the lock: its work stopped, and this process waits for it again", "of", what)
+			log.Error("lost the lock: its work stopped, and this process waits for it again", "of", what, "why", lease.Why)
 		}
 	}
 }
