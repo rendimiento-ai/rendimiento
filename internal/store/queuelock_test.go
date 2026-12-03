@@ -108,6 +108,9 @@ func TestLockQueueLostAndFenced(t *testing.T) {
 	if viejo.Ctx.Err() == nil {
 		t.Fatal("the lost lease's context goes on")
 	}
+	if viejo.Why == nil {
+		t.Fatal("a lost lease says why")
+	}
 
 	// Another process takes it, with a newer token.
 	nuevo, err := s.lock(ctx, queueLock, 50*time.Millisecond, latido, true)
@@ -163,5 +166,42 @@ func TestLockQueueLostAndFenced(t *testing.T) {
 	}
 	if err := s.FinishRun(ctx, c.ID, RunCancelled, "cancelled"); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// A database slow for longer than a heartbeat does not cost the owner its
+// lock: the heartbeat waits for its answer (2026-12-03, a heartbeat that
+// ran out of time closed its connection, and the worker lost the queue and
+// the runs it was doing).
+func TestLockQueueSlowHeartbeat(t *testing.T) {
+	s := open(t)
+	ctx := context.Background()
+	const latido = 100 * time.Millisecond
+	l, err := s.lock(ctx, queueLock, 50*time.Millisecond, latido, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Release()
+
+	// The heartbeat's table is held for five heartbeats.
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, `LOCK TABLE lock_tokens IN ACCESS EXCLUSIVE MODE`); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(5 * latido)
+	if err := tx.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(3 * latido)
+	select {
+	case <-l.Lost:
+		t.Fatalf("lost the lock to a slow heartbeat: %v", l.Why)
+	default:
+	}
+	if l.Ctx.Err() != nil {
+		t.Fatal("the lease's context ended")
 	}
 }

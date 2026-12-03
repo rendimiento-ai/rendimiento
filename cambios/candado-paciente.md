@@ -1,0 +1,1 @@
+- **Worker:** a slow database no longer costs the worker the run queue's lock and the runs it is doing: its 5-second check waits up to a minute for an answer (it waited 5 seconds, and a query out of time closes its connection, which drops the lock). The log says why a lock was lost.

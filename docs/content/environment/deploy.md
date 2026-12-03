@@ -180,7 +180,7 @@ Apps keep running either way: they do not depend on the platform being up.
 On restart the platform:
 
 1. applies database migrations (`internal/store/migrations`), each once;
-2. the worker, once it holds the run queue's lock in Postgres (a second copy waits for it), requeues CI runs a previous process left running (up to two retries) and deletes leftover build pods. It checks every 5 seconds that it still holds the lock: if its connection drops it stops taking runs and waits for the lock again, and each time the lock is taken a fencing token goes up, so a process that lost it without knowing can no longer change a run or a step the new owner is doing. The agents' lock works the same way;
+2. the worker, once it holds the run queue's lock in Postgres (a second copy waits for it), requeues CI runs a previous process left running (up to two retries) and deletes leftover build pods. It checks every 5 seconds that it still holds the lock, and waits up to a minute for the database to answer, so a slow database does not cost it the runs it is doing: if its connection drops it stops taking runs and waits for the lock again (the log says why), and each time the lock is taken a fencing token goes up, so a process that lost it without knowing can no longer change a run or a step the new owner is doing. The agents' lock works the same way;
 3. the control service, once elected, closes Renovate runs that were interrupted, resumes release verifications, and starts the controllers, the Renovate scheduler, the add-on sync from git, and dynamic DNS.
 
 !!! warning "`:latest` has no history"
