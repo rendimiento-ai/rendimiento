@@ -53,6 +53,10 @@ type AppReconciler struct {
 	// (mgr.GetAPIReader()), so the controller needs no watch on them;
 	// nil: the Client.
 	Uncached client.Reader
+	// ImageEnv reads the ENV an image sets (imagen.Lector.Env), so an
+	// observed service's agent is added to the image's NODE_OPTIONS or
+	// PYTHONPATH instead of replacing it; nil: not read.
+	ImageEnv func(ctx context.Context, image string) (map[string]string, error)
 }
 
 // +kubebuilder:rbac:groups=rendimiento.ai,resources=apps;apps/status;apps/finalizers,verbs=*
@@ -100,6 +104,29 @@ func (r *AppReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.R
 
 // --8<-- [end:reconcile]
 
+// imageEnv reads the ENV of the images whose services get a tracing
+// agent. An image that cannot be read gets the agent alone, as before:
+// the release goes on, and the log says why.
+func (r *AppReconciler) imageEnv(ctx context.Context, app *v1alpha1.App, s spec.Spec) map[string]map[string]string {
+	if r.ImageEnv == nil || r.Render.Telemetry.Endpoint == "" {
+		return nil
+	}
+	out := map[string]map[string]string{}
+	for _, svc := range s.Services {
+		image := app.Spec.Images[svc.Name]
+		if image == "" || svc.Image != "" || r.Render.Telemetry.Agents[svc.Language] == "" || !s.Observed(svc) {
+			continue
+		}
+		env, err := r.ImageEnv(ctx, image)
+		if err != nil {
+			log.FromContext(ctx).Info("could not read the image's ENV; its agent variable goes alone", "service", svc.Name, "image", image, "error", err.Error())
+			continue
+		}
+		out[svc.Name] = env
+	}
+	return out
+}
+
 // errBlocked marks problems that need a human (name clashes); retried slowly.
 var errBlocked = errors.New("blocked")
 
@@ -140,6 +167,7 @@ func (r *AppReconciler) sync(ctx context.Context, app *v1alpha1.App, st *v1alpha
 		return ctrl.Result{RequeueAfter: time.Minute}, nil
 	}
 	in.Images = app.Spec.Images
+	in.ImageEnv = r.imageEnv(ctx, app, in.Spec)
 	for _, svc := range app.Spec.Services {
 		// Selectors are immutable: keep whatever an existing Deployment has.
 		var live appsv1.Deployment

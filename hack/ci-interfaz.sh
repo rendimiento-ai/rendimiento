@@ -39,12 +39,16 @@ log=/tmp/interfaz.log
 /tmp/interfaz -addr 127.0.0.1:8090 -ui web/dist -estado web/e2e/.estado.json >"$log" 2>&1 &
 server=$!
 trap 'kill $server 2>/dev/null || true' EXIT
-for _ in $(seq 60); do
+# Three minutes: on a Raspberry Pi that has just compiled the UI for three
+# minutes more, the server has taken longer than one to answer.
+started=$(date +%s)
+for _ in $(seq 180); do
   if curl -fs http://127.0.0.1:8090/healthz >/dev/null; then break; fi
   if ! kill -0 $server 2>/dev/null; then cat "$log"; echo "the test server stopped"; exit 1; fi
   sleep 1
 done
-curl -fs http://127.0.0.1:8090/healthz >/dev/null || { cat "$log"; echo "the test server did not answer in a minute"; exit 1; }
+curl -fs http://127.0.0.1:8090/healthz >/dev/null || { cat "$log"; echo "the test server did not answer in three minutes"; exit 1; }
+echo "the test server answered after $(( $(date +%s) - started ))s"
 
 section 'browser tests'
 status=0

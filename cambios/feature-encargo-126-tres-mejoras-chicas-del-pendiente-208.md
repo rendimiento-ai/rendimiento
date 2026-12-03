@@ -1,0 +1,3 @@
+- **Capacity:** changes not saved yet are listed above Save (a node that stops taking runs, each number from → to), and the browser asks before the page is left with them.
+- **Traces:** a Node or Python image whose `ENV` sets `NODE_OPTIONS` or `PYTHONPATH` keeps it; the agent is added after it. rendimiento reads the image's `ENV` from the registry on each deploy (remembered by digest).
+- **UI tests:** the test server has three minutes to answer instead of one, and says how long it took.

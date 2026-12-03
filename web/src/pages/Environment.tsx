@@ -639,12 +639,20 @@ function Capacidad({ nodes }: { nodes: EnvNode[] }) {
   const [edit, setEdit] = useState<Capacity>();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>();
+  const changed = !!edit && !!v && JSON.stringify(edit) !== JSON.stringify(v.saved);
+  // A change left unsaved does nothing (a node unticked kept taking runs): the browser asks before the page is left.
+  useEffect(() => {
+    if (!changed) return;
+    const ask = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [changed]);
   if (!v) return null;
   // The platform's administrators: those of its own organization.
   const admin = session.operator;
   const c = edit ?? v.saved;
   const set = (patch: Partial<Capacity>) => setEdit({ ...c, ...patch });
-  const changed = !!edit && JSON.stringify(edit) !== JSON.stringify(v.saved);
+  const pendientes = changed ? cambiosDeCapacidad(v.saved, c) : [];
   const always = v.defaults.nodesOff;
   const pct = (a: number, b: number) => (b ? Math.min(100, Math.round((a / b) * 100)) : 0);
   const color = (p: number) => (p >= 90 ? "var(--bad)" : p >= 75 ? "var(--warn)" : "var(--ok)");
@@ -725,15 +733,42 @@ function Capacidad({ nodes }: { nodes: EnvNode[] }) {
       </div>
       <ErrorBox error={err} />
       {admin ? changed && (
-        <div className="row" style={{ gap: 8 }}>
-          <button className="primary" {...apagado(conexion, busy)} onClick={save}>{busy ? t("Saving…") : t("Save")}</button>
-          <button disabled={busy} onClick={() => setEdit(undefined)}>{t("Discard")}</button>
+        <div className="ia-savebar" role="status">
+          <div className="small">
+            <strong>{t("Not saved yet:")}</strong>
+            <ul>{pendientes.map((x) => <li key={x}>{x}</li>)}</ul>
+          </div>
+          <div className="row" style={{ gap: 8 }}>
+            <button className="primary" {...apagado(conexion, busy)} onClick={save}>{busy ? t("Saving…") : t("Save")}</button>
+            <button disabled={busy} onClick={() => setEdit(undefined)}>{t("Discard")}</button>
+          </div>
         </div>
       ) : <p className="small muted" style={{ margin: 0 }}>{t("Only administrators change this.")}</p>}
       {v.saved.updatedBy && <span className="small muted">{t("changed by {who} {when}", { who: v.saved.updatedBy, when: timeAgo(v.saved.updatedAt!) })}</span>}
       {admin && <Sugerir v={v} onSaved={(nv) => { setEdit(undefined); setData(nv); }} />}
     </section>
   );
+}
+
+/** What a Capacity form would change, a line each: the nodes that stop or start taking runs, then each number. */
+function cambiosDeCapacidad(antes: Capacity, ahora: Capacity): string[] {
+  const out: string[] = [];
+  for (const n of ahora.nodesOff) if (!antes.nodesOff.includes(n)) out.push(t("{node} stops taking runs", { node: n }));
+  for (const n of antes.nodesOff) if (!ahora.nodesOff.includes(n)) out.push(t("{node} takes runs again", { node: n }));
+  const cores = (m: number) => String(m / 1000);
+  const campos: [keyof Capacity, string, (x: number) => string][] = [
+    ["parallelRuns", t("Runs at once"), String],
+    ["runsPerApp", t("Runs of one app at once"), String],
+    ["testCaches", t("Caches of each test"), String],
+    ["busyPercent", t("A node is busy from (%)"), String],
+    ["waitingPerApp", t("Deliveries waiting for you, per app"), String],
+    ["stepCpuMillis", t("Most CPU a step reserves (cores)"), cores],
+  ];
+  for (const [k, label, f] of campos) {
+    const a = (antes[k] as number | undefined) || 0, b = (ahora[k] as number | undefined) || 0;
+    if (a !== b) out.push(`${label}: ${a ? f(a) : t("empty")} → ${b ? f(b) : t("empty")}`);
+  }
+  return out;
 }
 
 /** What each live setting does, in a sentence. */

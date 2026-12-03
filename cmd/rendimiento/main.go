@@ -53,6 +53,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/gitlab"
 	"github.com/rendimiento-ai/rendimiento/internal/i18n"
 	"github.com/rendimiento-ai/rendimiento/internal/ia"
+	"github.com/rendimiento-ai/rendimiento/internal/imagen"
 	"github.com/rendimiento-ai/rendimiento/internal/infra"
 	"github.com/rendimiento-ai/rendimiento/internal/libreta"
 	"github.com/rendimiento-ai/rendimiento/internal/logarchive"
@@ -332,7 +333,8 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	}
 	renderOpts.OrgNetwork = settings.Network()
 	if runs("control") {
-		if err := (&controller.AppReconciler{Client: mgr.GetClient(), Scheme: scheme, Render: renderOpts, OrgNetwork: settings.Network, DNS: dnsProvider, Uncached: mgr.GetAPIReader()}).SetupWithManager(mgr); err != nil {
+		if err := (&controller.AppReconciler{Client: mgr.GetClient(), Scheme: scheme, Render: renderOpts, OrgNetwork: settings.Network, DNS: dnsProvider, Uncached: mgr.GetAPIReader(),
+			ImageEnv: imagen.Nuevo(env("REGISTRY_INSECURE", "true") == "true").Env}).SetupWithManager(mgr); err != nil {
 			return err
 		}
 		// A change of the boundary reaches every app within a minute, not at
