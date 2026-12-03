@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { api, duration, session, timeAgo, type App, type BranchKind, type BranchKinds, type Mesa, type MesaLine, type Run, type Step } from "../api";
 import { RunBadge, statusText, usePoll } from "./ui";
+import { EsqRamas } from "./esqueleto";
 import { t, tn } from "../i18n";
 import { Rama } from "./lo-ultimo";
 import { forjaOf, newPullURL, pullURL } from "../forja";
@@ -112,7 +113,7 @@ export function PorRama({ app, runs, kinds, mesa, mesaError, q, abrir, onRan }: 
     try { sessionStorage.setItem(ABIERTAS + app.name, JSON.stringify([...abiertas])); } catch { /* this visit only */ }
   }, [abiertas, app.name]);
 
-  if (!mesa && !mesaError) return <div className="empty">{t("Loading…")}</div>;
+  if (!mesa && !mesaError) return <EsqRamas />;
   const todas = filasPorRama(app, runs, mesa, kinds);
   const filas = todas.filter((f) => casa(f, q));
   const alternar = (branch: string) => setAbiertas((s) => {

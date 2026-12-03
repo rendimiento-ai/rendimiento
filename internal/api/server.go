@@ -425,6 +425,8 @@ func (s *Server) Handler() http.Handler {
 	auth(store.MemberGuest, "GET /api/ruta/estado", s.rutaEstado)
 	auth(store.MemberCollaborator, "POST /api/ruta/{id}/sigue-abierto", s.sigueAbierto)
 	auth(store.MemberGuest, "GET /api/ruta/portada", s.portada)
+	// «Ahora»: which agent works on what, and its last call (Ruta 267).
+	auth(store.MemberGuest, "GET /api/ruta/ahora", s.rutaAhora)
 	// Lo aprendido: the lessons each part learned, and what people teach it (lecciones.go).
 	auth(store.MemberGuest, "GET /api/lecciones", s.listLecciones)
 	auth(store.MemberGuest, "GET /api/lecciones/{id}", s.getLeccion)

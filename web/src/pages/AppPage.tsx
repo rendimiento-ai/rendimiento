@@ -19,7 +19,7 @@ import { Falla, NoExiste } from "../components/falla";
 import { outsideWhy } from "../components/barda";
 import { Flor, LluviaDePetalos } from "../components/ambiente";
 import { t, tn } from "../i18n";
-import { EsqCosa, Esqueleto, Hueso } from "../components/esqueleto";
+import { EsqBloques, EsqCosa, Esqueleto, Hueso } from "../components/esqueleto";
 import { useConexion } from "../conexion";
 import { apagado, PorQueApagado } from "../components/conexion-aviso";
 import { BuildNow, puedeConstruir } from "../components/construir";
@@ -743,7 +743,7 @@ function WhoEnters({ name }: { name: string }) {
     setErr(undefined);
     p.then((v) => { setView(v); setBusy(false); setAdding(""); }, (e) => { setErr(e); setBusy(false); });
   };
-  if (!view) return <ErrorBox error={err} />;
+  if (!view) return err ? <ErrorBox error={err} /> : <EsqBloques alturas={[64, 120]} />;
   const admins = view.people.filter((p) => p.role === "admin");
   const onList = new Set(view.members.map((m) => m.login.toLowerCase()));
   const addable = view.people.filter((p) => p.role !== "admin" && !onList.has(p.login.toLowerCase()));

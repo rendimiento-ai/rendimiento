@@ -103,8 +103,43 @@ func TestPregonDeLaBandeja(t *testing.T) {
 		t.Fatalf("old words for a new inbox: %+v", got)
 	}
 	var nada *Pregonero
-	if got := nada.Pregon(1, b, i18n.Spanish); got.Listas != 4 || got.Titular != "" {
+	if got := nada.Pregon(1, b, i18n.Spanish); got.Listas != 4 || got.Titular != "" || got.Escribiendo {
 		t.Fatalf("no pregonero: %+v", got)
+	}
+}
+
+// While the words are written the page is told so (it shows where they go);
+// when the model could not write them, it is not asked again for the same
+// inbox at every look, and the page shows the numbers alone.
+func TestPregonEscribiendo(t *testing.T) {
+	m := &pregonModel{err: errors.New("sin modelo")}
+	p := &Pregonero{Model: m}
+	b := unaBandeja()
+	if got := p.Pregon(1, b, i18n.Spanish); !got.Escribiendo {
+		t.Fatalf("first look: %+v", got)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for p.Pregon(1, b, i18n.Spanish).Escribiendo {
+		if time.Now().After(deadline) {
+			t.Fatal("still writing")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	m.mu.Lock()
+	asked := m.asked
+	m.mu.Unlock()
+	for i := 0; i < 3; i++ {
+		if got := p.Pregon(1, b, i18n.Spanish); got.Escribiendo || got.Titular != "" || got.Listas != 4 {
+			t.Fatalf("after failing: %+v", got)
+		}
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.asked != asked {
+		t.Fatalf("asked again for the same inbox: %d, then %d", asked, m.asked)
+	}
+	if (&Pregonero{}).Pregon(1, b, i18n.Spanish).Escribiendo {
+		t.Fatal("without a model nothing is written")
 	}
 }
 

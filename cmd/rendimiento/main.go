@@ -848,6 +848,8 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 					}
 					return p.Bandeja(ctx, apps)
 				}}).Run(ctx)
+			// The cargos nobody handed over close after six hours without a call (Ruta 267).
+			go (&ruta.Cerrador{Store: st, Log: log.With("component", "ruta")}).Run(ctx)
 			if sandboxes != nil {
 				go sandboxes.Janitor(ctx) // what an earlier process left, and the idle ones
 			}

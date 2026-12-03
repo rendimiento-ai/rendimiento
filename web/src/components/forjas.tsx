@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { forjasApi, session, type BitbucketConnection, type GitLabConnection } from "../api";
 import { ErrorBox, usePoll } from "./ui";
+import { EsqBloques } from "./esqueleto";
 import { t, tn } from "../i18n";
 import { useConexion } from "../conexion";
 import { apagado } from "./conexion-aviso";
@@ -11,7 +12,7 @@ import { apagado } from "./conexion-aviso";
 export function Forjas() {
   const { data, error, setData } = usePoll(() => forjasApi.list(), [], 60000);
   if (error) return <ErrorBox error={error} />;
-  if (!data) return null;
+  if (!data) return <EsqBloques alturas={[96, 96]} />;
   const reload = () => forjasApi.list().then(setData, () => {});
   return (
     <section className="card stack forjas" id="forjas">

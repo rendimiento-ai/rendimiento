@@ -3433,6 +3433,26 @@ button.ajuste-probado:hover, button.ajuste-probado:focus-visible { border-style:
 .pu-ultimo { list-style: none; margin: 0; padding: 0; }
 .pu-ultimo li { padding: 10px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
 .pu-ultimo li a { font-weight: 700; }
+/* «Ahora»: which agent works on what (Ruta 267). */
+.ahora-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.ahora-llave { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.ahora-llave:last-child { border-bottom: 0; }
+.ahora-inicial { flex: none; width: 36px; height: 36px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 800;
+  background: var(--idle-bg); color: var(--text); border: 2px solid var(--border); }
+.ahora-llave.trabaja .ahora-inicial { border-color: var(--ok); }
+.ahora-texto { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; overflow-wrap: anywhere; }
+.ahora-texto p { margin: 0; }
+.ahora-cabeza { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.ahora-estado { display: inline-flex; gap: 6px; align-items: center; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.ahora-estado i { width: 8px; height: 8px; border-radius: 50%; background: var(--idle); }
+.ahora-estado.trabaja { color: var(--ok); }
+.ahora-estado.trabaja i { background: var(--ok); }
+.ahora-estado.callado i { background: var(--warn); }
+.ahora-que { font-size: 14px; }
+.ahora-entradas { display: flex; flex-wrap: wrap; gap: 6px; }
+.ahora-entradas a { padding: 1px 8px; border-radius: 999px; font-size: 12.5px; font-weight: 700; background: var(--idle-bg); text-decoration: none; }
+.ahora-entradas a.hecha { text-decoration: line-through; color: var(--muted); }
+.ahora code { font-size: 12px; }
 @media (max-width: 979px) { .agente-lado, .solo-compu { display: none; } }
 
 /* The bar of the chosen encargos: at the bottom of the page, above the Ruta's bar on a phone. */
@@ -3569,6 +3589,17 @@ a.et-insignia:hover { text-decoration: none; filter: brightness(.97); }
 .esq-pu-fila { display: flex; gap: 12px; align-items: center; padding: 12px; border-radius: 18px; border: 1px solid var(--border); }
 .esq-pu-cuentas, .esq-cu-tarjetas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .esq-et { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 20px; border: 1px solid var(--border); }
+.esq-bandeja, .esq-ramas { display: flex; flex-direction: column; gap: 16px; }
+.esq-bd-pregon { height: 132px; }
+.esq-bd-columnas { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+.esq-bd-lista { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.esq-bd-tarjeta { display: flex; flex-wrap: wrap; gap: 12px 14px; align-items: flex-start; padding: 14px 16px; min-height: 118px; border: 2px solid var(--border); border-left-width: 8px; border-radius: 16px; }
+.esq-bd-lado { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 2px solid var(--border); border-radius: 16px; }
+.esq-ramas-seccion { display: flex; flex-direction: column; gap: 4px; }
+.esq-ramas-fila { display: flex; gap: 12px; align-items: center; min-height: 48px; padding: 0 8px; border-bottom: 1px solid var(--border); }
+.esq-ramas-puntos { display: flex; gap: 4px; margin-left: auto; }
+.esq-pregon { display: flex; flex-direction: column; gap: 6px; }
+.esq-ahora { display: flex; flex-direction: column; gap: 8px; }
 
 /* No movement when it is off, or the device asks for less. */
 :root[data-motion="off"] .pu-mariposa, :root[data-motion="off"] .pu-alas, :root[data-motion="off"] .girando, :root[data-motion="off"] .barra-mandar,

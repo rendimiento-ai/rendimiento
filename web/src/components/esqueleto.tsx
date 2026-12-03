@@ -286,3 +286,80 @@ export function EsqCuaderno() {
     </Esqueleto>
   );
 }
+
+/**
+ * (k) «Para integrar»: the lotería cards of the branches ready, each with its bean and its buttons, and the side
+ * with the deliveries waiting. With codigo, its head too (the page's code on its way); without it, under the real one.
+ */
+export function EsqBandeja({ codigo, n = 3 }: { codigo?: boolean; n?: number }) {
+  return (
+    <Esqueleto className="esq-bandeja" codigo={codigo}>
+      {codigo && <div className="row"><Hueso className="esq-titulo" w={200} /><Hueso w={44} h={26} r={999} /></div>}
+      <Hueso className="esq-bd-pregon" r={18} />
+      <div className="esq-bd-columnas">
+        <div className="esq-bd-lista">
+          {Array.from({ length: n }, (_, i) => (
+            <div key={i} className="esq-bd-tarjeta">
+              <Hueso w={34} h={34} r="50%" />
+              <div className="esq-cabeza-texto">
+                <Hueso h={12} w={140} />
+                <Hueso className="esq-renglon" w={`${70 - i * 12}%`} />
+                <Hueso className="esq-renglon" w="88%" />
+              </div>
+              <div className="row"><Hueso w={110} h={44} r={10} /><Hueso w={44} h={44} r={10} /></div>
+            </div>
+          ))}
+        </div>
+        <div className="esq-bd-lado">
+          <Hueso className="esq-titulo" w="62%" />
+          <Hueso className="esq-renglon" w="94%" />
+          <Hueso h={36} r={10} />
+          <Hueso h={36} r={10} />
+        </div>
+      </div>
+    </Esqueleto>
+  );
+}
+
+/** (l) An app's runs by branch: the jumps to each group, a group's head and its rows of dots. */
+export function EsqRamas() {
+  return (
+    <Esqueleto className="esq-ramas">
+      <div className="row">{[96, 120, 84, 104].map((w, i) => <Hueso key={i} w={w} h={16} />)}</div>
+      {[4, 3].map((filas, s) => (
+        <div key={s} className="esq-ramas-seccion">
+          <Hueso className="esq-titulo" w={180} />
+          {Array.from({ length: filas }, (_, i) => (
+            <div key={i} className="esq-ramas-fila">
+              <Hueso w={12} h={12} r="50%" />
+              <Hueso h={14} w={`${48 - ((i + s) % 3) * 8}%`} />
+              <div className="esq-ramas-puntos">{Array.from({ length: 6 }, (_, j) => <Hueso key={j} w={10} h={10} r="50%" />)}</div>
+            </div>
+          ))}
+        </div>
+      ))}
+    </Esqueleto>
+  );
+}
+
+/** (m) The words of El Pregonero while it writes them: its headline and two points, inside its own card. */
+export function EsqPregon() {
+  return (
+    <Esqueleto className="esq-pregon">
+      <Hueso h={20} w="86%" />
+      <Hueso className="esq-renglon" w="72%" />
+      <Hueso className="esq-renglon" w="58%" />
+    </Esqueleto>
+  );
+}
+
+/** (n) «Ahora» on the Ruta's front page: a row per agent key at work. */
+export function EsqAhora({ n = 2 }: { n?: number }) {
+  return (
+    <Esqueleto className="esq-ahora">
+      {Array.from({ length: n }, (_, i) => (
+        <div key={i} className="esq-pu-fila"><Hueso w={36} h={36} r="50%" /><div className="esq-cabeza-texto"><Hueso className="esq-renglon" w="50%" /><Hueso className="esq-renglon" w={`${80 - i * 14}%`} /></div></div>
+      ))}
+    </Esqueleto>
+  );
+}

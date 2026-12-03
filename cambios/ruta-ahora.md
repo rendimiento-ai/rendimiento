@@ -1,0 +1,4 @@
+- **La Ruta:** the front page has **Now** (*Ahora*): each agent key at work, what its cargo is for, the to-dos it said it does, its encargos and its last call.
+- **La Ruta:** a cargo nobody handed over closes by itself after 6 hours without a call; the agent, if it comes back, takes another.
+- **El Pregonero:** while it writes, its card shows a skeleton and the inbox looks again in seconds; a model that could not write is not asked again for the same inbox for 10 minutes.
+- **Interface:** skeletons while loading on the inbox «To merge», an app's runs by branch, the forjas, Lo aprendido, the Use page's stages and an app's «Who enters».
