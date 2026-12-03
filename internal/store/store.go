@@ -422,13 +422,19 @@ func (s *Store) ClaimRunFor(ctx context.Context, b Busy) (*Run, error) {
 	if b.Branches == nil {
 		b.Branches = []string{}
 	}
-	return scanRun(s.pool.QueryRow(ctx, `
+	k, t := fenceOf(ctx)
+	r, err := scanRun(s.pool.QueryRow(ctx, `
 		UPDATE runs SET status = 'running', started_at = now()
 		WHERE id = (SELECT id FROM runs WHERE status = 'queued' AND NOT (app_id = ANY($1))
 			AND NOT (deploy AND app_id = ANY($2)) AND NOT ((app_id::text || ':' || branch) = ANY($3))
 			ORDER BY (deploy OR created_at < now() - make_interval(secs => $4::float8)) DESC, id
 			FOR UPDATE SKIP LOCKED LIMIT 1)
-		RETURNING `+runCols, b.Full, b.Deploying, b.Branches, branchAging.Seconds()))
+		AND `+vigente("$5", "$6")+`
+		RETURNING `+runCols, b.Full, b.Deploying, b.Branches, branchAging.Seconds(), k, t))
+	if errors.Is(err, ErrNotFound) && s.fenced(ctx) {
+		return nil, ErrFenced
+	}
+	return r, err
 }
 
 // --8<-- [end:claim]
@@ -441,6 +447,9 @@ const maxAttempts = 2
 // maxAttempts, after which they are marked failed.
 func (s *Store) RequeueOrphans(ctx context.Context) (requeued, failed int64, err error) {
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := fenceTx(ctx, tx); err != nil {
+			return err
+		}
 		if _, err := tx.Exec(ctx, `UPDATE steps SET status = 'pending', digest = '', message = '', started_at = NULL, finished_at = NULL, log = ''
 			WHERE run_id IN (SELECT id FROM runs WHERE status = 'running' AND attempts < $1)`, maxAttempts); err != nil {
 			return err
@@ -471,6 +480,22 @@ func (s *Store) SetCheckRun(ctx context.Context, runID, checkRun int64) error {
 	return err
 }
 
+// fenceTx fails with ErrFenced when ctx carries a fencing token that is no
+// longer the current one; it locks the token's row for the transaction, so
+// the lock cannot change hands before it commits.
+func fenceTx(ctx context.Context, tx pgx.Tx) error {
+	k, t := fenceOf(ctx)
+	if k == 0 {
+		return nil
+	}
+	var cur int64
+	err := tx.QueryRow(ctx, `SELECT token FROM lock_tokens WHERE lock_key = $1 FOR SHARE`, k).Scan(&cur)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && cur != t) {
+		return ErrFenced
+	}
+	return err
+}
+
 // closeSteps ends every unfinished step of the given runs: a finished run
 // never shows a step as pending or running.
 const closeSteps = `UPDATE steps SET
@@ -493,6 +518,9 @@ func (s *Store) CreateRejectedRun(ctx context.Context, r *Run, message string) e
 // FinishRun records a run's outcome and closes any step still pending or running.
 func (s *Store) FinishRun(ctx context.Context, runID int64, status, message string) error {
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := fenceTx(ctx, tx); err != nil {
+			return err
+		}
 		if _, err := tx.Exec(ctx, `UPDATE runs SET status = $2, message = $3, finished_at = now() WHERE id = $1`, runID, status, message); err != nil {
 			return err
 		}
@@ -631,16 +659,20 @@ func (s *Store) UpdateStepTimes(ctx context.Context, runID int64, stepID string,
 	if len(r.Lugares) > 0 {
 		lugares, _ = json.Marshal(r.Lugares)
 	}
+	k, t := fenceOf(ctx)
 	err = s.pool.QueryRow(ctx, `UPDATE steps SET status = $3,
 			digest = CASE WHEN $4 = '' THEN digest ELSE $4 END,
 			message = $5,
 			started_at = COALESCE(started_at, $6),
 			finished_at = $7,
 			lugares = COALESCE($8::jsonb, lugares)
-		WHERE run_id = $1 AND step_id = $2
+		WHERE run_id = $1 AND step_id = $2 AND `+vigente("$9", "$10")+`
 		RETURNING started_at, finished_at`,
-		runID, stepID, string(r.Status), r.Digest, r.Message, nullTime(r.Started), nullTime(r.Finished), lugares).Scan(&started, &finished)
+		runID, stepID, string(r.Status), r.Digest, r.Message, nullTime(r.Started), nullTime(r.Finished), lugares, k, t).Scan(&started, &finished)
 	if errors.Is(err, pgx.ErrNoRows) {
+		if s.fenced(ctx) {
+			return nil, nil, ErrFenced
+		}
 		return nil, nil, nil // no such step: nothing to update, as before
 	}
 	return started, finished, err
@@ -659,9 +691,10 @@ func (s *Store) AppendLog(ctx context.Context, runID int64, stepID, chunk string
 	if chunk == "" {
 		return nil
 	}
+	k, t := fenceOf(ctx)
 	_, err := s.pool.Exec(ctx, `WITH added AS (
 			INSERT INTO step_log_chunks (run_id, step_id, chunk)
-			SELECT run_id, step_id, $3::bytea FROM steps WHERE run_id = $1 AND step_id = $2
+			SELECT run_id, step_id, $3::bytea FROM steps WHERE run_id = $1 AND step_id = $2 AND `+vigente("$5", "$6")+`
 			RETURNING seq),
 		later AS (
 			SELECT seq, COALESCE(sum(octet_length(chunk)) OVER (ORDER BY seq DESC ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS bytes
@@ -669,7 +702,7 @@ func (s *Store) AppendLog(ctx context.Context, runID int64, stepID, chunk string
 		DELETE FROM step_log_chunks c USING later
 		WHERE c.run_id = $1 AND c.step_id = $2 AND c.seq = later.seq
 			AND EXISTS (SELECT 1 FROM added) AND later.bytes + octet_length($3::bytea) >= $4`,
-		runID, stepID, []byte(chunk), maxLog)
+		runID, stepID, []byte(chunk), maxLog, k, t)
 	return err
 }
 

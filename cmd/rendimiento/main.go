@@ -476,7 +476,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	// The capacity set on the Environment page overrides PARALLEL_RUNS,
 	// RUNS_PER_APP and BUILD_EXCLUDE_NODES, read again every 15 seconds; and
 	// nodes too full then take no new steps or builds.
-	capacity := &platform.CapacityHolder{Store: st, Kube: clientset, Exclude: executor.ExcludeNodes, Encendidos: st, MetricsURL: os.Getenv("METRICS_URL")}
+	capacity := &platform.CapacityHolder{Store: st, Kube: clientset, Exclude: executor.ExcludeNodes, Encendidos: st, MetricsURL: os.Getenv("METRICS_URL"), BuildNamespace: executor.Namespace}
 	go capacity.Run(ctx)
 	executor.Limits, executor.Busy, executor.Aparto, p.Capacity = capacity.Limits, capacity.Busy, capacity.Apartado, capacity.Runs
 	executor.Disco = capacity.Disco
@@ -823,12 +823,10 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 		if srv.SenalesRecibir {
 			clas = &agentes.Clasificador{Store: st, Model: srv.IA, BookURL: os.Getenv("BOOK_URL"), Log: log.With("component", "agents")}
 		}
-		go func() {
-			release, err := st.LockAgents(ctx, 5*time.Second)
-			if err != nil {
-				return // ctx ended while waiting
-			}
-			defer release()
+		// The agents run with their lock's context: if the lock is lost (its
+		// connection dropped, encargo 70), they stop, and this process waits
+		// for it again.
+		correrAgentes := func(ctx context.Context) {
 			log.Info("starting the agents: the diagnostician, the estimator and the coding agent")
 			go est.Run(ctx)
 			go coder.Run(ctx)
@@ -858,7 +856,8 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 			}
 			go srv.Vigia.Run(ctx) // the weekly review
 			diag.Run(ctx)
-		}()
+		}
+		go conCandado(ctx, log, "agents", st.LockAgents, correrAgentes)
 	}
 
 	if runs("api") {
@@ -926,24 +925,23 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 			// Postgres: another copy (an overlapping pod, the binary started
 			// by hand) waits here instead of putting back in the queue, and
 			// deleting the pods of, runs this one is still doing.
-			release, err := st.LockQueue(ctx, 5*time.Second)
-			if err != nil {
-				errc <- nil // ctx ended while waiting
-				return
-			}
-			defer release()
-			if requeued, failed, err := st.RequeueOrphans(ctx); err != nil {
-				log.Error("could not recover interrupted runs", "err", err)
-			} else if requeued+failed > 0 {
-				log.Warn("recovered runs interrupted by the last restart", "requeued", requeued, "failed", failed)
-			}
-			if n, err := executor.Cleanup(ctx); err != nil {
-				log.Warn("could not clean up old build pods", "err", err)
-			} else if n > 0 {
-				log.Info("removed build pods left by the previous process", "count", n)
-			}
-			log.Info("starting CI worker", "maxParallelSteps", parallel)
-			p.Work(ctx)
+			// Its writes carry the lock's fencing token (encargo 70): if the
+			// lock is lost, the work stops, and what it still tries to write
+			// changes nothing the new owner does.
+			conCandado(ctx, log, "run queue", st.LockQueue, func(ctx context.Context) {
+				if requeued, failed, err := st.RequeueOrphans(ctx); err != nil {
+					log.Error("could not recover interrupted runs", "err", err)
+				} else if requeued+failed > 0 {
+					log.Warn("recovered runs interrupted by the last restart", "requeued", requeued, "failed", failed)
+				}
+				if n, err := executor.Cleanup(ctx); err != nil {
+					log.Warn("could not clean up old build pods", "err", err)
+				} else if n > 0 {
+					log.Info("removed build pods left by the previous process", "count", n)
+				}
+				log.Info("starting CI worker", "maxParallelSteps", parallel)
+				p.Work(ctx)
+			})
 		}
 		<-ctx.Done()
 		errc <- nil

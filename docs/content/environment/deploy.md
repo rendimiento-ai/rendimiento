@@ -180,7 +180,7 @@ Apps keep running either way: they do not depend on the platform being up.
 On restart the platform:
 
 1. applies database migrations (`internal/store/migrations`), each once;
-2. the worker, once it holds the run queue's lock in Postgres (a second copy waits for it), requeues CI runs a previous process left running (up to two retries) and deletes leftover build pods;
+2. the worker, once it holds the run queue's lock in Postgres (a second copy waits for it), requeues CI runs a previous process left running (up to two retries) and deletes leftover build pods. It checks every 5 seconds that it still holds the lock: if its connection drops it stops taking runs and waits for the lock again, and each time the lock is taken a fencing token goes up, so a process that lost it without knowing can no longer change a run or a step the new owner is doing. The agents' lock works the same way;
 3. the control service, once elected, closes Renovate runs that were interrupted, resumes release verifications, and starts the controllers, the Renovate scheduler, the add-on sync from git, and dynamic DNS.
 
 !!! warning "`:latest` has no history"
@@ -368,6 +368,13 @@ Administrators of the platform change, without a redeploy (every process follows
 - **Deliveries waiting for you, per app**: how many delivered encargos of one app may wait for a person before agents take no more encargos of that app (5 if empty, -1 for no limit); see [Ready to merge](../guide/agents.md#ready-to-merge).
 - **A node is busy from (%)**: every 15 seconds the platform measures each node's CPU and memory, reserved and in use; one at this percent or more (85 by default) shows *busy*, and new steps go to the other nodes when one has room for them. A pod's reserve is counted as the scheduler counts it, with its init and sidecar containers, and a step just placed on a node counts there at once, not at the next measure, so the steps of those 15 seconds don't all go to the one node that looked free. It is a preference, not a rule: a step made while most nodes are busy still goes to a busy one once it fits there, instead of waiting for the only node left, which may never have room. BuildKit daemons on busy nodes are left out while another is ready. 100 turns it off.
 - **Most CPU a step reserves**: lowers what any step's pod asks for, so steps fit on busy nodes; with no CPU limit they still use the free cores they find. Empty: what each app's `resources` asks.
+
+**Suggest** (*Sugerir*), under these, reads the last two weeks and proposes changes, each with its numbers; nothing changes until an administrator applies one (**Apply**) or all (**Apply all**), and that is saved as any change here:
+
+- **Take a node out of CI** (it no longer takes runs) when its steps fail for the node rather than the code (a clone that could not run, a pod that never started, its kubelet not answering, evicted for disk or memory) at least 5% of the time and three times as often as on the other nodes; or when it fails twice as many steps as the others with the same apps, which usually means it is too slow for their tests. A node needs 20 steps to count.
+- **Runs at once**: no more than the free cores of the nodes that take runs hold (under the busy limit, less what other pods reserve), at what a run has going at its busiest (the median of the runs' most steps at once) times the CPU a step reserves; and no more than the number past which runs fail for the cluster twice as often. **Runs of one app at once** comes down with it when it is higher.
+- **Most CPU a step reserves**: a quarter less when at least 3 steps waited 45 minutes for room and never started; a quarter more when at least 3 ran out of time.
+- **A node is busy from (%)**: 10 points lower when at least 2 steps were evicted or ran out of memory.
 
 A node kept for other work, such as one that serves a language model and needs its memory, can stay out of CI for good, by a label rather than by its name, so the rule follows the machine: `kubectl label node <node> rendimiento.ai/construye=no` (or the `node-label` of its k3s agent). No step of any run goes there, its BuildKit daemon builds nothing, and it is left out of the busy count. Your apps still run there as before. The label counts within 30 seconds of being put on or taken off, without restarting the platform. `rendimiento.ai/construye=si` is the other way: a node that prefers CI, like a node «a ratos».
 
