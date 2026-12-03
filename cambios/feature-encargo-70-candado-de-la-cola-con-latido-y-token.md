@@ -1,0 +1,1 @@
+- **CI queue:** the worker checks every 5 seconds that it still holds the queue's lock; if its connection drops it stops taking runs and waits for the lock again. A fencing token, raised each time the lock is taken, keeps a process that lost it from changing runs and steps the new owner is doing. The agents' lock works the same way.
