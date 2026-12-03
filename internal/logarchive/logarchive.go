@@ -13,6 +13,7 @@ import (
 	"io"
 	"log/slog"
 	"regexp"
+	"strings"
 	"sync"
 	"time"
 
@@ -90,7 +91,7 @@ func (a *Archive) Sweep(ctx context.Context) (int, error) {
 		}
 		progress := 0
 		for _, st := range steps {
-			key := Key(st.App, st.RunID, st.StepID)
+			key := KeyIntento(st.App, st.RunID, st.StepID, st.Intento)
 			data, err := compress(st.Log)
 			if err != nil {
 				return total, err
@@ -118,6 +119,17 @@ var unsafeKey = regexp.MustCompile(`[^a-zA-Z0-9._-]+`)
 // Key is a step log's object key.
 func Key(app string, runID int64, stepID string) string {
 	return fmt.Sprintf("%s%s/%d/%s.log.gz", Prefix, unsafeKey.ReplaceAllString(app, "_"), runID, unsafeKey.ReplaceAllString(stepID, "_"))
+}
+
+// KeyIntento is the key of a step's log after intento earlier attempts were
+// archived (a retried run): the first is Key, the next ones carry the
+// attempt, so archiving a retry never replaces the log of the one before.
+func KeyIntento(app string, runID int64, stepID string, intento int) string {
+	k := Key(app, runID, stepID)
+	if intento == 0 {
+		return k
+	}
+	return strings.TrimSuffix(k, ".log.gz") + fmt.Sprintf(".intento-%d.log.gz", intento+1)
 }
 
 // Read returns an archived log's text.

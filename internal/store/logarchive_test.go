@@ -104,3 +104,76 @@ func TestLogArchiveFromTheColumn(t *testing.T) {
 		t.Fatalf("after archiving: %q %q", log, ref)
 	}
 }
+
+// A failed run whose logs were archived, retried: the step's earlier
+// attempt moves to its previous logs, the new attempt starts with the
+// retry's line and is read (not the archived one), and once the retry
+// ends it is archived again, as attempt two (pendiente 275).
+func TestLogArchiveRetried(t *testing.T) {
+	s := open(t)
+	ctx := context.Background()
+	app := &App{Name: "shop-reintento", Repo: "o/shop-reintento", Spec: spec.Spec{Services: []spec.Service{{Name: "web"}}}}
+	_ = s.CreateApp(ctx, app)
+	run := &Run{AppID: app.ID, SHA: "a", Branch: "rama", Event: "push"}
+	if err := s.CreateRun(ctx, run, []pipeline.Step{
+		{ID: "web:build", Service: "web", Kind: pipeline.KindBuild},
+		{ID: "web:test", Service: "web", Kind: pipeline.KindTest},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	_, _ = s.ClaimRun(ctx, nil)
+	_ = s.AppendLog(ctx, run.ID, "web:build", "built\n")
+	_ = s.UpdateStep(ctx, run.ID, "web:build", pipeline.StepResult{Status: pipeline.StatusSucceeded})
+	_ = s.AppendLog(ctx, run.ID, "web:test", "first try failed\n")
+	_ = s.UpdateStep(ctx, run.ID, "web:test", pipeline.StepResult{Status: pipeline.StatusFailed})
+	_ = s.FinishRun(ctx, run.ID, RunFailed, "")
+	steps, err := s.UnarchivedSteps(ctx, time.Now().Add(time.Second), 10)
+	if err != nil || len(steps) != 2 {
+		t.Fatalf("unarchived = %+v, %v", steps, err)
+	}
+	for _, st := range steps {
+		if st.Intento != 0 {
+			t.Fatalf("a first attempt is attempt 0: %+v", st)
+		}
+		if ok, err := s.MarkArchived(ctx, st, "runs/shop-reintento/1/"+st.StepID); !ok || err != nil {
+			t.Fatalf("mark %s: %v %v", st.StepID, ok, err)
+		}
+	}
+
+	if _, err := s.RetryRun(ctx, run.ID, 3); err != nil {
+		t.Fatal(err)
+	}
+	p, err := s.StepLogPartes(ctx, run.ID, "web:test")
+	if err != nil || p.Ref != "" || len(p.Previos) != 1 || p.Previos[0] != "runs/shop-reintento/1/web:test" || !strings.Contains(p.Log, "=== retry 1") {
+		t.Fatalf("after the retry: %+v %v", p, err)
+	}
+	// The step that passed keeps its archived log alone.
+	if b, _ := s.StepLogPartes(ctx, run.ID, "web:build"); b.Ref == "" || len(b.Previos) != 0 || b.Log != "" {
+		t.Fatalf("the passed step: %+v", b)
+	}
+	_, _ = s.ClaimRun(ctx, nil)
+	_ = s.AppendLog(ctx, run.ID, "web:test", "second try passed\n")
+	_ = s.UpdateStep(ctx, run.ID, "web:test", pipeline.StepResult{Status: pipeline.StatusSucceeded})
+	if p, _ = s.StepLogPartes(ctx, run.ID, "web:test"); !strings.HasSuffix(p.Log, "===\nsecond try passed\n") {
+		t.Fatalf("the new attempt is read: %q", p.Log)
+	}
+	_ = s.FinishRun(ctx, run.ID, RunSucceeded, "")
+	steps, err = s.UnarchivedSteps(ctx, time.Now().Add(time.Second), 10)
+	if err != nil || len(steps) != 1 || steps[0].StepID != "web:test" || steps[0].Intento != 1 || !strings.HasSuffix(steps[0].Log, "second try passed\n") {
+		t.Fatalf("the retry is archived again: %+v, %v", steps, err)
+	}
+	if ok, err := s.MarkArchived(ctx, steps[0], "runs/shop-reintento/1/web:test.2"); !ok || err != nil {
+		t.Fatalf("mark the retry: %v %v", ok, err)
+	}
+	if p, _ = s.StepLogPartes(ctx, run.ID, "web:test"); p.Ref != "runs/shop-reintento/1/web:test.2" || len(p.Previos) != 1 || p.Log != "" {
+		t.Fatalf("both attempts archived: %+v", p)
+	}
+
+	// A restart that starts the run over forgets the archived attempts.
+	if err := s.RepetirAlDespertar(ctx, run.ID, "slept"); err != nil {
+		t.Fatal(err)
+	}
+	if p, _ = s.StepLogPartes(ctx, run.ID, "web:test"); p.Ref != "" || len(p.Previos) != 0 || p.Log != "" {
+		t.Fatalf("after starting over: %+v", p)
+	}
+}

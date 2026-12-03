@@ -450,7 +450,8 @@ func (s *Store) RequeueOrphans(ctx context.Context) (requeued, failed int64, err
 		if err := fenceTx(ctx, tx); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `UPDATE steps SET status = 'pending', digest = '', message = '', started_at = NULL, finished_at = NULL, log = ''
+		if _, err := tx.Exec(ctx, `UPDATE steps SET status = 'pending', digest = '', message = '', started_at = NULL, finished_at = NULL, log = '',
+			log_ref = '', log_previos = '{}', log_bytes = 0, archived_at = NULL
 			WHERE run_id IN (SELECT id FROM runs WHERE status = 'running' AND attempts < $1)`, maxAttempts); err != nil {
 			return err
 		}
@@ -736,6 +737,30 @@ func (s *Store) StepLog(ctx context.Context, runID int64, stepID string) (log, r
 	return log, ref, err
 }
 
+// LogPartes is a step's log as its attempts left it: the archived logs of
+// earlier attempts (Previos, oldest first), then the current attempt's,
+// archived (Ref) or still in Postgres (Log).
+type LogPartes struct {
+	Previos []string
+	Log     string
+	Ref     string
+}
+
+// StepLogPartes returns a step's log in its parts (see LogPartes).
+func (s *Store) StepLogPartes(ctx context.Context, runID int64, stepID string) (LogPartes, error) {
+	var p LogPartes
+	var chunks []byte
+	err := s.pool.QueryRow(ctx, `SELECT st.log, st.log_ref, st.log_previos, `+chunksOf+` FROM steps st WHERE st.run_id = $1 AND st.step_id = $2`,
+		runID, stepID).Scan(&p.Log, &p.Ref, &p.Previos, &chunks)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return p, ErrNotFound
+	}
+	if chunks != nil {
+		p.Log = logTail(chunks)
+	}
+	return p, err
+}
+
 // ArchivableStep is a finished run's step whose log is still in Postgres.
 type ArchivableStep struct {
 	RunID  int64
@@ -745,12 +770,15 @@ type ArchivableStep struct {
 	// Through is the last chunk read into Log (0: Log is the steps.log
 	// column); MarkArchived deletes the chunks up to it.
 	Through int64
+	// Intento is how many earlier attempts are archived already: this
+	// one's object needs a key of its own (logarchive.KeyIntento).
+	Intento int
 }
 
 // UnarchivedSteps lists up to limit steps with a log in Postgres, of runs
 // that finished before `before` (their logs are complete), oldest first.
 func (s *Store) UnarchivedSteps(ctx context.Context, before time.Time, limit int) ([]ArchivableStep, error) {
-	rows, err := s.pool.Query(ctx, `SELECT st.run_id, st.step_id, a.name, st.log, c.log, c.through FROM steps st
+	rows, err := s.pool.Query(ctx, `SELECT st.run_id, st.step_id, a.name, st.log, c.log, c.through, cardinality(st.log_previos) FROM steps st
 		JOIN runs r ON r.id = st.run_id JOIN apps a ON a.id = r.app_id
 		CROSS JOIN LATERAL (SELECT string_agg(k.chunk, ''::bytea ORDER BY k.seq) AS log, max(k.seq) AS through
 			FROM step_log_chunks k WHERE k.run_id = st.run_id AND k.step_id = st.step_id) c
@@ -765,7 +793,7 @@ func (s *Store) UnarchivedSteps(ctx context.Context, before time.Time, limit int
 		var a ArchivableStep
 		var chunks []byte
 		var through *int64
-		if err := rows.Scan(&a.RunID, &a.StepID, &a.App, &a.Log, &chunks, &through); err != nil {
+		if err := rows.Scan(&a.RunID, &a.StepID, &a.App, &a.Log, &chunks, &through, &a.Intento); err != nil {
 			return nil, err
 		}
 		if through != nil {
