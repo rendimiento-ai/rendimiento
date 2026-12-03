@@ -58,8 +58,11 @@ var agents = map[string]agent{
 // observe makes a Deployment send traces: the OTEL_* variables every SDK
 // reads (the service is named app/service, the node ID on the Universe
 // map) and, for Java, Node and Python, an init container that copies the
-// agent into a shared folder plus the variable that loads it.
-func observe(d *appsv1.Deployment, app string, svc spec.Service, t Telemetry) {
+// agent into a shared folder plus the variable that loads it. imageEnv is
+// the ENV the service's image sets (Input.ImageEnv): a container variable
+// replaces the image's, so when the image sets the agent's variable
+// (NODE_OPTIONS=--max-old-space-size=256, say) its value goes first.
+func observe(d *appsv1.Deployment, app string, svc spec.Service, t Telemetry, imageEnv map[string]string) {
 	pod := &d.Spec.Template.Spec
 	c := &pod.Containers[0]
 	ratio := t.SampleRatio
@@ -105,7 +108,19 @@ func observe(d *appsv1.Deployment, app string, svc spec.Service, t Telemetry) {
 	})
 	mount.ReadOnly = true
 	c.VolumeMounts = append(c.VolumeMounts, mount)
+	if v := imageEnv[a.env]; v != "" && !hasEnv(c, a.env) {
+		c.Env = append(c.Env, corev1.EnvVar{Name: a.env, Value: v})
+	}
 	setEnv(c, a.env, a.load, true, a.sep)
+}
+
+func hasEnv(c *corev1.Container, name string) bool {
+	for _, e := range c.Env {
+		if e.Name == name {
+			return true
+		}
+	}
+	return false
 }
 
 // setEnv sets a container variable. When the app already sets it, the

@@ -129,6 +129,11 @@ type Input struct {
 	// pod templates (AnnotationSecretsVersion), so a change rolls them.
 	// "": none.
 	SecretsVersion string
+	// ImageEnv is, by service, the ENV its image sets (read from the
+	// registry by the controller), for the services whose traces need an
+	// agent: the agent's variable is added to the image's, not put in its
+	// place. nil: unknown, the agent's alone.
+	ImageEnv map[string]map[string]string
 }
 
 // Objects returns the namespace first, then each service's objects in a stable order.
@@ -191,7 +196,7 @@ func Render(in Input, opt Options) (*Objects, error) {
 			d.Spec.Template.Annotations = map[string]string{AnnotationSecretsVersion: in.SecretsVersion}
 		}
 		if opt.Telemetry.Endpoint != "" && needKind(svc.Name, in.Spec) == "" && in.Spec.Observed(svc) {
-			observe(d, in.App, svc, opt.Telemetry)
+			observe(d, in.App, svc, opt.Telemetry, in.ImageEnv[svc.Name])
 		}
 		out.Deployments = append(out.Deployments, d)
 		s := service(meta(svc.Name), sel, svc)

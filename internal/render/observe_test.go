@@ -103,3 +103,50 @@ func envValue(c corev1.Container, name string) string {
 	}
 	return ""
 }
+
+// An image whose ENV sets the agent's variable keeps it: a container
+// variable would replace the image's, so its value goes first.
+func TestRenderObserveImageEnv(t *testing.T) {
+	s, err := spec.Parse([]byte(`
+observe: true
+services:
+  - name: ui
+    language: node
+  - name: api
+    language: python
+  - name: own
+    language: node
+    env: {NODE_OPTIONS: --enable-source-maps}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := Input{App: "shop", Spec: *s,
+		Images: map[string]string{"ui": "reg/ui@sha256:1", "api": "reg/api@sha256:2", "own": "reg/own@sha256:3"},
+		ImageEnv: map[string]map[string]string{
+			"ui":  {"NODE_OPTIONS": "--max-old-space-size=256", "PATH": "/usr/bin"},
+			"api": {"PYTHONPATH": "/app/src"},
+			// The app's own value wins over the image's, as in the pod.
+			"own": {"NODE_OPTIONS": "--max-old-space-size=256"},
+		}}
+	opt := DefaultOptions()
+	opt.Telemetry = Telemetry{Endpoint: "http://collector.observa:4318", Agents: DefaultAgents()}
+	objs, err := Render(in, opt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][2]string{
+		"ui":  {"NODE_OPTIONS", "--max-old-space-size=256 --require /otel-auto-instrumentation/autoinstrumentation.js"},
+		"api": {"PYTHONPATH", "/app/src:/otel-auto-instrumentation/opentelemetry/instrumentation/auto_instrumentation:/otel-auto-instrumentation"},
+		"own": {"NODE_OPTIONS", "--enable-source-maps --require /otel-auto-instrumentation/autoinstrumentation.js"},
+	}
+	for _, d := range objs.Deployments {
+		c := d.Spec.Template.Spec.Containers[0]
+		if w := want[d.Name]; envValue(c, w[0]) != w[1] {
+			t.Errorf("%s %s = %q", d.Name, w[0], envValue(c, w[0]))
+		}
+		if envValue(c, "PATH") != "" {
+			t.Errorf("%s: only the agent's variable is copied from the image", d.Name)
+		}
+	}
+}
