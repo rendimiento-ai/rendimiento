@@ -205,3 +205,37 @@ func TestLockQueueSlowHeartbeat(t *testing.T) {
 		t.Fatal("the lease's context ended")
 	}
 }
+
+// An owner that stops without letting its lock go (a deleted pod: its
+// connection is never closed) loses it within abandono heartbeats, and
+// another process takes it; while it lived, its heartbeat kept it
+// (2026-12-03: the agents waited 75 minutes on a dead pod's lock).
+func TestLockAbandoned(t *testing.T) {
+	s := open(t)
+	ctx := context.Background()
+	const latido = 100 * time.Millisecond
+	viejo, err := s.lock(ctx, agentsLock, 50*time.Millisecond, latido, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Alive for longer than abandono heartbeats: still its.
+	time.Sleep(2 * abandono * latido)
+	select {
+	case <-viejo.Lost:
+		t.Fatalf("a live owner lost its lock: %v", viejo.Why)
+	default:
+	}
+	close(viejo.freeze) // it freezes: no more heartbeats, nothing released
+	wctx, cancel := context.WithTimeout(ctx, 5*abandono*latido)
+	defer cancel()
+	start := time.Now()
+	nuevo, err := s.lock(wctx, agentsLock, 50*time.Millisecond, latido, false)
+	if err != nil {
+		t.Fatalf("the abandoned lock was not freed: %v", err)
+	}
+	defer nuevo.Release()
+	if took := time.Since(start); took > 3*abandono*latido {
+		t.Fatalf("took %s", took)
+	}
+	viejo.Release() // its connection is gone already: releasing does not hang
+}

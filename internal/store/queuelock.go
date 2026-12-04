@@ -33,6 +33,15 @@ const fallosSeguidos = 3
 // (2026-12-03, runs 2381 and 2403).
 const paciencia = 12
 
+// abandono is how many heartbeats long the lock's connection may sit idle
+// before Postgres ends it (idle_session_timeout), and with it the lock:
+// thirty seconds at Latido. A deleted pod's connection is never closed
+// (its network goes away with it), and without this Postgres kept a dead
+// owner's session, and its lock, for good: the agents of the next pod
+// waited for it and no encargo was estimated (2026-12-03, encargo 132).
+// A live owner's heartbeat keeps it from ever being idle that long.
+const abandono = 6
+
 // ErrFenced is returned by a write of the queue's owner whose fencing token
 // is no longer the current one: another process took the lock since.
 var ErrFenced = errors.New("this process no longer owns the run queue: another took its lock")
@@ -54,6 +63,7 @@ type Lease struct {
 	cancel context.CancelFunc
 	once   sync.Once
 	stop   func()
+	freeze chan struct{} // closed: the heartbeat stops, as in a frozen or dead process (tests)
 }
 
 // Release lets the lock go and ends Ctx.
@@ -126,10 +136,23 @@ func (s *Store) lock(ctx context.Context, key int64, every, latido time.Duration
 	if err != nil {
 		return nil, err
 	}
+	// The connection carries settings of its own: it never goes back to
+	// the pool, it is closed.
+	soltar := func() {
+		_ = conn.Conn().Close(context.Background())
+		conn.Release()
+	}
+	// A dead owner's session ends by itself: idle too long, or its peer
+	// gone (TCP keepalives, for one stuck in a query).
+	if _, err := conn.Exec(ctx, fmt.Sprintf(`SET idle_session_timeout = %d; SET tcp_keepalives_idle = 10; SET tcp_keepalives_interval = 5; SET tcp_keepalives_count = 3`,
+		(abandono*max(latido, every)).Milliseconds())); err != nil {
+		soltar()
+		return nil, err
+	}
 	for {
 		var ok bool
 		if err := conn.QueryRow(ctx, `SELECT pg_try_advisory_lock($1)`, key).Scan(&ok); err != nil {
-			conn.Release()
+			soltar()
 			return nil, err
 		}
 		if ok {
@@ -137,7 +160,7 @@ func (s *Store) lock(ctx context.Context, key int64, every, latido time.Duration
 		}
 		select {
 		case <-ctx.Done():
-			conn.Release()
+			soltar()
 			return nil, ctx.Err()
 		case <-time.After(every):
 		}
@@ -146,7 +169,7 @@ func (s *Store) lock(ctx context.Context, key int64, every, latido time.Duration
 	if err := conn.QueryRow(ctx, `INSERT INTO lock_tokens (lock_key, token) VALUES ($1, 1)
 		ON CONFLICT (lock_key) DO UPDATE SET token = lock_tokens.token + 1, taken_at = now() RETURNING token`, key).Scan(&token); err != nil {
 		_, _ = conn.Exec(context.Background(), `SELECT pg_advisory_unlock($1)`, key)
-		conn.Release()
+		soltar()
 		return nil, err
 	}
 	base := ctx
@@ -157,7 +180,7 @@ func (s *Store) lock(ctx context.Context, key int64, every, latido time.Duration
 	lost := make(chan struct{})
 	done := make(chan struct{})
 	beat := make(chan struct{})
-	l := &Lease{Ctx: lctx, Token: token, Lost: lost, cancel: cancel}
+	l := &Lease{Ctx: lctx, Token: token, Lost: lost, cancel: cancel, freeze: make(chan struct{})}
 	var lostOnce sync.Once
 	perder := func(why error) {
 		lostOnce.Do(func() { l.Why = why; close(lost) })
@@ -173,6 +196,9 @@ func (s *Store) lock(ctx context.Context, key int64, every, latido time.Duration
 			case <-done:
 				return
 			case <-ctx.Done():
+				return
+			case <-l.freeze:
+				<-done // a frozen owner (tests): no more heartbeats, nothing released
 				return
 			case <-t.C:
 			}
@@ -202,7 +228,7 @@ func (s *Store) lock(ctx context.Context, key int64, every, latido time.Duration
 		if !conn.Conn().IsClosed() {
 			_, _ = conn.Exec(context.Background(), `SELECT pg_advisory_unlock($1)`, key)
 		}
-		conn.Release()
+		soltar()
 	}
 	return l, nil
 }
