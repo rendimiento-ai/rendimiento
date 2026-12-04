@@ -1,0 +1,93 @@
+# Modelo de amenazas {#threat-model}
+
+rendimiento quiere ser el plano de control por el que los agentes entregan software, y eso solo vale si se puede confiar en él. Esta página dice de quién se defiende, qué protege cada pieza y qué no, qué no está cubierto hoy y qué tiene que hacer quien lo instala. Se lee junto con el [modelo de seguridad](security.md), que explica cómo funciona cada pieza. Cada afirmación se revisó en el código; lo que todavía no está hecho se nombra con el encargo que lo hace.
+
+## Quién ataca y qué quiere {#attackers}
+
+| Quién | Qué quiere, o qué hace por error | Las primeras defensas |
+|---|---|---|
+| **Un agente que se equivoca** | con buena intención: borra lo que no debe, empuja a la rama principal, corre una rama una y otra vez, gasta dinero | [los permisos de su llave](../guide/agents.md#permissions), su propia rama, el freno al doble de su estimado, [la bitácora](security.md#the-bitacora) |
+| **Un agente con instrucciones metidas** | un repositorio, un registro, un issue o una página le dicen que mande secretos afuera, que llegue a otras apps o al clúster | [el sandbox](../guide/agents.md#the-sandbox-security), [las trampas](security.md#honeytokens), las entradas de la Ruta son [notas, no órdenes](../guide/ruta.md#safety), las acciones con efecto necesitan el sí de una persona |
+| **Una persona con una llave robada** | una llave de agente, una sesión o una cuenta de GitHub que usa alguien más | llaves guardadas con hash, que caducan y se revocan; sesiones con hash, de 7 días; [funciones y organizaciones](../guide/members.md#organizations); la bitácora |
+| **Una dependencia con código malo** | un paquete o una imagen base que corre código en CI, o en producción con los secretos de la app | [el aislamiento de CI](security.md#isolation-of-untrusted-code): sin credenciales, sin clúster, sin la red de la casa |
+| **Alguien de fuera** | la interfaz web, los webhooks, las direcciones de las apps | [la superficie web](security.md#the-web-surface): entrada con GitHub, webhooks firmados, peticiones de otros sitios rechazadas |
+
+## Qué protege cada pieza y qué no {#pieces}
+
+### Las llaves y los permisos de los agentes {#keys-and-permissions}
+
+**Protegen.** Una llave es aleatoria, se muestra una sola vez, se guarda solo como hash SHA-256, siempre caduca y se puede revocar. Su función dice si escribe; se puede limitar a algunas apps, y las apps de otra organización no existen para ella. Cada llave tiene sus propios permisos: ver la plataforma, la infraestructura y las copias, y las acciones con efecto (correr una rama, reintentar una ejecución, reiniciar un servicio), que una persona permite un uso a la vez. Cada llamada, permitida o rechazada, queda en la bitácora. La Ruta rechaza el texto que parece un secreto. Ninguna llave corre CI en la rama principal, y ninguna despliega ni revierte sin la aprobación de una persona.
+
+**No protegen.** Quien tiene una llave es esa llave hasta que caduque o se revoque: nada distingue una llave robada de su agente. La llave de un colaborador escribe en la Ruta y pide permisos; una persona todavía tiene que decir que sí.
+
+### El sandbox {#the-sandbox}
+
+**Protege.** Los comandos del agente de código corren en un pod sin identidad (sin token de cuenta de servicio, sin secretos después de clonar), sin root, sin capacidades, con seccomp, con un límite de tiempo y una política de red que solo llega al DNS y a internet: no al clúster, a los nodos, a su red ni a los metadatos de la nube ([cómo](../guide/agents.md#the-sandbox-security)). Los pasos de CI se aíslan igual, con un token de clonado para su propia ejecución y BuildKit.
+
+**No protege.** Comparte el kernel del nodo, a menos que se instale y se configure una RuntimeClass (gVisor, Kata) con `CODER_SANDBOX_RUNTIME_CLASS`. Llega a internet, así que lo que tiene (el repositorio, sus cambios) podría salir. BuildKit corre con privilegios.
+
+### Las trampas {#honeytokens}
+
+**Protegen.** Cada llamada a un modelo se revisa primero: una plática que trae uno de los textos que solo están donde ningún agente debe mirar se corta antes de que el modelo la lea, su encargo se detiene y se le avisa a una persona. Una llave de agente falsa que se presenta a `/mcp` se rechaza y se avisa, lo que alcanza también a los agentes de fuera de la plataforma ([cómo](security.md#honeytokens)).
+
+**No protegen.** Un agente que va directo a una ruta que ya conoce, o que corre un script sin explorar, nunca ve una; tampoco se atrapa una que el agente codifica antes de volver a leerla. Hoy las de la plataforma están sembradas en un solo lugar.
+
+### La rama del agente de código {#the-agents-branch}
+
+**Protege.** El agente de código trabaja en la rama de su encargo (o en la de la ejecución que falló), nunca en la principal; su trabajo lo integra una persona, o la app misma cuando su ejecución pasó, si así lo dicen sus Ajustes.
+
+**No protege.** Eso es el código del agente, no un muro: escribe a través de la app de la forja (la GitHub App, por ejemplo), cuyo token sí podría empujar a la rama principal. Lo que lo impide es la protección de ramas de la forja, que le toca a quien instala ([abajo](#installer)).
+
+### El acceso a git de los agentes (encargo 115) {#git-access}
+
+**No está hecho.** Un agente de fuera de la plataforma empuja con las credenciales de git que tenga su máquina, una llave SSH o un token personal, a cualquier rama que alcancen. El encargo 115 les da a los agentes git a través de rendimiento, con su llave de agente, y nunca a la rama principal.
+
+### Las políticas por escrito (encargo 116) {#policies}
+
+**No están hechas.** Hoy lo que sale solo es un ajuste de cada app (se integra sola o no), más el sí de una persona para las acciones con efecto. El encargo 116 escribe, por app, qué sale solo y qué necesita a una o dos personas.
+
+### La procedencia firmada y la admisión (encargo 117) {#admission}
+
+**No están hechas.** El clúster corre cualquier imagen que tenga su registro, y el registro acepta imágenes sin credenciales ni firmas, en la red de la casa. El encargo 117 firma lo que construye la plataforma y hace que el clúster corra solo eso.
+
+### La bitácora encadenada (encargo 119) {#bitacora}
+
+**Hecha en parte.** Cada cambio de una persona y cada llamada de herramienta de un agente es un renglón, y cada renglón lleva el hash del anterior, por organización: un renglón cambiado o borrado rompe la cadena, y `GET /api/bitacora/verificar` dice dónde ([cómo](security.md#the-bitacora)).
+
+**No protege.** Quien puede escribir en la base puede rehacer toda la cadena de forma coherente: todavía nada fuera de ella la ancla. El encargo 119 la firma cada día y guarda la firma fuera de la base. Algunas acciones automáticas de la plataforma misma (una reversión después de una verificación fallida, Renovate) todavía no están en ella.
+
+### Nada externo (encargos 110 y 111) {#nothing-external}
+
+**No está hecho.** La plataforma habla con la forja, con el proveedor de IA que escogió cada organización, con el correo y con los proveedores de DNS. El encargo 110 muestra en la página Entorno qué es externo, y el 111 agrega un modo que arranca sin nada de eso y se niega a usarlo. Qué IA ve el código de cada app es el encargo 120.
+
+### Los secretos {#secrets}
+
+**Protege.** Nunca están en git como texto plano, ni en la base de la plataforma como texto plano; se generan cuando se puede, los tokens duran poco y no se escriben en los registros ([cómo](security.md#secrets)).
+
+**No protege.** En un clúster son Secrets de Kubernetes, que el almacén de datos del clúster guarda como texto plano a menos que se encienda su cifrado en reposo (el encargo 121 trae OpenBao o secretos cifrados).
+
+## Lo que hoy no está cubierto, dicho claro {#not-covered}
+
+- **Quien tiene el kubeconfig, o root en un nodo, tiene todo**: el clúster, sus secretos, la base de datos. rendimiento no se defiende de eso.
+- **El sandbox y los pasos de CI comparten el kernel del nodo** de forma predeterminada: un exploit del kernel llega al nodo.
+- **BuildKit corre con privilegios**, y escapar de él llega a su nodo.
+- **Una sola cuenta de servicio** maneja los espacios de nombres de todas las organizaciones: la frontera entre organizaciones es el código de la plataforma, no Kubernetes ([las organizaciones en el clúster](security.md#organizations-in-the-cluster)).
+- **El registro** acepta imágenes sin credenciales ni firmas (encargo 117).
+- **Los agentes de fuera de la plataforma empujan con las credenciales de git de su máquina** (encargo 115).
+- **Los secretos en reposo** dependen del cifrado del almacén de datos del clúster (encargo 121).
+- **Lo que lee un agente le llega a su modelo**: el proveedor de IA que escogió una organización ve el código y los registros que leen sus agentes (encargo 120).
+- **Los respaldos se quedan en el clúster** (encargo 123).
+- **La bitácora no está anclada fuera de la base** (encargo 119).
+
+La lista de [huecos conocidos](security.md#known-gaps) tiene el resto, en orden.
+
+## Lo que tiene que hacer quien lo instala {#installer}
+
+1. **Proteger la rama principal en la forja.** Exija solicitudes de cambios y pruebas que pasen para la rama principal del repositorio de cada app, y no deje que la app de la plataforma se salte la regla. rendimiento integra con solicitudes de cambios, así que sigue funcionando; la regla es lo que detiene a un token que empuja directo a ella.
+2. **Cifrar los secretos en reposo.** Encienda el cifrado de los Secrets del clúster (en k3s, `--secrets-encryption`), y mantenga sellados los de la plataforma con `SECRETS_KEY_FILE` donde aplique.
+3. **Quitarles las credenciales de git a las máquinas de los agentes.** Un agente de fuera de la plataforma empuja con lo que encuentre: una llave SSH, un token personal. Dele solo una llave de agente, limitada a sus apps, y cuando llegue el encargo 115, git a través de rendimiento.
+4. **Dejar el kubeconfig y los nodos a las personas.** Nunca monte el kubeconfig en un pod, en un paso de CI ni en la máquina de un agente.
+5. **Darle al sandbox un kernel propio** donde se pueda: gVisor o Kata en los nodos de trabajo, y `CODER_SANDBOX_RUNTIME_CLASS`.
+6. **Mantener las construcciones fuera de los nodos que no aplican políticas de red** (`BUILD_EXCLUDE_NODES`, o la página Entorno).
+7. **Copiar los respaldos fuera del clúster.**
+8. **Dejar encendidas las trampas** (`TRAMPAS`), y probar el corte en la página Entorno después de cada actualización.

@@ -1,6 +1,6 @@
 # Modelo de seguridad
 
-Una plataforma de despliegue puede ejecutar el código de cualquiera y cambiar cualquier cosa en el clúster, así que su modelo de seguridad merece un capítulo. Este dice qué está protegido, cómo, y qué todavía no.
+Una plataforma de despliegue puede ejecutar el código de cualquiera y cambiar cualquier cosa en el clúster, así que su modelo de seguridad merece un capítulo. Este dice qué está protegido, cómo, y qué todavía no. El [modelo de amenazas](threat-model.md) dice contra quién, y qué tiene que hacer quien lo instala.
 
 ## Identidades {#identities}
 

@@ -1,0 +1,1 @@
+- **Book:** a threat model (Architecture → Threat model): who attacks and what they want, what each piece protects and what it does not, what is not covered today, and what whoever installs rendimiento has to do (protect the default branch, encrypt secrets at rest, take git credentials away from agents' machines).

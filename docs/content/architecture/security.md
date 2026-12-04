@@ -1,6 +1,6 @@
 # Security model
 
-A deployment platform can run anyone's code and change anything in the cluster, so its security model deserves a chapter. This one says what is protected, how, and what is not yet.
+A deployment platform can run anyone's code and change anything in the cluster, so its security model deserves a chapter. This one says what is protected, how, and what is not yet. The [threat model](threat-model.md) says against whom, and what whoever installs it has to do.
 
 ## Identities
 
