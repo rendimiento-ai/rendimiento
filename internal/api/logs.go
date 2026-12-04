@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/rendimiento-ai/rendimiento/internal/logarchive"
 	"github.com/rendimiento-ai/rendimiento/internal/store"
@@ -15,13 +16,24 @@ import (
 // archivedLog reads a step log from the log archive, or explains why it
 // cannot: expired by the retention rule, or the archive is unreachable.
 // StepLogText is a step's whole log, from the database or, once archived,
-// from object storage (for the agents' paso_registro).
+// from object storage (for the agents' paso_registro and the run page):
+// the earlier attempts of a retried run first, each archived, then the
+// current one's.
 func (s *Server) StepLogText(ctx context.Context, runID int64, step string) (string, error) {
-	log, ref, err := s.Store.StepLog(ctx, runID, step)
-	if err != nil || ref == "" {
-		return log, err
+	p, err := s.Store.StepLogPartes(ctx, runID, step)
+	if err != nil {
+		return "", err
 	}
-	return s.archivedLog(ctx, ref), nil
+	var b strings.Builder
+	for _, ref := range p.Previos {
+		b.WriteString(s.archivedLog(ctx, ref))
+	}
+	if p.Ref != "" {
+		b.WriteString(s.archivedLog(ctx, p.Ref))
+	} else {
+		b.WriteString(p.Log)
+	}
+	return b.String(), nil
 }
 
 func (s *Server) archivedLog(ctx context.Context, ref string) string {

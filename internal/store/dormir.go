@@ -183,7 +183,8 @@ func (s *Store) PeriodosDormidos(ctx context.Context, desde, hasta time.Time) ([
 // first step: it is not failed nor cancelled, and runs again on waking.
 func (s *Store) RepetirAlDespertar(ctx context.Context, runID int64, message string) error {
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `UPDATE steps SET status = 'pending', digest = '', message = '', started_at = NULL, finished_at = NULL, log = ''
+		if _, err := tx.Exec(ctx, `UPDATE steps SET status = 'pending', digest = '', message = '', started_at = NULL, finished_at = NULL, log = '',
+			log_ref = '', log_previos = '{}', log_bytes = 0, archived_at = NULL
 			WHERE run_id = $1`, runID); err != nil {
 			return err
 		}

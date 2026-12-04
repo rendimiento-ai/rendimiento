@@ -131,7 +131,7 @@ A veces un paso falla por el clúster y no por el código: un entorno de pruebas
 
 - **Quién:** los colaboradores, en una rama. Una ejecución de la rama principal despliega, así que solo la reintentan los administradores de la aplicación, y solo la última de esa rama (una anterior desplegaría un commit más viejo). Los agentes reintentan ejecuciones de ramas con `ejecucion_reintentar`, nunca de la principal. Cada reintento queda en la bitácora.
 - **Dos veces como máximo** por ejecución; después, envíe un commit o constrúyala otra vez.
-- **El registro** de un paso reintentado conserva el intento anterior, bajo una línea `=== retry 1: running again what did not pass ===`, y el paso dice qué intento es.
+- **El registro** de un paso reintentado conserva el intento anterior, bajo una línea `=== retry 1: running again what did not pass ===`, y el paso dice qué intento es. Un intento anterior que ya pasó al archivo de registros se queda ahí, en su propio objeto, y la página y los agentes lo leen seguido del nuevo. El intento nuevo se archiva con una llave propia (`…/web_test.intento-2.log.gz`), así que nunca reemplaza al primero.
 - **Pasos inestables:** un paso que falló y luego pasó con el mismo commit tropezó. Tres tropiezos en 30 días lo hacen **inestable**: la página de la ejecución lo marca y aparece como problema. Reintentar esconde una prueba inestable; arreglarla no.
 
 ## Ejecuciones por rama {#runs-by-branch}

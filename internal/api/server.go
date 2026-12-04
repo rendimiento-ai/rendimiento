@@ -2287,7 +2287,7 @@ func (s *Server) stepLog(w http.ResponseWriter, r *http.Request, _ string) {
 	if !ok {
 		return
 	}
-	log, ref, err := s.Store.StepLog(r.Context(), id, r.PathValue("step"))
+	log, err := s.StepLogText(r.Context(), id, r.PathValue("step"))
 	if errors.Is(err, store.ErrNotFound) {
 		httpError(w, http.StatusNotFound, "no such step")
 		return
@@ -2295,9 +2295,6 @@ func (s *Server) stepLog(w http.ResponseWriter, r *http.Request, _ string) {
 	if err != nil {
 		httpError(w, http.StatusInternalServerError, err.Error())
 		return
-	}
-	if ref != "" {
-		log = s.archivedLog(r.Context(), ref)
 	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	io.WriteString(w, log)

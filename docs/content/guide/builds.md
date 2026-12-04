@@ -131,7 +131,7 @@ Sometimes a step fails for the cluster, not for the code: a test environment tha
 
 - **Who:** collaborators on a branch. A run of the main branch deploys, so only the app's administrators retry it, and only the branch's latest run (an older one would deploy an older commit). Agents retry runs of branches with `ejecucion_reintentar`, never the main branch's. Each retry is in the bitácora.
 - **At most twice** per run; after that, push a commit or build it again.
-- **The log** of a retried step keeps the earlier attempt, under a line `=== retry 1: running again what did not pass ===`, and the step says which try it is.
+- **The log** of a retried step keeps the earlier attempt, under a line `=== retry 1: running again what did not pass ===`, and the step says which try it is. An earlier attempt already moved to the log archive stays there under its own object, and the page and the agents read it followed by the new one; the new attempt is archived under a key of its own (`…/web_test.intento-2.log.gz`), so it never replaces the first.
 - **Flaky steps:** a step that failed and then passed on the same commit stumbled. Three stumbles in 30 days make it **flaky**: the run page marks it, and it shows as a problem. Retrying hides a flaky test; fixing it does not.
 
 ## Runs by branch {#runs-by-branch}

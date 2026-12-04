@@ -18,7 +18,9 @@ var ErrRetriesSpent = errors.New("this run was already retried as often as it ma
 
 // RetryRun queues a failed run again to run what did not pass: its steps
 // that failed or were skipped go back to pending (a failed one counts one
-// more try, and its log keeps the earlier attempt under a line saying so);
+// more try, and its log keeps the earlier attempt under a line saying so;
+// an earlier attempt already archived moves to log_previos, and the step's
+// log starts again from that line, to be archived under its own key);
 // those that passed keep their result and their image. At most max retries.
 func (s *Store) RetryRun(ctx context.Context, runID int64, max int) (*Run, error) {
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
@@ -36,17 +38,19 @@ func (s *Store) RetryRun(ctx context.Context, runID int64, max int) (*Run, error
 			return ErrRetriesSpent
 		}
 		mark := fmt.Sprintf("\n=== retry %d: running again what did not pass ===\n", retries+1)
-		// A log in chunks gets the line as one more chunk, before the
-		// statuses change (they say which steps run again).
+		// A log in chunks, or already archived, gets the line as one more
+		// chunk, before the statuses change (they say which steps run again).
 		if _, err := tx.Exec(ctx, `INSERT INTO step_log_chunks (run_id, step_id, chunk)
-				SELECT DISTINCT c.run_id, c.step_id, convert_to($2, 'UTF8') FROM step_log_chunks c
-				JOIN steps st ON st.run_id = c.run_id AND st.step_id = c.step_id
-				WHERE c.run_id = $1 AND st.status NOT IN ('succeeded', 'reused')`, runID, mark); err != nil {
+				SELECT st.run_id, st.step_id, convert_to($2, 'UTF8') FROM steps st
+				WHERE st.run_id = $1 AND st.status NOT IN ('succeeded', 'reused') AND st.log = ''
+					AND (st.log_ref <> '' OR EXISTS (SELECT 1 FROM step_log_chunks c WHERE c.run_id = st.run_id AND c.step_id = st.step_id))`, runID, mark); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `UPDATE steps SET
 				tries = CASE WHEN status = 'failed' THEN tries + 1 ELSE tries END,
 				log = CASE WHEN log = '' THEN log ELSE log || $2 END,
+				log_previos = CASE WHEN log_ref = '' THEN log_previos ELSE log_previos || log_ref END,
+				log_ref = '', log_bytes = 0, archived_at = NULL,
 				status = 'pending', digest = '', message = '', started_at = NULL, finished_at = NULL
 			WHERE run_id = $1 AND status NOT IN ('succeeded', 'reused')`, runID, mark); err != nil {
 			return err

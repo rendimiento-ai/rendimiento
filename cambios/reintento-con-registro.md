@@ -1,0 +1,1 @@
+- **Retries:** a retried step shows its new log after the earlier attempt's, even when that one was already archived (it showed the old log alone, or nothing), and the new attempt is archived under its own key instead of replacing the first. Steps already caught that way are fixed by the migration.

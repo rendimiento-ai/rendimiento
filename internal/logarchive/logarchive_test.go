@@ -102,3 +102,27 @@ func TestSweepAndRead(t *testing.T) {
 		t.Fatalf("unsafe characters: %q", k)
 	}
 }
+
+// A retried step's next attempt is archived under a key of its own, so
+// the first attempt's log is not replaced (pendiente 275).
+func TestSweepRetriedStep(t *testing.T) {
+	st := &memStore{
+		steps:    []store.ArchivableStep{{RunID: 7, StepID: "web:test", App: "shop", Log: "second try\n", Intento: 1}},
+		finished: map[int64]time.Time{7: time.Now().Add(-time.Hour)},
+		archived: map[string]string{},
+	}
+	obj := &memObjects{m: map[string][]byte{"runs/shop/7/web_test.log.gz": []byte("the first attempt")}}
+	a := &Archive{Objects: obj, Store: st, Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	if n, err := a.Sweep(context.Background()); err != nil || n != 1 {
+		t.Fatalf("archived %d, %v", n, err)
+	}
+	if key := st.archived["web:test"]; key != "runs/shop/7/web_test.intento-2.log.gz" {
+		t.Fatalf("key = %q", key)
+	}
+	if string(obj.m["runs/shop/7/web_test.log.gz"]) != "the first attempt" {
+		t.Fatal("the first attempt's log was replaced")
+	}
+	if KeyIntento("shop", 7, "web:test", 0) != Key("shop", 7, "web:test") {
+		t.Fatal("a first attempt keeps its key")
+	}
+}
