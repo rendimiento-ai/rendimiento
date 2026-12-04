@@ -14,7 +14,8 @@ import { ComentarioPublico } from "./pages/ComentarioPublico";
 import { Cielo, Guardapolvo, MovimientoSwitch, TemaSwitch, Techo, type Sistema } from "./components/ambiente";
 import { BanderaSwitch, LangSwitch, Logo, Semilla } from "./components/marca";
 import { Bienvenida, type BookLinks } from "./pages/Bienvenida";
-import { Pronto } from "./pages/Pronto";
+import { PedirAcceso, Pronto } from "./pages/Pronto";
+import { Sitio } from "./pages/Sitio";
 import { Entrar } from "./pages/Entrar";
 import { Avisos } from "./components/avisos";
 import { Campana } from "./components/campana";
@@ -63,7 +64,7 @@ const Members = perezosa(() => import("./pages/Members").then((m) => m.Members))
  * until you sign in, then the menu and pages.
  */
 function Shell() {
-  const [state, setState] = useState<{ login?: string; role?: MemberRole; org?: Org; operator?: boolean; demo?: boolean; cluster?: boolean; buzon?: boolean; sistema?: Sistema; configured?: boolean; book?: BookLinks; activity?: boolean; signIn?: SignIn[]; github?: boolean; contact?: string; loading: boolean; sinRespuesta?: boolean }>({ loading: true });
+  const [state, setState] = useState<{ login?: string; role?: MemberRole; org?: Org; operator?: boolean; demo?: boolean; cluster?: boolean; buzon?: boolean; sistema?: Sistema; configured?: boolean; book?: BookLinks; activity?: boolean; signIn?: SignIn[]; github?: boolean; contact?: string; productSite?: boolean; loading: boolean; sinRespuesta?: boolean }>({ loading: true });
   const telefono = useTelefono();
   const [altura, setAltura] = useState<Altura>(0);
   useUso(!!state.login);
@@ -71,7 +72,7 @@ function Shell() {
   useEffect(() => {
     (async () => {
       // Nothing answers and nothing was kept: say so (it comes back by itself), not the setup page.
-      const setup = await api.setupStatus().catch((e) => (claseDe(e) === "unreachable" ? null : { configured: false, book: undefined, activity: false, signIn: undefined, github: false, contact: undefined }));
+      const setup = await api.setupStatus().catch((e) => (claseDe(e) === "unreachable" ? null : { configured: false, book: undefined, activity: false, signIn: undefined, github: false, contact: undefined, productSite: false }));
       if (!setup) return setState({ loading: false, sinRespuesta: true });
       if (!setup.configured) return setState({ configured: false, loading: false });
       try {
@@ -84,14 +85,14 @@ function Shell() {
         session.appPrefix = me.appPrefix ?? "";
         session.demo = !!me.demo;
         setState({ login: me.login, role: me.role, org: me.org, operator: me.operator, demo: me.demo, cluster: me.cluster, buzon: me.buzon,
-          sistema: { version: me.version, modo: me.modo, os: me.os, arch: me.arch }, configured: true, book: setup.book, contact: setup.contact, loading: false });
+          sistema: { version: me.version, modo: me.modo, os: me.os, arch: me.arch }, configured: true, book: setup.book, contact: setup.contact, productSite: setup.productSite, loading: false });
       } catch (e) {
         if (claseDe(e) === "unreachable") return setState({ loading: false, sinRespuesta: true });
         if (!(e instanceof ApiError && e.status === 401)) throw e;
         // GitHub brings the person back here once they chose the repositories (the GitHub App's setup URL, with
         // setup_action): signing in is what follows, so it starts without asking.
         if (new URLSearchParams(location.search).has("setup_action")) return location.replace("/api/auth/login");
-        setState({ configured: true, book: setup.book, activity: setup.activity, signIn: setup.signIn, github: setup.github, contact: setup.contact, loading: false });
+        setState({ configured: true, book: setup.book, activity: setup.activity, signIn: setup.signIn, github: setup.github, contact: setup.contact, productSite: setup.productSite, loading: false });
       }
     })();
   }, []);
@@ -109,12 +110,16 @@ function Shell() {
 
   // The public form to write to the team, signed in or not.
   if (location.pathname === "/comentarios") return <ComentarioPublico />;
-  // «What's coming», signed in or not; someone who signed in without access lands there.
-  if (location.pathname === "/pronto") return <Pronto book={state.book ?? {}} contact={state.contact} />;
+  // Someone who signed in without access lands on /pronto. On the product site (rendimiento.ai) it is «What's
+  // coming», signed in or not, and the welcome page is the site's own; every other installation keeps its welcome
+  // page, and /pronto there only says whom to write to for access.
+  if (location.pathname === "/pronto" && state.productSite) return <Pronto book={state.book ?? {}} contact={state.contact} />;
 
   if (!state.login) {
-    if (location.pathname === "/entrar") return <Entrar book={state.book ?? {}} signIn={state.signIn ?? []} github={state.github} contact={state.contact} />;
-    return <Bienvenida book={state.book ?? {}} activity={!!state.activity} signIn={state.signIn ?? []} github={state.github} contact={state.contact} />;
+    if (location.pathname === "/pronto") return <PedirAcceso contact={state.contact} />;
+    if (location.pathname === "/entrar") return <Entrar book={state.book ?? {}} signIn={state.signIn ?? []} github={state.github} contact={state.contact} productSite={state.productSite} />;
+    if (state.productSite) return <Sitio book={state.book ?? {}} activity={!!state.activity} signIn={state.signIn ?? []} github={state.github} contact={state.contact} />;
+    return <Bienvenida book={state.book ?? {}} activity={!!state.activity} signIn={state.signIn ?? []} github={state.github} />;
   }
 
   // The pages and the account: in the top bar on a wide screen; on a phone,
@@ -237,6 +242,7 @@ function Shell() {
           <Route path="/apps/:name/runs/:id" element={<RunPage />} />
           <Route path="/setup" element={<Navigate to="/" />} />
           <Route path="/entrar" element={<Navigate to="/" />} />
+          <Route path="/pronto" element={<Navigate to="/" />} />
           <Route path="/instalacion" element={<PrimerosAdmins me={state.login ?? ""} />} />
           <Route path="*" element={<NoExiste />} />
         </Routes>

@@ -28,9 +28,11 @@ Antes de que un administrador quite un GitLab o un espacio de trabajo de Bitbuck
 
 ## Alguien que no es miembro {#not-a-member}
 
-Entrar con una cuenta que no es miembro de nadie no abre ninguna sesión. rendimiento manda a la persona a **Lo que viene** (`/pronto`), que nombra la cuenta con la que entró, le ofrece entrar con otra y muestra lo que está en camino. `/entrar` lista las formas de entrar, un botón por forja conectada, para quienes ya tienen acceso.
+Entrar con una cuenta que no es miembro de nadie no abre ninguna sesión. rendimiento manda a la persona a una página (`/pronto`) que nombra la cuenta con la que entró y le ofrece entrar con otra. `/entrar` lista las formas de entrar, un botón por forja conectada, para quienes ya tienen acceso.
 
-Con [`CONTACT_EMAIL`](../reference/config.md#core) puesto, la página de bienvenida pide acceso: su botón principal lleva a Lo que viene, que invita a los equipos a escribir a esa dirección, con un correo cuyas preguntas ya están escritas. Sin él, `/entrar` y Lo que viene dicen que se le pida a quien administra la instalación.
+En su propia instalación, esa página solo dice cómo pedir acceso: con [`CONTACT_EMAIL`](../reference/config.md#core) puesto, muestra esa dirección y un botón que abre un correo para ella, con la instalación y la cuenta ya escritas; sin él, dice que se le pida a quien administra la instalación.
+
+En rendimiento.ai (`PRODUCT_SITE`), la página es **Lo que viene**: muestra lo que está en camino e invita a los equipos a escribir a `CONTACT_EMAIL`, y la página de bienvenida del sitio pide acceso.
 
 ## Quién entra a una aplicación {#who-enters-an-app}
 

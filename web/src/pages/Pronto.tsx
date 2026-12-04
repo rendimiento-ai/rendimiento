@@ -1,14 +1,16 @@
-// «What's coming» (/pronto): what rendimiento is building, for people who cannot sign in here. Someone who signed
-// in with an account that is no one's member lands here too (/pronto?sin-acceso, internal/api/server.go), with the
-// account's name in a short cookie: the page says so and offers to sign in with another one, instead of an error.
-// With CONTACT_EMAIL the installation is by invitation and the page invites teams to write; without it, people are
-// told to ask whoever runs the installation.
+// /pronto: where someone who cannot sign in here is sent. Someone who signed in with an account that is no one's
+// member lands here too (/pronto?sin-acceso, internal/api/server.go), with the account's name in a short cookie:
+// the page says so and offers to sign in with another one, instead of an error. On the product site (rendimiento.ai,
+// PRODUCT_SITE) it is «What's coming», what rendimiento is building; with CONTACT_EMAIL the site is by invitation and
+// the page invites teams to write. On every other installation it only says whom to write to for access
+// (PedirAcceso): the address in CONTACT_EMAIL, or whoever runs the installation when there is none.
 import type { ReactNode } from "react";
 import { Cielo, Guardapolvo, Techo } from "../components/ambiente";
 import { Colibri } from "../components/ayudante";
 import { Abeja, Anillo, Carta, Monarca } from "../components/bienvenida-dibujos";
 import { t } from "../i18n";
-import { BarraPublica, conMarca, correo, libroDe, type BookLinks } from "./Bienvenida";
+import type { BookLinks } from "./Bienvenida";
+import { BarraPublica, conMarca, correo, libroDe } from "./Sitio";
 
 /** The account named by the short cookie the sign-in leaves, if it is still there. */
 function cuentaSinAcceso(): string | undefined {
@@ -44,7 +46,7 @@ function SinAcceso() {
   );
 }
 
-/** «What's coming»: the groups of what is on its way, how to write (with a contact), and what to do meanwhile. */
+/** «What's coming», on the product site: the groups of what is on its way, how to write (with a contact), and what to do meanwhile. */
 export function Pronto({ book, contact }: { book: BookLinks; contact?: string }) {
   const sinAcceso = new URLSearchParams(location.search).has("sin-acceso");
   const libro = libroDe(book);
@@ -140,6 +142,47 @@ export function Pronto({ book, contact }: { book: BookLinks; contact?: string })
             <a href="/#instalar"><h3>{t("Install it free")}</h3><p className="muted">{t("rendimiento is open source. Put it on your own hardware today.")}</p></a>
             {libro && <a href={libro}><h3>{t("Read the book")}</h3><p className="muted">{t("How it works, from the first app to agents and security.")}</p></a>}
             <a href="/entrar"><h3>{t("Already have access?")}</h3><p className="muted">{t("Sign in with the account you were added with.")}</p></a>
+          </div>
+        </section>
+      </main>
+      <Guardapolvo />
+    </div>
+  );
+}
+
+/**
+ * /pronto on every installation but the product site: whom to write to for access, and nothing else. Someone who
+ * signed in without access also sees which account it was and can try another one.
+ */
+export function PedirAcceso({ contact }: { contact?: string }) {
+  const sinAcceso = new URLSearchParams(location.search).has("sin-acceso");
+  const cuenta = sinAcceso ? cuentaSinAcceso() : undefined;
+  const escribir = contact && correo(contact, t("Access to rendimiento"), [
+    t("Hello,"), "", t("I would like access to rendimiento at {host}.", { host: location.host }),
+    ...(cuenta ? [t("My account: {login}", { login: cuenta })] : []), "",
+  ]);
+  return (
+    <div className="bienv">
+      <Cielo />
+      <Techo />
+      <BarraPublica />
+      <main className="bienv-main bv-entrar">
+        <section className="bv-entrar-tarjeta bv-pedir" aria-labelledby="titulo">
+          <span className="bv-entrar-dibujo" aria-hidden="true"><Colibri size={56} /></span>
+          <h1 id="titulo">{t("Ask for access")}</h1>
+          {sinAcceso && <p className="bv-pedir-cuenta"><b>{cuenta
+            ? t("You signed in as {login}, but that account does not have access here yet.", { login: cuenta })
+            : t("The account you signed in with does not have access here yet.")}</b></p>}
+          {escribir ? (
+            <>
+              <p className="muted">{t("To use rendimiento here, write to whoever runs this installation:")}</p>
+              <p className="bv-correo-dir">{contact}</p>
+              <div className="bv-entrar-formas"><a className="btn big primary" href={escribir}>{t("Write an email")}</a></div>
+            </>
+          ) : <p className="muted">{t("To use rendimiento here, ask whoever runs this installation to add you.")}</p>}
+          <div className="bv-entrar-sin">
+            <a className="btn" href="/entrar">{sinAcceso ? t("Sign in with another account") : t("Sign in")}</a>
+            {sinAcceso && <span className="small muted">{t("If it signs you in with the same account again, sign out of GitHub, GitLab or Bitbucket first.")}</span>}
           </div>
         </section>
       </main>

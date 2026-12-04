@@ -252,8 +252,12 @@ func TestSetupStatusSaysWhereToWrite(t *testing.T) {
 		t.Fatalf("no address set, none said: %s", body)
 	}
 	e.s.ContactEmail = "hola@example.com"
-	if _, body := e.do(t, "GET", "/api/setup/status", "", nil, nil); !strings.Contains(body, `"contact":"hola@example.com"`) {
-		t.Fatalf("the address set: %s", body)
+	if _, body := e.do(t, "GET", "/api/setup/status", "", nil, nil); !strings.Contains(body, `"contact":"hola@example.com"`) || strings.Contains(body, `"productSite"`) {
+		t.Fatalf("the address set, and an installation of one's own: %s", body)
+	}
+	e.s.ProductSite = true
+	if _, body := e.do(t, "GET", "/api/setup/status", "", nil, nil); !strings.Contains(body, `"productSite":true`) {
+		t.Fatalf("the product site says so: %s", body)
 	}
 }
 

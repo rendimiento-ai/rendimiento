@@ -1196,11 +1196,40 @@ body { background-image: var(--bg-image); background-attachment: fixed; min-heig
 .bienv-entrada { max-width: 680px; margin: 0 auto; font-size: 17px; color: var(--muted); }
 .bienv-acciones { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 16px; }
 
-.bienv-seccion { margin: 0 0 48px; }
-.paso-num { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 999px; background: var(--accent); color: var(--accent-text); font-family: var(--display); font-weight: 800; font-size: 20px; }
+/* The dictionary entry: an amate-colored card with a grana rule. */
+.bienv-diccionario { margin: 24px auto 48px; max-width: 820px; background: var(--surface); border: 1px solid var(--border);
+  border-left: 6px solid var(--grana); border-radius: var(--radius); padding: 24px 28px; box-shadow: 0 10px 30px rgb(43 27 18 / .07); }
+:root[data-theme="night"] .bienv-diccionario { border-left-color: var(--cempasuchil); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="day"]) .bienv-diccionario { border-left-color: var(--cempasuchil); } }
+.dicc-cabeza { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; }
+.dicc-cabeza h2 { font-size: clamp(34px, 6vw, 48px); margin: 0; }
+.dicc-fon { font-family: var(--mono); color: var(--muted); font-size: 15px; }
+.dicc-tipo { font-style: italic; color: var(--muted); }
+.dicc-acepciones { margin: 16px 0 0; padding-left: 26px; display: grid; gap: 16px; }
+.dicc-acepciones li::marker { font-family: var(--display); font-weight: 800; color: var(--accent); }
+.dicc-acepciones p { margin: 0; }
+.dicc-def { font-size: 18px; font-weight: 600; }
+.dicc-ej { font-family: var(--display); font-style: italic; color: var(--muted); }
+.dicc-aqui { margin-top: 4px !important; }
+.dicc-flecha { color: var(--cempasuchil); font-weight: 800; }
+.dicc-pie { margin: 20px 0 0; padding-top: 14px; border-top: 1px dashed var(--border); }
 
+.bienv-seccion { margin: 0 0 48px; }
+.bienv-pasos { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.bienv-pasos .card { position: relative; padding-top: 20px; border-radius: 120px 120px var(--radius) var(--radius); text-align: center; padding-left: 20px; padding-right: 20px; }
+.paso-num { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 999px; background: var(--accent); color: var(--accent-text); font-family: var(--display); font-weight: 800; font-size: 20px; }
+.bienv-pasos p { margin: 0; }
+
+.bienv-ruta { background: var(--surface-2); border-radius: var(--radius); padding: 28px; text-align: center; }
+.bienv-ruta .bienv-entrada { margin-bottom: 18px; }
+.ruta-vuelo { display: flex; justify-content: center; align-items: flex-end; gap: 18px; margin-bottom: 10px; }
+.ruta-vuelo .monarca:nth-child(2) { transform: translateY(-10px); }
 .monarca .ala { transform-origin: 32px 32px; animation: aleteo 1.4s ease-in-out infinite; }
+.ruta-vuelo .monarca:nth-child(2) .ala { animation-delay: -.5s; }
+.ruta-vuelo .monarca:nth-child(3) .ala { animation-delay: -.9s; }
 @keyframes aleteo { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(.55); } }
+.ruta-lista { list-style: none; padding: 0; margin: 0 auto; max-width: 720px; text-align: left; display: grid; gap: 10px; }
+.ruta-lista li { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; }
 
 .ahora-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
 .ahora-grid h3 { margin-top: 0; }
@@ -1274,6 +1303,8 @@ body { background-image: var(--bg-image); background-attachment: fixed; min-heig
   .bienv-barra { padding: 10px 16px; gap: 6px; }
   .bienv-barra .brand-name { font-size: 18px; }
   .bienv-ajustes { gap: 6px; }
+  .bienv-diccionario { padding: 18px 16px; }
+  .bienv-ruta { padding: 20px 16px; }
   .bienv-heroe { padding-top: 24px; }
 }
 
@@ -1291,9 +1322,30 @@ body { background-image: var(--bg-image); background-attachment: fixed; min-heig
   .bienv-barra .btn.primary { padding-inline: 12px; }
 }
 
-/* Welcome: the hanging signs and the bando; the keyframes the bando and the install scenes use. */
+/* Welcome: "ren·dir" as a dictionary entry with a drawing per sense, the hanging signs and the bando. */
+.bienv-heroe.dicc{text-align:left;display:flex;flex-wrap:wrap;gap:32px;align-items:center;justify-items:initial;padding:32px 0 40px}
+.dicc-texto{flex:1 1 480px;min-width:0;display:flex;flex-direction:column;gap:10px}
+.dicc-texto .bienv-entrada{margin:0;color:var(--text)}
+.dicc-texto .bienv-acciones{justify-content:flex-start}
+.dicc .dicc-cabeza h1{font-size:clamp(64px,10vw,110px);line-height:.95;letter-spacing:-.02em;margin:0}
+.dicc .dicc-acepciones{padding:0;margin:4px 0 0;gap:4px}
+.acepcion{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;width:100%;border:none;background:transparent;text-align:left;padding:14px;border-radius:14px;cursor:pointer;color:inherit;font:inherit;transition:background .25s,box-shadow .25s;animation:acepcion-entra .6s ease both;animation-delay:var(--d)}
+.acepcion:hover{background:color-mix(in srgb,var(--card) 70%,transparent)}
+.acepcion.on{background:var(--card);box-shadow:0 10px 24px -18px rgba(0,0,0,.6)}
+.acepcion-num{font:900 36px/1 Fraunces,Georgia,serif;color:var(--grana)}
+.acepcion .dicc-def,.acepcion .dicc-ej,.acepcion .dicc-aqui{display:block}
+.acepcion .dicc-aqui b{color:var(--grana)}
 @keyframes acepcion-entra{from{opacity:0;transform:translateY(10px)}}
+.dicc-dibujo{flex:1 1 300px;display:flex;justify-content:center}
+.dicc-ilus{max-width:100%;height:auto}
+.ilus-entra{animation:ilus-entra .5s ease both}
 @keyframes ilus-entra{from{opacity:0;transform:scale(.96)}}
+.ilus-cabeza{transform-origin:50% 50%;transform-box:fill-box;animation:ilus-respira 3.2s ease-in-out infinite}
+@keyframes ilus-respira{50%{transform:scale(1.07)}}
+.ilus-vapor{animation:ilus-sube 2.4s ease-in-out infinite}
+@keyframes ilus-sube{0%{opacity:0;transform:translateY(6px)}40%{opacity:.8}100%{opacity:0;transform:translateY(-16px)}}
+.ilus-renglon{animation:ilus-escribe .5s ease both}
+@keyframes ilus-escribe{from{opacity:0;transform:translateX(-8px)}}
 .bienv-letreros{display:flex;flex-wrap:wrap;gap:24px;justify-content:space-around}
 .bienv-letrero{display:flex;flex-direction:column;align-items:center}
 .bienv-letrero .cuerdas{width:70px;height:12px;border-left:2px solid #7A5A2A;border-right:2px solid #7A5A2A}
@@ -1311,8 +1363,8 @@ body { background-image: var(--bg-image); background-attachment: fixed; min-heig
 @keyframes bando-late{50%{opacity:.3}}
 .bienv-bando-que{font-family:Fraunces,Georgia,serif;font-style:italic;color:#4A3628}
 .bienv-bando-cuando{margin-left:auto;color:#6B5444;font-size:13.5px}
-@media (prefers-reduced-motion: reduce){.bienv-letrero .tabla,.bienv-bando-linea,.bienv-bando-linea i.late{animation:none}}
-/* Welcome (pages/Bienvenida.tsx), «What's coming» (Pronto.tsx) and /entrar (Entrar.tsx): the bv- classes.
+@media (prefers-reduced-motion: reduce){.acepcion,.ilus-entra,.ilus-cabeza,.ilus-vapor,.ilus-renglon,.bienv-letrero .tabla,.bienv-bando-linea,.bienv-bando-linea i.late{animation:none}}
+/* The product site's welcome (pages/Sitio.tsx), «What's coming» (Pronto.tsx) and /entrar (Entrar.tsx): the bv- classes.
    Every drawing's resting style is how its movement ends, so without movement nothing is missing. */
 @keyframes bv-entra{from{opacity:0;transform:translateY(14px)}}
 @keyframes bv-flota{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-10px) rotate(8deg)}}
@@ -1555,6 +1607,9 @@ body { background-image: var(--bg-image); background-attachment: fixed; min-heig
 .bv-entrar-formas .btn{justify-content:center}
 .bv-entrar-sin{margin-top:10px;padding-top:16px;border-top:1px dashed var(--border);display:flex;flex-direction:column;gap:8px;align-items:flex-start}
 .bienv .bv-entrar-sin h2{margin:0;font-size:18px}
+/* Asking for access on an installation (PedirAcceso in Pronto.tsx): the account that got in, and the address to write to. */
+.bv-pedir-cuenta{padding:10px 14px;background:var(--warn-bg);border-radius:12px}
+.bv-pedir .bv-correo-dir{font-family:var(--display);font-size:22px;font-weight:700;overflow-wrap:anywhere}
 .bv-entrar-pie{margin:0;text-align:center}
 @media (max-width:640px){
   .bv-ruta,.bv-seguridad,.bienv-cierre.bv-cierre,.bv-escribanos{padding:24px 18px}

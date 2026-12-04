@@ -212,10 +212,10 @@ func TestUsoListsMatchTheUI(t *testing.T) {
 	if got, want := strings.Join(list(uso, "ACCIONES"), " "), strings.Join(keys(accionesUso), " "); got != want {
 		t.Errorf("actions:\n uso.ts %s\n server %s", got, want)
 	}
-	// Every page route of the interface is a pattern that counts, but the two
-	// that only send a signed-in person to the start (/setup and /entrar).
+	// Every page route of the interface is a pattern that counts, but those
+	// that only send a signed-in person to the start (/setup, /entrar and /pronto).
 	for _, m := range regexp.MustCompile(`path[=:]\s*["']([^"']+)["']`).FindAllStringSubmatch(read("main.tsx"), -1) {
-		if p := m[1]; p != "*" && p != "/setup" && p != "/entrar" && !rutasUso[p] {
+		if p := m[1]; p != "*" && p != "/setup" && p != "/entrar" && p != "/pronto" && !rutasUso[p] {
 			t.Errorf("main.tsx has the route %s, which the use does not count", p)
 		}
 	}

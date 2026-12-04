@@ -45,13 +45,13 @@ test("the welcome offers the connected forjas, and always a way in", async ({ pa
   expect(problemas).toEqual([]);
 });
 
-// With CONTACT_EMAIL set, the welcome asks for access: the top bar's main
-// button goes to «What's coming», its Sign in to /entrar (which lists the
-// ways in), and the closing invites a team to write.
-test("with a contact address, the welcome asks for access and invites teams to write", async ({ page, problemas }) => {
+// The product site (PRODUCT_SITE) with CONTACT_EMAIL: its welcome asks for
+// access, the top bar's main button goes to «What's coming», its Sign in to
+// /entrar (which lists the ways in), and the closing invites a team to write.
+test("on the product site, the welcome asks for access and invites teams to write", async ({ page, problemas }) => {
   await page.route("**/api/setup/status", async (r) => {
     const res = await r.fetch();
-    await r.fulfill({ response: res, json: { ...(await res.json()), configured: true, github: true, signIn: [], contact: "hola@example.com" } });
+    await r.fulfill({ response: res, json: { ...(await res.json()), configured: true, github: true, signIn: [], contact: "hola@example.com", productSite: true } });
   });
   await page.goto("/");
   await expect(page.locator(".bienv-barra a.btn.primary")).toHaveAttribute("href", "/pronto");
@@ -67,10 +67,14 @@ test("with a contact address, the welcome asks for access and invites teams to w
   expect(problemas).toEqual([]);
 });
 
-// Someone who signed in without being anyone's member lands on «What's
-// coming» (the server sends them there with a short cookie that names the
-// account), not on an error.
-test("signing in without access shows what's coming, naming the account", async ({ page, context, baseURL, problemas }) => {
+// Someone who signed in without being anyone's member lands on /pronto (the
+// server sends them there with a short cookie that names the account), not on
+// an error. On the product site that is «What's coming».
+test("on the product site, signing in without access shows what's coming, naming the account", async ({ page, context, baseURL, problemas }) => {
+  await page.route("**/api/setup/status", async (r) => {
+    const res = await r.fetch();
+    await r.fulfill({ response: res, json: { ...(await res.json()), configured: true, productSite: true } });
+  });
   await context.addCookies([{ name: "sin_acceso", value: "ana%40gitlab.com", url: new URL("/pronto", baseURL).href }]);
   await page.goto("/pronto?sin-acceso");
   const aviso = page.locator(".bv-sin-acceso");
@@ -78,5 +82,27 @@ test("signing in without access shows what's coming, naming the account", async 
   await expect(aviso.locator("a[href='/entrar']")).toBeVisible();
   // With no contact address, «What's coming» offers no email to write to.
   await expect(page.locator("a[href^='mailto:']")).toHaveCount(0);
+  expect(problemas).toEqual([]);
+});
+
+// On an installation of one's own the welcome stays as it is, and /pronto
+// only says whom to write to for access: the CONTACT_EMAIL address, with no
+// «What's coming».
+test("on an installation of one's own, signing in without access only says whom to write to", async ({ page, context, baseURL, problemas }) => {
+  await page.route("**/api/setup/status", async (r) => {
+    const res = await r.fetch();
+    await r.fulfill({ response: res, json: { ...(await res.json()), configured: true, github: true, signIn: [], contact: "hola@example.com" } });
+  });
+  await page.goto("/");
+  await expect(page.locator(".bienv-barra a[href='/pronto']")).toHaveCount(0);
+  await expect(page.locator(".bv-camino")).toHaveCount(0);
+  await context.addCookies([{ name: "sin_acceso", value: "ana%40gitlab.com", url: new URL("/pronto", baseURL).href }]);
+  await page.goto("/pronto?sin-acceso");
+  const pedir = page.locator(".bv-pedir");
+  await expect(pedir).toContainText("ana@gitlab.com");
+  await expect(pedir).toContainText("hola@example.com");
+  await expect(pedir.locator("a[href^='mailto:hola@example.com']")).toHaveCount(1);
+  await expect(pedir.locator("a[href='/entrar']")).toBeVisible();
+  await expect(page.locator(".bv-grupos")).toHaveCount(0);
   expect(problemas).toEqual([]);
 });

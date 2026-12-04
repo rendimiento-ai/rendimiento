@@ -200,10 +200,16 @@ type Server struct {
 	// and in Spanish (either may be empty).
 	BookURL, BookURLEs string
 	// ContactEmail is where people without access write (CONTACT_EMAIL):
-	// with it, the welcome page says the installation is by invitation and
-	// offers «What's coming» (/pronto), which invites teams to write there.
-	// Empty: the welcome page offers only the ways in.
+	// someone who signs in without access is sent to /pronto, which gives
+	// it. On the product site the welcome page also says it is by
+	// invitation and «What's coming» invites teams to write there.
 	ContactEmail string
+	// ProductSite marks the product's own site, rendimiento.ai
+	// (PRODUCT_SITE): its welcome page tells what rendimiento does and what
+	// is new, and /pronto is «What's coming». Off, as on every installation
+	// of one's own: the usual welcome page, and /pronto only says whom to
+	// write to for access.
+	ProductSite bool
 
 	// deliveries keeps the dashboard's delivery report a minute.
 	deliveries deliveryCache
@@ -952,7 +958,8 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 // is installed (else the setup page shows, with its state), whether the
 // GitHub App exists (and where to install it), which forjas one can sign
 // in with, whether the welcome page shows what is happening, where the
-// book is, and where people without access write.
+// book is, where people without access write, and whether this is the
+// product's own site.
 func (s *Server) setupStatus(w http.ResponseWriter, r *http.Request) {
 	app, err := s.GitHub.Get()
 	installed := s.installed(r.Context())
@@ -974,6 +981,10 @@ func (s *Server) setupStatus(w http.ResponseWriter, r *http.Request) {
 	// Where people without access write, when this installation says so.
 	if s.ContactEmail != "" {
 		out["contact"] = s.ContactEmail
+	}
+	// The product site shows its own welcome page and «What's coming».
+	if s.ProductSite {
+		out["productSite"] = true
 	}
 	// The GitLabs and Bitbucket workspaces one can sign in with, besides
 	// GitHub.

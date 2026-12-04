@@ -28,9 +28,11 @@ Before an administrator removes a GitLab or a Bitbucket workspace on the Environ
 
 ## Someone who is not a member {#not-a-member}
 
-Signing in with an account that is no one's member opens no session. rendimiento sends the person to **What's coming** (`/pronto`), which names the account they used, offers to sign in with another one, and shows what is on its way. `/entrar` lists the ways in, one button per connected forja, for those who already have access.
+Signing in with an account that is no one's member opens no session. rendimiento sends the person to a page (`/pronto`) that names the account they used and offers to sign in with another one. `/entrar` lists the ways in, one button per connected forja, for those who already have access.
 
-With [`CONTACT_EMAIL`](../reference/config.md#core) set, the welcome page asks for access: its main button goes to What's coming, which invites teams to write to that address, with an email whose questions are already written. Without it, `/entrar` and What's coming say to ask whoever runs the installation.
+On your own installation, that page only says how to ask for access: with [`CONTACT_EMAIL`](../reference/config.md#core) set, it shows that address and a button that opens an email to it, with the installation and the account already written; without it, it says to ask whoever runs the installation.
+
+On rendimiento.ai (`PRODUCT_SITE`), the page is **What's coming**: it shows what is on its way and invites teams to write to `CONTACT_EMAIL`, and the site's welcome page asks for access.
 
 ## Who enters an app {#who-enters-an-app}
 
