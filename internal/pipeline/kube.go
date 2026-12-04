@@ -112,6 +112,11 @@ type KubeExecutor struct {
 
 	taquilla *taquilla // where steps wait for room (taquilla.go)
 	taqOnce  sync.Once
+	// Vistas makes the taquilla read nodes and pods from informers (a watch
+	// each, kept in memory) instead of listing the whole cluster on every
+	// look (encargo 61); until they have synced, or without the right to
+	// watch nodes, it lists as before.
+	Vistas bool
 
 	// cachesTomadas are the tests' cache volumes this process's steps hold
 	// now (volume → pod), from when a step picks one until it ends.
