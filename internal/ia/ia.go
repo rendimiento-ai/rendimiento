@@ -92,7 +92,13 @@ type Gateway struct {
 	HTTP   *http.Client
 	// AnthropicURL replaces Anthropic's API address (tests).
 	AnthropicURL string
-	now          func() time.Time
+	// Trampas checks every conversation before it reaches a model
+	// (trampas.Revisor, decision 276): one that holds a honeytoken is cut,
+	// and its error says so. nil: not checked.
+	Trampas interface {
+		Revisar(ctx context.Context, orgID int64, source, texto string) error
+	}
+	now func() time.Time
 	// newKey is a platform key changed while the platform runs
 	// (SetPlatformKey); it wins over PlatformKey.
 	newKey atomic.Pointer[string]
@@ -270,6 +276,17 @@ func (g *Gateway) CompleteVia(ctx context.Context, orgID int64, source, provider
 }
 
 func (g *Gateway) complete(ctx context.Context, orgID int64, source, provider string, req Request) (Response, error) {
+	if g.Trampas != nil {
+		var b strings.Builder
+		b.WriteString(req.System)
+		for _, m := range req.Messages {
+			b.WriteString("\n")
+			b.WriteString(m.Content)
+		}
+		if err := g.Trampas.Revisar(ctx, orgID, source, b.String()); err != nil {
+			return Response{}, err
+		}
+	}
 	switch {
 	case req.MaxTokens <= 0:
 		req.MaxTokens = 1024

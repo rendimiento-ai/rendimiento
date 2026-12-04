@@ -182,6 +182,7 @@ Los días y las horas se cuentan en `PUBLIC_STATS_TZ`.
 | `AI_PLATFORM_MODEL` | `claude-haiku-5-5` | | el modelo de la llave de la plataforma |
 | `AI_PLATFORM_CAP` | `5` | | dólares al mes que puede gastar la llave de la plataforma, sumando todas las organizaciones; el valor de arranque del total en la página IA, que manda en cuanto se guarda ahí y sube con las asignaciones |
 | `CODER_SANDBOX` | `on` | `off` | `off`: el agente de código nunca corre comandos, escojan lo que escojan las organizaciones ([su entorno aislado](../guide/agents.md#the-sandbox)) |
+| `TRAMPAS` | `on` | `off` | `off`: las llamadas a los modelos no se revisan en busca de trampas, no se siembra ninguna y la llave de agente falsa no se atrapa ([trampas](../architecture/security.md#honeytokens)) |
 | `CODER_SANDBOX_IMAGE` | `golang:1.27-bookworm` | `registry.example.lan:5000/toolbox:1` | la imagen del entorno aislado cuando la aplicación no tiene una imagen de pruebas o de tarea de construcción para la carpeta |
 | `CODER_SANDBOX_RUNTIME_CLASS` | *(vacío: el entorno de ejecución predeterminado del clúster)* | `gvisor` | el `runtimeClassName` de los pods del entorno aislado, para gVisor o Kata cuando sus nodos tengan uno |
 | `CODER_SANDBOX_CPU`, `CODER_SANDBOX_MEMORY`, `CODER_SANDBOX_DISK` | `3`, `4Gi`, `8Gi` | | los límites de CPU y memoria del contenedor de los comandos (su solicitud de CPU se queda en 250m), y el tamaño del espacio de trabajo |

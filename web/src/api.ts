@@ -924,7 +924,7 @@ export interface CoderBoleta {
 }
 
 // Why the coding agent gave an encargo back (store.Cause*).
-export type CausaAgente = "budget" | "needs_decision" | "no_tools" | "ci_timeout" | "ai_error" | "forge_error" | "conflict" | "stopped" | "restart" | "other";
+export type CausaAgente = "budget" | "needs_decision" | "no_tools" | "ci_timeout" | "ai_error" | "forge_error" | "conflict" | "stopped" | "restart" | "trampa" | "other";
 
 // One cause of its releases: how many, of which encargos, and how many of them were read from the note (approx).
 export interface CuentaCausa { cause: CausaAgente; n: number; encargos: number[]; approx: number }
@@ -2569,6 +2569,10 @@ export const envApi = {
   saveCapacity: (c: Capacity) => request<CapacityView>("PUT", "/api/environment/capacity", { ...c, aRatos: undefined }),
   /** «Sugerir» (encargo 128): what the last two weeks say of the capacity; it changes nothing. */
   sugerir: () => request<SugerirCapacidad>("GET", "/api/environment/capacity/sugerir"),
+  /** Honeytokens (decision 276): how many, where, the last look, what was caught. */
+  trampas: () => request<TrampasVista>("GET", "/api/environment/trampas"),
+  probarTrampas: () => request<PruebaTrampa>("POST", "/api/environment/trampas/probar"),
+  rotarTrampas: () => request<TrampasVista>("POST", "/api/environment/trampas/rotar"),
   cifrasNodo: (node: string) => request<CifrasNodo>("GET", `/api/environment/nodes/${encodeURIComponent(node)}/cifras`),
   saveARatos: (node: string, a: ARatosNodo) => request<CapacityView>("PUT", `/api/environment/a-ratos/${encodeURIComponent(node)}`, a),
   settings: () => request<SettingsView>("GET", "/api/environment/settings"),
@@ -3234,6 +3238,37 @@ export interface SugerenciaCapacidad {
   veces?: number;
 }
 /** What «Sugerir» read and proposes. */
+/** A honeytoken caught (or the page's own test). */
+export interface DisparoTrampa {
+  id: number;
+  fuente: string;
+  detalle: string;
+  prueba: boolean;
+  at: string;
+  lugar: string;
+}
+
+/** The Environment page's honeytokens: never the strings, only their first characters. */
+export interface TrampasVista {
+  activas: number;
+  lugares: { lugar: string; cuenta: number; asomos: string[] }[];
+  revisada?: string;
+  enSuLugar: boolean;
+  detalle?: string;
+  disparos30: number;
+  ultimos: DisparoTrampa[];
+  revisando: boolean;
+  llave: boolean;
+}
+
+/** «Probar»: a conversation holding a trampa, cut by the same check every call to a model goes through. */
+export interface PruebaTrampa {
+  cortada: boolean;
+  micros: number;
+  lugar: string;
+  asomo: string;
+}
+
 export interface SugerirCapacidad {
   desde: string;
   pasos: number;

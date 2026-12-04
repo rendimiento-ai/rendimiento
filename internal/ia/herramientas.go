@@ -79,6 +79,17 @@ var ErrNoToolModel = errors.New("work with tools needs an Anthropic model (your 
 // Complete it never falls back to the local model: past a cap, or with no
 // key, it fails with the reason.
 func (g *Gateway) CompleteTools(ctx context.Context, orgID int64, source string, req ToolRequest) (ToolResponse, error) {
+	if g.Trampas != nil {
+		// What the tools returned is in the turns: the commands' output,
+		// the files read. Checked whole, as the model would read it.
+		turns, err := json.Marshal(req.Turns)
+		if err != nil {
+			return ToolResponse{}, err
+		}
+		if err := g.Trampas.Revisar(ctx, orgID, source, req.System+"\n"+string(turns)); err != nil {
+			return ToolResponse{}, err
+		}
+	}
 	switch {
 	case req.MaxTokens <= 0:
 		req.MaxTokens = 8000
