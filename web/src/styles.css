@@ -1196,40 +1196,11 @@ body { background-image: var(--bg-image); background-attachment: fixed; min-heig
 .bienv-entrada { max-width: 680px; margin: 0 auto; font-size: 17px; color: var(--muted); }
 .bienv-acciones { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 16px; }
 
-/* The dictionary entry: an amate-colored card with a grana rule. */
-.bienv-diccionario { margin: 24px auto 48px; max-width: 820px; background: var(--surface); border: 1px solid var(--border);
-  border-left: 6px solid var(--grana); border-radius: var(--radius); padding: 24px 28px; box-shadow: 0 10px 30px rgb(43 27 18 / .07); }
-:root[data-theme="night"] .bienv-diccionario { border-left-color: var(--cempasuchil); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="day"]) .bienv-diccionario { border-left-color: var(--cempasuchil); } }
-.dicc-cabeza { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; }
-.dicc-cabeza h2 { font-size: clamp(34px, 6vw, 48px); margin: 0; }
-.dicc-fon { font-family: var(--mono); color: var(--muted); font-size: 15px; }
-.dicc-tipo { font-style: italic; color: var(--muted); }
-.dicc-acepciones { margin: 16px 0 0; padding-left: 26px; display: grid; gap: 16px; }
-.dicc-acepciones li::marker { font-family: var(--display); font-weight: 800; color: var(--accent); }
-.dicc-acepciones p { margin: 0; }
-.dicc-def { font-size: 18px; font-weight: 600; }
-.dicc-ej { font-family: var(--display); font-style: italic; color: var(--muted); }
-.dicc-aqui { margin-top: 4px !important; }
-.dicc-flecha { color: var(--cempasuchil); font-weight: 800; }
-.dicc-pie { margin: 20px 0 0; padding-top: 14px; border-top: 1px dashed var(--border); }
-
 .bienv-seccion { margin: 0 0 48px; }
-.bienv-pasos { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
-.bienv-pasos .card { position: relative; padding-top: 20px; border-radius: 120px 120px var(--radius) var(--radius); text-align: center; padding-left: 20px; padding-right: 20px; }
 .paso-num { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 999px; background: var(--accent); color: var(--accent-text); font-family: var(--display); font-weight: 800; font-size: 20px; }
-.bienv-pasos p { margin: 0; }
 
-.bienv-ruta { background: var(--surface-2); border-radius: var(--radius); padding: 28px; text-align: center; }
-.bienv-ruta .bienv-entrada { margin-bottom: 18px; }
-.ruta-vuelo { display: flex; justify-content: center; align-items: flex-end; gap: 18px; margin-bottom: 10px; }
-.ruta-vuelo .monarca:nth-child(2) { transform: translateY(-10px); }
 .monarca .ala { transform-origin: 32px 32px; animation: aleteo 1.4s ease-in-out infinite; }
-.ruta-vuelo .monarca:nth-child(2) .ala { animation-delay: -.5s; }
-.ruta-vuelo .monarca:nth-child(3) .ala { animation-delay: -.9s; }
 @keyframes aleteo { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(.55); } }
-.ruta-lista { list-style: none; padding: 0; margin: 0 auto; max-width: 720px; text-align: left; display: grid; gap: 10px; }
-.ruta-lista li { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; }
 
 .ahora-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
 .ahora-grid h3 { margin-top: 0; }
@@ -1303,8 +1274,6 @@ body { background-image: var(--bg-image); background-attachment: fixed; min-heig
   .bienv-barra { padding: 10px 16px; gap: 6px; }
   .bienv-barra .brand-name { font-size: 18px; }
   .bienv-ajustes { gap: 6px; }
-  .bienv-diccionario { padding: 18px 16px; }
-  .bienv-ruta { padding: 20px 16px; }
   .bienv-heroe { padding-top: 24px; }
 }
 
@@ -1322,30 +1291,9 @@ body { background-image: var(--bg-image); background-attachment: fixed; min-heig
   .bienv-barra .btn.primary { padding-inline: 12px; }
 }
 
-/* Welcome: "ren·dir" as a dictionary entry with a drawing per sense, the hanging signs and the bando. */
-.bienv-heroe.dicc{text-align:left;display:flex;flex-wrap:wrap;gap:32px;align-items:center;justify-items:initial;padding:32px 0 40px}
-.dicc-texto{flex:1 1 480px;min-width:0;display:flex;flex-direction:column;gap:10px}
-.dicc-texto .bienv-entrada{margin:0;color:var(--text)}
-.dicc-texto .bienv-acciones{justify-content:flex-start}
-.dicc .dicc-cabeza h1{font-size:clamp(64px,10vw,110px);line-height:.95;letter-spacing:-.02em;margin:0}
-.dicc .dicc-acepciones{padding:0;margin:4px 0 0;gap:4px}
-.acepcion{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;width:100%;border:none;background:transparent;text-align:left;padding:14px;border-radius:14px;cursor:pointer;color:inherit;font:inherit;transition:background .25s,box-shadow .25s;animation:acepcion-entra .6s ease both;animation-delay:var(--d)}
-.acepcion:hover{background:color-mix(in srgb,var(--card) 70%,transparent)}
-.acepcion.on{background:var(--card);box-shadow:0 10px 24px -18px rgba(0,0,0,.6)}
-.acepcion-num{font:900 36px/1 Fraunces,Georgia,serif;color:var(--grana)}
-.acepcion .dicc-def,.acepcion .dicc-ej,.acepcion .dicc-aqui{display:block}
-.acepcion .dicc-aqui b{color:var(--grana)}
+/* Welcome: the hanging signs and the bando; the keyframes the bando and the install scenes use. */
 @keyframes acepcion-entra{from{opacity:0;transform:translateY(10px)}}
-.dicc-dibujo{flex:1 1 300px;display:flex;justify-content:center}
-.dicc-ilus{max-width:100%;height:auto}
-.ilus-entra{animation:ilus-entra .5s ease both}
 @keyframes ilus-entra{from{opacity:0;transform:scale(.96)}}
-.ilus-cabeza{transform-origin:50% 50%;transform-box:fill-box;animation:ilus-respira 3.2s ease-in-out infinite}
-@keyframes ilus-respira{50%{transform:scale(1.07)}}
-.ilus-vapor{animation:ilus-sube 2.4s ease-in-out infinite}
-@keyframes ilus-sube{0%{opacity:0;transform:translateY(6px)}40%{opacity:.8}100%{opacity:0;transform:translateY(-16px)}}
-.ilus-renglon{animation:ilus-escribe .5s ease both}
-@keyframes ilus-escribe{from{opacity:0;transform:translateX(-8px)}}
 .bienv-letreros{display:flex;flex-wrap:wrap;gap:24px;justify-content:space-around}
 .bienv-letrero{display:flex;flex-direction:column;align-items:center}
 .bienv-letrero .cuerdas{width:70px;height:12px;border-left:2px solid #7A5A2A;border-right:2px solid #7A5A2A}
@@ -1363,7 +1311,256 @@ body { background-image: var(--bg-image); background-attachment: fixed; min-heig
 @keyframes bando-late{50%{opacity:.3}}
 .bienv-bando-que{font-family:Fraunces,Georgia,serif;font-style:italic;color:#4A3628}
 .bienv-bando-cuando{margin-left:auto;color:#6B5444;font-size:13.5px}
-@media (prefers-reduced-motion: reduce){.acepcion,.ilus-entra,.ilus-cabeza,.ilus-vapor,.ilus-renglon,.bienv-letrero .tabla,.bienv-bando-linea,.bienv-bando-linea i.late{animation:none}}
+@media (prefers-reduced-motion: reduce){.bienv-letrero .tabla,.bienv-bando-linea,.bienv-bando-linea i.late{animation:none}}
+/* Welcome (pages/Bienvenida.tsx), «What's coming» (Pronto.tsx) and /entrar (Entrar.tsx): the bv- classes.
+   Every drawing's resting style is how its movement ends, so without movement nothing is missing. */
+@keyframes bv-entra{from{opacity:0;transform:translateY(14px)}}
+@keyframes bv-flota{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-10px) rotate(8deg)}}
+@keyframes bv-mece{0%,100%{transform:rotate(-10deg)}50%{transform:rotate(10deg)}}
+@keyframes bv-traza{from{stroke-dashoffset:1}}
+.bienv-barra a.brand{color:var(--text)}
+.bienv-barra > .btn,.bv-botones{flex:none;white-space:nowrap}
+.bv-botones{display:flex;gap:8px}
+.bv-nav{display:flex;flex:1;flex-wrap:wrap;gap:2px 18px;margin-left:16px;font-weight:700;font-size:15px}
+.bv-nav a{color:var(--muted);padding:8px 0}
+.bv-nav a:hover{color:var(--text);text-decoration:none}
+@media (max-width:900px){.bv-nav{display:none}.bienv-barra .bienv-ajustes{margin-left:auto}}
+@media (max-width:560px){
+  .bienv-barra:has(> .btn, > .bv-botones) .bienv-ajustes{order:1;flex-basis:100%;justify-content:flex-end}
+  .bv-botones .btn,.bienv-barra > .btn{padding-inline:12px}
+}
+.bv-antetitulo{align-self:flex-start;padding:6px 14px;border-radius:999px;background:var(--surface-2);color:var(--accent);font-weight:800;font-size:12.5px;letter-spacing:.05em;text-transform:uppercase}
+.bv-lead{margin:0;font-size:18px;color:var(--muted);max-width:600px}
+.bv-intro{margin:-6px 0 24px;color:var(--muted);font-size:17px;max-width:720px}
+.bv-sencillo{border-color:transparent;background:transparent;font-weight:700}
+.bv-firma{font-family:var(--display);font-style:italic;font-size:18px;color:var(--accent)}
+.bv-cursiva{font-family:var(--display);font-style:italic;color:var(--teja);font-size:19px}
+:root[data-theme="night"] .bv-cursiva{color:var(--cempasuchil-2)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="day"]) .bv-cursiva{color:var(--cempasuchil-2)}}
+
+/* The hero: the promise on one side, the road of one change on the other. */
+.bienv-heroe.bv-heroe{position:relative;display:flex;flex-wrap:wrap;gap:40px;align-items:center;text-align:left;padding:32px 0 56px}
+.bv-heroe-texto{flex:1 1 460px;min-width:0;display:flex;flex-direction:column;gap:18px}
+.bv-heroe-texto > *{animation:bv-entra .6s ease both}
+.bv-heroe-texto > :nth-child(2){animation-delay:.1s}
+.bv-heroe-texto > :nth-child(3){animation-delay:.2s}
+.bv-heroe-texto > :nth-child(4){animation-delay:.3s}
+.bv-heroe-texto > :nth-child(5){animation-delay:.4s}
+.bv-heroe h1{margin:0;font-size:clamp(38px,5.4vw,62px);line-height:1.06;letter-spacing:-.015em}
+.bv-heroe .bienv-acciones{justify-content:flex-start;margin-top:0;align-items:center}
+.bv-nota{margin:0;font-size:14px;color:var(--muted)}
+.bv-subraya{position:relative;white-space:nowrap}
+.bv-subraya svg{position:absolute;left:0;bottom:-8px;width:100%;height:14px;overflow:visible}
+.bv-subraya path{fill:none;stroke:var(--cempasuchil);stroke-width:5;stroke-linecap:round;stroke-dasharray:1;animation:bv-traza 1.1s .7s ease-out both}
+.bv-petalo{position:absolute;width:12px;height:8px;border-radius:60% 40%;opacity:.8;pointer-events:none;animation:bv-flota 4.2s ease-in-out infinite}
+
+/* The road of a change: a loop of 14 s. Step k lights up at --d, gets its tick at the end of its turn; the last
+   one blooms, sparks and rains confetti, and everything starts over. */
+.bv-camino{flex:1 1 380px;min-width:0;position:relative;background:var(--card);border:1.5px solid var(--border);border-radius:18px;box-shadow:0 18px 40px -24px rgba(107,30,74,.35);overflow:hidden;animation:bv-entra .7s .25s ease both}
+.bv-camino-cabeza{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 20px;border-bottom:1.5px solid var(--border)}
+.bv-camino-titulo{font-family:var(--display);font-weight:600;font-size:18px}
+.bv-ejemplo{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.bv-camino-pasos{list-style:none;margin:0;padding:12px 20px;display:flex;flex-direction:column;gap:2px}
+.bv-paso{display:flex;gap:12px;align-items:center;padding:8px 10px;margin:0 -10px;border-radius:12px;animation:bv-luz 14s ease-in-out infinite;animation-delay:var(--d)}
+.bv-paso-1{--d:.5s}.bv-paso-2{--d:2.9s}.bv-paso-3{--d:5.3s}.bv-paso-4{--d:7.7s}.bv-paso-5{--d:10.1s}
+.bv-paso-num{position:relative;flex:none;width:30px;height:30px;border-radius:50%;background:var(--surface-2);color:var(--accent);font-weight:800;display:grid;place-items:center}
+.bv-paso-ok{position:absolute;inset:0;border-radius:50%;background:var(--ok);color:#FFFFFF;display:grid;place-items:center;font-size:15px}
+.bv-paso-1 .bv-paso-ok{animation:bv-ok1 14s ease-in-out infinite}
+.bv-paso-2 .bv-paso-ok{animation:bv-ok2 14s ease-in-out infinite}
+.bv-paso-3 .bv-paso-ok,.bv-paso-3 .bv-insignia{animation:bv-ok3 14s ease-in-out infinite}
+.bv-paso-4 .bv-paso-ok{animation:bv-ok4 14s ease-in-out infinite}
+.bv-paso-5 .bv-paso-ok{animation:bv-ok5 14s ease-in-out infinite}
+.bv-paso-5 .bv-insignia{animation:bv-vivo 14s ease-in-out infinite}
+.bv-paso-texto{flex:1;min-width:0}
+.bv-paso-sub{display:block;color:var(--muted);font-size:14.5px}
+.bv-insignia{display:inline-block;padding:1px 8px;border-radius:999px;background:var(--ok-bg);color:var(--ok);font-size:12px;font-weight:800}
+.bv-paso-dibujo{position:relative;flex:none;width:44px;height:44px;display:flex;align-items:center;justify-content:center;animation:bv-salta 14s ease-in-out infinite;animation-delay:calc(var(--d) + .2s)}
+.bv-paso-5 .bv-paso-dibujo{animation:none}
+.bv-florecita{animation:bv-florece 14s ease-in-out infinite}
+.bv-chispa{position:absolute;left:50%;top:50%;width:8px;height:6px;margin:-3px 0 0 -4px;border-radius:60% 40%;opacity:0;animation:bv-chispa 14s ease-out infinite}
+.bv-chispa:nth-child(6n+2){background:var(--cempasuchil)}.bv-chispa:nth-child(6n+3){background:var(--rosa)}.bv-chispa:nth-child(6n+4){background:var(--maiz)}
+.bv-chispa:nth-child(6n+5){background:var(--cempasuchil-2)}.bv-chispa:nth-child(6n){background:var(--grana)}.bv-chispa:nth-child(6n+1){background:var(--nopal)}
+.bv-confeti i{position:absolute;top:-14px;width:9px;height:12px;border-radius:2px;opacity:0;animation:bv-confeti 14s linear infinite}
+.bv-confeti i:nth-child(6n+1){background:var(--grana)}.bv-confeti i:nth-child(6n+2){background:var(--cempasuchil)}.bv-confeti i:nth-child(6n+3){background:var(--anil)}
+.bv-confeti i:nth-child(6n+4){background:var(--rosa)}.bv-confeti i:nth-child(6n+5){background:var(--nopal)}.bv-confeti i:nth-child(6n){background:var(--maiz)}
+.bv-camino-pie{display:flex;gap:12px;align-items:flex-start;padding:14px 20px;background:color-mix(in srgb,var(--grana) 10%,var(--card));font-size:15px}
+.bv-camino-pie svg{flex:none;margin-top:1px;color:var(--accent)}
+.bv-candado{transform-origin:50% 20%;animation:bv-candado 14s ease-in-out infinite}
+@keyframes bv-luz{0%{background:transparent}3%,15%{background:color-mix(in srgb,var(--cempasuchil) 16%,transparent)}18%,100%{background:transparent}}
+@keyframes bv-salta{0%,9%,100%{transform:none}3%{transform:translateY(-6px) scale(1.18) rotate(-6deg)}6%{transform:translateY(1px) scale(.96)}}
+@keyframes bv-ok1{0%,18%{opacity:0;transform:scale(.4)}21%,95%{opacity:1;transform:none}100%{opacity:0}}
+@keyframes bv-ok2{0%,35%{opacity:0;transform:scale(.4)}38%,95%{opacity:1;transform:none}100%{opacity:0}}
+@keyframes bv-ok3{0%,52%{opacity:0;transform:scale(.4)}55%,95%{opacity:1;transform:none}100%{opacity:0}}
+@keyframes bv-ok4{0%,69%{opacity:0;transform:scale(.4)}72%,95%{opacity:1;transform:none}100%{opacity:0}}
+@keyframes bv-ok5{0%,86%{opacity:0;transform:scale(.4)}89%,95%{opacity:1;transform:none}100%{opacity:0}}
+@keyframes bv-vivo{0%,78%{opacity:0;transform:scale(.4)}81%,95%{opacity:1;transform:none}100%{opacity:0}}
+@keyframes bv-florece{0%,74%{transform:scale(.35)}80%{transform:scale(1.15)}84%,95%{transform:scale(1)}100%{transform:scale(.35)}}
+@keyframes bv-chispa{0%,80%{opacity:0;transform:translate(0,0) scale(.4)}82%{opacity:1}92%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1)}100%{opacity:0}}
+@keyframes bv-confeti{0%,80%{opacity:0;transform:translate(0,0) rotate(0)}82%{opacity:1}100%{opacity:0;transform:translate(var(--dx),380px) rotate(420deg)}}
+@keyframes bv-candado{0%,90%,98%,100%{transform:rotate(0)}92%{transform:rotate(-12deg)}94%{transform:rotate(10deg)}96%{transform:rotate(-6deg)}}
+
+/* How an agent works here: four cards, each with its drawing at work. */
+.bv-como{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px}
+.bv-como-tarjeta{background:var(--card);border:1.5px solid var(--border);border-radius:16px;padding:16px 20px 20px;animation:bv-entra .6s ease both;animation-delay:var(--d);transition:transform .25s,box-shadow .25s}
+.bv-como-tarjeta:hover{transform:translateY(-4px);box-shadow:0 16px 30px -22px rgba(43,27,18,.55)}
+.bv-como-dibujo{height:96px;display:flex;align-items:center;justify-content:center;gap:2px;border-radius:12px;background:var(--surface-2);margin-bottom:14px}
+.bv-como-tarjeta h3{display:flex;align-items:center;gap:10px;margin:0 0 6px;font-size:18px}
+.bv-como-tarjeta .paso-num{flex:none;width:30px;height:30px;font-size:16px;background:var(--cempasuchil);color:#FFFFFF}
+.bv-como-tarjeta p{margin:0}
+.bv-flota{display:inline-flex;animation:bv-flota 3.2s ease-in-out infinite}
+.bv-llave{transform-origin:20% 50%;animation:bv-mece 2.4s ease-in-out infinite}
+.bv-burbuja{animation:bv-burbuja 2.2s ease-in infinite}
+.bv-estampa{animation:bv-estampa 2.6s ease-in-out infinite}
+.bv-marca{transform-box:fill-box;transform-origin:center;animation:bv-marca 2.6s ease-in-out infinite}
+@keyframes bv-burbuja{0%{transform:translateY(0);opacity:.9}100%{transform:translateY(-26px);opacity:0}}
+@keyframes bv-estampa{0%,100%{transform:translateY(-4px)}40%{transform:translateY(-10px)}55%{transform:translateY(6px)}62%{transform:translateY(0)}}
+@keyframes bv-marca{0%,50%{opacity:0;transform:scale(.6)}58%{opacity:1;transform:scale(1.12)}65%,92%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.6)}}
+
+/* La Ruta: a band of añil where three monarchs fly along a road. */
+.bv-ruta{display:flex;flex-wrap:wrap;gap:24px 32px;align-items:center;background:#23408E;color:#FBF5EA;border-radius:20px;padding:36px 32px;overflow:hidden}
+.bv-ruta > div:last-child{flex:1 1 420px;min-width:0}
+.bienv .bv-ruta h2{color:#FBF5EA;margin:0 0 10px}
+.bv-ruta p{margin:0;font-size:17px;color:#E6DDF2;max-width:760px}
+.bv-ruta-vuelo{position:relative;flex:none;width:280px;max-width:100%;height:170px}
+.bv-ruta-vuelo svg{position:absolute;inset:0}
+.bv-ruta-camino{fill:none;stroke:#F2A93B;stroke-width:3;stroke-dasharray:2 11;stroke-linecap:round;animation:bv-fluye 1.6s linear infinite}
+.bv-vuela{position:absolute;display:flex;animation:bv-vuela 5s ease-in-out infinite}
+.bv-v1{left:18px;top:96px}.bv-v2{left:116px;top:44px;animation-duration:6s;animation-delay:-1s}.bv-v3{left:206px;top:4px;animation-duration:4.6s;animation-delay:-2s}
+@keyframes bv-fluye{to{stroke-dashoffset:-13}}
+@keyframes bv-vuela{0%,100%{transform:translate(0,0) rotate(-4deg)}50%{transform:translate(10px,-12px) rotate(6deg)}}
+
+/* What's new: wider signs, each with a drawing that moves. */
+.bv-letreros{display:flex;flex-wrap:wrap;gap:28px 24px;justify-content:space-around}
+.bv-letrero{width:320px;max-width:100%}
+.bv-letrero::before{content:"";width:110px;height:6px;border-radius:3px;background:#7A5A2A}
+.bv-letrero .cuerdas{width:84px;height:16px}
+.bv-letrero .tabla{align-self:stretch;max-width:none;text-align:left;padding:16px 18px;border-radius:10px;box-shadow:0 12px 22px -18px rgba(43,27,18,.6)}
+.bv-letrero h3{display:flex;align-items:center;gap:10px;font-size:17px;line-height:1.25}
+.bv-letrero p{font-size:15px}
+.bv-letrero-icono{flex:none;width:40px;height:40px;display:flex;align-items:center;justify-content:center}
+.bv-barra{transform-box:fill-box;transform-origin:left center;animation:bv-barra 3.2s ease-in-out infinite}
+.bv-pista{animation:bv-pista 3.6s ease-in-out infinite}
+.bv-perilla{animation:bv-perilla 3.6s ease-in-out infinite}
+.bv-repica{transform-box:fill-box;transform-origin:50% 0;animation:bv-repica 3s ease-in-out infinite}
+.bv-foco{transform-box:fill-box;transform-origin:center;animation:bv-foco 2.3s ease-in-out infinite}
+.bv-parpadea{animation:bv-parpadea 1.6s ease-in-out infinite}
+.bv-zz{animation:bv-zz 2.6s ease-in-out infinite}
+@keyframes bv-barra{0%{transform:scaleX(.1)}60%,100%{transform:scaleX(1)}}
+@keyframes bv-pista{0%,40%,100%{fill:#E9DCC8}50%,90%{fill:#3E7B3A}}
+@keyframes bv-perilla{0%,40%,100%{transform:translateX(-16px)}50%,90%{transform:none}}
+@keyframes bv-repica{0%,60%,100%{transform:rotate(0)}66%{transform:rotate(14deg)}72%{transform:rotate(-12deg)}78%{transform:rotate(8deg)}84%{transform:rotate(-4deg)}}
+@keyframes bv-foco{0%,100%{opacity:.25;transform:scale(.85)}50%{opacity:.7;transform:scale(1.05)}}
+@keyframes bv-parpadea{50%{opacity:.25}}
+@keyframes bv-zz{0%{opacity:0;transform:translate(-3px,4px)}40%{opacity:1}100%{opacity:0;transform:translate(3px,-6px)}}
+
+/* Security: what already protects (today) and what is on its way, beside the hummingbird in its glass box. */
+.bv-seguridad{background:var(--surface-2);border-radius:20px;padding:36px 32px}
+.bv-seg-cabeza{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:center;margin-bottom:24px}
+.bv-seg-cabeza > div{flex:1 1 480px;min-width:0}
+.bv-seg-cabeza .bv-intro{margin-bottom:0}
+.bv-choque{flex:none;max-width:100%;height:auto}
+.bv-seg-listas{display:flex;flex-wrap:wrap;gap:20px;margin-bottom:18px}
+.bv-seg-lista{flex:1 1 400px;min-width:0;background:var(--card);border:1.5px solid var(--border);border-radius:16px;padding:22px 24px}
+.bv-seg-lista.camino{border-style:dashed;border-color:#9DB4F2}
+.bv-seg-lista h3{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:0 0 14px;font-size:19px}
+.bv-etiqueta{padding:3px 12px;border-radius:999px;font-size:12.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase}
+.bv-etiqueta.bv-hoy{background:var(--ok-bg);color:var(--ok)}
+.bv-etiqueta.bv-anil{background:#E3E9F8;color:#23408E}
+.bv-seg-lista ul,.bv-grupo ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.bv-seg-lista li,.bv-grupo li{display:flex;gap:12px;align-items:flex-start}
+.bv-seg-lista.hoy li{animation:bv-entra .5s ease both;animation-delay:var(--d)}
+.bv-seg-icono{flex:none;width:34px;height:34px;display:flex;align-items:center;justify-content:center;border-radius:50%}
+.hoy .bv-seg-icono{background:var(--ok-bg);color:var(--ok)}
+.camino .bv-seg-icono,.bv-grupo .bv-seg-icono{color:#23408E}
+:root[data-theme="night"] .camino .bv-seg-icono,:root[data-theme="night"] .bv-grupo .bv-seg-icono{color:#9DB4F2}
+@media (prefers-color-scheme: dark){:root:not([data-theme="day"]) .camino .bv-seg-icono,:root:not([data-theme="day"]) .bv-grupo .bv-seg-icono{color:#9DB4F2}}
+.bv-anillo{animation:bv-gira 9s linear infinite}
+.bv-abeja{animation:bv-zumba .7s ease-in-out infinite}
+.bv-abeja-ala{transform-box:fill-box;transform-origin:bottom center;animation:bv-ala .18s ease-in-out infinite}
+.bv-choca{animation:bv-choca 3.6s ease-in-out infinite}
+.bv-destello{transform-box:fill-box;transform-origin:center;opacity:0;animation:bv-destello 3.6s ease-in-out infinite}
+@keyframes bv-gira{to{transform:rotate(360deg)}}
+@keyframes bv-zumba{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+@keyframes bv-ala{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.4)}}
+@keyframes bv-choca{0%,100%{transform:translate(0,0)}40%{transform:translate(106px,-4px)}46%{transform:translate(90px,6px) rotate(-8deg)}60%{transform:translate(64px,2px)}80%{transform:translate(20px,-6px)}}
+@keyframes bv-destello{0%,36%{opacity:0;transform:scale(.3)}41%{opacity:1;transform:scale(1.2)}50%,100%{opacity:0;transform:scale(.6)}}
+
+/* Why it exists: the table scrolls by itself on a phone, never the page. */
+.bv-tabla{overflow-x:auto;border:1.5px solid var(--border);border-radius:16px;background:var(--card)}
+.bv-tabla table{min-width:620px;font-size:15px}
+.bv-tabla th,.bv-tabla td{padding:12px 14px;vertical-align:top}
+.bv-tabla thead th{font-size:13px;color:var(--muted);font-weight:800}
+.bv-tabla tbody th{font-weight:700}
+.bv-tabla th:last-child,.bv-tabla td:last-child{background:color-mix(in srgb,var(--cempasuchil) 12%,transparent);font-weight:700}
+.bv-tabla thead th:last-child{color:var(--accent);font-family:var(--display);font-size:16px}
+.bv-tabla tr:last-child th,.bv-tabla tr:last-child td{border-bottom:0}
+
+/* The closing: the cempasúchil and its hummingbird, petals that keep falling, and the invitation. */
+.bienv-cierre.bv-cierre{position:relative;overflow:hidden;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:24px 40px;text-align:left;background:var(--card);border:1.5px solid var(--border);border-radius:20px;padding:36px 32px;margin-bottom:32px}
+.bv-cierre-texto{position:relative;flex:1 1 400px;min-width:0;display:flex;flex-direction:column;gap:12px}
+.bv-cierre h2{margin:0;line-height:1.1}
+.bv-cierre p{margin:0}
+.bv-cierre .bienv-acciones{justify-content:flex-start;margin-top:4px}
+.btn.bv-correo{white-space:normal;overflow-wrap:anywhere}
+.bv-flor-grande{position:relative;flex:none;max-width:100%;height:auto;overflow:visible}
+.bv-respira{transform-box:fill-box;transform-origin:center;animation:bv-respira 4s ease-in-out infinite}
+.bv-visita{animation:bv-visita 6s ease-in-out infinite}
+.bv-lluvia{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.bv-lluvia i{position:absolute;top:-16px;width:12px;height:8px;border-radius:60% 40%;opacity:0;animation-name:bv-llueve;animation-timing-function:linear;animation-iteration-count:infinite}
+@keyframes bv-respira{0%,100%{transform:scale(1) rotate(0)}50%{transform:scale(1.05) rotate(5deg)}}
+@keyframes bv-visita{0%,100%{transform:translate(0,0)}30%{transform:translate(-40px,22px)}45%{transform:translate(-38px,18px)}60%{transform:translate(-42px,24px)}80%{transform:translate(-6px,-4px)}}
+@keyframes bv-llueve{0%{opacity:0;transform:translate(0,0) rotate(0)}10%{opacity:.85}90%{opacity:.6}100%{opacity:0;transform:translate(var(--dx),440px) rotate(540deg)}}
+
+/* «What's coming»: the notice for an account without access, the groups on their way, the band to write. */
+.bv-sin-acceso{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:center;margin:20px 0 0;padding:18px 22px;background:var(--warn-bg);border:1.5px solid color-mix(in srgb,var(--warn) 40%,transparent);border-radius:16px;animation:bv-entra .5s ease both}
+.bv-sin-acceso > div:nth-child(2){flex:1 1 360px;min-width:0}
+.bv-sin-acceso p{margin:0}
+.bv-sin-acceso-acciones{display:flex;flex-direction:column;gap:6px;align-items:flex-start;max-width:320px}
+.bv-pronto-heroe{display:flex;flex-direction:column;gap:16px;align-items:flex-start;padding:32px 0 44px}
+.bv-pronto-heroe > *{animation:bv-entra .6s ease both}
+.bv-pronto-heroe > :nth-child(2){animation-delay:.1s}
+.bv-pronto-heroe > :nth-child(3){animation-delay:.2s}
+.bv-pronto-heroe > :nth-child(4){animation-delay:.3s}
+.bv-pronto-heroe h1{margin:0;font-size:clamp(40px,6vw,64px);line-height:1.05}
+.bv-pronto-heroe .bienv-acciones{justify-content:flex-start;margin-top:0}
+.bv-grupos{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+.bv-grupo{background:var(--card);border:1.5px solid var(--border);border-radius:16px;padding:20px 22px;animation:bv-entra .6s ease both;animation-delay:var(--d)}
+.bv-grupo-cabeza{display:flex;gap:12px;align-items:center;margin-bottom:14px}
+.bv-grupo-dibujo{flex:none;width:52px;height:52px;border-radius:50%;background:var(--surface-2);display:grid;place-items:center}
+.bv-grupo-de{margin:0;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--teja)}
+.bv-grupo h3{margin:0;font-size:18px}
+.bv-grupo li{font-size:15px}
+.bv-escribanos{display:flex;flex-wrap:wrap;gap:24px;align-items:center;background:#23408E;color:#FBF5EA;border-radius:20px;padding:32px;scroll-margin-top:24px}
+.bv-escribanos > div:first-child{flex:1 1 420px;min-width:0}
+.bienv .bv-escribanos h2{color:#FBF5EA;margin:0 0 10px}
+.bv-escribanos p,.bv-escribanos li{color:#E6DDF2}
+.bv-escribanos ul{margin:8px 0 12px;padding-left:20px}
+.bv-escribanos .bv-firma{color:#F2A93B;margin:0}
+.bv-escribanos-tarjeta{flex:1 1 260px;min-width:0;background:#FFFDF8;color:#2B1B12;border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.bv-escribanos-tarjeta p{margin:0;color:#6B5444}
+.bv-escribanos .bv-correo-dir{font-family:var(--display);font-size:22px;font-weight:700;color:#2B1B12;overflow-wrap:anywhere}
+.bv-mientras{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.bv-mientras a{display:block;background:var(--card);border:1.5px solid var(--border);border-radius:16px;padding:18px 20px;color:var(--text);transition:transform .2s,border-color .2s}
+.bv-mientras a:hover{transform:translateY(-3px);text-decoration:none;border-color:var(--muted)}
+.bv-mientras h3{margin:0 0 4px}
+.bv-mientras p{margin:0}
+
+/* /entrar: one card with the ways in, and where to go without access. */
+.bv-entrar{display:flex;flex-direction:column;align-items:center;gap:18px;padding-top:32px}
+.bv-entrar-dibujo,.bv-sin-acceso-dibujo{flex:none;display:flex;align-self:flex-start}
+.bv-entrar-tarjeta{width:100%;max-width:520px;background:var(--card);border:1.5px solid var(--border);border-radius:20px;padding:28px 28px 24px;display:flex;flex-direction:column;gap:12px;box-shadow:0 18px 40px -26px rgba(43,27,18,.45);animation:bv-entra .5s ease both}
+.bv-entrar-tarjeta h1{margin:0;font-size:clamp(30px,4vw,38px)}
+.bv-entrar-tarjeta p{margin:0}
+.bv-entrar-formas{display:flex;flex-direction:column;gap:10px;margin-top:4px}
+.bv-entrar-formas .btn{justify-content:center}
+.bv-entrar-sin{margin-top:10px;padding-top:16px;border-top:1px dashed var(--border);display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.bienv .bv-entrar-sin h2{margin:0;font-size:18px}
+.bv-entrar-pie{margin:0;text-align:center}
+@media (max-width:640px){
+  .bv-ruta,.bv-seguridad,.bienv-cierre.bv-cierre,.bv-escribanos{padding:24px 18px}
+  .bv-camino-pasos{padding:10px 14px}
+  .bv-camino-cabeza,.bv-camino-pie{padding-inline:14px}
+}
 
 /* ---- El Mercado: every page a stall, under its awning ---- */
 .ghost { background: transparent; border-color: transparent; }

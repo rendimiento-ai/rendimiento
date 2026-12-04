@@ -26,6 +26,12 @@ A una persona con cuentas en varias forjas se le agrega una vez, por una de ella
 
 Antes de que un administrador quite un GitLab o un espacio de trabajo de Bitbucket en la página Entorno, rendimiento dice, con sus nombres, quién ya no podría entrar: los miembros cuya única cuenta está en esa forja. **Nunca quita la última forja con la que entra un administrador**: la página y la API (`409`) se niegan, y nombran al administrador. Antes, líguele otra cuenta (**Sus cuentas**) o quítele la función.
 
+## Alguien que no es miembro {#not-a-member}
+
+Entrar con una cuenta que no es miembro de nadie no abre ninguna sesión. rendimiento manda a la persona a **Lo que viene** (`/pronto`), que nombra la cuenta con la que entró, le ofrece entrar con otra y muestra lo que está en camino. `/entrar` lista las formas de entrar, un botón por forja conectada, para quienes ya tienen acceso.
+
+Con [`CONTACT_EMAIL`](../reference/config.md#core) puesto, la página de bienvenida pide acceso: su botón principal lleva a Lo que viene, que invita a los equipos a escribir a esa dirección, con un correo cuyas preguntas ya están escritas. Sin él, `/entrar` y Lo que viene dicen que se le pida a quien administra la instalación.
+
 ## Quién entra a una aplicación {#who-enters-an-app}
 
 La función de una persona vale en todas las aplicaciones de la organización, salvo que la aplicación tenga su propia lista. Un administrador de la organización la maneja en la pestaña **Configuración** de la aplicación, en **Quién entra**:

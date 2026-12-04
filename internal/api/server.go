@@ -199,6 +199,11 @@ type Server struct {
 	// BookURL and BookURLEs link the welcome page to the book, in English
 	// and in Spanish (either may be empty).
 	BookURL, BookURLEs string
+	// ContactEmail is where people without access write (CONTACT_EMAIL):
+	// with it, the welcome page says the installation is by invitation and
+	// offers «What's coming» (/pronto), which invites teams to write there.
+	// Empty: the welcome page offers only the ways in.
+	ContactEmail string
 
 	// deliveries keeps the dashboard's delivery report a minute.
 	deliveries deliveryCache
@@ -889,11 +894,28 @@ func (s *Server) openSession(w http.ResponseWriter, r *http.Request, login strin
 	s.openSessionTo(w, r, login, "/")
 }
 
-// openSessionTo is openSession, and then the browser goes to "to".
+// noAccessCookie carries, for a few minutes, the account of someone who
+// signed in without being anyone's member, so «What's coming» can name it.
+// The page reads it: it is not HttpOnly, and it opens nothing.
+const noAccessCookie = "sin_acceso"
+
+// openSessionTo is openSession, and then the browser goes to "to". Someone
+// who is no one's member gets no session: they go to «What's coming»
+// (/pronto), which tells them which account they came in with, instead of
+// an error page.
 func (s *Server) openSessionTo(w http.ResponseWriter, r *http.Request, login, to string) {
-	if ok, err := s.Store.IsMemberAnywhere(r.Context(), login); err != nil || !ok {
+	ok, err := s.Store.IsMemberAnywhere(r.Context(), login)
+	if err != nil {
+		s.Log.Error("login: membership", "login", login, "err", err)
+		httpError(w, http.StatusInternalServerError, "could not check membership; try again")
+		return
+	}
+	if !ok {
 		s.Log.Warn("login refused", "login", login)
-		httpError(w, http.StatusForbidden, fmt.Sprintf("%s is not a member here; ask an administrator to add you", login))
+		// The account's name goes in a short cookie, not in the address: a link
+		// someone else made cannot put words of its own on that page.
+		http.SetCookie(w, &http.Cookie{Name: noAccessCookie, Value: url.QueryEscape(login), Path: "/pronto", MaxAge: 600, Secure: s.secureCookies(), SameSite: http.SameSiteLaxMode})
+		http.Redirect(w, r, "/pronto?sin-acceso", http.StatusFound)
 		return
 	}
 	token := randomToken()
@@ -929,8 +951,8 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 // setupStatus tells the UI, before anyone signs in, whether the platform
 // is installed (else the setup page shows, with its state), whether the
 // GitHub App exists (and where to install it), which forjas one can sign
-// in with, whether the welcome page shows what is happening, and where the
-// book is.
+// in with, whether the welcome page shows what is happening, where the
+// book is, and where people without access write.
 func (s *Server) setupStatus(w http.ResponseWriter, r *http.Request) {
 	app, err := s.GitHub.Get()
 	installed := s.installed(r.Context())
@@ -948,6 +970,10 @@ func (s *Server) setupStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.BookURL != "" || s.BookURLEs != "" {
 		out["book"] = map[string]string{"en": s.BookURL, "es": s.BookURLEs}
+	}
+	// Where people without access write, when this installation says so.
+	if s.ContactEmail != "" {
+		out["contact"] = s.ContactEmail
 	}
 	// The GitLabs and Bitbucket workspaces one can sign in with, besides
 	// GitHub.

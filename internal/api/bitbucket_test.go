@@ -166,8 +166,9 @@ func TestBitbucketConnection(t *testing.T) {
 	}
 	res, _ = gitlabCall(t, e, "GET", "/api/auth/bitbucket/1", "")
 	ck, state = bitbucketStateOf(t, res)
-	if r, b := gitlabCall(t, e, "GET", bitbucket.CallbackPath+"?state="+state+"&code=de-ana", "", ck); r.StatusCode != 403 || !strings.Contains(b, "ana@bitbucket.org") {
-		t.Fatalf("an account linked to no one: %d %s", r.StatusCode, b)
+	// It gets no session: it goes to «What's coming», with a short cookie that names it.
+	if r, b := gitlabCall(t, e, "GET", bitbucket.CallbackPath+"?state="+state+"&code=de-ana", "", ck); r.StatusCode != 302 || r.Header.Get("Location") != "/pronto?sin-acceso" || cookieOf(r, noAccessCookie) == nil || cookieOf(r, noAccessCookie).Value != url.QueryEscape("ana@bitbucket.org") {
+		t.Fatalf("an account linked to no one: %d %q %v %s", r.StatusCode, r.Header.Get("Location"), r.Cookies(), b)
 	}
 	if _, b := gitlabCall(t, e, "GET", "/api/setup/status", ""); !strings.Contains(b, `"forja":"bitbucket"`) {
 		t.Fatalf("sign-in options: %s", b)
