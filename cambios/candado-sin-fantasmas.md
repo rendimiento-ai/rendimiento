@@ -1,0 +1,1 @@
+- **Locks:** a process that dies without letting go of the run queue's or the agents' lock (a deleted pod) loses it within 30 seconds; before, Postgres kept the dead session and the next pod's agents (estimates included) waited for good.
