@@ -74,6 +74,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/senales"
 	"github.com/rendimiento-ai/rendimiento/internal/store"
 	"github.com/rendimiento-ai/rendimiento/internal/traces"
+	"github.com/rendimiento-ai/rendimiento/internal/trampas"
 	"github.com/rendimiento-ai/rendimiento/internal/universe"
 	"github.com/rendimiento-ai/rendimiento/internal/uptime"
 	"github.com/rendimiento-ai/rendimiento/web"
@@ -663,6 +664,22 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	if prober != nil {
 		prober.Notify, prober.BaseURL = notifier, baseURL
 	}
+	// Honeytokens (decision 276): every call to a model is checked first,
+	// a decoy agent key presented to /mcp is caught, and the platform's are
+	// seeded in the sandboxes' namespace (TRAMPAS=off turns them off).
+	if env("TRAMPAS", "on") != "off" {
+		rev := &trampas.Revisor{Store: st, Log: log.With("component", "trampas")}
+		rev.Avisar = func(d store.DisparoTrampa, t store.Trampa) {
+			notifier.Notify(notify.Message{Tone: notify.Critical, Key: fmt.Sprintf("trampa:%d", d.ID),
+				Subject: i18n.M("An agent came upon a honeytoken"), Title: i18n.M("An agent went outside its scope, and it was stopped"),
+				Summary:   i18n.M("Something an agent read holds one of the platform's honeytokens: strings that only lie where no agent should look. Its call to the model was cut and its encargo stopped."),
+				Facts:     []notify.Fact{{Label: i18n.M("Who"), Value: d.Fuente}, {Label: i18n.M("Where it lies"), Value: d.Lugar}, {Label: i18n.M("What"), Value: d.Detalle}},
+				ActionURL: baseURL + "/environment", ActionLabel: i18n.M("See it on the Environment page")})
+		}
+		srv.IA.Trampas, srv.Trampas, rutaSrv.Trampas = rev, rev, rev
+		srv.Sembrador = &trampas.Sembrador{Store: st, Kube: clientset, Namespace: executor.Namespace, Prefijo: ruta.TokenPrefix,
+			Revisor: rev, Log: log.With("component", "trampas")}
+	}
 	srv.Notify = notifier
 	srv.Senales = enviadorDeSenales(st, "kubernetes", "kubernetes", log)
 	srv.Version, srv.Modo = version, "kubernetes"
@@ -832,6 +849,9 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 			log.Info("starting the agents: the diagnostician, the estimator and the coding agent")
 			go est.Run(ctx)
 			go coder.Run(ctx)
+			if srv.Sembrador != nil {
+				go srv.Sembrador.Run(ctx) // one process seeds and checks them
+			}
 			go alDia.Run(ctx)
 			// El Pregonero's summary of the day, by email, at the hours chosen
 			// on the inbox (encargo 127).

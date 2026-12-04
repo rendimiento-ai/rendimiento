@@ -21,6 +21,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/mezcla"
 	"github.com/rendimiento-ai/rendimiento/internal/spec"
 	"github.com/rendimiento-ai/rendimiento/internal/store"
+	"github.com/rendimiento-ai/rendimiento/internal/trampas"
 )
 
 // CoderName is the agent key the coding agent signs with, and CoderSource
@@ -424,6 +425,12 @@ func (c *Coder) Do(ctx context.Context, e store.Encargo) error {
 			if sha := j.commitLeft(context.WithoutCancel(ctx)); sha != "" {
 				why += c.say(". Lo que llevaba quedó SIN PROBAR en el commit %s", ". What I had is in commit %s, UNTESTED", sha[:min(7, len(sha))])
 			}
+		} else if errors.Is(err, trampas.ErrTrampa) {
+			// It read where it should not have: stopped, and what it has is
+			// not committed (it may hold what it read). Giving it back ends
+			// the encargo, and its sandbox with it.
+			why, j.cause = c.say("Detenido por seguridad: leyó una trampa, algo que solo está fuera de su alcance. Revise la bitácora y Entorno → Seguridad antes de devolvérselo",
+				"Stopped for security: it read a honeytoken, something that only lies outside its scope. Check the bitácora and Environment → Security before giving it back"), store.CauseTrampa
 		} else if err != nil {
 			why, j.cause = why+": "+err.Error(), j.errCause(err)
 		}

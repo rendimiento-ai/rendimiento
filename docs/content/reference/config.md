@@ -182,6 +182,7 @@ Days and hours are counted in `PUBLIC_STATS_TZ`.
 | `AI_PLATFORM_MODEL` | `claude-haiku-5-5` | | the model of the platform's key |
 | `AI_PLATFORM_CAP` | `5` | | dollars a month the platform's key may spend, across every organization; the starting value of the total on the AI page, which wins once saved there and goes up with the allowances |
 | `CODER_SANDBOX` | `on` | `off` | `off`: the coding agent never runs commands, whatever organizations choose ([its sandbox](../guide/agents.md#the-sandbox)) |
+| `TRAMPAS` | `on` | `off` | `off`: calls to models are not checked for honeytokens, none are seeded, and the decoy agent key is not caught ([honeytokens](../architecture/security.md#honeytokens)) |
 | `CODER_SANDBOX_IMAGE` | `golang:1.27-bookworm` | `registry.example.lan:5000/toolbox:1` | the sandbox's image when the app has no test or build-task image for the folder |
 | `CODER_SANDBOX_RUNTIME_CLASS` | *(empty: the cluster's default runtime)* | `gvisor` | the sandbox pods' `runtimeClassName`, for gVisor or Kata once your nodes have one |
 | `CODER_SANDBOX_CPU`, `CODER_SANDBOX_MEMORY`, `CODER_SANDBOX_DISK` | `3`, `4Gi`, `8Gi` | | the command container's CPU and memory limits (its CPU request stays 250m), and the workspace's size |

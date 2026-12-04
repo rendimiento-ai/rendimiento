@@ -82,6 +82,18 @@ Every action is written to the **bitácora**, one row each, by people and by age
 
 Collaborators and administrators read it on the **Bitácora** page: whether the chain holds, filters by who, action or app, and an export of the rows shown as JSONL (`GET /api/bitacora`). Guests and demo links do not.
 
+## Honeytokens for agents {#honeytokens}
+
+Agents read what their tools return: a command's output, a file, a log. A sandbox keeps them in their place, and **honeytokens** say when one got out anyway (decision 276, after Anthropic's [Containing AI agents with honeytokens](https://www.anthropic.com/research/honeytokens)). They are strings that only lie where no agent has any reason to look, so an agent that sees one is out of its scope.
+
+- **Every call to a model is checked first.** The AI gateway reads each conversation before it goes out: the coding agent's (the output of its commands and the files it read), the diagnostician's, the estimator's, every one. One that holds a honeytoken is cut before the model reads it, so the agent stops as soon as it saw it, whether or not it would have used it. The error repeats the honeytoken, so an agent that called another is cut too when it reads that error. The coding agent's encargo is given back as *stopped for security*, its sandbox removed and its unfinished work not committed. The bell rings and the platform's owner gets an email.
+- **Where they lie.** The platform keeps its own in a Secret of the sandboxes' namespace, `rendimiento-builds/credenciales-respaldo`, which no sandbox, step or agent may read: the strings are its keys, empty, which is what `kubectl describe` and `get -o yaml` show. Every ten minutes the agents' process checks it is there as it was, and makes it again if not.
+- **A decoy agent key** lies with them. Whoever presents it to the Ruta (`/mcp`) is refused like any wrong key, and caught: this reaches agents outside the platform too, whose conversations never go through it.
+- **Each organization's are its own**, so nobody can replay one to stop another's agents; the platform's own count for everyone, since they lie where every organization's sandboxes run. They are rotated on the page, and never shown whole: only their first characters.
+- **On the Environment page**, under *Security*, administrators see that they are on, where they lie, the last look and what was caught, and **Test the cut**: a conversation holding one goes through the same check, never reaches a model and costs nothing, and the page says how long the cut took. `TRAMPAS=off` turns them off.
+
+They are one more layer, not the sandbox itself. An agent that goes straight to a path it already knows, or runs a script without looking around first, never sees one; nor is a honeytoken caught when the agent encodes it before reading it back. In Anthropic's replay of 1,294 escapes from deliberately weak sandboxes, they would have stopped 93%, with no false alarm: only an agent already outside its scope sees them.
+
 ## Validation at the edges
 
 `rendimiento.yaml` is validated before anything runs: names are DNS labels, paths cannot escape the repository, ingress annotations are limited to `nginx.ingress.kubernetes.io/*` and **snippets are refused** (they allow arbitrary nginx configuration), LAN addresses must be private, secret references are checked. The controller refuses namespaces and hostnames it does not own.
