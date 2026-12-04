@@ -75,7 +75,8 @@ var toolsEN = map[string]string{
 	"comentario_responder": "Answers a person's comment on a handover or an encargo: what you did about what they asked, or why not. The person sees it in the bell. Needs an open cargo.",
 
 	"produccion_pedir":   "Asks to roll an app back to an earlier release. You can't do it yourself: a person approves or rejects it, and then the platform does it in their name. Say why. Needs an open cargo. Wait for the decision with produccion_esperar.",
-	"permiso_pedir":      "Asks a person for permission for something your key does only with permission (seeing the infrastructure, an action with effect…), or gives the reason for a request a tool opened. The person sees it in «Para usted» and gives it only this time, while your cargo lasts, always for that app, or not.",
+	"permiso_esperar":    "Waits for a person's answer to your request for permission (up to 50 seconds per call) and returns as soon as they answer: yes (only this time, while your cargo lasts or always for that app) or no. If nobody has answered, call again. Use it instead of asking the person to tell you.",
+	"permiso_pedir":      "Asks a person for permission for something your key does only with permission (seeing the infrastructure, an action with effect…), or gives the reason for a request a tool opened. The person sees it in «Para usted» and gives it only this time, while your cargo lasts, always for that app, or not. An action with effect is requested by the tool itself when you call it. Wait for the answer with permiso_esperar.",
 	"infra_leer":         "An app's infrastructure, read-only: in the cluster its pods (status, conditions, containers with their reason, restarts), its recent events, the end of its logs (the previous container's too) and the rollout; on a computer its containers (state, exit code, restarts) and their logs. Only that app, never secrets. Needs the permission to see the infrastructure.",
 	"copias_leer":        "An app's preview copies: each pull request's, its branch, health, address, tests and when it goes. Needs the permission to see the copies.",
 	"servicio_reiniciar": "Restarts a service of an app (as kubectl rollout restart). An action with effect: a person allows each one. Needs an open cargo.",
@@ -137,6 +138,7 @@ var camposEN = map[string]string{
 	"el número de la versión a la que se vuelve":                                "the number of the release to go back to",
 	"por qué: la persona lo lee para decidir":                                   "why: the person reads it to decide",
 	"el número de la solicitud":                                                 "the request's number",
+	"el número del pedido": "the request's number",
 	"cuánto esperar como máximo en esta llamada, hasta 50 (50 si se omite)":     "the longest to wait in this call, up to 50 (50 if omitted)",
 	"una frase corta bajo el nombre":                                    "a short phrase under the name",
 	"el número del cargo":                                               "the cargo's number",

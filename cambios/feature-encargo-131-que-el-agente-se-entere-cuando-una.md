@@ -1,0 +1,1 @@
+- **Permissions:** an agent learns of a person's answer to its request by itself: `permiso_esperar` returns within a second of the answer, and `encargo_esperar` wakes when one of its requests is answered. The «needs permission» answer says so, and `permiso_pedir` no longer opens an `effects` request by hand (it unlocked nothing: the tool asks for the exact action).

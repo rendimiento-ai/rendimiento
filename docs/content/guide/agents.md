@@ -40,6 +40,7 @@ All of it over one MCP server, at `https://<your rendimiento>/mcp`:
 | `infra_leer`, `copias_leer` | [the app's infrastructure](#the-infrastructure-tool), read-only; its preview copies | reader, with the [permission](#permissions) |
 | `servicio_reiniciar`, `copia_rehacer` | restart a service of the app; make a pull request's copy again: actions with effect, each one a person's yes | collaborator, with a cargo and the permission |
 | `permiso_pedir` | ask a person for a permission, or give the reason of a request a tool opened | reader |
+| `permiso_esperar` | wait for a person's answer to a request (up to 50 s a call); it returns as soon as they answer | reader |
 
 Each tool beyond the Ruta also needs the key's [permission](#permissions) for that app: the platform's views (`platform_read`, always by default), the infrastructure (`infra_read`, ask), copies (`copies_read`, always) and actions with effect (`effects`, off: `ejecucion_lanzar` and `ejecucion_reintentar` are among them).
 
@@ -179,7 +180,7 @@ Each permission has one of three **modes**, and may be limited to some apps (non
 2. **Ruta → For you** shows the card **The agent asks for permission**: what it wants (the permission, the app, what exactly and in which window of time), its reason in its words, and the reach: **Only this time**, **While this encargo lasts** (for an MCP key, while its current cargo is open) or **Always, for &lt;app&gt;**, and **No**. An action with effect shows only **Do it** and **No**.
 3. An administrator gives it; a collaborator can say no. Given, the encargo goes back to the queue and the agent resumes on its branch and calls the tool again; with **No** it goes on without it and says so in its delivery. A grant *always, for the app* stays until it is taken back on the Permissions page; one *while the encargo lasts* ends with the encargo.
 
-An MCP key's call answers **needs permission; asked &lt;who made the key&gt;** with the request's number, and the request shows on For you. The agent gives its reason with `permiso_pedir` (the request's number and `por_que`), or asks before calling; once given, its next call works. Only a person signed in answers (`POST /api/permisos/pedidos/{id}`): an agent's key never reaches the permission routes, so it cannot grant itself.
+An MCP key's call answers **needs permission; asked &lt;who made the key&gt;** with the request's number, and the request shows on For you. The agent gives its reason with `permiso_pedir` (the request's number and `por_que`), or asks before calling; once given, its next call works. It learns of the answer by itself, so the person need not tell it: `permiso_esperar` (the request's number) returns within a second of the answer, saying yes (and for how long) or no, and an `encargo_esperar` waiting on a run wakes too, listing the answered request in `pedidos_respondidos`. An action with effect is asked for by its tool, never by hand: a yes is for that very action (retrying run 2404, say), and `permiso_pedir` without a request's number refuses `effects`. Only a person signed in answers (`POST /api/permisos/pedidos/{id}`): an agent's key never reaches the permission routes, so it cannot grant itself.
 
 ### What each use leaves {#permission-audit}
 

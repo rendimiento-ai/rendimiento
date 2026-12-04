@@ -81,6 +81,30 @@ func (f *fakePermisos) PermisoPedidoDe(_ context.Context, id int64) (store.Permi
 	return store.PermisoPedido{}, store.ErrNotFound
 }
 
+func (f *fakePermisos) PedidosAbiertos(_ context.Context, _ int64, sujeto string) ([]store.PermisoPedido, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []store.PermisoPedido
+	for _, p := range f.pedidos {
+		if p.Sujeto == sujeto && p.AnsweredAt == nil {
+			out = append(out, p)
+		}
+	}
+	return out, nil
+}
+
+// responder is a person's answer to a request.
+func (f *fakePermisos) responder(id int64, answer, by string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for i := range f.pedidos {
+		if f.pedidos[i].ID == id {
+			now := time.Now()
+			f.pedidos[i].Answer, f.pedidos[i].AnsweredBy, f.pedidos[i].AnsweredAt = answer, by, &now
+		}
+	}
+}
+
 func (f *fakePermisos) dar(sujeto, permiso, app, alcance, accion string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
