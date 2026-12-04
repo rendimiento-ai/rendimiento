@@ -199,7 +199,10 @@ export function Buscador({ paginas, telefono }: { paginas: PaginaBuscable[]; tel
                         const i = resultados.indexOf(r);
                         return (
                           <li key={r.id} id={`buscador-${r.id}`} role="option" aria-selected={i === activo} className="buscador-opcion"
-                            onMouseDown={(e) => e.preventDefault()} onMouseEnter={() => setActivo(i)} onClick={() => ir(r)}>
+                            onMouseDown={(e) => e.preventDefault()} onClick={() => ir(r)}
+                            // Only a pointer that moves picks: one left still where the list opened
+                            // does not take the arrows' choice away (Chromium hovers what grows under it).
+                            onMouseMove={(e) => { if (e.movementX || e.movementY) setActivo(i); }}>
                             <span className="buscador-titulo">{r.titulo}{r.fuera && <span aria-hidden="true"> ↗</span>}</span>
                             {r.detalle && <small>{r.detalle}</small>}
                             {r.libro && (

@@ -75,6 +75,8 @@ test("the search finds an app, a page and a run; / opens it", async ({ page, pro
 
   // "/" from the page, not while writing.
   await page.locator("main h1").first().click();
+  // The pointer out of the way: the list opens over where it clicked, and here the arrows choose.
+  await page.mouse.move(0, 0);
   await page.keyboard.press("/");
   await expect(caja).toBeFocused();
 
