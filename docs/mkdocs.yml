@@ -81,6 +81,7 @@ plugins:
             Data and state: Datos y estado
             API, auth and the UI: API, autenticación e interfaz
             Security model: Modelo de seguridad
+            Threat model: Modelo de amenazas
             The destination agent: El agente de destino
             Using it: Uso
             rendimiento.yaml reference: Referencia de rendimiento.yaml
@@ -189,6 +190,7 @@ nav:
       - API, auth and the UI: architecture/api-ui.md
       - Data and state: architecture/data.md
       - Security model: architecture/security.md
+      - Threat model: architecture/threat-model.md
       - The destination agent: architecture/agente-destino.md
   - Using it:
       - guide/index.md
