@@ -1,0 +1,1 @@
+- **Taquilla:** it reads nodes and pods from informers instead of listing the whole cluster on every look (five steps waiting and one ending made ten LIST requests; now none). It needs the right to watch nodes: run `make deploy` (or upgrade the Helm chart) once; until then it lists as before.

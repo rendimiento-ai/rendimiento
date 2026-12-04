@@ -115,6 +115,11 @@ Reglas:
 
 // Server serves /mcp.
 type Server struct {
+	// Trampas catches a decoy agent key presented here (trampas.Revisor);
+	// nil: none.
+	Trampas interface {
+		Llave(ctx context.Context, token, desde string) bool
+	}
 	Store Backend
 	Log   *slog.Logger
 	// Mercado adds the mercado_* tools (nil: the Mercado is off).
@@ -195,9 +200,20 @@ func (s *Server) Handler() http.Handler {
 // verify checks an agent's key on each MCP request: it must start with the
 // key prefix, exist (only its hash is stored) and not be revoked; its name
 // and whether it can write go along with the request.
-func (s *Server) verify(ctx context.Context, token string, _ *http.Request) (*auth.TokenInfo, error) {
+func (s *Server) verify(ctx context.Context, token string, r *http.Request) (*auth.TokenInfo, error) {
 	if !strings.HasPrefix(token, TokenPrefix) {
 		return nil, auth.ErrInvalidToken
+	}
+	// A decoy key (a honeytoken, decision 276): only something that read
+	// where no agent should has it. Refused like any wrong key, and kept.
+	if s.Trampas != nil {
+		desde := ""
+		if r != nil {
+			desde = r.RemoteAddr
+		}
+		if s.Trampas.Llave(ctx, token, desde) {
+			return nil, auth.ErrInvalidToken
+		}
 	}
 	k, err := s.Store.AgentKeyByHash(ctx, HashToken(token))
 	if errors.Is(err, store.ErrNotFound) {

@@ -1,0 +1,1 @@
+- **Taquilla:** a step that has waited more than 3 minutes now holds back later steps only on the nodes it could use itself; a later step that fits on another node goes at once (a step that only fits on the big node no longer keeps the small ones idle).

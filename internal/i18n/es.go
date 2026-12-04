@@ -1052,4 +1052,12 @@ var catalog = map[string]string{
 	"this request was answered already": "alguien ya respondió este pedido",
 	"that answer is not possible for this request: an action with effect is allowed only once": "esa respuesta no se puede dar a este pedido: una acción con efecto se permite solo una vez",
 	"the diagnostician may not read runs and their logs (AI page, Permissions)": "el agente diagnosticador no tiene permiso de leer las ejecuciones ni sus registros (página de IA, Permisos)",
+	"An agent came upon a honeytoken": "Un agente se topó con una trampa",
+	"An agent went outside its scope, and it was stopped": "Un agente salió de su alcance, y se le detuvo",
+	"Something an agent read holds one of the platform's honeytokens: strings that only lie where no agent should look. Its call to the model was cut and its encargo stopped.": "Algo que leyó un agente contiene una de las trampas de la plataforma: textos que solo están donde ningún agente debe mirar. Se cortó su llamada al modelo y se detuvo su encargo.",
+	"Who": "Quién",
+	"Where it lies": "Dónde está",
+	"What": "Qué",
+	"See it on the Environment page": "Verlo en la página Entorno",
+	"an agent came upon a honeytoken: it went outside its scope, and it was stopped": "un agente se topó con una trampa: salió de su alcance y se le detuvo",
 }

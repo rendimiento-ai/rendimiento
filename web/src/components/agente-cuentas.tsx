@@ -20,6 +20,7 @@ export function causaAgente(c: CausaAgente): string {
     case "conflict": return t("It could not merge the default branch (conflicts)");
     case "stopped": return t("A person stopped it");
     case "restart": return t("The platform restarted");
+    case "trampa": return t("It came upon a honeytoken: stopped for security");
     default: return t("Something else");
   }
 }

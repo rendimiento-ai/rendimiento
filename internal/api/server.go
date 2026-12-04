@@ -57,6 +57,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/selfupdate"
 	"github.com/rendimiento-ai/rendimiento/internal/senales"
 	"github.com/rendimiento-ai/rendimiento/internal/store"
+	"github.com/rendimiento-ai/rendimiento/internal/trampas"
 	"github.com/rendimiento-ai/rendimiento/internal/universe"
 )
 
@@ -71,6 +72,10 @@ type Server struct {
 	// CoderSandbox says the platform has the coding agent's sandbox (its
 	// run tool), for the AI page.
 	CoderSandbox bool
+	// Trampas checks what agents read for honeytokens, and Sembrador seeds
+	// them (decision 276); nil: off.
+	Trampas   *trampas.Revisor
+	Sembrador *trampas.Sembrador
 	Platform     *platform.Platform
 	Store    *store.Store
 	Kube     client.Client
@@ -377,6 +382,9 @@ func (s *Server) Handler() http.Handler {
 	plat(store.MemberAdmin, "PUT /api/environment/capacity", s.putCapacity)
 	// «Sugerir»: what the last two weeks say of the capacity (encargo 128).
 	plat(store.MemberAdmin, "GET /api/environment/capacity/sugerir", s.sugerirCapacidad)
+	plat(store.MemberAdmin, "GET /api/environment/trampas", s.getTrampas)
+	plat(store.MemberAdmin, "POST /api/environment/trampas/probar", s.probarTrampas)
+	plat(store.MemberAdmin, "POST /api/environment/trampas/rotar", s.rotarTrampas)
 	// A node's drawer: what it did, and what a node «a ratos» does (nodos.go).
 	plat(store.MemberGuest, "GET /api/environment/nodes/{node}/cifras", s.cifrasNodo)
 	plat(store.MemberAdmin, "PUT /api/environment/a-ratos/{node}", s.putARatos)

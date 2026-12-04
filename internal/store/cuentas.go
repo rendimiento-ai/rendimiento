@@ -24,12 +24,13 @@ const (
 	CauseConflict      = "conflict"       // it could not merge the default branch
 	CauseStopped       = "stopped"        // a person stopped it
 	CauseRestart       = "restart"        // the platform restarted while it worked
+	CauseTrampa        = "trampa"         // it came upon a honeytoken: it went outside its scope (decision 276)
 	CauseOther         = "other"
 )
 
 // Causes are the known causes, in the order the AI page lists them when
 // they tie.
-var Causes = []string{CauseBudget, CauseNeedsDecision, CauseNoTools, CauseCITimeout, CauseAIError, CauseForgeError, CauseConflict, CauseStopped, CauseRestart, CauseOther}
+var Causes = []string{CauseBudget, CauseNeedsDecision, CauseNoTools, CauseCITimeout, CauseAIError, CauseForgeError, CauseConflict, CauseStopped, CauseRestart, CauseTrampa, CauseOther}
 
 // KnownCause is cause when it is one of Causes, else "".
 func KnownCause(cause string) string {
