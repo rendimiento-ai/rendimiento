@@ -7,11 +7,16 @@ import (
 	"sort"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/labels"
+	"k8s.io/client-go/informers"
+	listersv1 "k8s.io/client-go/listers/core/v1"
+	"k8s.io/client-go/tools/cache"
 )
 
 // ---- la taquilla: a step's pod is made only where it fits ----
@@ -49,6 +54,12 @@ type taquilla struct {
 	apartados map[string]apartado // by pod name
 	fila      []*turno
 	cambio    chan struct{} // closed and remade when something ends
+
+	// The informers (KubeExecutor.Vistas): started once, read once synced.
+	vistasOnce sync.Once
+	vistas     atomic.Bool
+	nodosL     listersv1.NodeLister
+	podsL      listersv1.PodLister
 }
 
 type apartado struct {
@@ -101,26 +112,138 @@ type foto struct {
 	libre map[string][2]int64 // node → {milli-CPU, bytes} left
 }
 
-func (k *KubeExecutor) mirar(ctx context.Context) (*foto, error) {
+// listas are the cluster's nodes and pods: from the informers once they
+// synced (no request to the API), else one LIST each.
+func (k *KubeExecutor) listas(ctx context.Context) ([]corev1.Node, []*corev1.Pod, error) {
+	t := k.taq()
+	if k.Vistas {
+		t.vistasOnce.Do(func() { k.arrancarVistas() })
+		if t.vistas.Load() {
+			ns, err := t.nodosL.List(labels.Everything())
+			if err != nil {
+				return nil, nil, err
+			}
+			ps, err := t.podsL.List(labels.Everything())
+			if err != nil {
+				return nil, nil, err
+			}
+			nodos := make([]corev1.Node, len(ns))
+			for i, n := range ns {
+				nodos[i] = *n
+			}
+			return nodos, ps, nil
+		}
+	}
 	nodes, err := k.Client.CoreV1().Nodes().List(ctx, metav1.ListOptions{})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	pods, err := k.Client.CoreV1().Pods("").List(ctx, metav1.ListOptions{})
 	if err != nil {
+		return nil, nil, err
+	}
+	ps := make([]*corev1.Pod, len(pods.Items))
+	for i := range pods.Items {
+		ps[i] = &pods.Items[i]
+	}
+	return nodes.Items, ps, nil
+}
+
+// vistasSync is how long the informers have to sync before the taquilla
+// stops waiting for them and lists on each look (a platform without the
+// right to watch nodes, until make deploy gives it).
+var vistasSync = 2 * time.Minute
+
+// arrancarVistas starts the nodes' and pods' informers for the life of the
+// process. They keep only what the taquilla reads of a pod (its node, its
+// containers' requests, its phase), and wake the steps in line when a node
+// changes or a pod ends.
+func (k *KubeExecutor) arrancarVistas() {
+	t := k.taq()
+	f := informers.NewSharedInformerFactoryWithOptions(k.Client, 0, informers.WithTransform(recortarPod))
+	nodos, pods := f.Core().V1().Nodes(), f.Core().V1().Pods()
+	t.nodosL, t.podsL = nodos.Lister(), pods.Lister()
+	_, _ = nodos.Informer().AddEventHandler(cache.ResourceEventHandlerFuncs{
+		AddFunc:    func(any) { t.avisar() },
+		UpdateFunc: func(any, any) { t.avisar() },
+		DeleteFunc: func(any) { t.avisar() },
+	})
+	_, _ = pods.Informer().AddEventHandler(cache.ResourceEventHandlerFuncs{
+		UpdateFunc: func(viejo, nuevo any) {
+			a, okA := viejo.(*corev1.Pod)
+			b, okB := nuevo.(*corev1.Pod)
+			if okA && okB && !termino(a) && termino(b) {
+				t.avisar() // it ended: its room is free
+			}
+		},
+		DeleteFunc: func(any) { t.avisar() },
+	})
+	stop := make(chan struct{}) // the process's life
+	f.Start(stop)
+	go func() {
+		listo := make(chan struct{})
+		go func() {
+			if cache.WaitForCacheSync(stop, nodos.Informer().HasSynced, pods.Informer().HasSynced) {
+				close(listo)
+			}
+		}()
+		select {
+		case <-listo:
+			t.vistas.Store(true)
+			t.avisar()
+		case <-time.After(vistasSync):
+			// Not synced (no right to watch?): keep listing; should they
+			// sync later, they are used from then on.
+			<-listo
+			t.vistas.Store(true)
+		}
+	}()
+}
+
+func termino(p *corev1.Pod) bool {
+	return p.Status.Phase == corev1.PodSucceeded || p.Status.Phase == corev1.PodFailed
+}
+
+// recortarPod keeps of an object what the taquilla reads: a pod's name,
+// node, containers' requests (and restart policy, for sidecars), overhead
+// and phase; nodes as they are. Every pod of the cluster is kept in memory,
+// so the rest stays out.
+func recortarPod(o any) (any, error) {
+	p, ok := o.(*corev1.Pod)
+	if !ok {
+		return o, nil
+	}
+	recorta := func(cs []corev1.Container) []corev1.Container {
+		out := make([]corev1.Container, len(cs))
+		for i, c := range cs {
+			out[i] = corev1.Container{Name: c.Name, Resources: corev1.ResourceRequirements{Requests: c.Resources.Requests}, RestartPolicy: c.RestartPolicy}
+		}
+		return out
+	}
+	return &corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{Name: p.Name, Namespace: p.Namespace, UID: p.UID, ResourceVersion: p.ResourceVersion},
+		Spec: corev1.PodSpec{NodeName: p.Spec.NodeName, Containers: recorta(p.Spec.Containers), InitContainers: recorta(p.Spec.InitContainers),
+			Overhead: p.Spec.Overhead},
+		Status: corev1.PodStatus{Phase: p.Status.Phase},
+	}, nil
+}
+
+func (k *KubeExecutor) mirar(ctx context.Context) (*foto, error) {
+	nodes, pods, err := k.listas(ctx)
+	if err != nil {
 		return nil, err
 	}
-	f := &foto{nodos: nodes.Items, libre: map[string][2]int64{}}
-	for _, n := range nodes.Items {
+	f := &foto{nodos: nodes, libre: map[string][2]int64{}}
+	for _, n := range nodes {
 		f.libre[n.Name] = [2]int64{n.Status.Allocatable.Cpu().MilliValue(), n.Status.Allocatable.Memory().Value()}
 	}
 	puestos := map[string]bool{}
-	for _, p := range pods.Items {
-		if p.Spec.NodeName == "" || p.Status.Phase == corev1.PodSucceeded || p.Status.Phase == corev1.PodFailed {
+	for _, p := range pods {
+		if p.Spec.NodeName == "" || termino(p) {
 			continue
 		}
 		puestos[p.Name] = true
-		c, m := Pide(&p)
+		c, m := Pide(p)
 		l := f.libre[p.Spec.NodeName]
 		f.libre[p.Spec.NodeName] = [2]int64{l[0] - c, l[1] - m}
 	}

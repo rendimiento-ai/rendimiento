@@ -499,3 +499,83 @@ func TestTaquillaBackfillingColocar(t *testing.T) {
 		t.Fatal("the small step waited behind the big one for a node the big one cannot use")
 	}
 }
+
+// With informers (encargo 61), the taquilla reads nodes and pods from
+// memory: five steps waiting and one step ending make no LIST at all (each
+// look used to make two). What a pod holds still counts, as its informer
+// sees it, and the steps that wait go when one ends.
+func TestTaquillaVistasSinList(t *testing.T) {
+	defer func(m time.Duration) { taquillaMira = m }(taquillaMira)
+	taquillaMira = 20 * time.Millisecond
+	cs := fake.NewSimpleClientset(nodoTaq("worker1", "4"),
+		&corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "app-1", Namespace: "a"}, Spec: corev1.PodSpec{NodeName: "worker1",
+			Containers: []corev1.Container{{Resources: corev1.ResourceRequirements{Requests: corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("1")}}}}}})
+	var lists atomic.Int32
+	cs.PrependReactor("list", "*", func(k8stesting.Action) (bool, runtime.Object, error) {
+		lists.Add(1)
+		return false, nil, nil
+	})
+	k := &KubeExecutor{Client: cs, Namespace: "builds", Vistas: true}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	// The first look starts the informers; wait for them to sync.
+	if _, err := k.mirar(ctx); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for !k.taq().vistas.Load() {
+		if time.Now().After(deadline) {
+			t.Fatal("the informers never synced")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	// What app-1 holds is seen: 3 CPU left, so one 2-CPU step fits.
+	_, n, libPrimero, err := k.colocar(ctx, io.Discard, "run-1-a", podTaq("2"), nil)
+	if err != nil || n != "worker1" {
+		t.Fatalf("the first: %q %v", n, err)
+	}
+	lists.Store(0)
+	got := make(chan string, 5)
+	for i := range 5 {
+		go func() {
+			_, n, lib, _ := k.colocar(ctx, io.Discard, "run-2-"+string(rune('a'+i)), podTaq("2"), nil)
+			lib()
+			got <- n
+		}()
+	}
+	time.Sleep(200 * time.Millisecond) // they all look, wait, look again
+	select {
+	case n := <-got:
+		t.Fatalf("a step went without room: %q", n)
+	default:
+	}
+	libPrimero() // a step ends: one of the five goes, then the next…
+	for range 5 {
+		select {
+		case <-got:
+		case <-time.After(3 * time.Second):
+			t.Fatal("the waiting steps did not go as room was freed")
+		}
+	}
+	if n := lists.Load(); n != 0 {
+		t.Fatalf("%d LIST while steps waited and ended; with informers there should be none", n)
+	}
+}
+
+// A pod kept by the informer holds only what the taquilla reads.
+func TestRecortarPod(t *testing.T) {
+	always := corev1.ContainerRestartPolicyAlways
+	p := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "x", Namespace: "a", Annotations: map[string]string{"big": strings.Repeat("y", 1000)}},
+		Spec: corev1.PodSpec{NodeName: "worker1",
+			Containers:     []corev1.Container{{Name: "c", Image: "node:22", Env: []corev1.EnvVar{{Name: "A", Value: "b"}}, Resources: corev1.ResourceRequirements{Requests: corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("500m")}}}},
+			InitContainers: []corev1.Container{{Name: "side", RestartPolicy: &always, Resources: corev1.ResourceRequirements{Requests: corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("100m")}}}}},
+		Status: corev1.PodStatus{Phase: corev1.PodRunning, Message: "long"}}
+	o, _ := recortarPod(p)
+	r := o.(*corev1.Pod)
+	if r.Annotations != nil || r.Spec.Containers[0].Image != "" || r.Spec.Containers[0].Env != nil || r.Status.Message != "" {
+		t.Fatalf("kept too much: %+v", r)
+	}
+	if c, _ := Pide(r); c != 600 || r.Spec.NodeName != "worker1" || r.Status.Phase != corev1.PodRunning {
+		t.Fatalf("lost what counts: %d %+v", c, r)
+	}
+}

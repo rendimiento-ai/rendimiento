@@ -475,6 +475,10 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 		// The images it asks before a test goes to a node «a ratos» (decision 196).
 		Registry: p.Config.Registry,
 	}
+	// The taquilla reads nodes and pods from informers, not a LIST of the
+	// whole cluster per look (encargo 61; needs watch on nodes).
+	executor.Vistas = true
+
 	// The capacity set on the Environment page overrides PARALLEL_RUNS,
 	// RUNS_PER_APP and BUILD_EXCLUDE_NODES, read again every 15 seconds; and
 	// nodes too full then take no new steps or builds.

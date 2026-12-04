@@ -67,9 +67,10 @@ rules:
   # Read-only, for the Environment page.
   # patch: the infrastructure agent labels a node rendimiento.ai/construye=no
   # when an administrator says yes (it changes no other label; Ruta 203).
+  # watch: the taquilla keeps nodes in an informer (encargo 61).
   - apiGroups: [""]
     resources: [nodes]
-    verbs: [get, list, patch]
+    verbs: [get, list, watch, patch]
   - apiGroups: [metrics.k8s.io]
     resources: [nodes, pods]
     verbs: [get, list]
