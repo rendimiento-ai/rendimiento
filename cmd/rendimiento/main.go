@@ -698,6 +698,10 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	srv.RedirectHosts = splitList(os.Getenv("REDIRECT_HOSTS"))
 	srv.PublicStats = env("PUBLIC_STATS", "false") == "true"
 	srv.PublicActivity = env("PUBLIC_ACTIVITY", "false") == "true"
+	// CONTACT_EMAIL: where people without access write. PRODUCT_SITE: this is the product's own site
+	// (rendimiento.ai), with its own welcome page and «What's coming».
+	srv.ContactEmail = strings.TrimSpace(os.Getenv("CONTACT_EMAIL"))
+	srv.ProductSite = env("PRODUCT_SITE", "false") == "true"
 	srv.NoServiceWorker = env("SERVICE_WORKER", "on") == "off"
 	srv.PublicOrigins = splitList(os.Getenv("PUBLIC_STATS_ORIGINS"))
 	srv.PublicTimeZone = env("PUBLIC_STATS_TZ", "UTC")

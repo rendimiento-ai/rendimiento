@@ -164,7 +164,7 @@ var catalog = map[string]string{
 	"a demo link lasts from 1 to 90 days":                        "una liga de demostración dura de 1 a 90 días",
 	"the note is too long (120 characters at most)":              "la nota es demasiado larga (120 caracteres como máximo)",
 	"demo links are for another organization, not the platform's: its guests would see the cluster; make one for the demo and switch to it": "las ligas de demostración son para otra organización, no la de la plataforma: sus invitados verían el clúster; cree una para la demostración y cámbiese a ella",
-	"%s is not a member here; ask an administrator to add you":                                                                              "%s no es miembro aquí; pídale a un administrador que lo agregue",
+	"could not check membership; try again":                                                                                                 "no se pudo revisar si es miembro; intente de nuevo",
 	"this belongs to the platform's operators":                                                                                              "esto es de quienes operan la plataforma",
 	"an organization needs a name and an address of 2 to 40 lowercase letters, digits and dashes":                                           "una organización necesita un nombre y una dirección de 2 a 40 letras minúsculas, dígitos y guiones",
 	"that address is taken by another organization":                                                                                         "esa dirección ya la tiene otra organización",

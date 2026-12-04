@@ -1,7 +1,9 @@
 // The welcome page: what people see before they sign in. It says what the
 // word means (rendir: to yield, to make something go further, to give an
 // account), how the platform works, and how it works with AI agents
-// (la Ruta). Nothing on it describes this installation: it is public.
+// (la Ruta). Nothing on it describes this installation: it is public. The
+// product site (rendimiento.ai, PRODUCT_SITE) shows its own (pages/Sitio.tsx),
+// which borrows the bando and the install scenes from here.
 import { useEffect, useState } from "react";
 import { Cielo, Guardapolvo, MovimientoSwitch, TemaSwitch, Techo } from "../components/ambiente";
 import { LangSwitch, Logo } from "../components/marca";
@@ -9,34 +11,15 @@ import { api, timeAgo, type PublicActivity } from "../api";
 import { usePoll } from "../components/ui";
 import { Esqueleto, Hueso } from "../components/esqueleto";
 import { lang, t } from "../i18n";
+import { Monarca } from "../components/bienvenida-dibujos";
 
 export interface BookLinks {
   en?: string;
   es?: string;
 }
 
-/** A monarch butterfly, the Ruta's emblem. */
-function Monarca({ size = 44 }: { size?: number }) {
-  return (
-    <svg className="monarca" width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
-      <g className="ala izq">
-        <path d="M31 30 C24 12 6 8 5 20 C4 30 16 33 31 32 Z" fill="var(--cempasuchil)" stroke="#1B0F0A" strokeWidth="2.4" strokeLinejoin="round" />
-        <path d="M31 34 C20 36 10 44 15 52 C20 58 28 48 31 37 Z" fill="var(--cempasuchil-2)" stroke="#1B0F0A" strokeWidth="2.4" strokeLinejoin="round" />
-        <path d="M30 30 L12 17 M30 31 L9 26 M30 36 L18 48" stroke="#1B0F0A" strokeWidth="1.6" fill="none" />
-      </g>
-      <g className="ala der">
-        <path d="M33 30 C40 12 58 8 59 20 C60 30 48 33 33 32 Z" fill="var(--cempasuchil)" stroke="#1B0F0A" strokeWidth="2.4" strokeLinejoin="round" />
-        <path d="M33 34 C44 36 54 44 49 52 C44 58 36 48 33 37 Z" fill="var(--cempasuchil-2)" stroke="#1B0F0A" strokeWidth="2.4" strokeLinejoin="round" />
-        <path d="M34 30 L52 17 M34 31 L55 26 M34 36 L46 48" stroke="#1B0F0A" strokeWidth="1.6" fill="none" />
-      </g>
-      <rect x="30" y="24" width="4" height="22" rx="2" fill="#1B0F0A" />
-      <path d="M31 25 C29 19 27 17 25 16 M33 25 C35 19 37 17 39 16" stroke="#1B0F0A" strokeWidth="1.6" fill="none" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 /** "Right now in the town": what rendimiento is doing, pinned up as a bando, refreshed every 20 seconds. */
-function Bando() {
+export function Bando() {
   const { data, error } = usePoll<PublicActivity>(() => api.publicActivity(), [], 20000);
   // On its way, the board in silhouette, the size of a few lines; if it cannot be read, nothing.
   if (!data) return error ? null : <Esqueleto><Hueso h={190} r={4} style={{ margin: "0 0 48px" }} /></Esqueleto>;
@@ -116,7 +99,7 @@ export type SignInOption = { forja?: string; id: number; host: string };
  * connected at all it still offers GitHub, whose sign-in leads to the first-run setup: the page never ends with no
  * way in. An older server does not say whether GitHub is connected; then it is.
  */
-function entradas(signIn: SignInOption[], github: boolean | undefined) {
+export function entradas(signIn: SignInOption[], github: boolean | undefined) {
   const otras = signIn.map((g) => g.forja === "bitbucket"
     ? { key: `bitbucket-${g.id}`, href: `/api/auth/bitbucket/${g.id}`, label: t("Sign in with Bitbucket ({workspace})", { workspace: g.host }) }
     : { key: `gitlab-${g.id}`, href: `/api/auth/gitlab/${g.id}`, label: t("Sign in with GitLab ({host})", { host: g.host }) });
@@ -329,7 +312,7 @@ type Sistema = "windows" | "linux" | "kubernetes";
 const sistemas: Sistema[] = ["windows", "linux", "kubernetes"];
 const nombres: Record<Sistema, string> = { windows: "Windows", linux: "Linux", kubernetes: "Kubernetes" };
 
-function Instalar() {
+export function Instalar({ titulo = t("On your own computer, or your cluster") }: { titulo?: string }) {
   const command = `curl -fsSL ${location.origin}/instalar | sh`;
   const [sistema, setSistema] = useState<Sistema>(() => (/Windows/i.test(navigator.userAgent) ? "windows" : "linux"));
   const [copiado, setCopiado] = useState(false);
@@ -361,7 +344,7 @@ function Instalar() {
   }[sistema];
   return (
     <section className="bienv-seccion bienv-instalar" aria-labelledby="instalar">
-      <h2 id="instalar">{t("On your own computer, or your cluster")}</h2>
+      <h2 id="instalar">{titulo}</h2>
       <p className="bienv-entrada">{t("One program on Windows, one command on Linux: your apps then run on your computer, at <app>.localhost. On Kubernetes, one Helm chart.")}</p>
       <div className="inst">
         <div className="inst-texto">

@@ -1973,6 +1973,10 @@ export const api = {
     signIn?: { forja: Forja; id: number; host: string }[];
     /** Whether "Sign in with GitHub" leads anywhere: the GitHub App is set up. Older servers leave it out. */
     github?: boolean;
+    /** Where people without access write (CONTACT_EMAIL): someone who signs in without access is shown it. */
+    contact?: string;
+    /** This is the product site (rendimiento.ai, PRODUCT_SITE): its own welcome page and «What's coming». */
+    productSite?: boolean;
     /** The setup page's state, while the platform is not installed (internal/api/instalar.go). */
     install?: InstallState }>("GET", "/api/setup/status"),
   /** Install, step 1: the setup token opens an install session in this browser. */

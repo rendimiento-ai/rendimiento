@@ -171,7 +171,8 @@ func TestGitLabConnection(t *testing.T) {
 	}
 	res, _ = gitlabCall(t, e, "GET", "/api/auth/gitlab/1", "")
 	ck, state = stateOf(t, res)
-	if r, b := gitlabCall(t, e, "GET", gitlab.CallbackPath+"?state="+state+"&code=de-ana", "", ck); r.StatusCode != 403 || !strings.Contains(b, "ana@"+strings.TrimPrefix(gl.URL, "http://")) {
-		t.Fatalf("an account linked to no one: %d %s", r.StatusCode, b)
+	// It gets no session: it goes to «What's coming», with a short cookie that names it.
+	if r, b := gitlabCall(t, e, "GET", gitlab.CallbackPath+"?state="+state+"&code=de-ana", "", ck); r.StatusCode != 302 || r.Header.Get("Location") != "/pronto?sin-acceso" || cookieOf(r, noAccessCookie) == nil || cookieOf(r, noAccessCookie).Value != url.QueryEscape("ana@"+strings.TrimPrefix(gl.URL, "http://")) {
+		t.Fatalf("an account linked to no one: %d %q %v %s", r.StatusCode, r.Header.Get("Location"), r.Cookies(), b)
 	}
 }

@@ -223,6 +223,44 @@ func TestSetupStatusSaysWhetherGitHubIsConnected(t *testing.T) {
 	}
 }
 
+// Someone a forja vouches for who is no one's member gets no session and
+// no error page: «What's coming», which names the account they came in with.
+// A member gets their session and goes where they were going.
+func TestSignInWithoutAccessGoesToWhatsComing(t *testing.T) {
+	e := newEnv(t, true)
+	w := httptest.NewRecorder()
+	e.s.openSessionTo(w, httptest.NewRequest("GET", "/api/auth/callback", nil), "ana@gitlab.com", "/")
+	if w.Code != http.StatusFound || w.Header().Get("Location") != "/pronto?sin-acceso" {
+		t.Fatalf("not a member: %d to %q", w.Code, w.Header().Get("Location"))
+	}
+	// No session: only the short cookie that names the account, for /pronto alone.
+	if c := w.Result().Cookies(); len(c) != 1 || c[0].Name != noAccessCookie || c[0].Value != "ana%40gitlab.com" || c[0].Path != "/pronto" || c[0].HttpOnly {
+		t.Fatalf("no session for someone without access: %v", c)
+	}
+	w = httptest.NewRecorder()
+	e.s.openSessionTo(w, httptest.NewRequest("GET", "/api/auth/callback", nil), "p0dxD", "/")
+	if w.Code != http.StatusFound || w.Header().Get("Location") != "/" || len(w.Result().Cookies()) != 1 {
+		t.Fatalf("a member: %d to %q, cookies %v", w.Code, w.Header().Get("Location"), w.Result().Cookies())
+	}
+}
+
+// The welcome page says where people without access write only when the
+// installation names an address.
+func TestSetupStatusSaysWhereToWrite(t *testing.T) {
+	e := newEnv(t, true)
+	if _, body := e.do(t, "GET", "/api/setup/status", "", nil, nil); strings.Contains(body, `"contact"`) {
+		t.Fatalf("no address set, none said: %s", body)
+	}
+	e.s.ContactEmail = "hola@example.com"
+	if _, body := e.do(t, "GET", "/api/setup/status", "", nil, nil); !strings.Contains(body, `"contact":"hola@example.com"`) || strings.Contains(body, `"productSite"`) {
+		t.Fatalf("the address set, and an installation of one's own: %s", body)
+	}
+	e.s.ProductSite = true
+	if _, body := e.do(t, "GET", "/api/setup/status", "", nil, nil); !strings.Contains(body, `"productSite":true`) {
+		t.Fatalf("the product site says so: %s", body)
+	}
+}
+
 func TestSetupRequiresToken(t *testing.T) {
 	e := newEnv(t, false)
 	if r, body := e.do(t, "GET", "/api/setup/status", "", nil, nil); r.StatusCode != 200 || !strings.Contains(body, `"configured":false`) {

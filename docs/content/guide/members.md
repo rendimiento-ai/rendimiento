@@ -26,6 +26,14 @@ A person with accounts on several forjas is added once, by one of them, and link
 
 Before an administrator removes a GitLab or a Bitbucket workspace on the Environment page, rendimiento says, by name, who could no longer sign in: the members whose only account is on that forja. It **never removes the last forja an administrator signs in with**: the page and the API (`409`) refuse, and name the administrator. Link another account to them (**Your accounts**) or take their role away first.
 
+## Someone who is not a member {#not-a-member}
+
+Signing in with an account that is no one's member opens no session. rendimiento sends the person to a page (`/pronto`) that names the account they used and offers to sign in with another one. `/entrar` lists the ways in, one button per connected forja, for those who already have access.
+
+On your own installation, that page only says how to ask for access: with [`CONTACT_EMAIL`](../reference/config.md#core) set, it shows that address and a button that opens an email to it, with the installation and the account already written; without it, it says to ask whoever runs the installation.
+
+On rendimiento.ai (`PRODUCT_SITE`), the page is **What's coming**: it shows what is on its way and invites teams to write to `CONTACT_EMAIL`, and the site's welcome page asks for access.
+
 ## Who enters an app {#who-enters-an-app}
 
 A person's role holds on every app of the organization, unless the app has its own list. An administrator of the organization keeps it on the app's **Settings** tab, under **Who enters**:
