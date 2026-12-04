@@ -86,7 +86,18 @@ cluster=$(($(date +%s) - t0))
 maquina=$(docker network inspect k3d-rendimiento -f '{{range .IPAM.Config}}{{.Gateway}} {{end}}' | awk '{print $1}')
 [ -n "$maquina" ] || falla "the cluster's Docker network has no gateway to reach this machine at"
 # Not in the page: the image of this commit, in place of the published one.
-k3d image import "$IMAGEN" -c rendimiento || falla "the image could not be put in the cluster"
+# k3d image import can say it is done while the node has not got it (run 53:
+# every pod in ImagePullBackOff for 8 minutes; the same commit passed run
+# again), so it is checked in the node itself, and put again if it is not there.
+nodo=k3d-rendimiento-server-0
+case "$IMAGEN" in */*) enNodo="$IMAGEN" ;; *) enNodo="docker.io/library/$IMAGEN" ;; esac
+for intento in 1 2 3; do
+	k3d image import "$IMAGEN" -c rendimiento || falla "the image could not be put in the cluster"
+	docker exec "$nodo" crictl inspecti "$enNodo" >/dev/null 2>&1 && break
+	[ "$intento" -lt 3 ] || falla "k3d image import ended, but $nodo does not have $IMAGEN after 3 tries:
+$(docker exec "$nodo" crictl images 2>&1 | tail -n 12 | cut -c1-200)"
+	echo "the node does not have $IMAGEN after import $intento; again" >&2
+done
 importar=$(($(date +%s) - t0 - cluster))
 
 t1=$(date +%s)
