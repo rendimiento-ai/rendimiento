@@ -25,8 +25,10 @@ import (
 // set aside for steps not placed yet, and pins the pod to the node with
 // most room. When none has room the step waits in line, without a pod and
 // without its slot, and the next step that fits goes when one ends. A
-// step that waited longest goes first once it fits: no smaller one passes
-// it after taquillaTurno.
+// step that waited longest goes first once it fits: after taquillaTurno no
+// later one takes a node it could use. A later step may still take a node
+// it never could (EASY backfilling, Lifka 1995): a step that only fits on
+// the big node does not keep the small ones idle (pendiente 214).
 
 // taquillaTurno is how long a step may be passed by later, smaller ones.
 var taquillaTurno = 3 * time.Minute
@@ -57,6 +59,8 @@ type apartado struct {
 type turno struct {
 	pod   string
 	desde time.Time
+	// spec is the pod as it asks: what decides the nodes it could use.
+	spec *corev1.Pod
 }
 
 func (k *KubeExecutor) taq() *taquilla {
@@ -305,7 +309,7 @@ func (k *KubeExecutor) colocar(ctx context.Context, w io.Writer, name string, po
 	if k.Client == nil {
 		return pod, "", nada, nil
 	}
-	yo := &turno{pod: name, desde: time.Now()}
+	yo := &turno{pod: name, desde: time.Now(), spec: pod}
 	t.mu.Lock()
 	t.fila = append(t.fila, yo)
 	t.mu.Unlock()
@@ -354,15 +358,23 @@ func (k *KubeExecutor) colocar(ctx context.Context, w io.Writer, name string, po
 			return pod, "", nada, nil // without the cluster's lists, as before
 		}
 		c, m := Pide(pod)
-		if k.miTurno(yo) {
+		{
+			// The first node with room that no step ahead, waiting longer
+			// than taquillaTurno, could use itself.
 			listo, nodo := (*corev1.Pod)(nil), ""
 			if alt != nil {
-				listo, nodo = alt(f)
+				if p, n := alt(f); n != "" && k.miTurno(yo, n, f) {
+					listo, nodo = p, n
+				}
 			}
 			if nodo == "" {
-				if cabe, _ := f.donde(pod); len(cabe) > 0 {
-					listo, nodo = pod.DeepCopy(), cabe[0]
-					fijarNodo(listo, nodo)
+				cabe, _ := f.donde(pod)
+				for _, n := range cabe {
+					if k.miTurno(yo, n, f) {
+						listo, nodo = pod.DeepCopy(), n
+						fijarNodo(listo, nodo)
+						break
+					}
 				}
 			}
 			if nodo != "" {
@@ -417,9 +429,14 @@ func (k *KubeExecutor) colocar(ctx context.Context, w io.Writer, name string, po
 	}
 }
 
-// miTurno says whether a step may take room now: unless a step that has
-// waited longer than taquillaTurno is ahead of it in line.
-func (k *KubeExecutor) miTurno(yo *turno) bool {
+// miTurno says whether a step may take room on nodo now: unless a step
+// ahead of it in line, waiting longer than taquillaTurno, could use that
+// node itself (it tolerates it, its affinity allows it and it fits in what
+// the node allocates). On the nodes the old step could use, later ones
+// keep waiting, so it is never starved; elsewhere they go (EASY
+// backfilling, Lifka 1995, with no time estimates). A node «a ratos» that
+// turns on changes what each step could use: every look sees it anew.
+func (k *KubeExecutor) miTurno(yo *turno, nodo string, f *foto) bool {
 	t := k.taq()
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -427,11 +444,26 @@ func (k *KubeExecutor) miTurno(yo *turno) bool {
 		if x == yo {
 			return true
 		}
-		if time.Since(x.desde) > taquillaTurno {
+		if time.Since(x.desde) > taquillaTurno && (x.spec == nil || f.podria(x.spec, nodo)) {
 			return false
 		}
 	}
 	return true
+}
+
+// podria says whether the pod could ever go to the node: it is ready and
+// takes pods, the pod tolerates it, its affinity allows it, and it fits in
+// what the node allocates when empty.
+func (f *foto) podria(pod *corev1.Pod, nodo string) bool {
+	c, m := Pide(pod)
+	for _, n := range f.nodos {
+		if n.Name != nodo {
+			continue
+		}
+		return nodoListo(n) && !n.Spec.Unschedulable && tolera(pod, n) && afin(pod, n) &&
+			n.Status.Allocatable.Cpu().MilliValue() >= c && n.Status.Allocatable.Memory().Value() >= m
+	}
+	return false
 }
 
 func (k *KubeExecutor) liberar(name string) {
