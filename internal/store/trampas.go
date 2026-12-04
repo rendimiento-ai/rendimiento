@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -52,7 +53,7 @@ func (s *Store) AsegurarTrampas(ctx context.Context, orgID int64, lugar string, 
 	var out []Trampa
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		// One maker at a time per organization and place.
-		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('trampas:' || $1::text || ':' || $2))`, orgOr(orgID), lugar); err != nil {
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, fmt.Sprintf("trampas:%d:%s", orgOr(orgID), lugar)); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, `SELECT id, org_id, valor, tipo, lugar, creada FROM trampas WHERE org_id = $1 AND lugar = $2 AND retirada IS NULL ORDER BY id`, orgOr(orgID), lugar)
