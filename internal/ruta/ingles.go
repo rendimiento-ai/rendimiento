@@ -54,6 +54,7 @@ var toolsEN = map[string]string{
 	"apps_listar":        "The apps the platform deploys, with their last run and their release in production.",
 	"app_estado":         "An app's state: its services, its last runs and releases (with their verification and, for one that failed it, what was seen when it failed: its pods' state, the warnings and their last lines), its open problems and its libreta (what was asked for it and whether it is done: what is open, and what was done or set aside this week).",
 	"mesa_leer":          "An app's work board: each branch with its pull request, its last run and its encargos, and who it waits for (usted: a person; trabajando: working; sobra: can be closed; hoy: merged today). Read it before opening a new branch: if there is one for the same thing already, keep to it.",
+	"externos_leer":      "What leaves this installation: each thing the platform talks to (the forja, the AI, email, DNS, the signs of life, the archive...), where it goes and whether it is local, external, off or not set up, with the setting that changes it; and the last test from a pod of which destinations really answered. Main organization only.",
 	"ejecucion_leer":     "A CI run with its steps and each one's state. To see why a step failed, use paso_registro.",
 	"paso_registro":      "The end of a run step's log (200 lines unless you ask for more).",
 	"solicitudes_listar": "The requests the traces service kept (the failed ones, the slow ones and a sample), newest first; by service, or only the failed ones.",

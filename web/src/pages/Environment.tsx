@@ -13,6 +13,7 @@ import { Forjas } from "../components/forjas";
 import { LoQueCorrio } from "../components/nodos";
 import { AgenteInfraSeccion } from "../components/agente_infra";
 import { Trampas } from "../components/trampas";
+import { Externos } from "../components/externos";
 
 const tone: Record<EnvStatus, string> = { ok: "ok", warning: "warn", missing: "bad", error: "bad" };
 const label: Record<EnvStatus, string> = { ok: "OK", warning: "Attention", missing: "Missing", error: "Error" }; // translated where shown
@@ -194,6 +195,12 @@ function Entorno() {
         <details className="entorno-plegable" id="seguridad">
           <summary>{t("Security")} <span className="small muted">· {t("honeytokens for agents")}</span></summary>
           <Trampas />
+        </details>
+      )}
+      {session.operator && (
+        <details className="entorno-plegable" id="externos">
+          <summary>{t("What leaves here")} <span className="small muted">· {t("what is external, and a test")}</span></summary>
+          <Externos />
         </details>
       )}
       {session.operator && (

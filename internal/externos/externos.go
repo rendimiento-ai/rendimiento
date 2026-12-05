@@ -1,0 +1,316 @@
+// Package externos says what leaves this installation (decision 269): each
+// thing the platform talks to, where it goes, and whether that is local,
+// external, off or not set up, with the setting that changes it and the
+// book's page with the local option. Probar (probar.go) checks from a pod
+// what really gets out, not only what is configured.
+package externos
+
+import (
+	"context"
+	"errors"
+	"net"
+	"net/netip"
+	"net/url"
+	"strings"
+	"sync"
+	"time"
+
+	. "github.com/rendimiento-ai/rendimiento/internal/i18n" //nolint:revive // M marks messages for people
+)
+
+// Estado is where one dependency goes.
+type Estado string
+
+const (
+	Local         Estado = "local"          // inside the cluster or the home network
+	Externo       Estado = "externo"        // outside: the internet
+	Apagado       Estado = "apagado"        // turned off on purpose
+	SinConfigurar Estado = "sin_configurar" // not set up (nothing goes out for it)
+)
+
+// Dependencia is one row of «What leaves here». Name and Summary are for
+// people (the API translates them); Variable is the setting that changes
+// it, and Libro the book's page with the local option.
+type Dependencia struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Summary  string `json:"summary"`
+	Host     string `json:"host,omitempty"`
+	Estado   Estado `json:"estado"`
+	Variable string `json:"variable,omitempty"`
+	Libro    string `json:"libro,omitempty"`
+	// Note says more: why it counts as external, or which encargo brings
+	// the local option.
+	Note string `json:"note,omitempty"`
+}
+
+// Entrada is what the platform has set up now; main fills it from its
+// settings and the live providers (a key changed on the Environment page
+// counts at once). A func left nil means that dependency is not set up.
+type Entrada struct {
+	// ForjaAPI and ForjaWeb are GitHub's API and sign-in addresses
+	// (GITHUB_API_URL, GITHUB_URL); GitHubApp is whether its App is set up.
+	ForjaAPI, ForjaWeb string
+	GitHubApp          func(ctx context.Context) bool
+	// Forjas are the GitLabs and Bitbucket workspaces connected: their
+	// addresses.
+	Forjas func(ctx context.Context) []string
+	// IA says the local model's address and whether the platform's key is
+	// set (Anthropic).
+	IA func(ctx context.Context) (local string, llave bool)
+	// Correo is whether Resend's key is set.
+	Correo bool
+	// DNS is the DNS provider in use (cloudflare, manual...).
+	DNS func(ctx context.Context) string
+	// SenalesURL is where the signs of life go; SenalesOff is SENALES=off.
+	SenalesURL string
+	SenalesOff bool
+	// Versiones is the API that says which version is out
+	// (actualizar.Consultor; GitHub's when empty).
+	Versiones string
+	// Archivo is the log archive's S3 endpoint (host:port), Telemetria the
+	// OpenTelemetry collector, Umami the visitor numbers' address.
+	Archivo, Telemetria, Umami string
+}
+
+// Hosts by default, when a setting leaves them empty.
+const (
+	githubAPI  = "https://api.github.com"
+	githubWeb  = "https://github.com"
+	anthropic  = "api.anthropic.com"
+	resend     = "api.resend.com"
+	cloudflare = "api.cloudflare.com"
+	fuentes    = "fonts.googleapis.com"
+)
+
+// Resolver looks a name up (net.DefaultResolver; tests use their own).
+type Resolver interface {
+	LookupNetIP(ctx context.Context, network, host string) ([]netip.Addr, error)
+}
+
+// Lista is every dependency, in the order of decision 269's table.
+func Lista(ctx context.Context, e Entrada, r Resolver) []Dependencia {
+	if r == nil {
+		r = net.DefaultResolver
+	}
+	var out []Dependencia
+	add := func(d Dependencia) {
+		if d.Estado == "" {
+			d.Estado = Clasificar(ctx, r, d.Host)
+		}
+		out = append(out, d)
+	}
+
+	// The forja: GitHub's App, and the GitLabs and Bitbucket connected.
+	app := e.GitHubApp != nil && e.GitHubApp(ctx)
+	forja := Dependencia{ID: "forja", Name: M("Code host (forja)"), Summary: M("repositories, webhooks, pull requests"),
+		Host: hostDe(or(e.ForjaAPI, githubAPI)), Variable: "GITHUB_API_URL", Libro: "reference/config/",
+		Note: M("a forja of your own (Forgejo or Gitea) is encargo 112")}
+	if !app {
+		forja.Estado = SinConfigurar
+	}
+	add(forja)
+	if e.Forjas != nil {
+		for _, f := range e.Forjas(ctx) {
+			add(Dependencia{ID: "forja-" + hostDe(f), Name: M("Code host (forja)"), Summary: M("a GitLab or Bitbucket connected"),
+				Host: hostDe(f), Libro: "guide/gitlab/"})
+		}
+	}
+	login := Dependencia{ID: "login", Name: M("Sign in"), Summary: M("people sign in with the forja's account"),
+		Host: hostDe(or(e.ForjaWeb, githubWeb)), Variable: "GITHUB_URL", Libro: "guide/members/",
+		Note: M("signing in without a forja (OIDC, LDAP) is encargo 113")}
+	if !app {
+		login.Estado = SinConfigurar
+	}
+	add(login)
+
+	// The platform's AI: a local model, Anthropic, or neither.
+	local, llave := "", false
+	if e.IA != nil {
+		local, llave = e.IA(ctx)
+	}
+	if local != "" {
+		add(Dependencia{ID: "ia-local", Name: M("AI: local model"), Summary: M("the platform's agents and summaries"),
+			Host: hostDe(local), Variable: "AI_LOCAL_URL", Libro: "guide/ai/"})
+	}
+	ia := Dependencia{ID: "ia", Name: M("AI: Anthropic"), Summary: M("the platform's key; an organization's own key goes there too"),
+		Host: anthropic, Variable: "AI_PLATFORM_KEY", Libro: "guide/ai/", Note: M("a local model keeps the code in the house: AI_LOCAL_URL")}
+	if !llave {
+		ia.Estado = SinConfigurar
+	}
+	add(ia)
+
+	correo := Dependencia{ID: "correo", Name: M("Email"), Summary: M("notifications: failed runs, rollbacks, outages"),
+		Host: resend, Variable: "RESEND_API_KEY", Libro: "guide/notifications/"}
+	if !e.Correo {
+		correo.Estado = SinConfigurar
+	}
+	add(correo)
+
+	dns := Dependencia{ID: "dns", Name: M("DNS and certificates"), Summary: M("the apps' records, and Let's Encrypt through DNS"),
+		Host: cloudflare, Variable: "CLOUDFLARE_API_TOKEN", Libro: "environment/deploy/"}
+	if e.DNS == nil || e.DNS(ctx) != "cloudflare" {
+		dns.Estado, dns.Host = SinConfigurar, ""
+	}
+	add(dns)
+
+	senales := Dependencia{ID: "senales", Name: M("Signs of life"), Summary: M("a count of apps and runs, once a day, with no names"),
+		Host: hostDe(e.SenalesURL), Variable: "SENALES", Libro: "guide/senales/"}
+	if e.SenalesOff {
+		senales.Estado = Apagado
+	}
+	add(senales)
+
+	add(Dependencia{ID: "versiones", Name: M("New versions"), Summary: M("which version of rendimiento is out, for Update"),
+		Host: hostDe(or(e.Versiones, githubAPI)), Libro: "environment/deploy/", Note: M("turning it off is encargo 111")})
+
+	add(Dependencia{ID: "fuentes", Name: M("The web's fonts"), Summary: M("the browser downloads them, not the platform"),
+		Host: fuentes, Estado: Externo, Note: M("serving them from the image is encargo 111")})
+
+	archivo := Dependencia{ID: "archivo", Name: M("Log archive"), Summary: M("old step logs and the backups' copies"),
+		Host: hostDe(e.Archivo), Variable: "LOG_ARCHIVE_ENDPOINT", Libro: "reference/config/"}
+	if e.Archivo == "" {
+		archivo.Estado = SinConfigurar
+	}
+	add(archivo)
+
+	tel := Dependencia{ID: "telemetria", Name: M("Telemetry"), Summary: M("the apps' traces (observe)"),
+		Host: hostDe(e.Telemetria), Variable: "TELEMETRY_ENDPOINT", Libro: "guide/observa/"}
+	if e.Telemetria == "" {
+		tel.Estado = SinConfigurar
+	}
+	add(tel)
+
+	umami := Dependencia{ID: "visitas", Name: M("Visitor numbers (Umami)"), Summary: M("each app's visits"),
+		Host: hostDe(e.Umami), Variable: "UMAMI_URL", Libro: "guide/visits/"}
+	if e.Umami == "" {
+		umami.Estado = SinConfigurar
+	}
+	add(umami)
+	return out
+}
+
+// Clasificar says whether a host is local: an address in a private,
+// loopback or link-local range, a name of the cluster or the home network
+// (no dot, .svc, .cluster.local, .local, .lan, .internal, .home.arpa,
+// .localhost), or a name every address of which is private. Anything else,
+// and a name that does not resolve, is external.
+func Clasificar(ctx context.Context, r Resolver, host string) Estado {
+	h := strings.TrimSuffix(strings.ToLower(host), ".")
+	if h == "" {
+		return SinConfigurar
+	}
+	if a, err := netip.ParseAddr(h); err == nil {
+		return deIP(a)
+	}
+	if !strings.Contains(h, ".") {
+		return Local
+	}
+	for _, s := range sufijosLocales {
+		if strings.HasSuffix(h, s) {
+			return Local
+		}
+	}
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	ips, err := r.LookupNetIP(ctx, "ip", h)
+	if err != nil || len(ips) == 0 {
+		return Externo
+	}
+	for _, a := range ips {
+		if deIP(a) == Externo {
+			return Externo
+		}
+	}
+	return Local
+}
+
+var sufijosLocales = []string{".svc", ".cluster.local", ".local", ".lan", ".internal", ".home.arpa", ".localhost"}
+
+func deIP(a netip.Addr) Estado {
+	a = a.Unmap()
+	if a.IsPrivate() || a.IsLoopback() || a.IsLinkLocalUnicast() || cgnat.Contains(a) {
+		return Local
+	}
+	return Externo
+}
+
+// cgnat is the shared range (100.64.0.0/10) Tailscale and carriers use:
+// not the internet's.
+var cgnat = netip.MustParsePrefix("100.64.0.0/10")
+
+// hostDe is the host of an address: a URL (https://api.github.com/v3), a
+// host:port (minio:9000) or a bare name.
+func hostDe(s string) string {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return ""
+	}
+	if strings.Contains(s, "://") {
+		if u, err := url.Parse(s); err == nil {
+			return u.Hostname()
+		}
+	}
+	s, _, _ = strings.Cut(s, "/")
+	if h, _, err := net.SplitHostPort(s); err == nil {
+		return h
+	}
+	return s
+}
+
+func or(s, def string) string {
+	if s == "" {
+		return def
+	}
+	return s
+}
+
+// Externos is what the Environment page and the agents read: the list now,
+// and the last test (kept in memory: a restart forgets it).
+type Externos struct {
+	// Lista is the dependencies now (Lista with main's Entrada).
+	Lista func(ctx context.Context) []Dependencia
+	// Probador runs the test (nil: the platform has no cluster to run it).
+	Probador *Probador
+
+	mu     sync.Mutex
+	ultima *Prueba
+}
+
+// Vista is the section: each dependency, how many go outside, and the last
+// test.
+type Vista struct {
+	Dependencias []Dependencia `json:"dependencias"`
+	Externas     int           `json:"externas"`
+	PuedeProbar  bool          `json:"puedeProbar"`
+	Ultima       *Prueba       `json:"ultima,omitempty"`
+}
+
+// Ver is the section now.
+func (x *Externos) Ver(ctx context.Context) Vista {
+	v := Vista{Dependencias: x.Lista(ctx), PuedeProbar: x.Probador != nil}
+	for _, d := range v.Dependencias {
+		if d.Estado == Externo {
+			v.Externas++
+		}
+	}
+	x.mu.Lock()
+	v.Ultima = x.ultima
+	x.mu.Unlock()
+	return v
+}
+
+// Probar runs the test on the dependencies now and keeps it.
+func (x *Externos) Probar(ctx context.Context) (*Prueba, error) {
+	if x.Probador == nil {
+		return nil, errors.New("the test needs the cluster: this platform runs without one")
+	}
+	p, err := x.Probador.Probar(ctx, Destinos(x.Lista(ctx)))
+	if err != nil {
+		return nil, err
+	}
+	x.mu.Lock()
+	x.ultima = p
+	x.mu.Unlock()
+	return p, nil
+}

@@ -10,6 +10,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/rendimiento-ai/rendimiento/internal/choques"
+	"github.com/rendimiento-ai/rendimiento/internal/externos"
 	"github.com/rendimiento-ai/rendimiento/internal/libreta"
 	"github.com/rendimiento-ai/rendimiento/internal/mesa"
 	"github.com/rendimiento-ai/rendimiento/internal/store"
@@ -236,6 +237,9 @@ func (s *Server) addPlataformaTools(srv herramientas, write bool) {
 	addTool(s, srv, &mcp.Tool{Name: "paso_registro", Description: "El final del registro de un paso de una ejecución (200 líneas si no se piden más)."}, s.pasoRegistro)
 	addTool(s, srv, &mcp.Tool{Name: "solicitudes_listar", Description: "Las solicitudes que guardó el servicio de trazas (las que fallaron, las lentas y una muestra), de la más nueva a la más vieja; por servicio o solo las que fallaron."}, s.solicitudesListar)
 	addTool(s, srv, &mcp.Tool{Name: "solicitud_leer", Description: "Una solicitud guardada con todos sus tramos (la cascada): servicio, nombre, duración, error, atributos y eventos de cada paso."}, s.solicitudLeer)
+	if s.Externos != nil {
+		addTool(s, srv, &mcp.Tool{Name: "externos_leer", Description: "Lo que sale de esta instalación: cada cosa con la que habla la plataforma (la forja, la IA, el correo, el DNS, las señales, el archivo...), a dónde va y si es local, externa, apagada o sin configurar, con la variable que la cambia; y la última prueba desde un pod de qué destinos respondieron de verdad. Solo la organización principal."}, s.externosLeer)
+	}
 	if write {
 		addTool(s, srv, &mcp.Tool{Name: "ejecucion_lanzar", Description: "Pone en la cola de CI una ejecución de una rama, para probarla (pruebas y construcción). No se permite la rama principal, porque despliega a producción: eso lo hace una persona. Necesita un cargo abierto."}, s.ejecucionLanzar)
 		addTool(s, srv, &mcp.Tool{Name: "ejecucion_cancelar", Description: "Cancela una ejecución en cola o en curso. Necesita un cargo abierto."}, s.ejecucionCancelar)
@@ -630,4 +634,13 @@ func (s *Server) ejecucionCancelar(ctx context.Context, k store.AgentKey, in eje
 		return Corrida{}, err
 	}
 	return corrida(r, a.Name), nil
+}
+
+// externosLeer (externos_leer) is «What leaves here» (encargo 110): the
+// platform's own, so only keys of the main organization read it.
+func (s *Server) externosLeer(ctx context.Context, k store.AgentKey, _ empty) (externos.Vista, error) {
+	if k.OrgID != store.DefaultOrg {
+		return externos.Vista{}, errors.New("lo que sale de la plataforma solo lo ve la organización principal")
+	}
+	return s.Externos(ctx), nil
 }
