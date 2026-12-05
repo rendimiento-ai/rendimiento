@@ -53,6 +53,12 @@ builds:
       # turns nodes off.
       resources: { cpu: "2", memory: 2Gi, memoryLimit: 5Gi }
 tasks:
+  # Disposable PostgreSQL cluster and synthetic data; no backup credentials.
+  - name: respaldo-sintetico
+    image: postgres:17-alpine
+    command: sh hack/ci-restore-fixture.sh
+    when: always
+    watch: [hack/ci-restore-fixture.sh, rendimiento.yaml]
   # The API's and the platform's Go tests (hack/ci-test.sh, CI_PARTE), each
   # with its own Postgres and one envtest, beside platform:test: in one step
   # they shared a database and ran one after the other (about 7 minutes).

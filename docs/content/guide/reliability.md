@@ -195,3 +195,7 @@ That's ready for Grafana once it's scraped.
 | The charts | `web/src/components/reliability.tsx`: plain SVG, no chart library |
 
 **Next:** post-deploy *tasks* (smoke tests and migrations run against the new version, inside the app's namespace) as part of verification. See the [roadmap](../future/roadmap.md).
+
+## Synthetic restore check {#synthetic-restore-check}
+
+The `respaldo-sintetico` CI task creates an isolated PostgreSQL 17 cluster, restores a fixture and verifies its contents, then checks that a truncated archive is rejected. The task exercises logical PostgreSQL restoration. Longhorn volume restoration and production backup recovery are verified separately.

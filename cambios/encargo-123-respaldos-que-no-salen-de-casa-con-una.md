@@ -1,0 +1,1 @@
+- **Reliability:** CI verifies that a synthetic PostgreSQL backup restores correctly and that a truncated archive is rejected.

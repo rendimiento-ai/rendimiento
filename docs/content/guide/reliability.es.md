@@ -195,3 +195,7 @@ Eso queda listo para Grafana en cuanto se recolecte.
 | Las gráficas | `web/src/components/reliability.tsx`: SVG simple, sin bibliotecas de gráficas |
 
 **Lo que sigue:** las *tareas* posteriores al despliegue (pruebas rápidas y migraciones contra la versión nueva, dentro del espacio de nombres de la aplicación) como parte de la verificación. Vea la [hoja de ruta](../future/roadmap.md).
+
+## Prueba de restauración con datos sintéticos {#synthetic-restore-check}
+
+La tarea `respaldo-sintetico` de CI crea un clúster aislado de PostgreSQL 17, restaura una base de prueba, verifica su contenido y comprueba que se rechace un archivo truncado. La tarea comprueba la restauración lógica de PostgreSQL. La restauración de volúmenes de Longhorn y la recuperación de respaldos de producción se verifican por separado.
