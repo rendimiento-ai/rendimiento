@@ -101,6 +101,10 @@ func TestListaCasa(t *testing.T) {
 	for _, h := range []string{"rendimiento.ai", "api.github.com", "github.com", "api.anthropic.com", "api.resend.com", "api.cloudflare.com", "fonts.googleapis.com"} {
 		r[h] = []string{"203.0.113.10"}
 	}
+	// The cluster's short names (service.namespace) resolve to its
+	// addresses through the pod's search domains.
+	r["ollama.ia"] = []string{"10.43.12.7"}
+	r["garage.storage"] = []string{"10.43.80.2"}
 	deps := porID(Lista(context.Background(), casa(), r))
 	for _, id := range []string{"forja", "login", "ia", "correo", "dns", "senales", "versiones", "fuentes"} {
 		if d := deps[id]; d.Estado != Externo {
