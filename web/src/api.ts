@@ -2593,6 +2593,8 @@ export const envApi = {
   trampas: () => request<TrampasVista>("GET", "/api/environment/trampas"),
   probarTrampas: () => request<PruebaTrampa>("POST", "/api/environment/trampas/probar"),
   rotarTrampas: () => request<TrampasVista>("POST", "/api/environment/trampas/rotar"),
+  externos: () => request<ExternosVista>("GET", "/api/environment/externos"),
+  probarExternos: () => request<ExternosVista>("POST", "/api/environment/externos/probar"),
   cifrasNodo: (node: string) => request<CifrasNodo>("GET", `/api/environment/nodes/${encodeURIComponent(node)}/cifras`),
   saveARatos: (node: string, a: ARatosNodo) => request<CapacityView>("PUT", `/api/environment/a-ratos/${encodeURIComponent(node)}`, a),
   settings: () => request<SettingsView>("GET", "/api/environment/settings"),
@@ -3279,6 +3281,35 @@ export interface TrampasVista {
   ultimos: DisparoTrampa[];
   revisando: boolean;
   llave: boolean;
+}
+
+/** «What leaves here» (encargo 110): where each dependency goes. */
+export type EstadoExterno = "local" | "externo" | "apagado" | "sin_configurar";
+
+export interface DependenciaExterna {
+  id: string;
+  name: string;
+  summary: string;
+  host?: string;
+  estado: EstadoExterno;
+  variable?: string;
+  /** The book's page with the local option, under the book's address ("guide/ai/"). */
+  libro?: string;
+  note?: string;
+}
+
+/** «Test»: what a pod like the builds' reached. */
+export interface PruebaExternos {
+  at: string;
+  nodo?: string;
+  resultados: { host: string; respondio: boolean; detail?: string; configurado: boolean }[];
+}
+
+export interface ExternosVista {
+  dependencias: DependenciaExterna[];
+  externas: number;
+  puedeProbar: boolean;
+  ultima?: PruebaExternos;
 }
 
 /** «Probar»: a conversation holding a trampa, cut by the same check every call to a model goes through. */

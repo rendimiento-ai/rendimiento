@@ -58,7 +58,9 @@ rendimiento wants to be the control plane agents deliver software through, and t
 
 ### Nothing external (encargos 110 and 111) {#nothing-external}
 
-**Not built.** The platform talks to the forja, the AI provider an organization chose, email and DNS providers. Encargo 110 shows on the Environment page what is external, and 111 adds a mode that starts without any of it and refuses to use it. Which AI sees each app's code is encargo 120.
+**Built in part.** The platform talks to the forja, the AI provider an organization chose, email and DNS providers. [What leaves here](../environment/deploy.md#what-leaves-here) on the Environment page lists each, says whether it is local or external, and tests from a pod what really gets out.
+
+**Does not.** Nothing stops it yet: encargo 111 adds a mode that starts without any of it and refuses to use it. Which AI sees each app's code is encargo 120.
 
 ### Secrets {#secrets}
 

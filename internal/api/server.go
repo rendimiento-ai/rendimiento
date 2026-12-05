@@ -39,6 +39,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/dns"
 	"github.com/rendimiento-ai/rendimiento/internal/environment"
 	"github.com/rendimiento-ai/rendimiento/internal/events"
+	"github.com/rendimiento-ai/rendimiento/internal/externos"
 	"github.com/rendimiento-ai/rendimiento/internal/forja"
 	"github.com/rendimiento-ai/rendimiento/internal/fresco"
 	gh "github.com/rendimiento-ai/rendimiento/internal/github"
@@ -77,6 +78,8 @@ type Server struct {
 	// them (decision 276); nil: off.
 	Trampas   *trampas.Revisor
 	Sembrador *trampas.Sembrador
+	// Externos says what leaves this installation (encargo 110); nil: off.
+	Externos *externos.Externos
 	Platform     *platform.Platform
 	Store    *store.Store
 	Kube     client.Client
@@ -390,6 +393,9 @@ func (s *Server) Handler() http.Handler {
 	plat(store.MemberAdmin, "GET /api/environment/trampas", s.getTrampas)
 	plat(store.MemberAdmin, "POST /api/environment/trampas/probar", s.probarTrampas)
 	plat(store.MemberAdmin, "POST /api/environment/trampas/rotar", s.rotarTrampas)
+	// «What leaves here» (encargo 110): the list, and the test from a pod.
+	plat(store.MemberAdmin, "GET /api/environment/externos", s.getExternos)
+	plat(store.MemberAdmin, "POST /api/environment/externos/probar", s.probarExternos)
 	// A node's drawer: what it did, and what a node «a ratos» does (nodos.go).
 	plat(store.MemberGuest, "GET /api/environment/nodes/{node}/cifras", s.cifrasNodo)
 	plat(store.MemberAdmin, "PUT /api/environment/a-ratos/{node}", s.putARatos)

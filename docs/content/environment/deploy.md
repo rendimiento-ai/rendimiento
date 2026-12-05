@@ -391,7 +391,19 @@ On a cluster, the Environment page says first how things go, then what needs you
 - **The nodes**: each node is a small house. Its lit windows are the processor, the pink skirting rises with its memory, a note floats over it when it is not ready, under pressure, cordoned or nearly full, and the node in charge has a clock tower. Pressing one shows its details and **what ran on it**: its steps and images today; its steps, failures and work in the last 7 days; the same by app, each with a link to its runs; and every node's last 7 days beside it, with the minutes per step, marking a node three times slower or more.
 - **What it connects to**: where the code lives, DNS, certificates, email, the builder, the image registry, backups and AI, each with a dot that breathes green, amber or red. Pressing one opens its window: the dynamic DNS, the test email, the forjas, its checks, and **Change its key**.
 
-Folded below: [Capacity](#capacity), every check by category, and, for administrators, the live settings. Animations stop when the device asks for reduced motion.
+Folded below: [Capacity](#capacity), every check by category, and, for administrators, the [honeytokens](../architecture/security.md#honeytokens), [what leaves here](#what-leaves-here) and the live settings. Animations stop when the device asks for reduced motion.
+
+### What leaves here {#what-leaves-here}
+
+«Self-hosted» is only true if nothing leaves without you knowing. Folded on the Environment page, for administrators, **What leaves here** lists everything the platform talks to, one row each: the forja and signing in, the AI (a local model, Anthropic), email (Resend), DNS and certificates (Cloudflare), the [signs of life](../guide/senales.md), the check for new versions, the web's fonts, the log archive, telemetry and visitor numbers. Each row says where it goes, the setting that changes it, a link to its page here, and its state:
+
+- **Local**: inside the cluster or your network. A host counts as local when it is an address in a private, loopback, link-local or shared (100.64.0.0/10, Tailscale's) range, a name with no dot or ending in `.svc`, `.cluster.local`, `.local`, `.lan`, `.internal`, `.home.arpa` or `.localhost`, or a name all of whose addresses are private. Anything else, and a name that does not resolve, is **external**.
+- **Off**: turned off on purpose (`SENALES=off`).
+- **Not set up**: nothing goes out for it.
+
+**Test what gets out** does not trust the settings alone. It runs a short pod in the builds' namespace, with no identity, not root and no capabilities, like the coding agent's sandbox, so it meets the same network policy. It tries every configured destination and a fixed list of well-known ones (rendimiento.ai, api.github.com, api.anthropic.com, fonts.googleapis.com, registry-1.docker.io, registry.npmjs.org, proxy.golang.org…) over HTTPS, and says which answered and from which node. A destination that answered is one a build or an agent could reach. A local one that does not answer is the network policy doing its job.
+
+Agents read the same with `externos_leer` (with the permission to see the platform; only the main organization's keys). What is not built yet: a mode that refuses everything external (encargo 111), a forja of your own (112) and signing in without a forja (113).
 
 ### The infrastructure agent {#the-infrastructure-agent}
 

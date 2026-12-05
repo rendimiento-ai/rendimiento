@@ -27,6 +27,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/rendimiento-ai/rendimiento/internal/externos"
 	"github.com/rendimiento-ai/rendimiento/internal/store"
 	"github.com/rendimiento-ai/rendimiento/internal/tachar"
 )
@@ -150,6 +151,9 @@ type Server struct {
 	// Lecciones adds lecciones_leer and leccion_proponer, and the confirmed
 	// lessons to ruta_inicio (nil: off).
 	Lecciones Lecciones
+	// Externos adds externos_leer: what leaves this installation, and the
+	// last test of it (encargo 110; nil: off).
+	Externos func(ctx context.Context) externos.Vista
 	// Lang is the language of the tools' descriptions and the instructions
 	// when the agent's /mcp address does not ask (?lang=en or ?lang=es):
 	// "en", or Spanish by default. Tool names and the answers' fields stay
