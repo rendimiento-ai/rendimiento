@@ -203,3 +203,16 @@ The `respaldo-sintetico` CI task creates an isolated PostgreSQL 17 cluster, rest
 ### Select a Longhorn backup for a drill {#longhorn-restore-preflight}
 
 On a test cluster, export the Longhorn `BackupList` and the approved `BackupTarget` as JSON. Run `python3 hack/longhorn-restore-preflight.py --backups backups.json --target target.json --volume pvc-source`, substituting the exact source volume handle. It reports the newest completed snapshot for that volume and S3 location, with the backup UID. Keep the exports private. The storage location in a backup URL does not establish that its configured endpoint is local. Verify the endpoint separately before using a destination that must stay local.
+
+### Run a physical restore drill {#longhorn-physical-restore-drill}
+
+Use a test cluster with Longhorn CSI snapshots and enforced NetworkPolicy. In a dedicated `rendimiento-restore-*` namespace, prepare a synthetic PostgreSQL 17 Alpine fixture owned by UID 70, with its data in `pgdata` at the root of the volume. Put one row `(1, 'rendimiento-restore-fixture')` in `restore_fixture.public.restore_probe(id, marker)`, stop PostgreSQL cleanly, and back up the volume. Bind a CSI VolumeSnapshot to the remote backup with a retained VolumeSnapshotContent. Label the test snapshot `rendimiento.ai/restore-fixture=true`.
+
+Export the ready snapshot, its bound content and the scratch Longhorn StorageClass as JSON. Save the preflight result as `backup.json`. Render the drill with a fresh run ID:
+
+```sh
+python3 hack/longhorn-restore-drill.py --snapshot snapshot.json --content content.json \
+  --storage-class storage.json --backup backup.json --run test0001 > drill.json
+```
+
+Review the manifest and explicitly use the test context to create it. The manifest starts with a deny-all NetworkPolicy and then creates a new PVC and a bounded Job. Watch the Job log for the verified fixture marker. Record the selected backup, job result, and elapsed time. Remove the drill's Job, PVC and NetworkPolicy by their exact names after collecting the result. Verify the scratch volume is reclaimed and the retained source snapshot and backup still exist.

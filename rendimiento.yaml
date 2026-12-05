@@ -53,6 +53,11 @@ builds:
       # turns nodes off.
       resources: { cpu: "2", memory: 2Gi, memoryLimit: 5Gi }
 tasks:
+  - name: respaldo-longhorn-manifiestos
+    image: python:3.13-alpine
+    command: python3 hack/test-longhorn-restore-preflight.py && python3 hack/test-longhorn-restore-drill.py
+    when: always
+    watch: [hack/longhorn-restore-preflight.py, hack/longhorn-restore-drill.py, hack/test-longhorn-restore-preflight.py, hack/test-longhorn-restore-drill.py, rendimiento.yaml]
   # Disposable PostgreSQL cluster and synthetic data; no backup credentials.
   - name: respaldo-sintetico
     image: postgres:17-alpine

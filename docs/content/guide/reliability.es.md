@@ -203,3 +203,16 @@ La tarea `respaldo-sintetico` de CI crea un clúster aislado de PostgreSQL 17, r
 ### Elija un respaldo de Longhorn para el simulacro {#longhorn-restore-preflight}
 
 En un clúster de pruebas, exporte el `BackupList` de Longhorn y el `BackupTarget` autorizado en JSON. Ejecute `python3 hack/longhorn-restore-preflight.py --backups backups.json --target target.json --volume pvc-source`, con el identificador exacto del volumen de origen. El resultado identifica la copia completa más reciente para ese volumen y ubicación S3, con el UID del respaldo. Mantenga privadas las exportaciones. La ubicación que muestra la URL del respaldo no demuestra que el punto de conexión configurado sea local. Compruébelo por separado si el destino debe quedarse en casa.
+
+### Haga un simulacro de restauración física {#longhorn-physical-restore-drill}
+
+Use un clúster de pruebas con instantáneas CSI de Longhorn y NetworkPolicy activa. En un espacio dedicado `rendimiento-restore-*`, prepare una base sintética PostgreSQL 17 Alpine del UID 70, con los datos en `pgdata` en la raíz del volumen. Inserte una fila `(1, 'rendimiento-restore-fixture')` en `restore_fixture.public.restore_probe(id, marker)`, detenga PostgreSQL limpiamente y respalde el volumen. Enlace una VolumeSnapshot de CSI con el respaldo remoto mediante un VolumeSnapshotContent con política `Retain`. Etiquete la instantánea de prueba con `rendimiento.ai/restore-fixture=true`.
+
+Exporte en JSON la instantánea lista, su contenido enlazado y la StorageClass temporal de Longhorn. Guarde el resultado de la comprobación previa como `backup.json`. Genere el manifiesto con un identificador nuevo:
+
+```sh
+python3 hack/longhorn-restore-drill.py --snapshot snapshot.json --content content.json \
+  --storage-class storage.json --backup backup.json --run test0001 > drill.json
+```
+
+Revise el manifiesto y use explícitamente el contexto de pruebas para crearlo. El manifiesto empieza con una NetworkPolicy que deniega todo y luego crea un PVC nuevo y un Job con límite de tiempo. Revise en el registro del Job si se comprobó la fila testigo. Anote el respaldo elegido, el resultado y el tiempo transcurrido. Después borre el Job, el PVC y la NetworkPolicy del simulacro por sus nombres exactos. Compruebe que se eliminó el volumen temporal y que siguen disponibles la instantánea y el respaldo de origen.
