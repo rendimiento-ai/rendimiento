@@ -2,3 +2,4 @@
 - **Reliability:** A read-only preflight identifies the latest completed Longhorn backup for a specific source volume and approved S3 location before a restore drill.
 - **Reliability:** Render an isolated physical restore drill for a synthetic Longhorn CSI backup and check a PostgreSQL fixture on a newly provisioned volume.
 - **Reliability:** The restore drill history endpoint keeps the latest verified result visible after a failed attempt.
+- **Reliability:** Environment shows the latest restore attempt and most recent verified restoration side by side.

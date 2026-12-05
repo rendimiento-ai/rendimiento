@@ -1,6 +1,18 @@
 // Spanish for every phrase in the UI, keyed by its English text (see ../i18n.ts).
 // Usted, and technical terms in Spanish (despliegue, construcción, versión, complemento…).
 export const es: Record<string, string> = {
+  "Restore drills": "Ensayos de restauración",
+  "Restoration verified": "Restauración verificada",
+  "Backup unavailable": "Respaldo no disponible",
+  "Restoration failed": "No se pudo restaurar",
+  "Restored data did not pass verification": "Los datos restaurados no pasaron la verificación",
+  "Temporary copy cleanup failed": "No se pudo eliminar la copia temporal",
+  "No restore drills have been recorded yet.": "Aún no se registran ensayos de restauración.",
+  "Platform database": "Base de la plataforma",
+  "Latest attempt": "Último intento",
+  "Latest successful restore": "Última restauración exitosa",
+  "No verified restoration yet.": "Aún no hay una restauración verificada.",
+  "Backup": "Respaldo",
   // El ayudante, Tsïntsuni the hummingbird (components/ayudante.tsx).
   "Ask the hummingbird": "Pregúntele al colibrí",
   "Tsïntsuni, the hummingbird": "Tsïntsuni, el colibrí",

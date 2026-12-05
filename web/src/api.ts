@@ -2558,7 +2558,21 @@ export const forjasApi = {
     request<void>("DELETE", `/api/me/identities?${new URLSearchParams({ forja: i.forja, baseUrl: i.baseUrl, externalId: i.externalId })}`),
 };
 
+export interface RestoreDrillAttempt {
+  backup: string;
+  startedAt: string;
+  finishedAt: string;
+  result: "verified" | "backup_unavailable" | "restore_failed" | "data_mismatch" | "cleanup_failed";
+}
+
+export interface RestoreDrillStatus {
+  app?: string;
+  lastAttempt: RestoreDrillAttempt;
+  lastSuccess?: RestoreDrillAttempt;
+}
+
 export const envApi = {
+  restoreDrills: () => request<RestoreDrillStatus[]>("GET", "/api/environment/restore-drills"),
   report: (refresh = false) => request<EnvReport>("GET", `/api/environment${refresh ? "?refresh=1" : ""}`),
   dnsSync: () => request<{ ip: string; changed: boolean; updated: string[] | null }>("POST", "/api/dns/sync"),
   testEmail: () => request<{ sent: boolean; to: string[] }>("POST", "/api/notifications/test"),
