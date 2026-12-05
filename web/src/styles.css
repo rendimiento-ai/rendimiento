@@ -4566,5 +4566,9 @@ button.grande{min-height:48px;padding:0 20px;font-size:16px}
 .trampas-cifras { display: flex; flex-wrap: wrap; gap: 8px 24px; }
 .trampas-cifras strong { font-size: 1.15rem; }
 .trampas-lugares, .trampas-donde, .trampas-ultimos { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.externos-tabla { width: 100%; border-collapse: collapse; }
+.externos-tabla th, .externos-tabla td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+.externos-tabla code { word-break: break-all; }
+.externos-prueba { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 4px; }
 .trampas-lugares code { overflow-wrap: anywhere; }
 .trampas-prueba { padding: 8px 12px; border-radius: var(--radius); background: var(--ok-bg, color-mix(in srgb, var(--ok) 12%, transparent)); }

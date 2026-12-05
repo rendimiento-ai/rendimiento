@@ -3,6 +3,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -47,6 +48,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/dns"
 	"github.com/rendimiento-ai/rendimiento/internal/environment"
 	"github.com/rendimiento-ai/rendimiento/internal/events"
+	"github.com/rendimiento-ai/rendimiento/internal/externos"
 	"github.com/rendimiento-ai/rendimiento/internal/forja"
 	"github.com/rendimiento-ai/rendimiento/internal/generate"
 	gh "github.com/rendimiento-ai/rendimiento/internal/github"
@@ -584,6 +586,8 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	rutaSrv := &ruta.Server{Store: st, Log: log.With("component", "ruta"), Lang: env("NOTIFY_LANG", "en")}
 	// Lo aprendido: lecciones_leer and leccion_proponer, and the lessons in ruta_inicio.
 	rutaSrv.Lecciones = st
+	// externos_leer: srv.Externos is set further down, before anyone calls.
+	rutaSrv.Externos = func(ctx context.Context) externos.Vista { return srv.Externos.Ver(ctx) }
 	// The platform's tools for agents: apps, runs, logs, kept requests, CI.
 	rutaSrv.Plataforma = plataformaMCP{Store: st, p: p, srv: srv}
 	// Each key's permissions (Ruta 184), and what infra_leer, copias_leer
@@ -740,6 +744,25 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	srv.Environment.Config.NotifyTo, srv.Environment.Config.NotifyReady = notifier.To, notifier.Enabled()
 	log.Info("email notifications", "enabled", notifier.Enabled(), "to", notifier.To)
 	srv.Environment.Config.AI = iaDelEntorno(srv.IA)
+	// «What leaves here» (encargo 110): each thing the platform talks to, and
+	// a test from a pod in the builds' namespace of what really gets out.
+	gitImage := executor.GitImage
+	if gitImage == "" {
+		gitImage = "alpine/git:2.47.2"
+	}
+	entrada := externos.Entrada{ForjaAPI: gh.APIBase, ForjaWeb: gh.OAuthBase, Forjas: forjasDirecciones(st)}
+	entrada.GitHubApp = func(context.Context) bool { return holder.Ready() == nil }
+	entrada.IA = func(context.Context) (string, bool) {
+		local, _ := srv.IA.LocalNow()
+		return local, srv.IA.PlatformKeyNow() != ""
+	}
+	entrada.Correo = notifier.Sender != nil
+	entrada.DNS = func(ctx context.Context) string { return dnsProvider.Describe(ctx).ID }
+	entrada.SenalesURL, entrada.SenalesOff = env("SENALES_URL", senales.URL), env("SENALES", "on") == "off"
+	entrada.Versiones, entrada.Archivo = env("GITHUB_API_URL", ""), os.Getenv("LOG_ARCHIVE_ENDPOINT")
+	entrada.Telemetria, entrada.Umami = os.Getenv("TELEMETRY_ENDPOINT"), os.Getenv("UMAMI_URL")
+	srv.Externos = &externos.Externos{Lista: func(ctx context.Context) []externos.Dependencia { return externos.Lista(ctx, entrada, nil) }}
+	srv.Externos.Probador = &externos.Probador{Kube: kube, Namespace: executor.Namespace, Imagen: gitImage, Excluir: executor.ExcludeNodes}
 	// Log archive: finished runs' step logs move to S3-compatible storage (Garage here),
 	// which deletes them after LOG_RETENTION_DAYS.
 	var logArchive *logarchive.Archive
@@ -1137,4 +1160,28 @@ type busyRuns struct{ st *store.Store }
 func (b busyRuns) BusyRuns(ctx context.Context) (int, error) {
 	runs, err := b.st.ActiveRuns(ctx, 1)
 	return len(runs), err
+}
+
+// forjasDirecciones are the addresses of the GitLabs and Bitbucket
+// workspaces connected, for «What leaves here».
+func forjasDirecciones(st *store.Store) func(context.Context) []string {
+	return func(ctx context.Context) []string {
+		var out []string
+		if list, err := st.GitLabConnections(ctx); err == nil {
+			for _, c := range list {
+				if c.Username != "" {
+					out = append(out, cmp.Or(c.BaseURL, "https://gitlab.com"))
+				}
+			}
+		}
+		if list, err := st.BitbucketConnections(ctx); err == nil {
+			for _, c := range list {
+				if c.Username != "" {
+					out = append(out, "https://api.bitbucket.org")
+					break
+				}
+			}
+		}
+		return out
+	}
 }

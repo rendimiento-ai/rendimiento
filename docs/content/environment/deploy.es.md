@@ -391,7 +391,19 @@ En un clúster, la página Entorno dice primero cómo va todo y luego qué neces
 - **Los nodos**: cada nodo es una casita. Sus ventanas encendidas son el procesador, el zócalo rosa sube con su memoria, una nota flota encima cuando no está listo, tiene presión, está acordonado o casi lleno, y el nodo que manda tiene torre con reloj. Al presionar uno se ven sus detalles y **lo que corrió en él**: sus pasos e imágenes de hoy; sus pasos, fallas y trabajo de los últimos 7 días; lo mismo por aplicación, cada una con un enlace a sus ejecuciones; y al lado los últimos 7 días de cada nodo, con los minutos por paso, marcando un nodo tres veces más lento o más.
 - **Con qué se conecta**: dónde vive el código, DNS, certificados, correo, la construcción, el registro de imágenes, los respaldos y la IA, cada uno con un punto que late en verde, ámbar o rojo. Al presionar uno se abre su ventanilla: el DNS dinámico, el correo de prueba, las forjas, sus revisiones y **Cambiar su llave**.
 
-Plegados abajo: la [Capacidad](#capacity), todas las revisiones por categoría y, para los administradores, los ajustes en vivo. Las animaciones se detienen cuando el dispositivo pide menos movimiento.
+Plegados abajo: la [Capacidad](#capacity), todas las revisiones por categoría y, para los administradores, las [trampas](../architecture/security.md#honeytokens), [lo que sale de aquí](#what-leaves-here) y los ajustes en vivo. Las animaciones se detienen cuando el dispositivo pide menos movimiento.
+
+### Lo que sale de aquí {#what-leaves-here}
+
+«Autoalojado» solo es cierto si nada sale sin que usted lo sepa. Plegado en la página Entorno, para los administradores, **Lo que sale de aquí** muestra todo con lo que habla la plataforma, un renglón por cosa: la forja y el inicio de sesión, la IA (un modelo local, Anthropic), el correo (Resend), el DNS y los certificados (Cloudflare), las [señales de vida](../guide/senales.md), la consulta de versiones nuevas, las fuentes de la web, el archivo de registros, la telemetría y las visitas. Cada renglón dice a dónde va, el ajuste que lo cambia, un enlace a su página en este libro y su estado:
+
+- **Local**: dentro del clúster o de su red. Un host cuenta como local cuando es una dirección en un rango privado, de bucle local, de enlace local o compartido (100.64.0.0/10, el de Tailscale), un nombre sin punto o que termina en `.svc`, `.cluster.local`, `.local`, `.lan`, `.internal`, `.home.arpa` o `.localhost`, o un nombre cuyas direcciones son todas privadas. Todo lo demás, y un nombre que no resuelve, es **externo**.
+- **Apagado**: apagado a propósito (`SENALES=off`).
+- **Sin configurar**: no sale nada por él.
+
+**Probar qué sale** no se fía solo de los ajustes. Corre un pod corto en el espacio de nombres de los builds, sin identidad, sin root y sin capacidades, como el sandbox del agente de código, así que se topa con la misma política de red. Intenta llegar por HTTPS a cada destino configurado y a una lista fija de destinos conocidos (rendimiento.ai, api.github.com, api.anthropic.com, fonts.googleapis.com, registry-1.docker.io, registry.npmjs.org, proxy.golang.org…), y dice cuáles respondieron y desde qué nodo. Un destino que respondió es uno al que podría llegar un build o un agente. Uno local que no responde es la política de red haciendo su trabajo.
+
+Los agentes leen lo mismo con `externos_leer` (con el permiso de ver la plataforma; solo las llaves de la organización principal). Lo que todavía no está hecho: un modo que se niega a todo lo externo (encargo 111), una forja propia (112) y entrar sin forja (113).
 
 ### El agente de la infraestructura {#the-infrastructure-agent}
 
