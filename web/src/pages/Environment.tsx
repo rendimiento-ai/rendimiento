@@ -14,6 +14,7 @@ import { LoQueCorrio } from "../components/nodos";
 import { AgenteInfraSeccion } from "../components/agente_infra";
 import { Trampas } from "../components/trampas";
 import { Externos } from "../components/externos";
+import { RestoreDrills } from "../components/restore-drills";
 
 const tone: Record<EnvStatus, string> = { ok: "ok", warning: "warn", missing: "bad", error: "bad" };
 const label: Record<EnvStatus, string> = { ok: "OK", warning: "Attention", missing: "Missing", error: "Error" }; // translated where shown
@@ -516,6 +517,7 @@ function Conexiones({ r, abierto, onAbrir, onSynced }: { r: EnvReport; abierto?:
           {v.id === "dns" && r.ddns && <DynamicDNS ddns={r.ddns} onSynced={onSynced} />}
           {v.id === "codigo" && session.operator && <Forjas />}
           {v.checks.map((c) => <CheckRow key={c.id} c={c} />)}
+          {v.id === "respaldos" && session.operator && <RestoreDrills />}
           {session.operator && (v.id === "dns" || v.id === "correo" || v.id === "ia") && (
             <div className="row">
               <Link className="btn pildora" to={`/environment/llaves?llave=${v.id === "dns" ? "cloudflare" : v.id}`}>{t("Change its key")}</Link>

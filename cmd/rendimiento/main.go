@@ -70,6 +70,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/registrocentral"
 	"github.com/rendimiento-ai/rendimiento/internal/render"
 	"github.com/rendimiento-ai/rendimiento/internal/renovate"
+	"github.com/rendimiento-ai/rendimiento/internal/restoredrill"
 	"github.com/rendimiento-ai/rendimiento/internal/ruta"
 	"github.com/rendimiento-ai/rendimiento/internal/secretos"
 	"github.com/rendimiento-ai/rendimiento/internal/selfupdate"
@@ -689,6 +690,37 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 			Revisor: rev, Log: log.With("component", "trampas")}
 	}
 	srv.Notify = notifier
+	targets, err := restoredrill.ParseTargets(os.Getenv("RESTORE_DRILL_TARGETS"))
+	if err != nil {
+		return err
+	}
+	if len(targets) != 0 {
+		restoreCfg := rest.CopyConfig(cfg)
+		restoreCfg.Impersonate = rest.ImpersonationConfig{UserName: "system:serviceaccount:" + ns + ":rendimiento-restore"}
+		restoreKube, err := client.New(restoreCfg, client.Options{Scheme: scheme})
+		if err != nil {
+			return err
+		}
+		restoreLog := log.With("component", "restore-drill")
+		srv.RestoreDrills = &restoredrill.Runner{
+			Store: st, Targets: targets, Log: restoreLog,
+			Restore: &restoredrill.Restorer{Kube: restoreKube, Owner: ns, Longhorn: env("RESTORE_DRILL_LONGHORN_NAMESPACE", "longhorn-system"), Log: restoreLog},
+			Notify: func(ctx context.Context, req store.RestoreDrillRequest, t restoredrill.Target, result string) {
+				key := fmt.Sprintf("restore-drill:%d", req.ID)
+				title := i18n.M("A backup restore drill failed")
+				if err := st.RecordProblem(ctx, store.Problem{
+					Fingerprint: key, Level: "error", Component: "restore-drill", App: t.App,
+					Message: title, Detail: result, Attrs: "{}", LastAt: time.Now(),
+				}); err != nil {
+					restoreLog.Warn("record restore drill alert", "err", err)
+				}
+				notifier.Notify(notify.Message{Tone: notify.Critical, Key: key, Subject: title, Title: title,
+					Facts:     []notify.Fact{{Label: i18n.M("App"), Value: t.App}, {Label: i18n.M("What"), Value: result}},
+					ActionURL: baseURL + "/environment", ActionLabel: i18n.M("See it on the Environment page")})
+			},
+		}
+	}
+
 	srv.Senales = enviadorDeSenales(st, "kubernetes", "kubernetes", log)
 	srv.Version, srv.Modo = version, "kubernetes"
 	srv.Publicadas = &actualizar.Consultor{API: env("GITHUB_API_URL", "")}
@@ -947,6 +979,9 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 				p.Hub.Answer(ctx, ddnsTopic, func(context.Context, json.RawMessage) (any, error) { return d.DDNSStatus(), nil })
 			}
 			go p.ServeVerifications(ctx)
+			if srv.RestoreDrills != nil {
+				go srv.RestoreDrills.Run(ctx)
+			}
 			go srv.Senales.Run(ctx)
 			go srv.Infra.Run(ctx) // the infrastructure agent's hourly look
 			// The answers to the comments its people wrote to the team (decision 145).
