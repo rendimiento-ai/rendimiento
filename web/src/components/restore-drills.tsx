@@ -19,7 +19,7 @@ function Attempt({ attempt }: { attempt: RestoreDrillAttempt }) {
       <time dateTime={attempt.finishedAt}>{new Date(attempt.finishedAt).toLocaleString(locale)}</time>
       {" · "}{duration(attempt.startedAt, attempt.finishedAt)}
     </div>
-    <div className="small">{t("Backup")} <code>{attempt.backup}</code></div>
+    {attempt.backup && <div className="small">{t("Backup")} <code>{attempt.backup}</code></div>}
   </div>;
 }
 

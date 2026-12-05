@@ -3,3 +3,4 @@
 - **Reliability:** Render an isolated physical restore drill for a synthetic Longhorn CSI backup and check a PostgreSQL fixture on a newly provisioned volume.
 - **Reliability:** The restore drill history endpoint keeps the latest verified result visible after a failed attempt.
 - **Reliability:** Environment shows the latest restore attempt and most recent verified restoration side by side.
+- **Reliability:** Restore requests can be durably queued once per database; an expired worker cannot overwrite a newer result.
