@@ -215,7 +215,7 @@ func (r *Restorer) verify(ctx context.Context, name string, t Target, b backup) 
 	volume := lh("Volume", r.Longhorn, name)
 	volume.SetLabels(labels)
 	volume.Object["spec"] = map[string]any{"size": strconv.FormatInt(b.size, 10), "fromBackup": b.location, "numberOfReplicas": int64(1), "frontend": "blockdev", "dataEngine": b.engine}
-	if err := r.ensure(ctx, volume); err != nil {
+	if err := r.createRestoreVolume(ctx, volume); err != nil {
 		return "restore_failed", err
 	}
 	if field(volume, "spec", "fromBackup") != b.location {
@@ -304,6 +304,29 @@ func (r *Restorer) bind(ctx context.Context, name string, labels map[string]stri
 		return fmt.Errorf("scratch volume binding does not match")
 	}
 	return nil
+}
+
+// A new Backup may be Completed before Longhorn has indexed its backup
+// volume. Retry only that admission error, with a short bounded wait.
+func (r *Restorer) createRestoreVolume(ctx context.Context, volume *unstructured.Unstructured) error {
+	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
+	defer cancel()
+	return wait.PollUntilContextCancel(ctx, 3*time.Second, true, func(ctx context.Context) (bool, error) {
+		err := r.ensure(ctx, volume)
+		if err == nil {
+			return true, nil
+		}
+		if backupIndexPending(err) {
+			return false, nil
+		}
+		return false, err
+	})
+}
+
+func backupIndexPending(err error) bool {
+	return errs.IsInvalid(err) &&
+		strings.Contains(err.Error(), "cannot get backup volume for backup target") &&
+		strings.Contains(err.Error(), "not found")
 }
 
 func (r *Restorer) ensure(ctx context.Context, obj client.Object) error {

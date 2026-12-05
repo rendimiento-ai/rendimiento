@@ -1,12 +1,16 @@
 package restoredrill
 
 import (
+	"errors"
 	"net/url"
 	"os/exec"
 	"strings"
 	"testing"
 
+	errs "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime/schema"
+	validationfield "k8s.io/apimachinery/pkg/util/validation/field"
 )
 
 func TestLatestBackup(t *testing.T) {
@@ -51,5 +55,19 @@ func TestVerifyJobHasNoServiceCredentials(t *testing.T) {
 	sh.Stdin = strings.NewReader(verifyScript)
 	if output, err := sh.CombinedOutput(); err != nil {
 		t.Fatalf("verify script: %v: %s", err, output)
+	}
+}
+
+func TestBackupIndexPending(t *testing.T) {
+	kind := schema.GroupKind{Group: "longhorn.io", Kind: "Volume"}
+	missing := errs.NewInvalid(kind, "restore", validationfield.ErrorList{
+		validationfield.Invalid(validationfield.NewPath("spec", "fromBackup"), "", "cannot get backup volume for backup target default: backupVolumes not found"),
+	})
+	if !backupIndexPending(missing) {
+		t.Fatal("freshly indexed backup was treated as a permanent error")
+	}
+	if backupIndexPending(errs.NewInvalid(kind, "restore", nil)) ||
+		backupIndexPending(errors.New("cannot get backup volume for backup target: not found")) {
+		t.Fatal("unrelated storage failure would be retried")
 	}
 }
