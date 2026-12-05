@@ -199,3 +199,7 @@ That's ready for Grafana once it's scraped.
 ## Synthetic restore check {#synthetic-restore-check}
 
 The `respaldo-sintetico` CI task creates an isolated PostgreSQL 17 cluster, restores a fixture and verifies its contents, then checks that a truncated archive is rejected. The task exercises logical PostgreSQL restoration. Longhorn volume restoration and production backup recovery are verified separately.
+
+### Select a Longhorn backup for a drill {#longhorn-restore-preflight}
+
+On a test cluster, export the Longhorn `BackupList` and the approved `BackupTarget` as JSON. Run `python3 hack/longhorn-restore-preflight.py --backups backups.json --target target.json --volume pvc-source`, substituting the exact source volume handle. It reports the newest completed snapshot for that volume and S3 location, with the backup UID. Keep the exports private. The storage location in a backup URL does not establish that its configured endpoint is local. Verify the endpoint separately before using a destination that must stay local.

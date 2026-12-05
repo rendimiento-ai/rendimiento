@@ -199,3 +199,7 @@ Eso queda listo para Grafana en cuanto se recolecte.
 ## Prueba de restauración con datos sintéticos {#synthetic-restore-check}
 
 La tarea `respaldo-sintetico` de CI crea un clúster aislado de PostgreSQL 17, restaura una base de prueba, verifica su contenido y comprueba que se rechace un archivo truncado. La tarea comprueba la restauración lógica de PostgreSQL. La restauración de volúmenes de Longhorn y la recuperación de respaldos de producción se verifican por separado.
+
+### Elija un respaldo de Longhorn para el simulacro {#longhorn-restore-preflight}
+
+En un clúster de pruebas, exporte el `BackupList` de Longhorn y el `BackupTarget` autorizado en JSON. Ejecute `python3 hack/longhorn-restore-preflight.py --backups backups.json --target target.json --volume pvc-source`, con el identificador exacto del volumen de origen. El resultado identifica la copia completa más reciente para ese volumen y ubicación S3, con el UID del respaldo. Mantenga privadas las exportaciones. La ubicación que muestra la URL del respaldo no demuestra que el punto de conexión configurado sea local. Compruébelo por separado si el destino debe quedarse en casa.

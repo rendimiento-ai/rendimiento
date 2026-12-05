@@ -1,1 +1,2 @@
 - **Reliability:** CI verifies that a synthetic PostgreSQL backup restores correctly and that a truncated archive is rejected.
+- **Reliability:** A read-only preflight identifies the latest completed Longhorn backup for a specific source volume and approved S3 location before a restore drill.
