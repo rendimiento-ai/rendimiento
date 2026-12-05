@@ -378,6 +378,7 @@ func (s *Server) Handler() http.Handler {
 	plat(store.MemberAdmin, "DELETE /api/org-installations/{id}", s.takeInstallation)
 	auth(store.MemberAdmin, "GET /api/zones", s.zones)
 	plat(store.MemberGuest, "GET /api/environment", s.environment)
+	plat(store.MemberAdmin, "GET /api/environment/restore-drills", s.restoreDrills)
 	plat(store.MemberGuest, "GET /api/environment/capacity", s.getCapacity)
 	plat(store.MemberAdmin, "PUT /api/environment/capacity", s.putCapacity)
 	// «Sugerir»: what the last two weeks say of the capacity (encargo 128).
