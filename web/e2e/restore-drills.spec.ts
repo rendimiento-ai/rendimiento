@@ -23,6 +23,12 @@ test("Environment keeps the latest successful restore visible after a failure", 
       startedAt: "2026-12-04T19:00:00Z", finishedAt: "2026-12-04T19:00:31Z",
     },
   }] }));
+  await page.route("**/api/environment/restore-drills/targets", (route) => route.fulfill({ json: ["restore-fixture"] }));
+  await page.route("**/api/environment/restore-drills", (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    expect(route.request().postDataJSON()).toEqual({ app: "restore-fixture" });
+    return route.fulfill({ status: 202, json: { id: 12 } });
+  });
   await page.goto("/environment");
   await page.locator("#conexion-respaldos").click();
   const panel = page.getByRole("region", { name: es ? "Ensayos de restauración" : "Restore drills" });
@@ -30,4 +36,6 @@ test("Environment keeps the latest successful restore visible after a failure", 
   await expect(panel.getByText(es ? "Restauración verificada" : "Restoration verified", { exact: true })).toBeVisible();
   await expect(panel.getByText("backup-second", { exact: true })).toBeVisible();
   await expect(panel.getByText("backup-first", { exact: true })).toBeVisible();
+  await panel.getByRole("button", { name: es ? "Probar restauración" : "Test a restoration" }).click();
+  await expect(panel.getByRole("status")).toHaveText(es ? "Ensayo de restauración #12 en cola." : "Restore drill #12 queued.");
 });

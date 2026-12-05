@@ -81,3 +81,20 @@ func (s *Store) FinishRestoreDrill(ctx context.Context, request RestoreDrillRequ
 	}
 	return err
 }
+
+// QueueMonthlyRestoreDrill records at most one scheduled request per UTC month
+// and database, even after the process restarts.
+func (s *Store) QueueMonthlyRestoreDrill(ctx context.Context, appID *int64, month string) error {
+	_, err := s.pool.Exec(ctx, `
+		WITH adopted AS (
+			UPDATE backup_restore_requests SET schedule_month = $2
+			WHERE app_id IS NOT DISTINCT FROM $1::bigint AND finished_at IS NULL AND schedule_month IS NULL
+			  AND NOT EXISTS (SELECT 1 FROM backup_restore_requests
+			    WHERE app_id IS NOT DISTINCT FROM $1::bigint AND schedule_month = $2)
+			RETURNING id
+		)
+		INSERT INTO backup_restore_requests (app_id, requested_by, schedule_month)
+		SELECT $1, 'scheduler', $2 WHERE NOT EXISTS (SELECT 1 FROM adopted)
+		ON CONFLICT DO NOTHING`, appID, month)
+	return err
+}

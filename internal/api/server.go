@@ -54,6 +54,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/probados"
 	"github.com/rendimiento-ai/rendimiento/internal/render"
 	"github.com/rendimiento-ai/rendimiento/internal/renovate"
+	"github.com/rendimiento-ai/rendimiento/internal/restoredrill"
 	"github.com/rendimiento-ai/rendimiento/internal/selfupdate"
 	"github.com/rendimiento-ai/rendimiento/internal/senales"
 	"github.com/rendimiento-ai/rendimiento/internal/store"
@@ -144,6 +145,7 @@ type Server struct {
 	GitHubAPI         string // overridden in tests
 	UI                fs.FS  // built web UI; nil serves a placeholder
 	Environment       *environment.Checker
+	RestoreDrills     *restoredrill.Runner
 	// Capacity is the capacity set on the Environment page, as this process follows it.
 	Capacity *platform.CapacityHolder
 	// Settings are the platform's live settings (the boundary between
@@ -379,6 +381,8 @@ func (s *Server) Handler() http.Handler {
 	auth(store.MemberAdmin, "GET /api/zones", s.zones)
 	plat(store.MemberGuest, "GET /api/environment", s.environment)
 	plat(store.MemberAdmin, "GET /api/environment/restore-drills", s.restoreDrills)
+	plat(store.MemberAdmin, "GET /api/environment/restore-drills/targets", s.restoreDrillTargets)
+	plat(store.MemberAdmin, "POST /api/environment/restore-drills", s.queueRestoreDrill)
 	plat(store.MemberGuest, "GET /api/environment/capacity", s.getCapacity)
 	plat(store.MemberAdmin, "PUT /api/environment/capacity", s.putCapacity)
 	// «Sugerir»: what the last two weeks say of the capacity (encargo 128).

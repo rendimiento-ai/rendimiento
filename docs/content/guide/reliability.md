@@ -218,3 +218,15 @@ python3 hack/longhorn-restore-drill.py --snapshot snapshot.json --content conten
 Review the manifest and explicitly use the test context to create it. The manifest starts with a deny-all NetworkPolicy and then creates a new PVC and a bounded Job. Watch the Job log for the verified fixture marker. Record the selected backup, job result, and elapsed time. Remove the drill's Job, PVC and NetworkPolicy by their exact names after collecting the result. Verify the scratch volume is reclaimed and the retained source snapshot and backup still exist.
 
 Platform administrators can open **Environment → Backups** to see the latest restore drill and the latest successful one for each database with a recorded result. The panel shows the backup, completion date, duration, and result.
+
+### Enable manual and monthly drills {#enable-restore-drills}
+
+Restore drills are off until an operator enables them. Review the optional `deploy/restore-drills.yaml` permissions, set the Longhorn target credential **name** in its Role, and install it separately. For installations outside the standard namespaces, adjust the manifest and `RESTORE_DRILL_LONGHORN_NAMESPACE`. The control process runs drills and the API process accepts requests. Give both the same `RESTORE_DRILL_TARGETS` JSON, for example:
+
+```json
+[{"app":"example","namespace":"example","claim":"postgres-data","destination":"default","database":"example","user":"example","schema":"public","table":"sample_rows","migrationTable":"schema_migrations","migrationColumn":"name","expectedMigration":"0001_init.sql","minRows":1,"major":17,"maxGiB":10,"monthly":true}]
+```
+
+Use an empty `app` only for rendimiento's own database. Only explicitly listed databases appear under **Environment → Backups → Test a restoration**. Set `monthly` to false for a manual-only pilot. Monthly targets get at most one scheduled request per UTC calendar month. The runner supports unencrypted Longhorn v1 ext4 volumes with a local S3 Service and PostgreSQL Alpine data under `pgdata`. Select a representative table and a minimum count. To verify migrations, provide the migration table, its version column and the expected applied version.
+
+The runner restores into a new limited namespace, starts a credential-free PostgreSQL verifier over a private Unix socket and deletes the copy afterward. The cluster must enforce NetworkPolicy. The optional service account can create namespaces and persistent volumes, and reads only the named Longhorn credential Secrets to verify the S3 endpoint. Failure is kept in the history, reported as a platform problem, and emailed when notifications are configured. Test with synthetic data before enabling an application with real data.

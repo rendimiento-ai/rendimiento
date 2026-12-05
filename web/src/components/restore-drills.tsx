@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { duration, envApi, type RestoreDrillAttempt } from "../api";
 import { locale, t } from "../i18n";
 import { ErrorBox, usePoll } from "./ui";
@@ -27,6 +28,7 @@ export function RestoreDrills() {
   const { data, error } = usePoll(envApi.restoreDrills, [], 60000);
   return <section className="stack-sm" aria-labelledby="entorno-restore-drills">
     <h4 id="entorno-restore-drills">{t("Restore drills")}</h4>
+    <RestoreDrillControls />
     {error ? <ErrorBox error={error} /> : !data ? <p className="small muted">{t("Loading…")}</p> :
       data.length === 0 ? <p className="small muted">{t("No restore drills have been recorded yet.")}</p> :
       <div className="stack">
@@ -46,4 +48,39 @@ export function RestoreDrills() {
         </article>)}
       </div>}
   </section>;
+}
+
+function RestoreDrillControls() {
+  const { data: targets } = usePoll(envApi.restoreDrillTargets, []);
+  const [app, setApp] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const [queued, setQueued] = useState<number>();
+  const [error, setError] = useState<unknown>();
+  if (!targets?.length) return null;
+  const target = app !== undefined && targets.includes(app) ? app : targets[0];
+  async function enqueue() {
+    setBusy(true);
+    setQueued(undefined);
+    setError(undefined);
+    try {
+      setQueued((await envApi.queueRestoreDrill(target)).id);
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <>
+    <div className="row" style={{ flexWrap: "wrap" }}>
+      <label>
+        {t("Database to verify")}{" "}
+        <select value={target} onChange={(e) => setApp(e.target.value)} disabled={busy}>
+          {targets.map((name) => <option key={name} value={name}>{name || t("Platform database")}</option>)}
+        </select>
+      </label>
+      <button onClick={enqueue} disabled={busy}>{t("Test a restoration")}</button>
+    </div>
+    {queued !== undefined && <p role="status">{t("Restore drill #{id} queued.", { id: queued })}</p>}
+    <ErrorBox error={error} />
+  </>;
 }

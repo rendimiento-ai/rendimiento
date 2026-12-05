@@ -1,0 +1,86 @@
+# Optional. Apply only after reviewing RESTORE_DRILL_TARGETS in the book.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: rendimiento-restore
+  namespace: rendimiento-system
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: rendimiento-restore-impersonate
+  namespace: rendimiento-system
+rules:
+  - apiGroups: [""]
+    resources: [serviceaccounts]
+    resourceNames: [rendimiento-restore]
+    verbs: [impersonate]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: rendimiento-restore-impersonate
+  namespace: rendimiento-system
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: rendimiento-restore-impersonate}
+subjects:
+  - {kind: ServiceAccount, name: rendimiento, namespace: rendimiento-system}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: rendimiento-restore
+rules:
+  - apiGroups: [""]
+    resources: [namespaces, persistentvolumes, persistentvolumeclaims]
+    verbs: [get, create, delete]
+  - apiGroups: [""]
+    resources: [services]
+    verbs: [get]
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [list]
+  - apiGroups: [networking.k8s.io]
+    resources: [networkpolicies]
+    verbs: [get, create]
+  - apiGroups: [batch]
+    resources: [jobs]
+    verbs: [get, create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: rendimiento-restore
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: rendimiento-restore}
+subjects:
+  - {kind: ServiceAccount, name: rendimiento-restore, namespace: rendimiento-system}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: rendimiento-restore
+  namespace: longhorn-system
+rules:
+  - apiGroups: [longhorn.io]
+    resources: [backups]
+    verbs: [list]
+  - apiGroups: [longhorn.io]
+    resources: [backuptargets]
+    verbs: [get]
+  - apiGroups: [longhorn.io]
+    resources: [volumes]
+    verbs: [get, create, delete]
+  # Limit this to the credential secret(s) for the approved local targets.
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [restore-target-secret-example]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: rendimiento-restore
+  namespace: longhorn-system
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: rendimiento-restore}
+subjects:
+  - {kind: ServiceAccount, name: rendimiento-restore, namespace: rendimiento-system}

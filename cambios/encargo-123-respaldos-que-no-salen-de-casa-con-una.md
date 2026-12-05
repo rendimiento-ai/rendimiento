@@ -4,3 +4,4 @@
 - **Reliability:** The restore drill history endpoint keeps the latest verified result visible after a failed attempt.
 - **Reliability:** Environment shows the latest restore attempt and most recent verified restoration side by side.
 - **Reliability:** Restore requests can be durably queued once per database; an expired worker cannot overwrite a newer result.
+- **Reliability:** Operators can enable manual and monthly Longhorn restore drills for approved databases and receive failure alerts.

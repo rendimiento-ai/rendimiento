@@ -218,3 +218,15 @@ python3 hack/longhorn-restore-drill.py --snapshot snapshot.json --content conten
 Revise el manifiesto y use explícitamente el contexto de pruebas para crearlo. El manifiesto empieza con una NetworkPolicy que deniega todo y luego crea un PVC nuevo y un Job con límite de tiempo. Revise en el registro del Job si se comprobó la fila testigo. Anote el respaldo elegido, el resultado y el tiempo transcurrido. Después borre el Job, el PVC y la NetworkPolicy del simulacro por sus nombres exactos. Compruebe que se eliminó el volumen temporal y que siguen disponibles la instantánea y el respaldo de origen.
 
 Las personas administradoras de la plataforma pueden abrir **Entorno → Respaldos** y ver el último intento y la última restauración exitosa de cada base con resultados registrados. El panel muestra el respaldo, la fecha de término, la duración y el resultado.
+
+### Habilite los ensayos manuales y mensuales {#enable-restore-drills}
+
+Los ensayos se habilitan por instalación. Revise los permisos opcionales de `deploy/restore-drills.yaml`, indique en el Role el **nombre** del Secret del destino de Longhorn e instálelo por separado. Para espacios distintos de los habituales, ajuste el manifiesto y `RESTORE_DRILL_LONGHORN_NAMESPACE`. El proceso de control ejecuta los ensayos y el proceso de API acepta solicitudes. Dé a los dos el mismo JSON en `RESTORE_DRILL_TARGETS`, por ejemplo:
+
+```json
+[{"app":"example","namespace":"example","claim":"postgres-data","destination":"default","database":"example","user":"example","schema":"public","table":"sample_rows","migrationTable":"schema_migrations","migrationColumn":"name","expectedMigration":"0001_init.sql","minRows":1,"major":17,"maxGiB":10,"monthly":true}]
+```
+
+Use `app` vacío para la base de rendimiento. Solo aparecen las bases autorizadas en **Entorno → Respaldos → Probar restauración**. Deje `monthly` en falso para un piloto manual. Los destinos mensuales reciben como máximo una solicitud programada por mes calendario en UTC. El ejecutor admite volúmenes Longhorn v1 ext4 sin cifrado, con un servicio S3 local y datos de PostgreSQL Alpine en `pgdata`. Escoja una tabla representativa y un mínimo de filas. Para verificar migraciones, indique la tabla, su columna de versión y la versión aplicada que espera encontrar.
+
+El ejecutor restaura en un espacio temporal, inicia PostgreSQL sin credenciales de servicio por un socket privado de Unix y después elimina la copia. El clúster debe hacer cumplir NetworkPolicy. La cuenta opcional puede crear espacios de nombres y volúmenes persistentes, y solo lee los Secrets de Longhorn indicados para comprobar el punto de conexión S3. Los fallos quedan en el historial, se registran como problemas de plataforma y se avisan por correo si está configurado. Pruebe con datos sintéticos antes de habilitar una aplicación con datos reales.

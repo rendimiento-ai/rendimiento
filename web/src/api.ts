@@ -2573,6 +2573,8 @@ export interface RestoreDrillStatus {
 
 export const envApi = {
   restoreDrills: () => request<RestoreDrillStatus[]>("GET", "/api/environment/restore-drills"),
+  restoreDrillTargets: () => request<string[]>("GET", "/api/environment/restore-drills/targets"),
+  queueRestoreDrill: (app: string) => request<{ id: number }>("POST", "/api/environment/restore-drills", { app }),
   report: (refresh = false) => request<EnvReport>("GET", `/api/environment${refresh ? "?refresh=1" : ""}`),
   dnsSync: () => request<{ ip: string; changed: boolean; updated: string[] | null }>("POST", "/api/dns/sync"),
   testEmail: () => request<{ sent: boolean; to: string[] }>("POST", "/api/notifications/test"),

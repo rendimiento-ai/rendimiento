@@ -2,6 +2,9 @@
 // Usted, and technical terms in Spanish (despliegue, construcción, versión, complemento…).
 export const es: Record<string, string> = {
   "Restore drills": "Ensayos de restauración",
+  "Database to verify": "Base de datos que desea verificar",
+  "Test a restoration": "Probar restauración",
+  "Restore drill #{id} queued.": "Ensayo de restauración #{id} en cola.",
   "Restoration verified": "Restauración verificada",
   "Backup unavailable": "Respaldo no disponible",
   "Restoration failed": "No se pudo restaurar",

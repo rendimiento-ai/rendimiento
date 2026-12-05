@@ -5,6 +5,12 @@ package i18n
 // problems, statuses). Formal (usted); technical terms in Spanish.
 // Keys are the English formats; TestCatalog checks the two stay in step.
 var catalog = map[string]string{
+	"A backup restore drill failed":                                                            "Falló un ensayo de restauración de respaldo",
+	"restore drills are disabled":                                                              "los ensayos de restauración están desactivados",
+	"this database is not approved for restore drills":                                         "esta base no está autorizada para ensayos de restauración",
+	"a restore drill is already queued or running for this database":                           "ya hay un ensayo en cola o en curso para esta base",
+	"could not queue a restore drill":                                                          "no se pudo encolar el ensayo de restauración",
+
 	"Add-ons have no git repository: set ADDONS_REPO (owner/name) in the platform's settings.": "Los complementos no tienen repositorio de git: ponga ADDONS_REPO (dueño/nombre) en los ajustes de la plataforma.",
 	// Poner al día (api/al_dia.go, agentes/al_dia.go).
 	"bad report number":           "número de informe no válido",
