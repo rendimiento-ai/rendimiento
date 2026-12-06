@@ -31,7 +31,7 @@ type Target struct {
 }
 
 var identifier = regexp.MustCompile(`^[a-z_][a-z0-9_]{0,62}$`)
-var migration = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,128}$`)
+var migration = regexp.MustCompile(`^[A-Za-z0-9_./-]{1,128}$`)
 
 func ParseTargets(raw string) ([]Target, error) {
 	if raw == "" {

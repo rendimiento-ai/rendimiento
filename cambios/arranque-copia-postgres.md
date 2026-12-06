@@ -1,0 +1,1 @@
+- **Reliability:** PostgreSQL restore drills prepare the copied data directory and remove a stale server lock before starting verification.

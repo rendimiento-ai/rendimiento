@@ -224,7 +224,7 @@ Las personas administradoras de la plataforma pueden abrir **Entorno → Respald
 Los ensayos se habilitan por instalación. Revise los permisos opcionales de `deploy/restore-drills.yaml`, indique en el Role el **nombre** del Secret del destino de Longhorn e instálelo por separado. Para espacios distintos de los habituales, ajuste el manifiesto y `RESTORE_DRILL_LONGHORN_NAMESPACE`. El proceso de control ejecuta los ensayos y el proceso de API acepta solicitudes. Dé a los dos el mismo JSON en `RESTORE_DRILL_TARGETS`, por ejemplo:
 
 ```json
-[{"app":"example","namespace":"example","claim":"postgres-data","destination":"default","database":"example","user":"example","schema":"public","table":"sample_rows","migrationTable":"schema_migrations","migrationColumn":"name","expectedMigration":"0001_init.sql","minRows":1,"major":17,"maxGiB":10,"monthly":true}]
+[{"app":"example","namespace":"example","claim":"postgres-data","destination":"default","database":"example","user":"example","schema":"public","table":"sample_rows","migrationTable":"schema_migrations","migrationColumn":"name","expectedMigration":"migrations/0001_init.sql","minRows":1,"major":17,"maxGiB":10,"monthly":true}]
 ```
 
 Use `app` vacío para la base de rendimiento. Solo aparecen las bases autorizadas en **Entorno → Respaldos → Probar restauración**. Deje `monthly` en falso para un piloto manual. Los destinos mensuales reciben como máximo una solicitud programada por mes calendario en UTC. El ejecutor admite volúmenes Longhorn v1 ext4 sin cifrado, con un servicio S3 local y datos de PostgreSQL Alpine en `pgdata`. Escoja una tabla representativa y un mínimo de filas. Para verificar migraciones, indique la tabla, su columna de versión y la versión aplicada que espera encontrar.

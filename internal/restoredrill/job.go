@@ -16,7 +16,12 @@ import (
 const verifyScript = `
 set -eu
 export PGDATA=/restore/pgdata
+test -d "$PGDATA" && test ! -L "$PGDATA"
 test "$(cat "$PGDATA/PG_VERSION")" = "$PG_MAJOR"
+# This mount is a newly provisioned restore copy. A live snapshot can
+# retain its server's PID file and permissions that PostgreSQL won't accept.
+chmod 0700 "$PGDATA"
+rm -f -- "$PGDATA/postmaster.pid"
 umask 077
 socket=$(mktemp -d /tmp/restore.XXXXXX)
 printf 'local all all trust\n' > "$socket/pg_hba.conf"
@@ -33,7 +38,7 @@ test "$result" = t || exit 42
 if [ -n "$MIGRATION_TABLE" ]; then
   exists=$(query "SELECT to_regclass('\"$CHECK_SCHEMA\".\"$MIGRATION_TABLE\"') IS NOT NULL")
   test "$exists" = t || exit 42
-  result=$(query "SELECT EXISTS (SELECT 1 FROM \"$CHECK_SCHEMA\".\"$MIGRATION_TABLE\" WHERE \"$MIGRATION_COLUMN\"::text = '$EXPECTED_MIGRATION')")
+  result=$(query "SELECT EXISTS (SELECT 1 FROM \"$CHECK_SCHEMA\".\"$MIGRATION_TABLE\" WHERE \"$MIGRATION_COLUMN\"::text IN ('$EXPECTED_MIGRATION', 'migrations/$EXPECTED_MIGRATION'))")
   test "$result" = t || exit 42
 fi
 echo 'Restored PostgreSQL data verified'
