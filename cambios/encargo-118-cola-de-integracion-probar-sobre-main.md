@@ -1,0 +1,1 @@
+- **Delivery:** Store each integration request and the CI evidence for its exact merge candidate as groundwork for the integration queue.
