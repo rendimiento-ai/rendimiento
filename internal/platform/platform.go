@@ -517,6 +517,9 @@ func (p *Platform) HandlePush(ctx context.Context, e PushEvent) ([]*store.Run, e
 	}
 	var runs []*store.Run
 	for _, app := range apps {
+		if e.Branch != app.DefaultBranch && forja.ReservedIntegrationBranch(e.Branch) {
+			continue
+		}
 		p.linkRutaTrailers(ctx, app, e) // even when the push is not run
 		p.choquesPushed(ctx, app, e.Branch)
 		event := "push"
@@ -551,6 +554,9 @@ func (p *Platform) HandlePush(ctx context.Context, e PushEvent) ([]*store.Run, e
 // QueueRun reads rendimiento.yaml at the commit, plans the steps and queues
 // the run. An empty sha means "the branch head" (manual runs).
 func (p *Platform) QueueRun(ctx context.Context, app *store.App, branch, sha, event string) (*store.Run, error) {
+	if forja.ReservedIntegrationBranch(branch) || event == store.IntegrationCandidateEvent {
+		return nil, fmt.Errorf("reserved integration candidate branch")
+	}
 	if sha == "" {
 		// Manual runs build the branch head: pin it to a commit so the image,
 		// the GitHub check and change detection all refer to a real SHA.
@@ -900,13 +906,26 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 	checkID := p.startCheck(ctx, app, run)
 	p.publishRun(app, run.ID)
 
+	candidate := run.Event == store.IntegrationCandidateEvent
 	sp := app.Spec
 	if !run.Deploy {
 		// Branch/PR runs build the spec at their own commit.
-		if raw, err := p.repos(app).FileAt(ctx, app.InstallationID, app.Repo, spec.FileName, run.SHA); err == nil {
-			if s, err := spec.Parse(raw); err == nil {
-				sp = *s
+		raw, err := p.repos(app).FileAt(ctx, app.InstallationID, app.Repo, spec.FileName, run.SHA)
+		if err == nil {
+			var parsed *spec.Spec
+			parsed, err = spec.Parse(raw)
+			if err == nil {
+				sp = *parsed
 			}
+		}
+		if candidate && err != nil {
+			msg := M("the integration candidate spec could not be read")
+			if err := p.Store.FinishRun(ctx, run.ID, store.RunFailed, msg); err != nil {
+				log.Error("record integration candidate failure", "error", err)
+			}
+			p.finishCheck(ctx, app, run, checkID, store.RunFailed, msg)
+			p.publishRun(app, run.ID)
+			return
 		}
 	}
 	steps := pipeline.Plan(app.Name, p.Config.Registry, sp)
@@ -1027,7 +1046,7 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 	if status == store.RunSucceeded && !run.Deploy {
 		branchChanged, complete, known = p.branchFiles(ctx, app, run)
 	}
-	if status == store.RunSucceeded && !run.Deploy && sp.Previews != nil {
+	if status == store.RunSucceeded && !run.Deploy && !candidate && sp.Previews != nil {
 		testsEnSeco := known && complete && p.testsOnCopy(ctx, app, sp, branchChanged)
 		p.deployPreview(ctx, app, run, sp, runImages(sp, append(toRun, keptSteps...), results, reuse), testsEnSeco)
 	}
@@ -1035,7 +1054,7 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 		// A branch that changes its checks or the app runs them en seco,
 		// against the published release or a copy of the branch: a
 		// failure only warns.
-		if known && complete {
+		if known && complete && !candidate {
 			p.dryRun(runCtx, app, run, sp, branchChanged, runImages(sp, append(toRun, keptSteps...), results, reuse))
 		}
 		// What of the change no step looked at: the run is not merged by
@@ -1045,6 +1064,9 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 				log.Error("record untested paths", "err", err)
 			}
 		}
+	}
+	if candidate && status == store.RunSucceeded && (!known || !complete) {
+		status, msg = store.RunFailed, M("the integration candidate diff could not be verified")
 	}
 	if err := p.Store.FinishRun(ctx, run.ID, status, msg); err != nil {
 		log.Error("finish run", "err", err)
@@ -1059,13 +1081,13 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 	}
 	p.finishCheck(ctx, app, run, checkID, status, msg)
 	p.publishRun(app, run.ID)
-	if status == store.RunSucceeded && !run.Deploy && app.AutoMerge {
+	if status == store.RunSucceeded && !run.Deploy && !candidate && app.AutoMerge {
 		p.MergeReady(ctx, app) // after the check: GitHub may ask for it before merging
 	}
-	if status == store.RunSucceeded || status == store.RunFailed {
+	if !candidate && (status == store.RunSucceeded || status == store.RunFailed) {
 		go p.pedirAlDia(context.WithoutCancel(ctx), app, run, status == store.RunFailed) // a dependency update's report (decision 191)
 	}
-	if status == store.RunFailed && !run.Deploy && p.Fixes != nil {
+	if status == store.RunFailed && !run.Deploy && !candidate && p.Fixes != nil {
 		// Minutes in a pod of its own: the worker goes on to the next run.
 		go p.fixRenovate(context.WithoutCancel(ctx), app, run, toRun, results)
 	}
