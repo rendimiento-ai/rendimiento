@@ -224,7 +224,7 @@ Platform administrators can open **Environment → Backups** to see the latest r
 Restore drills are off until an operator enables them. Review the optional `deploy/restore-drills.yaml` permissions, set the Longhorn target credential **name** in its Role, and install it separately. For installations outside the standard namespaces, adjust the manifest and `RESTORE_DRILL_LONGHORN_NAMESPACE`. The control process runs drills and the API process accepts requests. Give both the same `RESTORE_DRILL_TARGETS` JSON, for example:
 
 ```json
-[{"app":"example","namespace":"example","claim":"postgres-data","destination":"default","database":"example","user":"example","schema":"public","table":"sample_rows","migrationTable":"schema_migrations","migrationColumn":"name","expectedMigration":"0001_init.sql","minRows":1,"major":17,"maxGiB":10,"monthly":true}]
+[{"app":"example","namespace":"example","claim":"postgres-data","destination":"default","database":"example","user":"example","schema":"public","table":"sample_rows","migrationTable":"schema_migrations","migrationColumn":"name","expectedMigration":"migrations/0001_init.sql","minRows":1,"major":17,"maxGiB":10,"monthly":true}]
 ```
 
 Use an empty `app` only for rendimiento's own database. Only explicitly listed databases appear under **Environment → Backups → Test a restoration**. Set `monthly` to false for a manual-only pilot. Monthly targets get at most one scheduled request per UTC calendar month. The runner supports unencrypted Longhorn v1 ext4 volumes with a local S3 Service and PostgreSQL Alpine data under `pgdata`. Select a representative table and a minimum count. To verify migrations, provide the migration table, its version column and the expected applied version.

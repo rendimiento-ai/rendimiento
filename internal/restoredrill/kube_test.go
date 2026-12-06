@@ -39,7 +39,7 @@ func TestLatestBackup(t *testing.T) {
 }
 
 func TestVerifyJobHasNoServiceCredentials(t *testing.T) {
-	targets, err := ParseTargets(`[{"namespace":"fixture","claim":"data","destination":"default","database":"fixture","user":"postgres","schema":"public","table":"restore_probe","minRows":1,"major":17}]`)
+	targets, err := ParseTargets(`[{"namespace":"fixture","claim":"data","destination":"default","database":"fixture","user":"postgres","schema":"public","table":"restore_probe","migrationTable":"schema_migrations","migrationColumn":"name","expectedMigration":"migrations/0001_init.sql","minRows":1,"major":17}]`)
 	if err != nil || len(targets) != 1 || targets[0].MaxGiB != 10 {
 		t.Fatalf("target: %+v, %v", targets, err)
 	}
