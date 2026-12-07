@@ -80,7 +80,7 @@ What each service gets:
 |---|---|
 | `java` | the OpenTelemetry Java agent, loaded with `JDK_JAVA_OPTIONS` (Java 9 and later), so the image's own `JAVA_TOOL_OPTIONS` stays |
 | `node` | the OpenTelemetry Node agent, loaded with `NODE_OPTIONS` (after the image's or the app's own options) |
-| `python` | the OpenTelemetry Python agent, on `PYTHONPATH` (after the image's or the app's own paths) |
+| `python` | the OpenTelemetry Python agent, through `PYTHONPATH` (after the image's or the app's own paths), with its packages after the app's |
 | `go`, others, ready-made images | only the `OTEL_*` variables, for an OpenTelemetry SDK in the code |
 
 Every observed service is named `app/service` (`OTEL_SERVICE_NAME`), which is how a measured road finds its houses. The agent is copied into the pod by a small init container; it adds memory (the Java agent the most, around 100 MB) and some start-up time, so turn it on where you want to see. A quarter of the traces are kept (`TELEMETRY_SAMPLE_RATIO`), which is plenty for averages.
@@ -88,8 +88,11 @@ Every observed service is named `app/service` (`OTEL_SERVICE_NAME`), which is ho
 !!! note "The image's own variables"
     A variable set in the pod replaces the image's `ENV` of the same name; it does not join it. Java's agent goes in `JDK_JAVA_OPTIONS`, so an image's `JAVA_TOOL_OPTIONS` (memory, GC) stays; an image on Java 8 does not read that variable and is not traced. `NODE_OPTIONS` and `PYTHONPATH` have no such twin, so on each deploy rendimiento reads the image's `ENV` from the registry: when it sets one of them (`NODE_OPTIONS=--max-old-space-size=256`, say), the pod gets that value with the agent after it. One set in the service's `env` in `rendimiento.yaml` wins over the image's, as it would without the agent. An image the registry does not show (a private one elsewhere) gets the agent alone, and the platform's log says why.
 
+!!! note "Python: the app's packages win"
+    The Python agent brings its own `opentelemetry`, `protobuf`, `wrapt` and more. rendimiento loads it with a `sitecustomize` of its own that puts the agent's folder **last** on `sys.path`: what the app installed wins, and the agent only adds what the app lacks. An app that upgrades `opentelemetry-api` (fastapi pulls it in) no longer fails to start because the agent's is older. If the agent cannot load at all, the app starts without traces and its log says `rendimiento: the OpenTelemetry agent did not load`.
+
 !!! note "Python on Alpine"
-    The Python agent is built for glibc. A service on an Alpine (musl) image may fail to load it: use a Debian-based image, or set `observe: false` on that service.
+    The Python agent is built for glibc. On an Alpine (musl) image it may not load: the app still starts, without traces. Use a Debian-based image to trace it.
 
 A Go service is still measured from the other side: calls *to* it from an observed service are timed by the caller.
 

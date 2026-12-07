@@ -66,7 +66,7 @@ services:
 	// Agents for Java, Node and Python; the app's own NODE_OPTIONS are kept.
 	for name, want := range map[string]struct{ env, value, language string }{
 		"ui":    {"NODE_OPTIONS", "--max-old-space-size=256 --require /otel-auto-instrumentation/autoinstrumentation.js", "node"},
-		"api":   {"PYTHONPATH", "/otel-auto-instrumentation/opentelemetry/instrumentation/auto_instrumentation:/otel-auto-instrumentation", "python"},
+		"api":   {"PYTHONPATH", "/otel-auto-instrumentation/rendimiento", "python"},
 		"whois": {"JDK_JAVA_OPTIONS", "-javaagent:/otel-auto-instrumentation/javaagent.jar", "java"},
 	} {
 		p := pods[name]
@@ -137,7 +137,7 @@ services:
 	}
 	want := map[string][2]string{
 		"ui":  {"NODE_OPTIONS", "--max-old-space-size=256 --require /otel-auto-instrumentation/autoinstrumentation.js"},
-		"api": {"PYTHONPATH", "/app/src:/otel-auto-instrumentation/opentelemetry/instrumentation/auto_instrumentation:/otel-auto-instrumentation"},
+		"api": {"PYTHONPATH", "/app/src:/otel-auto-instrumentation/rendimiento"},
 		"own": {"NODE_OPTIONS", "--enable-source-maps --require /otel-auto-instrumentation/autoinstrumentation.js"},
 	}
 	for _, d := range objs.Deployments {
