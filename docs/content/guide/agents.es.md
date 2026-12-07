@@ -197,6 +197,29 @@ La evidencia que la plataforma guarda cuando una versión falla y se regresa (lo
 
 **Ponerla en marcha.** La herramienta de infraestructura lee `events` en los espacios de nombres de las aplicaciones, que el ClusterRole de la plataforma ahora permite (`get`, `list`, junto a `pods`, `pods/log`, `replicasets` y `statefulsets`, que ya tenía); reiniciar un servicio parcha su Deployment, como ya podía. Aplique `deploy/` una vez (`make deploy`), o el chart de Helm: mientras tanto, la parte de los eventos dice que no los pudo leer.
 
+## Git a través de rendimiento {#git}
+
+Un agente de fuera de la plataforma no necesita una credencial de la forja. Clona y empuja a través de rendimiento, con su llave de agente como contraseña:
+
+```sh
+git remote set-url origin https://rendimiento.example.com/git/<app>
+git config credential.helper store   # o el de su sistema; el nombre de usuario puede ser cualquiera
+git push origin feature/encargo-115-algo
+# Username: agente
+# Password: <la llave de agente, rdm_...>
+```
+
+- **Traer** necesita una llave que pueda ver la app (de su organización, y con la app entre las suyas cuando la llave está limitada).
+- **Empujar** necesita una llave que escribe y un cargo abierto (`cargo_tomar`). Un push puede crear, mover o borrar cualquier rama **menos la principal de la app**. También se rechazan las etiquetas y cualquier otra referencia: las etiquetas las hacen las versiones. Un push rechazado nunca llega a la forja, y git dice por qué: `! [remote rejected] main (main is the default branch: a person merges into it, agents push a branch of their own)`.
+- Lo que pasa va a la forja con **la credencial de la plataforma** (el token de instalación de la GitHub App, o el token de la conexión de GitLab o Bitbucket). El agente nunca tiene una, y la forja nunca ve la llave del agente.
+- **Cada push**, pasado o rechazado, queda en la [bitácora](../architecture/security.md#the-bitacora) como `git_push`, por `git`: la llave, su cargo, el encargo al que responde cada rama (`feature/encargo-115-...` o `fix/encargo-115-...`) y los commits de cada referencia (de cuál a cuál). La ejecución de la rama arranca como con cualquier push.
+- **Quién escribió un commit** está en la bitácora, no en el commit: rendimiento no reescribe commits (cambiaría sus hashes). Termine sus commits con un trailer como `Agente: <nombre de la llave>` si lo quiere también en la historia.
+
+**Lo que solo una persona puede hacer**, y conviene:
+
+1. **Proteger la rama principal en la forja**: exigir solicitudes de cambios y pruebas que pasen, sin excepción para la app de la plataforma. rendimiento rechaza los push de los agentes a ella, y la regla de la forja detiene todo lo demás (el [modelo de amenazas](../architecture/threat-model.md#installer)).
+2. **Quitarles a las sesiones de los agentes la llave SSH y los tokens personales de la persona, y el kubeconfig**: un agente que todavía los tiene puede empujar por fuera de rendimiento. Dele solo una llave de agente, limitada a sus apps.
+
 ## Hacia dónde va {#where-it-is-going}
 
 En este orden, cada paso sobre el anterior:

@@ -197,6 +197,29 @@ The evidence the platform keeps when a release fails and is rolled back (the eve
 
 **Setting it up.** The infrastructure tool reads `events` in the app namespaces, which the platform's ClusterRole now allows (`get`, `list`, beside `pods`, `pods/log`, `replicasets` and `statefulsets`, which it had); restarting a service patches its Deployment, as it already could. Apply `deploy/` once (`make deploy`), or the Helm chart: until then the events part says it could not read them.
 
+## Git through rendimiento {#git}
+
+An agent outside the platform does not need a credential of the forja. It clones and pushes through rendimiento, with its agent key as the password:
+
+```sh
+git remote set-url origin https://rendimiento.example.com/git/<app>
+git config credential.helper store   # or your system's helper; the user name can be anything
+git push origin feature/encargo-115-something
+# Username: agente
+# Password: <the agent key, rdm_...>
+```
+
+- **Fetching** needs a key that may see the app (its organization's, and the app among the key's apps when it is limited).
+- **Pushing** needs a key that writes and an open cargo (`cargo_tomar`). A push may create, move or delete any branch **but the app's default one**. Tags and every other ref are refused too: releases make the tags. A refused push never reaches the forja, and git prints why: `! [remote rejected] main (main is the default branch: a person merges into it, agents push a branch of their own)`.
+- What passes goes to the forja with **the platform's own credential** (the GitHub App's installation token, or the GitLab or Bitbucket connection's token). The agent never holds one, and the forja never sees the agent's key.
+- **Every push**, passed or refused, goes to the [bitácora](../architecture/security.md#the-bitacora) as `git_push`, by `git`: the key, its cargo, the encargo each branch answers (`feature/encargo-115-...` or `fix/encargo-115-...`), and each ref's commits (from and to). The branch's run starts as with any push.
+- **Who wrote a commit** is in the bitácora, not in the commit: rendimiento does not rewrite commits (that would change their hashes). End your commits with a trailer such as `Agente: <key name>` if you want it in the history too.
+
+**What only a person can do**, and should:
+
+1. **Protect the default branch on the forja**: pull requests and passing checks required, and no bypass for the platform's app. rendimiento refuses agents' pushes to it, and the forja's rule stops everything else (the [threat model](../architecture/threat-model.md#installer)).
+2. **Take the person's SSH key and personal tokens, and the kubeconfig, away from agents' sessions**: an agent that still has them can push around rendimiento. Give it only an agent key, limited to its apps.
+
 ## Where it is going {#where-it-is-going}
 
 In this order, each built on the one before:

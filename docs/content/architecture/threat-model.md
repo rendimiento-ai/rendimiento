@@ -40,7 +40,9 @@ rendimiento wants to be the control plane agents deliver software through, and t
 
 ### Git access for agents (encargo 115) {#git-access}
 
-**Not built.** An agent outside the platform pushes with whatever git credentials its machine has, an SSH key or a personal token, to any branch those reach. Encargo 115 gives agents git through rendimiento, with their agent key, never the default branch.
+**Protects.** [Git through rendimiento](../guide/agents.md#git): an agent clones and pushes at `/git/<app>` with its agent key, and the platform's own credential goes to the forja. A push to the default branch, a tag or any ref that is not a branch is refused before it reaches the forja, and every push goes to the bitácora with the key, its cargo and its encargo.
+
+**Does not.** It works only once the agent's machine has no other way in: an agent that still holds an SSH key or a personal token pushes around it. Taking those away, and protecting the default branch on the forja, are the installer's ([below](#installer)).
 
 ### Written policies (encargo 116) {#policies}
 
@@ -75,7 +77,7 @@ rendimiento wants to be the control plane agents deliver software through, and t
 - **BuildKit is privileged**, and an escape from it reaches its node.
 - **One service account** manages every organization's namespaces: the boundary between organizations is the platform's code, not Kubernetes ([organizations in the cluster](security.md#organizations-in-the-cluster)).
 - **The registry** takes images without credentials or signatures (encargo 117).
-- **Agents outside the platform push with their machine's git credentials** (encargo 115).
+- **An agent that still holds its machine's git credentials** pushes around rendimiento: [git through rendimiento](../guide/agents.md#git) works once they are taken away.
 - **Secrets at rest** depend on the cluster's datastore encryption (encargo 121).
 - **What an agent reads goes to its model**: the AI provider an organization chose sees the code and logs its agents read (encargo 120).
 - **Backups stay in the cluster** (encargo 123).
@@ -87,7 +89,7 @@ The list of [known gaps](security.md#known-gaps) has the rest, in order.
 
 1. **Protect the default branch in the forja.** Require pull requests and passing checks for the default branch of every app's repository, and do not let the platform's app bypass the rule. rendimiento merges through pull requests, so it keeps working; the rule is what stops a token that pushes straight to it.
 2. **Encrypt secrets at rest.** Turn on the cluster's encryption of Secrets (on k3s, `--secrets-encryption`), and keep the platform's own sealed with `SECRETS_KEY_FILE` where it applies.
-3. **Take git credentials away from agents' machines.** An agent outside the platform pushes with whatever it finds: an SSH key, a personal token. Give it an agent key only, limited to its apps, and once encargo 115 is in, git through rendimiento.
+3. **Take git credentials away from agents' machines.** An agent outside the platform pushes with whatever it finds: an SSH key, a personal token. Give it an agent key only, limited to its apps, and [git through rendimiento](../guide/agents.md#git).
 4. **Keep the kubeconfig and the nodes to people.** Never mount the kubeconfig in a pod, a CI step or an agent's machine.
 5. **Give the sandbox a kernel of its own** where you can: gVisor or Kata on the worker nodes, and `CODER_SANDBOX_RUNTIME_CLASS`.
 6. **Keep builds off nodes that cannot enforce network policies** (`BUILD_EXCLUDE_NODES`, or the Environment page).
