@@ -29,6 +29,18 @@ La configuración actual integra sola las actualizaciones **de parche y menores*
 
 Cada actualización lleva además un informe en la pestaña Caminos de la aplicación: qué fallaría, qué cambiaría y cuánto, y un botón para que un agente adapte la aplicación a ella. Vea [Poner una aplicación al día](al-dia.md).
 
+## El repositorio de rendimiento {#own-repository}
+
+El repositorio de rendimiento tiene su propio `renovate.json`, más estricto que la configuración compartida, porque una integración ahí hace una versión de la plataforma:
+
+- **De poco en poco:** a lo más 3 ramas abiertas, y 1 nueva por hora.
+- **Nada se integra solo:** una persona integra cada una, y la plataforma se actualiza solo desde Entorno → Actualizar.
+- **Las actualizaciones mayores esperan** un sí en el tablero de dependencias (un issue que Renovate mantiene en el repositorio).
+- **Agrupadas:** los módulos de Go en una rama, los paquetes npm de la interfaz en otra.
+- **Los agentes de OpenTelemetry** que inyecta `observe` (`DefaultAgents` en `internal/render/observe.go`) se siguen con un patrón propio; una prueba revisa que los encuentre todos.
+
+Corre cuando el interruptor **Actualizaciones de dependencias** de la app está prendido.
+
 ## Permisos necesarios de la aplicación de GitHub {#required-github-app-permissions}
 
 La primera petición de Renovate para cada repositorio lee sus incidencias (el panel de dependencias), así que la aplicación necesita **Issues: lectura y escritura** y **Commit statuses: solo lectura**, además de contenido, solicitudes de incorporación y comprobaciones. La página Complementos enumera lo que falte y lleva adonde se otorga; las ejecuciones no empiezan hasta que la instalación lo acepta.

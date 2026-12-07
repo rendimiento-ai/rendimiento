@@ -26,12 +26,13 @@ type Telemetry struct {
 
 // DefaultAgents are the OpenTelemetry auto-instrumentation images, built
 // for arm64 and amd64.
+// Renovate keeps them up to date (renovate.json): each is written whole, so
+// its pattern finds them.
 func DefaultAgents() map[string]string {
-	const repo = "ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-"
 	return map[string]string{
-		"java":   repo + "java:2.32.0",
-		"node":   repo + "nodejs:0.78.0",
-		"python": repo + "python:0.66b1",
+		"java":   "ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-java:2.32.0",
+		"node":   "ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-nodejs:0.78.0",
+		"python": "ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-python:0.66b1",
 	}
 }
 
@@ -52,8 +53,39 @@ const agentDir = "/otel-auto-instrumentation"
 var agents = map[string]agent{
 	"java":   {copy: "cp /javaagent.jar " + agentDir + "/javaagent.jar", env: "JDK_JAVA_OPTIONS", load: "-javaagent:" + agentDir + "/javaagent.jar", sep: " "},
 	"node":   {copy: "cp -r /autoinstrumentation/. " + agentDir, env: "NODE_OPTIONS", load: "--require " + agentDir + "/autoinstrumentation.js", sep: " "},
-	"python": {copy: "cp -r /autoinstrumentation/. " + agentDir, env: "PYTHONPATH", load: agentDir + "/opentelemetry/instrumentation/auto_instrumentation:" + agentDir, sep: ":"},
+	"python": {copy: pythonCopy, env: "PYTHONPATH", load: agentDir + "/rendimiento", sep: ":"},
 }
+
+// Python's agent is loaded by a sitecustomize of rendimiento's own, not the
+// agent's: the upstream one goes first in PYTHONPATH with the agent's whole
+// folder, whose opentelemetry, protobuf or wrapt then hide the app's own.
+// A newer opentelemetry-api in the app (with fastapi's, say) failed to
+// import names the agent's older one lacks, and every release of the app
+// was rolled back (encargo 140). Ours puts the agent's folder at the end of
+// sys.path, so the app's packages win and the agent only adds what the app
+// lacks, and an agent that cannot load leaves a line, not a dead app.
+const pythonCopy = "cp -r /autoinstrumentation/. " + agentDir + " && mkdir -p " + agentDir + "/rendimiento && cat > " + agentDir + "/rendimiento/sitecustomize.py <<'PY'\n" + pythonLoader + "PY\n"
+
+// pythonLoader is that sitecustomize.py. The agent's folder is the parent
+// of its own, so a test can lay it anywhere.
+const pythonLoader = `# rendimiento: loads the OpenTelemetry agent after the app's own packages.
+import os
+import sys
+
+_aqui = os.path.dirname(os.path.abspath(__file__))
+_agente = os.path.dirname(_aqui)
+# A Python this one starts does not load it again, as with the agent's own.
+_ruta = os.environ.get("PYTHONPATH")
+if _ruta is not None:
+    os.environ["PYTHONPATH"] = os.pathsep.join(p for p in _ruta.split(os.pathsep) if p and os.path.abspath(p) != _aqui)
+if _agente not in sys.path:
+    sys.path.append(_agente)
+try:
+    from opentelemetry.instrumentation.auto_instrumentation import initialize
+    initialize()
+except Exception as e:  # traces are never worth the app
+    sys.stderr.write("rendimiento: the OpenTelemetry agent did not load; the app runs without traces: %r\n" % (e,))
+`
 
 // observe makes a Deployment send traces: the OTEL_* variables every SDK
 // reads (the service is named app/service, the node ID on the Universe
