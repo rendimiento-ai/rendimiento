@@ -1,0 +1,1 @@
+- **Agents:** the book showed agent keys starting with `rdm_`; they start with `rnd_`.
