@@ -261,7 +261,9 @@ func runLocal(ctx context.Context, log *slog.Logger, problemLog *problems.Record
 	rutaSrv.Comentarios = st
 	rutaSrv.Produccion = produccionMCP{Store: st, p: p}
 	rutaSrv.Platicas = st // «Mi agente»: conversations about entries a person's own agent answers
+	rutaSrv.Git = p // /git/<app> for agents (encargo 115)
 	srv.MCP = rutaSrv.Handler()
+	srv.Git = rutaSrv.GitHandler()
 	notifier := &notify.Notifier{To: splitList(os.Getenv("NOTIFY_EMAIL_TO")), Log: log.With("component", "notify"), Lang: i18n.Parse(env("NOTIFY_LANG", "en"))}
 	if key := os.Getenv("RESEND_API_KEY"); key != "" {
 		notifier.Sender = &notify.Resend{APIKey: key, From: env("NOTIFY_EMAIL_FROM", "rendimiento <alerts@example.com>")}

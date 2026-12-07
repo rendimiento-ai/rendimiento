@@ -169,6 +169,8 @@ type Server struct {
 	Addons    *addon.Syncer
 	// MCP serves /mcp, the agents' door to the Ruta (nil: off).
 	MCP http.Handler
+	// Git is /git/: agents fetch and push through the platform (encargo 115).
+	Git http.Handler
 	// Analytics reads visitor numbers from Umami (nil: off); AnalyticsURL
 	// is Umami's public address, for links.
 	Analytics    Analytics
@@ -620,6 +622,9 @@ func (s *Server) Handler() http.Handler {
 	// translating middleware must not touch.
 	outer := http.NewServeMux()
 	outer.Handle("/mcp", s.MCP)
+	if s.Git != nil {
+		outer.Handle("/git/", s.Git)
+	}
 	outer.Handle("/", localized(s.registrando(mux)))
 	return s.redirectHosts(s.guard(outer))
 }

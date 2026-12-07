@@ -151,6 +151,11 @@ type Server struct {
 	// Lecciones adds lecciones_leer and leccion_proponer, and the confirmed
 	// lessons to ruta_inicio (nil: off).
 	Lecciones Lecciones
+	// Git serves /git/<app> for agents (GitHandler, encargo 115): where each
+	// repository lives and the platform's credential for it (nil: off).
+	Git Git
+	// GitHTTP reaches the forjas for /git/ (tests point it elsewhere).
+	GitHTTP *http.Client
 	// Externos adds externos_leer: what leaves this installation, and the
 	// last test of it (encargo 110; nil: off).
 	Externos func(ctx context.Context) externos.Vista

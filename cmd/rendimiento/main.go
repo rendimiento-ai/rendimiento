@@ -604,7 +604,11 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	if srv.Mercado != nil {
 		rutaSrv.Mercado = srv.Mercado
 	}
+	// /git/<app>: agents fetch and push with their key, never the default
+	// branch, and the platform's credential goes to the forja (encargo 115).
+	rutaSrv.Git = p
 	srv.MCP = rutaSrv.Handler()
+	srv.Git = rutaSrv.GitHandler()
 	// Updates from rendimiento's own releases: SELF_APP is the app built
 	// from its repository, whose builds: entry SELF_BUILD is this image.
 	if self := os.Getenv("SELF_APP"); self != "" {
