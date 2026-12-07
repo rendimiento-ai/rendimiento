@@ -190,11 +190,14 @@ func TestGitPushRama(t *testing.T) {
 	if res.StatusCode != http.StatusOK {
 		t.Fatalf("push: %d %s", res.StatusCode, cuerpo(t, res))
 	}
+	// The push is written to the bitácora once its answer is sent: read it
+	// all, then wait for the row (run 2543 looked too soon).
+	cuerpo(t, res)
 	p := g.forja.pedidos()
 	if len(p) != 1 || p[0].ruta != "/o/tienda.git/git-receive-pack" || !bytes.Equal(p[0].cuerpo, enviado) {
 		t.Fatalf("the forja got %+v", p)
 	}
-	b := g.mem.bitacora
+	b := g.bitacora(t, 1)
 	if len(b) != 1 || b[0].Accion != "git_push" || b[0].Resultado != "ok" || b[0].Quien != "codigo" || b[0].Por != "git" {
 		t.Fatalf("bitácora: %+v", b)
 	}
@@ -269,5 +272,19 @@ func TestLeerComandos(t *testing.T) {
 	}
 	if _, _, _, err := leerComandos(strings.NewReader("zzzz")); err == nil {
 		t.Fatal("not git's protocol")
+	}
+}
+
+// bitacora waits up to two seconds for n rows in the bitácora and returns
+// what it has then.
+func (g *gitPrueba) bitacora(t *testing.T, n int) []store.Bitacora {
+	t.Helper()
+	for fin := time.Now().Add(2 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		g.mem.mu.Lock()
+		b := append([]store.Bitacora(nil), g.mem.bitacora...)
+		g.mem.mu.Unlock()
+		if len(b) >= n || time.Now().After(fin) {
+			return b
+		}
 	}
 }

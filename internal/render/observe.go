@@ -32,7 +32,7 @@ func DefaultAgents() map[string]string {
 	return map[string]string{
 		"java":   "ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-java:2.32.0",
 		"node":   "ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-nodejs:0.78.0",
-		"python": "ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-python:0.66b1",
+		"python": "ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-python:0.67b1",
 	}
 }
 
@@ -64,6 +64,9 @@ var agents = map[string]agent{
 // was rolled back (encargo 140). Ours puts the agent's folder at the end of
 // sys.path, so the app's packages win and the agent only adds what the app
 // lacks, and an agent that cannot load leaves a line, not a dead app.
+// The agent's SDK must still match the app's API (an SDK 1.45 does not load
+// with an API 1.46): the line says both versions, so it is plain that the
+// agent's image (DefaultAgents, kept up to date by Renovate) is behind.
 const pythonCopy = "cp -r /autoinstrumentation/. " + agentDir + " && mkdir -p " + agentDir + "/rendimiento && cat > " + agentDir + "/rendimiento/sitecustomize.py <<'PY'\n" + pythonLoader + "PY\n"
 
 // pythonLoader is that sitecustomize.py. The agent's folder is the parent
@@ -80,11 +83,40 @@ if _ruta is not None:
     os.environ["PYTHONPATH"] = os.pathsep.join(p for p in _ruta.split(os.pathsep) if p and os.path.abspath(p) != _aqui)
 if _agente not in sys.path:
     sys.path.append(_agente)
+
+
+def _version(nombre, ruta=None):
+    try:
+        from importlib import metadata
+        if ruta is None:
+            return metadata.version(nombre)
+        for d in metadata.distributions(path=[ruta]):
+            if (d.metadata["Name"] or "").lower().replace("_", "-") == nombre:
+                return d.version
+    except Exception:
+        pass
+    return "?"
+
+
+def _aviso(por_que):
+    sys.stderr.write("rendimiento: the OpenTelemetry agent did not load; the app runs without traces (%s; the app's opentelemetry-api %s, the agent's %s)\n"
+                     % (por_que, _version("opentelemetry-api"), _version("opentelemetry-api", _agente)))
+
+
 try:
     from opentelemetry.instrumentation.auto_instrumentation import initialize
     initialize()
 except Exception as e:  # traces are never worth the app
-    sys.stderr.write("rendimiento: the OpenTelemetry agent did not load; the app runs without traces: %r\n" % (e,))
+    _aviso(repr(e))
+else:
+    # The agent logs its own failures and goes on: see that it set a tracer.
+    if os.environ.get("OTEL_TRACES_EXPORTER", "otlp") != "none":
+        try:
+            from opentelemetry import trace
+            if type(trace.get_tracer_provider()).__name__ == "ProxyTracerProvider":
+                _aviso("it set no tracer")
+        except Exception as e:
+            _aviso(repr(e))
 `
 
 // observe makes a Deployment send traces: the OTEL_* variables every SDK
