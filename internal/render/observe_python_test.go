@@ -49,6 +49,9 @@ func TestPythonLoader(t *testing.T) {
 	}
 	escribir(filepath.Join(strings.TrimSpace(string(sitio)), "opentelemetry", "environment_variables.py"),
 		"OTEL_TRACES_EXPORTER = 'x'\nOTEL_PYTHON_LOGGER_PROVIDER = 'de la app'\n")
+	// The app's trace API: a real tracer once the agent set one.
+	escribir(filepath.Join(strings.TrimSpace(string(sitio)), "opentelemetry", "trace", "__init__.py"),
+		"import os\nclass ProxyTracerProvider: pass\nclass TracerProvider: pass\ndef get_tracer_provider():\n    return TracerProvider() if os.environ.get('CARGADO') else ProxyTracerProvider()\n")
 
 	correr := func(pythonpath, code string) (string, error) {
 		c := exec.Command(python, "-c", code)
@@ -67,6 +70,13 @@ func TestPythonLoader(t *testing.T) {
 	out, err := correr("/app/src:"+filepath.Join(agente, "rendimiento"), app)
 	if err != nil || strings.TrimSpace(out) != "de la app si /app/src" {
 		t.Fatalf("with rendimiento's loader: %v %q", err, out)
+	}
+	// An agent that swallows its own failure (an SDK older than the app's
+	// API) and sets no tracer: the app runs, with a line saying so.
+	escribir(filepath.Join(auto, "__init__.py"), "def initialize():\n    pass\n")
+	out, err = correr(filepath.Join(agente, "rendimiento"), "print('arranca')")
+	if err != nil || !strings.Contains(out, "arranca") || !strings.Contains(out, "it set no tracer") {
+		t.Fatalf("an agent that sets no tracer: %v %q", err, out)
 	}
 	// An agent that cannot load: the app runs, with a line saying so.
 	escribir(filepath.Join(auto, "__init__.py"), "def initialize():\n    raise RuntimeError('roto')\n")
