@@ -1,0 +1,1 @@
+- **CI:** An integration test checks that the run log retains both attempts in order after archiving a retry.
