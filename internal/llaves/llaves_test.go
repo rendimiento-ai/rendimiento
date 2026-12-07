@@ -407,6 +407,36 @@ func TestIA(t *testing.T) {
 	e.limpio(t, res, "sk-bueno", "sk-malo", "sk-viejo")
 }
 
+// With NADA_EXTERNO=1 (encargo 111) a key whose service is outside is
+// neither tried nor saved: the step says why and which setting to change.
+func TestNadaExternoNoPruebaNiGuarda(t *testing.T) {
+	llamado := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { llamado = true }))
+	defer srv.Close()
+	e := nuevo(t, nil)
+	e.c.AnthropicURL = srv.URL
+	var pidio []string
+	e.c.Fuera = func(_ context.Context, id, address, variable string) error {
+		pidio = append(pidio, id+" "+variable)
+		return errors.New("NADA_EXTERNO=1: rendimiento does not use " + address + ", which is outside; point " + variable + " to a local address")
+	}
+	res, err := e.c.Cambiar(context.Background(), IA, Nueva{Valor: "sk-bueno"}, "p0dxD")
+	if err != nil || res.Guardada || pasos(res) != "verify✗" || !strings.Contains(res.Pasos[0].Detail, "point AI_PLATFORM_KEY") {
+		t.Fatalf("refused: %+v %v", res, err)
+	}
+	if llamado || e.valor(t, ns, "rendimiento-ia", "AI_PLATFORM_KEY") != "sk-viejo" || e.usadas[IA] != "" {
+		t.Error("a refused key was tried or saved")
+	}
+	for id, v := range map[string]string{Cloudflare: "CLOUDFLARE_API_TOKEN", Correo: "RESEND_API_KEY", Registros: "LOG_ARCHIVE_ENDPOINT", Umami: "UMAMI_URL"} {
+		if _, variable := e.c.servicio(id); variable != v {
+			t.Errorf("%s: %q", id, variable)
+		}
+	}
+	if strings.Join(pidio, ",") != IA+" AI_PLATFORM_KEY" {
+		t.Errorf("asked: %v", pidio)
+	}
+}
+
 // Another process follows a change within one look: it reads the new value
 // from the secret once per version, and keys it does not use are left.
 func TestRecargador(t *testing.T) {

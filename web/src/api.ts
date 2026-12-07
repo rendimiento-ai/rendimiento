@@ -3283,8 +3283,8 @@ export interface TrampasVista {
   llave: boolean;
 }
 
-/** «What leaves here» (encargo 110): where each dependency goes. */
-export type EstadoExterno = "local" | "externo" | "apagado" | "sin_configurar";
+/** «What leaves here» (encargo 110): where each dependency goes; «rechazado» is one outside that NADA_EXTERNO=1 does not use (encargo 111). */
+export type EstadoExterno = "local" | "externo" | "rechazado" | "apagado" | "sin_configurar";
 
 export interface DependenciaExterna {
   id: string;
@@ -3308,6 +3308,9 @@ export interface PruebaExternos {
 export interface ExternosVista {
   dependencias: DependenciaExterna[];
   externas: number;
+  /** NADA_EXTERNO=1 (encargo 111): nothing outside is used, and these many were refused. */
+  nadaExterno?: boolean;
+  rechazadas?: number;
   puedeProbar: boolean;
   ultima?: PruebaExternos;
 }

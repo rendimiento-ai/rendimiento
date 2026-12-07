@@ -27,6 +27,7 @@ import { AvisoConexion } from "./components/conexion-aviso";
 import { AvisoSueno, BotonDormir } from "./components/dormir";
 import { Ayudante } from "./components/ayudante";
 import { olvidarGuardado, quienEs, registrarTrabajador } from "./trabajador/registro";
+import "./fuentes/fuentes.css";
 import "./styles.css";
 
 registrarTrabajador(); // the page opens without a connection, from what this browser kept

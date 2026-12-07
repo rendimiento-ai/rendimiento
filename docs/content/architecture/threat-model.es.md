@@ -60,9 +60,9 @@ rendimiento quiere ser el plano de control por el que los agentes entregan softw
 
 ### Nada externo (encargos 110 y 111) {#nothing-external}
 
-**Hecho en parte.** La plataforma habla con la forja, con el proveedor de IA que escogió cada organización, con el correo y con los proveedores de DNS. [Lo que sale de aquí](../environment/deploy.md#what-leaves-here), en la página Entorno, muestra cada uno, dice si es local o externo y prueba desde un pod lo que de verdad sale.
+**Hecho.** La plataforma habla con la forja, con el proveedor de IA que escogió cada organización, con el correo y con los proveedores de DNS. [Lo que sale de aquí](../environment/deploy.md#what-leaves-here), en la página Entorno, muestra cada uno, dice si es local o externo y prueba desde un pod lo que de verdad sale. Con [`NADA_EXTERNO=1`](../environment/sin-nada-externo.md) la plataforma arranca sin nada de eso, se niega a usarlo y dice qué; una NetworkPolicy opcional le cierra internet al espacio de la plataforma.
 
-**No protege.** Todavía nada lo impide: el encargo 111 agrega un modo que arranca sin nada de eso y se niega a usarlo. Qué IA ve el código de cada app es el encargo 120.
+**No protege.** Las construcciones todavía llegan a imágenes base y registros de paquetes de fuera (encargo 114), y una forja y un inicio de sesión propios distintos de GitLab son los encargos 112 y 113. Qué IA ve el código de cada app es el encargo 120.
 
 ### Los secretos {#secrets}
 

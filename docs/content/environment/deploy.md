@@ -399,11 +399,12 @@ Folded below: [Capacity](#capacity), every check by category, and, for administr
 
 - **Local**: inside the cluster or your network. A host counts as local when it is an address in a private, loopback, link-local or shared (100.64.0.0/10, Tailscale's) range, a name with no dot or ending in `.svc`, `.cluster.local`, `.local`, `.lan`, `.internal`, `.home.arpa` or `.localhost`, or a name all of whose addresses are private. Anything else, and a name that does not resolve, is **external**.
 - **Off**: turned off on purpose (`SENALES=off`).
+- **Refused**: outside, and not used because of [`NADA_EXTERNO=1`](sin-nada-externo.md).
 - **Not set up**: nothing goes out for it.
 
 **Test what gets out** does not trust the settings alone. It runs a short pod in the builds' namespace, with no identity, not root and no capabilities, like the coding agent's sandbox, so it meets the same network policy. It tries every configured destination and a fixed list of well-known ones (rendimiento.ai, api.github.com, api.anthropic.com, fonts.googleapis.com, registry-1.docker.io, registry.npmjs.org, proxy.golang.org…) over HTTPS, and says which answered and from which node. A destination that answered is one a build or an agent could reach. A local one that does not answer is the network policy doing its job.
 
-Agents read the same with `externos_leer` (with the permission to see the platform; only the main organization's keys). What is not built yet: a mode that refuses everything external (encargo 111), a forja of your own (112) and signing in without a forja (113).
+Agents read the same with `externos_leer` (with the permission to see the platform; only the main organization's keys). To start without anything outside and refuse to use it, see [Nothing external](sin-nada-externo.md). What is not built yet: a forja of your own (encargo 112) and signing in without a forja (113).
 
 ### The infrastructure agent {#the-infrastructure-agent}
 

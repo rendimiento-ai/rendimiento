@@ -26,9 +26,26 @@ import (
 // organization's (and its operators').
 
 // BitbucketStore adapts the store's connections to the bitbucket package.
-type BitbucketStore struct{ Store *store.Store }
+type BitbucketStore struct {
+	Store *store.Store
+	// Fuera, when set, refuses Bitbucket Cloud, which is outside (the mode
+	// «nothing external», NADA_EXTERNO=1): the platform acts as if no
+	// workspace were connected, and the error says why.
+	Fuera func(ctx context.Context, id, address, variable string) error
+}
 
-// BitbucketConnection is one connection, bitbucket.ErrNotConnected when none.
+// BitbucketAddress is Bitbucket Cloud's API, where every workspace is.
+const BitbucketAddress = "https://api.bitbucket.org"
+
+func (b BitbucketStore) fuera(ctx context.Context) error {
+	if b.Fuera == nil {
+		return nil
+	}
+	return b.Fuera(ctx, "forja-api.bitbucket.org", BitbucketAddress, "")
+}
+
+// BitbucketConnection is one connection, bitbucket.ErrNotConnected when
+// none (or when the mode «nothing external» refuses it).
 func (b BitbucketStore) BitbucketConnection(ctx context.Context, id int64) (*bitbucket.Connection, error) {
 	c, err := b.Store.BitbucketConnection(ctx, id)
 	if errors.Is(err, store.ErrNotFound) {
@@ -37,14 +54,21 @@ func (b BitbucketStore) BitbucketConnection(ctx context.Context, id int64) (*bit
 	if err != nil {
 		return nil, err
 	}
+	if err := b.fuera(ctx); err != nil {
+		return nil, fmt.Errorf("%w: %s", bitbucket.ErrNotConnected, err.Error())
+	}
 	return toBitbucket(c), nil
 }
 
-// BitbucketConnections lists every connection.
+// BitbucketConnections lists every connection (none when the mode
+// «nothing external» refuses Bitbucket).
 func (b BitbucketStore) BitbucketConnections(ctx context.Context) ([]*bitbucket.Connection, error) {
 	list, err := b.Store.BitbucketConnections(ctx)
 	if err != nil {
 		return nil, err
+	}
+	if len(list) > 0 && b.fuera(ctx) != nil {
+		return []*bitbucket.Connection{}, nil
 	}
 	out := make([]*bitbucket.Connection, len(list))
 	for i, c := range list {
@@ -137,6 +161,11 @@ func (s *Server) bitbucketViews(ctx context.Context, counts map[string]int) ([]b
 func (s *Server) bitbucketReady(w http.ResponseWriter) bool {
 	if s.Bitbucket == nil || s.Bitbucket.Keys == nil {
 		httpError(w, http.StatusServiceUnavailable, i18n.M("Bitbucket cannot be connected on this platform"))
+		return false
+	}
+	// Bitbucket Cloud is outside: the mode «nothing external» refuses it.
+	if err := s.fuera(context.Background(), "forja-api.bitbucket.org", BitbucketAddress, ""); err != nil {
+		httpError(w, http.StatusForbidden, err.Error())
 		return false
 	}
 	return true

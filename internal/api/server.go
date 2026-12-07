@@ -80,7 +80,12 @@ type Server struct {
 	Sembrador *trampas.Sembrador
 	// Externos says what leaves this installation (encargo 110); nil: off.
 	Externos *externos.Externos
-	Platform     *platform.Platform
+	// Fuera, when set, refuses an address outside (the mode «nothing
+	// external», NADA_EXTERNO=1, encargo 111): setting up the GitHub App
+	// and connecting a GitLab or Bitbucket outside are refused with the
+	// reason. nil: nothing is refused.
+	Fuera    func(ctx context.Context, id, address, variable string) error
+	Platform *platform.Platform
 	Store    *store.Store
 	Kube     client.Client
 	GitHub   *gh.Holder
@@ -1016,11 +1021,14 @@ func (s *Server) setupStatus(w http.ResponseWriter, r *http.Request) {
 	if s.GitLab != nil {
 		if list, err := s.Store.GitLabConnections(context.Background()); err == nil {
 			for _, c := range list {
+				if s.fuera(r.Context(), "forja-"+hostOf(GitLabAddress(c.BaseURL)), GitLabAddress(c.BaseURL), "") != nil {
+					continue // the mode «nothing external» refuses it
+				}
 				signIn = append(signIn, map[string]any{"forja": gitlab.Name, "id": c.ID, "host": gitlab.Host(c.BaseURL)})
 			}
 		}
 	}
-	if s.Bitbucket != nil {
+	if s.Bitbucket != nil && s.fuera(r.Context(), "forja-api.bitbucket.org", BitbucketAddress, "") == nil {
 		if list, err := s.Store.BitbucketConnections(context.Background()); err == nil {
 			for _, c := range list {
 				signIn = append(signIn, map[string]any{"forja": bitbucket.Name, "id": c.ID, "host": c.Workspace})
@@ -1079,7 +1087,7 @@ var setupPage = template.Must(template.New("setup").Parse(`<!doctype html>
 // webhook URL) to GitHub, which creates the App and sends you back to
 // setupCallback.
 func (s *Server) setupStart(w http.ResponseWriter, r *http.Request) {
-	if !s.checkSetupToken(w, r) {
+	if !s.checkSetupToken(w, r) || !s.dentro(w, r, "forja", s.githubAPI(), "GITHUB_API_URL") {
 		return
 	}
 	if _, ok := s.installSession(r); !ok && s.SetupToken != "" && !s.installed(r.Context()) {
@@ -1098,7 +1106,7 @@ func (s *Server) setupStart(w http.ResponseWriter, r *http.Request) {
 // secrets, traded for the code), stores it in the rendimiento-github secret,
 // starts using it without a restart, and sends you on to install it.
 func (s *Server) setupCallback(w http.ResponseWriter, r *http.Request) {
-	if !s.checkSetupToken(w, r) {
+	if !s.checkSetupToken(w, r) || !s.dentro(w, r, "forja", s.githubAPI(), "GITHUB_API_URL") {
 		return
 	}
 	if st, err := r.Cookie(setupStateCookie); err != nil || subtle.ConstantTimeCompare([]byte(st.Value), []byte(r.URL.Query().Get("state"))) != 1 {

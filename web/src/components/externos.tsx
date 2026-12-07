@@ -9,10 +9,11 @@ const LIBRO = lang === "es" ? "https://aprende.rendimiento.ai/" : "https://learn
 const etiqueta: Record<EstadoExterno, string> = {
   local: "Local",
   externo: "External",
+  rechazado: "Refused",
   apagado: "Off",
   sin_configurar: "Not set up",
 };
-const clase: Record<EstadoExterno, string> = { local: "ok", externo: "warn", apagado: "", sin_configurar: "" };
+const clase: Record<EstadoExterno, string> = { local: "ok", externo: "warn", rechazado: "", apagado: "", sin_configurar: "" };
 
 /**
  * «What leaves here» (encargo 110, decision 269): each thing the platform talks to, where it goes, and whether that
@@ -41,6 +42,14 @@ export function Externos() {
       <p className="small muted" style={{ margin: 0 }}>
         {t("Everything the platform talks to, and where it goes. Local is inside the cluster or your network; external leaves for the internet. Test tries each one from a pod like the builds', so you see what really gets out.")}
       </p>
+      {v.nadaExterno && (
+        <p className="small" style={{ margin: 0 }}>
+          {(v.rechazadas ?? 0) === 0
+            ? t("NADA_EXTERNO=1 is on: nothing outside is used.")
+            : tn(v.rechazadas ?? 0, "NADA_EXTERNO=1 is on: 1 thing outside is not used. Point its setting to a local address to use it.", "NADA_EXTERNO=1 is on: {n} things outside are not used. Point their settings to local addresses to use them.")}
+          {" "}<a href={LIBRO + "environment/sin-nada-externo/"} target="_blank" rel="noreferrer">{t("the book")}</a>
+        </p>
+      )}
       {v.dependencias.length === 0 && <p className="small muted" style={{ margin: 0 }}>{t("This platform does not say what leaves it.")}</p>}
       <div className="table-wrap">
         <table className="externos-tabla small">
