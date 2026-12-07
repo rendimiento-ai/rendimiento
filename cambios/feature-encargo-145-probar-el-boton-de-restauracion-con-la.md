@@ -1,0 +1,1 @@
+- **Environment:** The browser test checks that a restore request reaches the database and that the page shows the conflict when the request is repeated.
