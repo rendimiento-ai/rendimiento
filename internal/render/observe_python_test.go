@@ -41,11 +41,11 @@ func TestPythonLoader(t *testing.T) {
 	// PYTHONPATH, as the image's site-packages.
 	base := filepath.Join(dir, "usuario")
 	env := append(os.Environ(), "PYTHONUSERBASE="+base, "PYTHONNOUSERSITE=")
-	out, err := (&exec.Cmd{Path: python, Args: []string{python, "-c", "import site; print(site.getusersitepackages())"}, Env: env}).Output()
+	sitio, err := (&exec.Cmd{Path: python, Args: []string{python, "-c", "import site; print(site.getusersitepackages())"}, Env: env}).Output()
 	if err != nil {
 		t.Fatal(err)
 	}
-	escribir(filepath.Join(strings.TrimSpace(string(out)), "opentelemetry", "environment_variables.py"),
+	escribir(filepath.Join(strings.TrimSpace(string(sitio)), "opentelemetry", "environment_variables.py"),
 		"OTEL_TRACES_EXPORTER = 'x'\nOTEL_PYTHON_LOGGER_PROVIDER = 'de la app'\n")
 
 	correr := func(pythonpath, code string) (string, error) {
@@ -62,7 +62,7 @@ func TestPythonLoader(t *testing.T) {
 	}
 	// Ours: the app's wins, the agent loads, and a Python the app starts
 	// does not load it again.
-	out, err = correr("/app/src:"+filepath.Join(agente, "rendimiento"), app)
+	out, err := correr("/app/src:"+filepath.Join(agente, "rendimiento"), app)
 	if err != nil || strings.TrimSpace(out) != "de la app si /app/src" {
 		t.Fatalf("with rendimiento's loader: %v %q", err, out)
 	}
