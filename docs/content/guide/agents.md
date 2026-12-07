@@ -206,7 +206,7 @@ git remote set-url origin https://rendimiento.example.com/git/<app>
 git config credential.helper store   # or your system's helper; the user name can be anything
 git push origin feature/encargo-115-something
 # Username: agente
-# Password: <the agent key, rdm_...>
+# Password: <the agent key, rnd_...>
 ```
 
 - **Fetching** needs a key that may see the app (its organization's, and the app among the key's apps when it is limited).

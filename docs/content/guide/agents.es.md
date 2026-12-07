@@ -206,7 +206,7 @@ git remote set-url origin https://rendimiento.example.com/git/<app>
 git config credential.helper store   # o el de su sistema; el nombre de usuario puede ser cualquiera
 git push origin feature/encargo-115-algo
 # Username: agente
-# Password: <la llave de agente, rdm_...>
+# Password: <la llave de agente, rnd_...>
 ```
 
 - **Traer** necesita una llave que pueda ver la app (de su organización, y con la app entre las suyas cuando la llave está limitada).
