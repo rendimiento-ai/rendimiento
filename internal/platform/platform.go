@@ -960,7 +960,7 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 		}
 		toRun[i].DependsOn = deps
 	}
-	src := pipeline.Source{Repo: p.cloneURL(ctx, app), SHA: run.SHA, Branch: run.Branch, Deploy: run.Deploy}
+	src := pipeline.Source{Repo: p.cloneURL(ctx, app), SHA: run.SHA, Branch: run.Branch, Deploy: run.Deploy, App: app.Name}
 	results, err := p.Runner.Run(withInstallation(runCtx, app), strconv.FormatInt(run.ID, 10), src, toRun)
 	for id, r := range kept {
 		if results == nil {
