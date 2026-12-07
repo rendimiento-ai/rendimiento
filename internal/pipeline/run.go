@@ -47,21 +47,33 @@ type Recorder interface {
 // --8<-- [start:runner]
 
 // Runner executes run DAGs with a global cap on concurrent steps, because
-// builds on Raspberry Pi nodes are CPU and memory bound.
+// builds on Raspberry Pi nodes are CPU and memory bound. A free slot goes
+// to the waiting step with the highest priority (turnos): a deploy's
+// first, then the one with the most work behind it.
 type Runner struct {
 	Exec     Executor
 	Recorder Recorder
 	// Log gets the stack of a step that panicked (slog.Default when nil).
 	Log *slog.Logger
-	sem chan struct{}
+	// Duraciones says how long each step of an app took before (Postgres);
+	// without it, or when it fails, every step counts as one minute.
+	Duraciones Duraciones
+	turnos     *turnos
 }
+
+// Duraciones knows how long the steps of an app took before: each step's
+// expected duration, and the median of all of them for a step with none.
+type Duraciones interface {
+	DuracionesDePasos(ctx context.Context, app string) (porPaso map[string]time.Duration, mediana time.Duration, err error)
+}
+
+// duracionesEspera is how long a run waits for its steps' history before
+// it starts without it.
+const duracionesEspera = 2 * time.Second
 
 // NewRunner returns a Runner that runs at most maxParallel steps at a time across all runs.
 func NewRunner(exec Executor, rec Recorder, maxParallel int) *Runner {
-	if maxParallel < 1 {
-		maxParallel = 1
-	}
-	return &Runner{Exec: exec, Recorder: rec, sem: make(chan struct{}, maxParallel)}
+	return &Runner{Exec: exec, Recorder: rec, turnos: nuevosTurnos(maxParallel)}
 }
 
 // --8<-- [end:runner]
@@ -77,10 +89,13 @@ func (r *Runner) Run(parent context.Context, runID string, src Source, steps []S
 	}
 	ctx, stop := context.WithCancel(parent)
 	defer stop()
+	rango := r.rangos(ctx, src.App, steps)
 	var (
 		mu        sync.Mutex
 		results   = map[string]StepResult{}
 		done      = map[string]chan struct{}{}
+		lugares   = map[string]*lugar{}
+		siguen    = map[string][]Step{} // the steps that depend on each
 		wg        sync.WaitGroup
 		stoppedBy string // the step whose failure stopped the run
 	)
@@ -93,9 +108,41 @@ func (r *Runner) Run(parent context.Context, runID string, src Source, steps []S
 		}
 		return StepResult{Status: StatusSkipped, Message: "run cancelled"}
 	}
+	var listos []*lugar
 	for _, s := range steps {
 		done[s.ID] = make(chan struct{})
+		lugares[s.ID] = r.turnos.lugar(src.Deploy, rango[s.ID])
+		for _, d := range s.DependsOn {
+			siguen[d] = append(siguen[d], s)
+		}
+		if len(s.DependsOn) == 0 {
+			listos = append(listos, lugares[s.ID])
+		}
 	}
+	// adelantar puts in line the steps that id's success leaves ready,
+	// before id gives its slot back, so the slot can go to them rather than
+	// to a step of less rank that was already waiting.
+	adelantar := func(id string) {
+		var ya []*lugar
+		mu.Lock()
+		for _, d := range siguen[id] {
+			ok := true
+			for _, dep := range d.DependsOn {
+				if dep != id && results[dep].Status != StatusSucceeded {
+					ok = false
+				}
+			}
+			if ok {
+				ya = append(ya, lugares[d.ID])
+			}
+		}
+		mu.Unlock()
+		r.turnos.formar(ya...)
+	}
+	// The steps ready from the start get in line together: the free slots
+	// go to those with the most work behind them, not to whichever
+	// goroutine gets there first.
+	r.turnos.formar(listos...)
 	for _, s := range steps {
 		wg.Add(1)
 		go func(s Step) {
@@ -124,6 +171,11 @@ func (r *Runner) Run(parent context.Context, runID string, src Source, steps []S
 					r.Recorder.StepUpdate(runID, s.ID, res)
 				}()
 			}()
+			// Whatever happens, the step leaves the line or gives its slot
+			// back (once). A step waiting for room in the taquilla gives it
+			// back meanwhile, and asks again from its place (Volver).
+			slot := lugares[s.ID]
+			defer slot.Soltar()
 			for _, dep := range s.DependsOn {
 				select {
 				case <-done[dep]:
@@ -146,25 +198,23 @@ func (r *Runner) Run(parent context.Context, runID string, src Source, steps []S
 			case blocked != "":
 				res = StepResult{Status: StatusSkipped, Message: blocked + " did not succeed"}
 			default:
-				select {
-				case r.sem <- struct{}{}:
-					// A step waiting for room gives its slot back meanwhile;
-					// a panic gives it back too (Soltar gives it once).
-					slot := &lugar{sem: r.sem, tiene: true}
-					defer slot.Soltar()
-					r.Recorder.StepUpdate(runID, s.ID, StepResult{Status: StatusRunning, Started: time.Now()})
-					w := r.Recorder.StepLog(runID, s.ID)
-					res = r.ejecutar(ConSoltador(ctx, slot), runID, src, s, w)
-					w.Close()
-					slot.Soltar()
-					if res.Status != StatusSucceeded && ctx.Err() != nil {
-						// Stopped part way: say why, not how it ended.
-						started := res.Started
-						res = cancelled()
-						res.Started, res.Finished = started, time.Now()
-					}
-				case <-ctx.Done():
+				if err := slot.Volver(ctx); err != nil {
 					res = cancelled()
+					break
+				}
+				r.Recorder.StepUpdate(runID, s.ID, StepResult{Status: StatusRunning, Started: time.Now()})
+				w := r.Recorder.StepLog(runID, s.ID)
+				res = r.ejecutar(ConSoltador(ctx, slot), runID, src, s, w)
+				w.Close()
+				if res.Status == StatusSucceeded && ctx.Err() == nil {
+					adelantar(s.ID)
+				}
+				slot.Soltar()
+				if res.Status != StatusSucceeded && ctx.Err() != nil {
+					// Stopped part way: say why, not how it ended.
+					started := res.Started
+					res = cancelled()
+					res.Started, res.Finished = started, time.Now()
 				}
 			}
 			r.Recorder.StepUpdate(runID, s.ID, res)
@@ -179,6 +229,33 @@ func (r *Runner) Run(parent context.Context, runID string, src Source, steps []S
 	}
 	wg.Wait()
 	return results, nil
+}
+
+// rangos is each step's rank (see rangos in turnos.go), from how long the
+// app's steps took before; without that history every step counts the same.
+func (r *Runner) rangos(ctx context.Context, app string, steps []Step) map[string]time.Duration {
+	var (
+		dur     map[string]time.Duration
+		mediana time.Duration
+	)
+	if r.Duraciones != nil && app != "" {
+		c, cancel := context.WithTimeout(ctx, duracionesEspera)
+		d, m, err := r.Duraciones.DuracionesDePasos(c, app)
+		cancel()
+		if err == nil {
+			dur, mediana = d, m
+		} else {
+			r.log().Warn("no step history: every step counts the same", "app", app, "err", err)
+		}
+	}
+	return rangos(steps, dur, mediana)
+}
+
+func (r *Runner) log() *slog.Logger {
+	if r.Log != nil {
+		return r.Log
+	}
+	return slog.Default()
 }
 
 // ejecutar runs one step; a panic in its executor fails the step, with the
@@ -198,11 +275,7 @@ func (r *Runner) ejecutar(ctx context.Context, runID string, src Source, s Step,
 // process's log and, when there is one, to the step's.
 func (r *Runner) panico(runID, stepID string, v any, w io.Writer) StepResult {
 	pila := debug.Stack()
-	log := r.Log
-	if log == nil {
-		log = slog.Default()
-	}
-	log.Error("step panicked", "run", runID, "step", stepID, "panic", fmt.Sprint(v), "stack", string(pila))
+	r.log().Error("step panicked", "run", runID, "step", stepID, "panic", fmt.Sprint(v), "stack", string(pila))
 	if w != nil {
 		func() {
 			defer func() { _ = recover() }() // a log that panics too says nothing more
@@ -248,41 +321,4 @@ func validate(steps []Step) error {
 		}
 	}
 	return nil
-}
-
-// lugar is a step's slot of the Runner, given back while it waits for room
-// and taken again when it has it.
-type lugar struct {
-	sem   chan struct{}
-	mu    sync.Mutex
-	tiene bool
-}
-
-// Soltar gives the slot back (once).
-func (l *lugar) Soltar() {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	if l.tiene {
-		<-l.sem
-		l.tiene = false
-	}
-}
-
-// Volver takes a slot again, waiting for one.
-func (l *lugar) Volver(ctx context.Context) error {
-	l.mu.Lock()
-	tiene := l.tiene
-	l.mu.Unlock()
-	if tiene {
-		return nil
-	}
-	select {
-	case l.sem <- struct{}{}:
-		l.mu.Lock()
-		l.tiene = true
-		l.mu.Unlock()
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
-	}
 }

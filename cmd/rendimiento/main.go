@@ -494,6 +494,9 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	executor.Caches = capacity.Caches
 	p.Runner = pipeline.NewRunner(executor, p, parallel)
 	p.Runner.Log = log.With("component", "runner")
+	// A free slot goes first to a deploy's step, then to the step with the
+	// most work behind it, from how long the app's steps took before.
+	p.Runner.Duraciones = st
 	// The apps' declared fixes run in the build namespace too, each in a pod
 	// of its own (the coding agent's run_fix, the run page's button, and
 	// Renovate's branches by themselves).

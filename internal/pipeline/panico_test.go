@@ -117,7 +117,7 @@ func TestPanicoEnUnPaso(t *testing.T) {
 	if got := rec.res["b"]; got.Status != StatusFailed {
 		t.Errorf("b was recorded as %+v", got)
 	}
-	if n := len(r.sem); n != 0 {
+	if n := r.turnos.ocupados(); n != 0 {
 		t.Fatalf("%d slots left taken", n)
 	}
 	// The Runner goes on: a run after it has both its slots.
@@ -142,7 +142,7 @@ func TestPanicoEnElRecorder(t *testing.T) {
 	if res["a"].Status != StatusSkipped || res["c"].Status != StatusSkipped {
 		t.Errorf("a, c = %+v, %+v", res["a"], res["c"])
 	}
-	if n := len(r.sem); n != 0 {
+	if n := r.turnos.ocupados(); n != 0 {
 		t.Fatalf("%d slots left taken", n)
 	}
 }

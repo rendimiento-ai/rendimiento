@@ -203,6 +203,7 @@ func runLocal(ctx context.Context, log *slog.Logger, problemLog *problems.Record
 	}
 	parallel, _ := strconv.Atoi(env("MAX_PARALLEL_STEPS", "2"))
 	p.Runner = pipeline.NewRunner(executor, p, parallel)
+	p.Runner.Duraciones = st
 	p.Workers, _ = strconv.Atoi(env("PARALLEL_RUNS", "2"))
 	p.PerApp, _ = strconv.Atoi(env("RUNS_PER_APP", "1"))
 	p.Caches = executor

@@ -27,10 +27,14 @@ Each `Step` carries what its pod needs: the folder, the test image and command, 
 
 ## Running the graph: `Runner`
 
-`Runner.Run` starts **one goroutine per step**. Each waits for the steps it depends on (a closed channel per step signals "done"), then takes a slot from a **semaphore**, a buffered channel of size `MAX_PARALLEL_STEPS` (4) shared by *all* runs, so the cluster never runs more than that many steps at once. If a dependency did not succeed, the step is marked **skipped** without running. A required step that **fails stops the run**: the steps still waiting are skipped and the running ones are cancelled (their pods deleted), all marked *stopped: &lt;step&gt; failed*, so a failed test does not leave a build holding up the app's next run. The run's message names the step that failed.
+`Runner.Run` starts **one goroutine per step**. Each waits for the steps it depends on (a closed channel per step signals "done"), then asks for one of the **slots**, `MAX_PARALLEL_STEPS` (4) shared by *all* runs, so the cluster never runs more than that many steps at once. A free slot does not go to whichever step got there first, but to the waiting step with the highest priority: a deploy's step before a branch's, then the step with the most work behind it, then the one that has waited longest. The work behind a step is its **rank**, as in HEFT (Topcuoglu, Hariri and Wu, 2002): its expected duration plus the highest rank among the steps that depend on it, that is, how long the run still has to go from it on its longest path. A step's expected duration is the moving average of the times it took in the app's last 50 runs (the newest counting most); a step with no history counts as the median of the app's steps, and an app with none counts each step as a minute. So a long build with a task after it starts before short tests that nothing waits for, and the task gets the slot the build frees. A step that has waited more than 10 minutes goes before every step that came after it, deploy or not, so none waits for ever. The steps ready when a run starts get in line together, and a step that ends puts the steps it leaves ready in line before it gives its slot back. A step waiting for room in the taquilla gives its slot back meanwhile and asks again from its place in line. If a dependency did not succeed, the step is marked **skipped** without running. A required step that **fails stops the run**: the steps still waiting are skipped and the running ones are cancelled (their pods deleted), all marked *stopped: &lt;step&gt; failed*, so a failed test does not leave a build holding up the app's next run. The run's message names the step that failed.
 
 ```go
 --8<-- "internal/pipeline/run.go:runner"
+```
+
+```go
+--8<-- "internal/pipeline/turnos.go:rangos"
 ```
 
 The runner knows nothing about Kubernetes or Postgres: it talks to an `Executor` (runs a step) and a `Recorder` (stores status and logs). In production those are the `KubeExecutor` and the platform; in tests they are fakes that record the order of execution. This is what lets `run_test.go` check concurrency limits and skipping in milliseconds.
