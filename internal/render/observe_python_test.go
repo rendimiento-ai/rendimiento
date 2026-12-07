@@ -1,9 +1,11 @@
 package render
 
 import (
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -80,5 +82,36 @@ func TestPythonCopyWritesTheLoader(t *testing.T) {
 	if a.load != agentDir+"/rendimiento" || !strings.Contains(a.copy, "cp -r /autoinstrumentation/. "+agentDir) ||
 		!strings.Contains(a.copy, "cat > "+agentDir+"/rendimiento/sitecustomize.py <<'PY'\n"+pythonLoader+"PY\n") {
 		t.Fatalf("python agent = %+v", a)
+	}
+}
+
+// Renovate's pattern (renovate.json) finds every agent image, with its
+// version, so none is left behind.
+func TestRenovateFindsTheAgents(t *testing.T) {
+	b, err := os.ReadFile("../../renovate.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var c struct {
+		CustomManagers []struct {
+			MatchStrings []string `json:"matchStrings"`
+		} `json:"customManagers"`
+	}
+	if err := json.Unmarshal(b, &c); err != nil || len(c.CustomManagers) == 0 || len(c.CustomManagers[0].MatchStrings) == 0 {
+		t.Fatalf("renovate.json: %v %+v", err, c)
+	}
+	re := regexp.MustCompile(c.CustomManagers[0].MatchStrings[0])
+	src, err := os.ReadFile("observe.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := map[string]bool{}
+	for _, m := range re.FindAllStringSubmatch(string(src), -1) {
+		found[m[re.SubexpIndex("depName")]+":"+m[re.SubexpIndex("currentValue")]] = true
+	}
+	for lang, image := range DefaultAgents() {
+		if !found[image] {
+			t.Errorf("Renovate does not see %s's agent %s (found %v)", lang, image, found)
+		}
 	}
 }

@@ -29,6 +29,18 @@ The current configuration auto-merges **patch and minor** updates once rendimien
 
 Each update also gets a report on the app's Caminos tab: what would fail, what would change and how much, and a button that has an agent adapt the app to it. See [Putting an app up to date](al-dia.md).
 
+## rendimiento's own repository {#own-repository}
+
+rendimiento's repository has its own `renovate.json`, stricter than the shared configuration, because a merge there makes a release of the platform:
+
+- **A few at a time:** at most 3 open branches, and 1 new one an hour.
+- **Nothing merges by itself:** a person merges each, and the platform updates only from Environment → Update.
+- **Major updates wait** for a yes on the Dependency Dashboard (an issue Renovate keeps in the repository).
+- **Grouped:** Go modules in one branch, the web's npm packages in another.
+- **The OpenTelemetry agents** that `observe` injects (`DefaultAgents` in `internal/render/observe.go`) are followed by a pattern of their own; a test checks that it finds every one.
+
+It runs once the app's **Dependency updates** switch is on.
+
 ## Required GitHub App permissions
 
 Renovate's first request for each repository reads its issues (the Dependency Dashboard), so the App needs **Issues: Read and write** and **Commit statuses: Read-only** in addition to contents, pull requests and checks. The Add-ons page lists anything missing and links to where to grant it; runs do not start until the installation has accepted it.

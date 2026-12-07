@@ -26,12 +26,13 @@ type Telemetry struct {
 
 // DefaultAgents are the OpenTelemetry auto-instrumentation images, built
 // for arm64 and amd64.
+// Renovate keeps them up to date (renovate.json): each is written whole, so
+// its pattern finds them.
 func DefaultAgents() map[string]string {
-	const repo = "ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-"
 	return map[string]string{
-		"java":   repo + "java:2.32.0",
-		"node":   repo + "nodejs:0.78.0",
-		"python": repo + "python:0.66b1",
+		"java":   "ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-java:2.32.0",
+		"node":   "ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-nodejs:0.78.0",
+		"python": "ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-python:0.66b1",
 	}
 }
 
