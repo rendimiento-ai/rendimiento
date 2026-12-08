@@ -59,12 +59,12 @@ func gitlabCall(t *testing.T, e *testEnv, method, path, body string, cookies ...
 	return res, string(b)
 }
 
-// stateOf is the gitlab_state cookie an answer set, and the state GitLab
-// would send back.
+// stateOf is the gitlab_state (or forgejo_state) cookie an answer set,
+// and the state the forja would send back.
 func stateOf(t *testing.T, res *http.Response) (*http.Cookie, string) {
 	t.Helper()
 	for _, c := range res.Cookies() {
-		if c.Name == gitlabStateCookie {
+		if c.Name == gitlabStateCookie || c.Name == forgejoStateCookie {
 			return c, strings.Split(c.Value, "|")[0]
 		}
 	}

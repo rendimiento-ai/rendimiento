@@ -137,7 +137,7 @@ type Runner struct {
 	Store        *store.Store
 	GitHub       *gh.Holder
 	// Forjas are the other forjas' connections, by name (gitlab,
-	// bitbucket): their apps' repositories run through them.
+	// bitbucket, forgejo): their apps' repositories run through them.
 	Forjas map[string]Connection
 	Log    *slog.Logger
 	// Timeout bounds a run; installation tokens expire after an hour.

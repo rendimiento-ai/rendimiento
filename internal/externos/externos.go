@@ -26,6 +26,10 @@ const (
 	Externo       Estado = "externo"        // outside: the internet
 	Apagado       Estado = "apagado"        // turned off on purpose
 	SinConfigurar Estado = "sin_configurar" // not set up (nothing goes out for it)
+	// Rechazado: set up to go outside, and refused by the mode «nothing
+	// external» (NADA_EXTERNO=1, encargo 111): the platform does not use
+	// it. Nothing goes out for it.
+	Rechazado Estado = "rechazado"
 )
 
 // Dependencia is one row of «What leaves here». Name and Summary are for
@@ -55,6 +59,9 @@ type Entrada struct {
 	// Forjas are the GitLabs and Bitbucket workspaces connected: their
 	// addresses.
 	Forjas func(ctx context.Context) []string
+	// Entradas are the OIDC providers and LDAP directories organizations
+	// sign in with: their addresses.
+	Entradas func(ctx context.Context) []string
 	// IA says the local model's address and whether the platform's key is
 	// set (Anthropic).
 	IA func(ctx context.Context) (local string, llave bool)
@@ -71,6 +78,10 @@ type Entrada struct {
 	// Archivo is the log archive's S3 endpoint (host:port), Telemetria the
 	// OpenTelemetry collector, Umami the visitor numbers' address.
 	Archivo, Telemetria, Umami string
+	// NadaExterno is the mode «nothing external» (NADA_EXTERNO=1): what
+	// would go outside is refused (main does not set it up, Guardia), and
+	// the list says so.
+	NadaExterno bool
 }
 
 // Hosts by default, when a setting leaves them empty.
@@ -80,7 +91,6 @@ const (
 	anthropic  = "api.anthropic.com"
 	resend     = "api.resend.com"
 	cloudflare = "api.cloudflare.com"
-	fuentes    = "fonts.googleapis.com"
 )
 
 // Resolver looks a name up (net.DefaultResolver; tests use their own).
@@ -98,31 +108,40 @@ func Lista(ctx context.Context, e Entrada, r Resolver) []Dependencia {
 		if d.Estado == "" {
 			d.Estado = Clasificar(ctx, r, d.Host)
 		}
+		if e.NadaExterno && d.Estado == Externo {
+			d.Estado = Rechazado
+		}
 		out = append(out, d)
 	}
 
-	// The forja: GitHub's App, and the GitLabs and Bitbucket connected.
+	// The forja: GitHub's App, and the GitLabs, Bitbucket and Forgejos connected.
 	app := e.GitHubApp != nil && e.GitHubApp(ctx)
 	forja := Dependencia{ID: "forja", Name: M("Code host (forja)"), Summary: M("repositories, webhooks, pull requests"),
 		Host: hostDe(or(e.ForjaAPI, githubAPI)), Variable: "GITHUB_API_URL", Libro: "reference/config/",
-		Note: M("a forja of your own (Forgejo or Gitea) is encargo 112")}
+		Note: M("a forja of your own (GitLab, Forgejo or Gitea) connects on the Environment page")}
 	if !app {
 		forja.Estado = SinConfigurar
 	}
 	add(forja)
 	if e.Forjas != nil {
 		for _, f := range e.Forjas(ctx) {
-			add(Dependencia{ID: "forja-" + hostDe(f), Name: M("Code host (forja)"), Summary: M("a GitLab or Bitbucket connected"),
+			add(Dependencia{ID: "forja-" + hostDe(f), Name: M("Code host (forja)"), Summary: M("a GitLab, Bitbucket or Forgejo connected"),
 				Host: hostDe(f), Libro: "guide/gitlab/"})
 		}
 	}
 	login := Dependencia{ID: "login", Name: M("Sign in"), Summary: M("people sign in with the forja's account"),
 		Host: hostDe(or(e.ForjaWeb, githubWeb)), Variable: "GITHUB_URL", Libro: "guide/members/",
-		Note: M("signing in without a forja (OIDC, LDAP) is encargo 113")}
+		Note: M("an OIDC provider or an LDAP directory to sign in with connects on the Members page")}
 	if !app {
 		login.Estado = SinConfigurar
 	}
 	add(login)
+	if e.Entradas != nil {
+		for _, a := range e.Entradas(ctx) {
+			add(Dependencia{ID: "login-" + hostDe(a), Name: M("Sign in"), Summary: M("an OIDC provider or LDAP directory connected"),
+				Host: hostDe(a), Libro: "guide/sso/"})
+		}
+	}
 
 	// The platform's AI: a local model, Anthropic, or neither.
 	local, llave := "", false
@@ -162,10 +181,13 @@ func Lista(ctx context.Context, e Entrada, r Resolver) []Dependencia {
 	add(senales)
 
 	add(Dependencia{ID: "versiones", Name: M("New versions"), Summary: M("which version of rendimiento is out, for Update"),
-		Host: hostDe(or(e.Versiones, githubAPI)), Libro: "environment/deploy/", Note: M("turning it off is encargo 111")})
+		Host: hostDe(or(e.Versiones, githubAPI)), Variable: "GITHUB_API_URL", Libro: "environment/sin-nada-externo/",
+		Note: M("NADA_EXTERNO=1 turns it off, unless GITHUB_API_URL is a local mirror")})
 
-	add(Dependencia{ID: "fuentes", Name: M("The web's fonts"), Summary: M("the browser downloads them, not the platform"),
-		Host: fuentes, Estado: Externo, Note: M("serving them from the image is encargo 111")})
+	// The web's fonts come from the image since encargo 111: nothing to
+	// set up, nothing goes out.
+	add(Dependencia{ID: "fuentes", Name: M("The web's fonts"), Summary: M("served by rendimiento itself, from its image"),
+		Estado: Local})
 
 	archivo := Dependencia{ID: "archivo", Name: M("Log archive"), Summary: M("old step logs and the backups' copies"),
 		Host: hostDe(e.Archivo), Variable: "LOG_ARCHIVE_ENDPOINT", Libro: "reference/config/"}
@@ -272,6 +294,8 @@ type Externos struct {
 	Lista func(ctx context.Context) []Dependencia
 	// Probador runs the test (nil: the platform has no cluster to run it).
 	Probador *Probador
+	// NadaExterno is whether the mode «nothing external» is on.
+	NadaExterno bool
 
 	mu     sync.Mutex
 	ultima *Prueba
@@ -282,16 +306,23 @@ type Externos struct {
 type Vista struct {
 	Dependencias []Dependencia `json:"dependencias"`
 	Externas     int           `json:"externas"`
-	PuedeProbar  bool          `json:"puedeProbar"`
-	Ultima       *Prueba       `json:"ultima,omitempty"`
+	// NadaExterno is whether the mode «nothing external» is on, and
+	// Rechazadas how many dependencies it refused.
+	NadaExterno bool    `json:"nadaExterno"`
+	Rechazadas  int     `json:"rechazadas"`
+	PuedeProbar bool    `json:"puedeProbar"`
+	Ultima      *Prueba `json:"ultima,omitempty"`
 }
 
 // Ver is the section now.
 func (x *Externos) Ver(ctx context.Context) Vista {
-	v := Vista{Dependencias: x.Lista(ctx), PuedeProbar: x.Probador != nil}
+	v := Vista{Dependencias: x.Lista(ctx), PuedeProbar: x.Probador != nil, NadaExterno: x.NadaExterno}
 	for _, d := range v.Dependencias {
-		if d.Estado == Externo {
+		switch d.Estado {
+		case Externo:
 			v.Externas++
+		case Rechazado:
+			v.Rechazadas++
 		}
 	}
 	x.mu.Lock()

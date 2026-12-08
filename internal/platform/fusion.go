@@ -300,6 +300,8 @@ func inForjaWords(app *store.App, msg string) string {
 			"**Preview of #", "**Preview of !", "pull request", "merge request").Replace(msg)
 	case "bitbucket":
 		return strings.ReplaceAll(msg, "GitHub", "Bitbucket")
+	case "forgejo":
+		return strings.ReplaceAll(msg, "GitHub", "Forgejo")
 	}
 	return msg
 }

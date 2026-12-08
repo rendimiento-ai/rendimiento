@@ -25,6 +25,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/destino"
 	"github.com/rendimiento-ai/rendimiento/internal/dns"
 	"github.com/rendimiento-ai/rendimiento/internal/events"
+	"github.com/rendimiento-ai/rendimiento/internal/forgejo"
 	"github.com/rendimiento-ai/rendimiento/internal/forja"
 	"github.com/rendimiento-ai/rendimiento/internal/generate"
 	gh "github.com/rendimiento-ai/rendimiento/internal/github"
@@ -165,10 +166,15 @@ func runLocal(ctx context.Context, log *slog.Logger, problemLog *problems.Record
 	creds, aiKeys := secretos.Credenciales{Caja: caja}, secretos.LlavesIA{Caja: caja}
 	holder := &gh.Holder{Accounts: splitList(os.Getenv("GITHUB_ACCOUNTS"))}
 	baseURL := strings.TrimRight(env("BASE_URL", "http://localhost:8080"), "/")
-	gitlabForja := &gitlab.Forja{Connections: api.GitLabStore{Store: st}, Keys: secretos.GitLab{Caja: caja}, BaseURL: baseURL}
-	bitbucketForja := &bitbucket.Forja{Connections: api.BitbucketStore{Store: st}, Keys: secretos.Bitbucket{Caja: caja}, BaseURL: baseURL}
+	// NADA_EXTERNO=1 (encargo 111): nothing outside is set up or used.
+	nada, fuera := nadaExterno(log)
+	gitlabForja := &gitlab.Forja{Connections: api.GitLabStore{Store: st, Fuera: fuera}, Keys: secretos.GitLab{Caja: caja}, BaseURL: baseURL}
+	bitbucketForja := &bitbucket.Forja{Connections: api.BitbucketStore{Store: st, Fuera: fuera}, Keys: secretos.Bitbucket{Caja: caja}, BaseURL: baseURL}
+	forgejoForja := &forgejo.Forja{Connections: api.ForgejoStore{Store: st, Fuera: fuera}, Keys: secretos.Forgejo{Caja: caja}, BaseURL: baseURL}
 	if c, err := creds.Load(ctx); err != nil {
 		return fmt.Errorf("load GitHub credentials: %w", err)
+	} else if c != nil && (nada.Rechaza(ctx, "forja", gh.APIBase, "GITHUB_API_URL") || nada.Rechaza(ctx, "login", gh.OAuthBase, "GITHUB_URL")) {
+		log.Warn("GitHub App not loaded: NADA_EXTERNO=1 and GitHub is outside", "slug", c.Slug)
 	} else if c != nil {
 		app, err := gh.New(*c)
 		if err != nil {
@@ -185,7 +191,7 @@ func runLocal(ctx context.Context, log *slog.Logger, problemLog *problems.Record
 		return fmt.Errorf("STEP_TIMEOUT must be a duration of at least 1m, got %q", os.Getenv("STEP_TIMEOUT"))
 	}
 	p := &platform.Platform{
-		Store: st, Forja: holder, Forjas: map[string]forja.Repos{gitlab.Name: gitlabForja, bitbucket.Name: bitbucketForja}, Generator: generate.Templates{}, Hub: events.NewHub(), Log: log,
+		Store: st, Forja: holder, Forjas: map[string]forja.Repos{gitlab.Name: gitlabForja, bitbucket.Name: bitbucketForja, forgejo.Name: forgejoForja}, Generator: generate.Templates{}, Hub: events.NewHub(), Log: log,
 		Config: platform.Config{Registry: registry, BaseURL: baseURL, Zone: os.Getenv("DNS_ZONE"), Railpack: os.Getenv("RAILPACK_IMAGE") != ""},
 	}
 	// One computer has no network boundary, but the organizations' quota
@@ -203,6 +209,7 @@ func runLocal(ctx context.Context, log *slog.Logger, problemLog *problems.Record
 	}
 	parallel, _ := strconv.Atoi(env("MAX_PARALLEL_STEPS", "2"))
 	p.Runner = pipeline.NewRunner(executor, p, parallel)
+	p.Runner.Duraciones = st
 	p.Workers, _ = strconv.Atoi(env("PARALLEL_RUNS", "2"))
 	p.PerApp, _ = strconv.Atoi(env("RUNS_PER_APP", "1"))
 	p.Caches = executor
@@ -227,11 +234,13 @@ func runLocal(ctx context.Context, log *slog.Logger, problemLog *problems.Record
 	sueno := &platform.Sueno{P: p, Cama: loc, Apagar: func() { apagarse(log, apagado) }}
 
 	srv := &api.Server{
-		Platform: p, Store: st, GitHub: holder, GitLab: gitlabForja, Bitbucket: bitbucketForja, Credentials: creds, DNS: dns.Noop{}, Log: log,
+		Platform: p, Store: st, GitHub: holder, GitLab: gitlabForja, Bitbucket: bitbucketForja, Forgejo: forgejoForja, Credentials: creds, DNS: dns.Noop{}, Log: log,
+		SSO:     api.NewSSOSignIn(secretos.SSO{Caja: caja}),
 		BaseURL: baseURL, AllowedUsers: users, SetupToken: setupToken, SetupTokenCommand: "cat " + filepath.Join(dir, "ficha-configuracion"),
 		AppName: env("GITHUB_APP_NAME", "rendimiento"), UI: web.Dist(), Settings: settings,
 	}
-	srv.IA = &ia.Gateway{Store: st, Keys: aiKeys,
+	srv.Fuera = fuera
+	srv.IA = &ia.Gateway{Store: st, Keys: aiKeys, Fuera: fuera,
 		LocalURL: os.Getenv("AI_LOCAL_URL"), LocalModel: env("AI_LOCAL_MODEL", ia.DefaultLocalModel),
 		PlatformKey: os.Getenv("AI_PLATFORM_KEY"), PlatformModel: env("AI_PLATFORM_MODEL", ia.DefaultAnthropicModel),
 		PlatformCapMicros: ajustes.AIPlatformCapMicros(settings.Boot),
@@ -261,9 +270,11 @@ func runLocal(ctx context.Context, log *slog.Logger, problemLog *problems.Record
 	rutaSrv.Comentarios = st
 	rutaSrv.Produccion = produccionMCP{Store: st, p: p}
 	rutaSrv.Platicas = st // «Mi agente»: conversations about entries a person's own agent answers
+	rutaSrv.Git = p // /git/<app> for agents (encargo 115)
 	srv.MCP = rutaSrv.Handler()
+	srv.Git = rutaSrv.GitHandler()
 	notifier := &notify.Notifier{To: splitList(os.Getenv("NOTIFY_EMAIL_TO")), Log: log.With("component", "notify"), Lang: i18n.Parse(env("NOTIFY_LANG", "en"))}
-	if key := os.Getenv("RESEND_API_KEY"); key != "" {
+	if key := os.Getenv("RESEND_API_KEY"); key != "" && !nada.Rechaza(ctx, "correo", "https://api.resend.com", "RESEND_API_KEY") {
 		notifier.Sender = &notify.Resend{APIKey: key, From: env("NOTIFY_EMAIL_FROM", "rendimiento <alerts@example.com>")}
 	}
 	p.Notify, srv.Notify = notifier, notifier
@@ -283,19 +294,26 @@ func runLocal(ctx context.Context, log *slog.Logger, problemLog *problems.Record
 		}
 		srv.Programa = &actualizar.Programa{Ruta: exe, Datos: dir,
 			Descargas: env("RELEASES_URL", "https://github.com/"+actualizar.Repo+"/releases/download"), Salir: os.Exit}
-		go srv.AutoUpdate(ctx)
+		// Releases come from GitHub unless RELEASES_URL is a mirror inside.
+		if !nada.Rechaza(ctx, "descargas", srv.Programa.Descargas, "RELEASES_URL") {
+			go srv.AutoUpdate(ctx)
+		}
 		if m := srv.Programa.AlArrancar(version); m != nil {
 			log.Info("rendimiento changed its program", "from", m.De, "to", m.A, "back", m.Regreso, "by", m.Quien)
 			srv.UltimoCambio = m
 		}
 	}
-	srv.Publicadas = &actualizar.Consultor{API: env("GITHUB_API_URL", "")}
+	senalesFuera := nadaSinSenalesNiVersiones(ctx, nada, srv)
 	go srv.Senales.Run(ctx)
-	// The answers to the comments its people wrote to the team (decision 145).
-	go srv.Senales.RecogerRespuestas(ctx, st)
+	go p.ProteccionLoop(ctx) // each app's default branch, once a day (encargo 141)
+	// The answers to the comments its people wrote to the team (decision 145),
+	// asked of rendimiento.ai: not in the mode «nothing external».
+	if !senalesFuera {
+		go srv.Senales.RecogerRespuestas(ctx, st)
+	}
 
 	// No forja can send webhooks to this computer: ask them for new commits
-	// (GitHub's, GitLab's and Bitbucket's apps alike).
+	// (GitHub's, GitLab's, Bitbucket's and Forgejo's apps alike).
 	every, err := time.ParseDuration(env("POLL_INTERVAL", "1m"))
 	if err != nil || every < 15*time.Second {
 		return fmt.Errorf("POLL_INTERVAL must be a duration of at least 15s, got %q", os.Getenv("POLL_INTERVAL"))

@@ -29,6 +29,18 @@ La configuración actual integra sola las actualizaciones **de parche y menores*
 
 Cada actualización lleva además un informe en la pestaña Caminos de la aplicación: qué fallaría, qué cambiaría y cuánto, y un botón para que un agente adapte la aplicación a ella. Vea [Poner una aplicación al día](al-dia.md).
 
+## El repositorio de rendimiento {#own-repository}
+
+El repositorio de rendimiento tiene su propio `renovate.json`, más estricto que la configuración compartida, porque una integración ahí hace una versión de la plataforma:
+
+- **De poco en poco:** a lo más 3 ramas abiertas, y 1 nueva por hora.
+- **Nada se integra solo:** una persona integra cada una, y la plataforma se actualiza solo desde Entorno → Actualizar.
+- **Las actualizaciones mayores esperan** un sí en el tablero de dependencias (un issue que Renovate mantiene en el repositorio).
+- **Agrupadas:** los módulos de Go en una rama, los paquetes npm de la interfaz en otra.
+- **Los agentes de OpenTelemetry** que inyecta `observe` (`DefaultAgents` en `internal/render/observe.go`) se siguen con un patrón propio; una prueba revisa que los encuentre todos.
+
+Corre cuando el interruptor **Actualizaciones de dependencias** de la app está prendido.
+
 ## Permisos necesarios de la aplicación de GitHub {#required-github-app-permissions}
 
 La primera petición de Renovate para cada repositorio lee sus incidencias (el panel de dependencias), así que la aplicación necesita **Issues: lectura y escritura** y **Commit statuses: solo lectura**, además de contenido, solicitudes de incorporación y comprobaciones. La página Complementos enumera lo que falte y lleva adonde se otorga; las ejecuciones no empiezan hasta que la instalación lo acepta.
@@ -37,7 +49,7 @@ Con solo lectura de los estados de confirmación, rendimiento le indica a Renova
 
 ## GitLab y Bitbucket {#gitlab-and-bitbucket}
 
-También se cubren las aplicaciones de [GitLab](gitlab.md) o de [Bitbucket](bitbucket.md) que tengan el interruptor encendido: cada conexión tiene su propio pod, con `platform` en `gitlab` (y la API de ese GitLab como `endpoint`) o en `bitbucket`, y la ficha OAuth de la conexión, que se renueva antes si no alcanzaría para toda la ejecución. Renovate confirma con git y abre solicitudes de fusión (solicitudes de incorporación en Bitbucket) como la cuenta que autorizó la conexión; rendimiento las construye y las comprueba como cualquier otra rama, y les aplica igual los [arreglos declarados](fixes.md) de la aplicación. Los **otros repositorios** de los ajustes son de GitHub.
+También se cubren las aplicaciones de [GitLab](gitlab.md), de [Bitbucket](bitbucket.md) o de [Forgejo](forgejo.md) que tengan el interruptor encendido: cada conexión tiene su propio pod, con `platform` en `gitlab` (y la API de ese GitLab como `endpoint`), en `bitbucket`, o en `gitea` (y la API de ese Forgejo como `endpoint`), y la ficha OAuth de la conexión, que se renueva antes si no alcanzaría para toda la ejecución. Renovate confirma con git y abre solicitudes de fusión (solicitudes de incorporación en Bitbucket) como la cuenta que autorizó la conexión; rendimiento las construye y las comprueba como cualquier otra rama, y les aplica igual los [arreglos declarados](fixes.md) de la aplicación. Los **otros repositorios** de los ajustes son de GitHub.
 
 ## Archivos de bloqueo {#lockfiles}
 

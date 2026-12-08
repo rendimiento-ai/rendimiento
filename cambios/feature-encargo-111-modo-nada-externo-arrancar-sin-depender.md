@@ -1,0 +1,4 @@
+- **Nothing external:** with `NADA_EXTERNO=1` the platform starts without anything outside your cluster and network and refuses to use it: the GitHub App, a GitLab or Bitbucket outside, the AI's keys (only the local model), Resend, Cloudflare, the signs of life, the look for new versions, the log archive, telemetry and Umami. It keeps going without them, says each once in its log with the setting to change, and **What leaves here** shows them as **Refused**. **Change its key** on the Environment page does not try nor save a key for a service outside.
+- **Web:** its fonts (Fraunces and Nunito Sans) come from its own image, not Google Fonts.
+- **Deploy:** an optional `deploy/nada-externo` overlay sets `NADA_EXTERNO=1` and adds a NetworkPolicy that lets the platform's namespace reach DNS and private addresses only.
+- **Book:** a new page, Nothing external, with each thing that leaves and its local option.

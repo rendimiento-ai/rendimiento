@@ -118,7 +118,7 @@ sem <- struct{}{}                        // toma un lugar (se bloquea si todos e
 defer func() { <-sem }()                 // lo devuelve
 ```
 
-El corredor usa exactamente esto para limitar los pasos simultáneos, y un canal cerrado por paso (`close(done[s.ID])`) para avisar a los que dependen de él que un paso terminó. **`select`** espera en varios canales a la vez (un resultado, un temporizador o la cancelación).
+El corredor usaba exactamente esto para limitar los pasos simultáneos, hasta que necesitó dar un turno libre al paso que más importa y no al primero que lo pide (un montículo bajo un mutex, `internal/pipeline/turnos.go`); sigue usando un canal cerrado por paso (`close(done[s.ID])`) para avisar a los que dependen de él que un paso terminó. **`select`** espera en varios canales a la vez (un resultado, un temporizador o la cancelación).
 
 Un **`sync.Mutex`** protege los datos compartidos (el mapa de suscriptores del concentrador de eventos, la bandera de "en marcha" del corredor de Renovate). **`sync.WaitGroup`** espera a que termine un grupo de gorrutinas. **`sync/atomic`** guarda la aplicación de GitHub en un `Holder` que se puede cambiar en marcha después de la configuración.
 

@@ -38,7 +38,7 @@ var Lugares = []LugarDeLaApp{
 		"inicio home hoy today mosaico personalizar customize", "start/tour/"},
 	{"/new", "New app", "Add an app from a repository of GitHub, GitLab or Bitbucket; rendimiento proposes its rendimiento.yaml.",
 		"Nueva app", "Agregue una app desde un repositorio de GitHub, GitLab o Bitbucket; rendimiento propone su rendimiento.yaml.",
-		"nueva app new agregar add repositorio repository onboard rendimiento.yaml github gitlab bitbucket", "start/quickstart/"},
+		"nueva app new agregar add repositorio repository onboard rendimiento.yaml github gitlab bitbucket forgejo gitea", "start/quickstart/"},
 	{"/apps/{app}", "An app, at a glance (tab Today)", "Its status, last runs, release and problems. Its page has five tabs: Today, Deliveries, Running live, Notebook, Settings.",
 		"Una app, de un vistazo (pestaña Hoy)", "Su estado, últimas ejecuciones, versión y problemas.", "", "guide/apps/"},
 	{"/apps/{app}/mesa", "An app's work board (tab Today)", "What is being done for the app and what waits.", "", "", "", ""},

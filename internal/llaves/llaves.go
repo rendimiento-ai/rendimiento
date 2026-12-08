@@ -19,6 +19,7 @@
 package llaves
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -200,6 +201,11 @@ type Cambiador struct {
 	// Umami: its address inside the cluster (UMAMI_URL).
 	UmamiURL string
 	Log      *slog.Logger
+	// Fuera, when set, refuses a service outside (the mode «nothing
+	// external», NADA_EXTERNO=1): its address, and the setting that points
+	// it elsewhere. A key whose service it refuses is neither tried nor
+	// saved: trying it would already go out.
+	Fuera func(ctx context.Context, id, address, variable string) error
 
 	mu sync.Mutex // one change at a time
 }
@@ -241,6 +247,13 @@ func (c *Cambiador) Cambiar(ctx context.Context, id string, n Nueva, por string)
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	res := Resultado{Llave: id, Pasos: []Paso{}}
+	if c.Fuera != nil {
+		address, variable := c.servicio(id)
+		if err := c.Fuera(ctx, id, address, variable); err != nil {
+			res.Pasos = append(res.Pasos, Paso{ID: "verify", Detail: err.Error()})
+			return res, nil
+		}
+	}
 	var ok bool
 	switch id {
 	case Cloudflare:
@@ -412,6 +425,23 @@ func dominioDe(from string) string {
 	}
 	_, d, _ := strings.Cut(a.Address, "@")
 	return strings.ToLower(d)
+}
+
+// servicio is where a key's service is, and the setting that says so.
+func (c *Cambiador) servicio(id string) (address, variable string) {
+	switch id {
+	case Cloudflare:
+		return cmp.Or(c.CloudflareURL, "https://api.cloudflare.com"), "CLOUDFLARE_API_TOKEN"
+	case Correo:
+		return cmp.Or(c.ResendURL, "https://api.resend.com"), "RESEND_API_KEY"
+	case IA:
+		return cmp.Or(c.AnthropicURL, "https://api.anthropic.com"), "AI_PLATFORM_KEY"
+	case Registros:
+		return c.ArchivoEndpoint, "LOG_ARCHIVE_ENDPOINT"
+	case Umami:
+		return c.UmamiURL, "UMAMI_URL"
+	}
+	return "", ""
 }
 
 // probarIA: Anthropic answers with the key, for the platform's model.

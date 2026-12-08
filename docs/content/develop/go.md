@@ -118,7 +118,7 @@ sem <- struct{}{}                        // take a slot (blocks when all are tak
 defer func() { <-sem }()                 // give it back
 ```
 
-The runner uses exactly this to cap concurrent steps, and a closed channel per step (`close(done[s.ID])`) to tell dependents a step finished. **`select`** waits on several channels at once (a result, a timer, or cancellation).
+The runner used exactly this to cap concurrent steps, until it needed to hand a free slot to the step that matters most rather than the first to ask (a heap under a mutex, `internal/pipeline/turnos.go`); it still uses a closed channel per step (`close(done[s.ID])`) to tell dependents a step finished. **`select`** waits on several channels at once (a result, a timer, or cancellation).
 
 A **`sync.Mutex`** protects shared data (the events hub's subscriber map, the renovate runner's "running" flag). **`sync.WaitGroup`** waits for a group of goroutines to finish. **`sync/atomic`** holds the GitHub App in a `Holder` that can be swapped at runtime after setup.
 

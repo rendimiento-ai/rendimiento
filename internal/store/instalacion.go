@@ -21,7 +21,7 @@ type EstadoInstalacion struct {
 	Marcada bool
 	// Administradores: the platform's organization has an administrator.
 	Administradores bool
-	// ForjaAutorizada: a GitLab or a Bitbucket workspace is connected and
+	// ForjaAutorizada: a GitLab, a Bitbucket workspace or a Forgejo is connected and
 	// authorized (the GitHub App is not kept here; the caller adds it).
 	ForjaAutorizada bool
 }
@@ -32,7 +32,8 @@ func (s *Store) EstadoInstalacion(ctx context.Context) (EstadoInstalacion, error
 	err := s.pool.QueryRow(ctx, `SELECT
 		EXISTS (SELECT 1 FROM platform_settings WHERE key = 'instalada'),
 		EXISTS (SELECT 1 FROM org_members WHERE org_id = $1 AND role = 'admin'),
-		EXISTS (SELECT 1 FROM gitlab_connections WHERE username <> '') OR EXISTS (SELECT 1 FROM bitbucket_connections WHERE username <> '')`,
+		EXISTS (SELECT 1 FROM gitlab_connections WHERE username <> '') OR EXISTS (SELECT 1 FROM bitbucket_connections WHERE username <> '')
+		OR EXISTS (SELECT 1 FROM forgejo_connections WHERE username <> '')`,
 		DefaultOrg).Scan(&i.Marcada, &i.Administradores, &i.ForjaAutorizada)
 	return i, err
 }

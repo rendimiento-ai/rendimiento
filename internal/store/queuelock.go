@@ -248,7 +248,7 @@ func heldBy(ctx context.Context, conn *pgxpool.Conn, key, token int64, within ti
 }
 
 // LockToken waits until this process may refresh a forja connection's
-// OAuth token (forja "gitlab" or "bitbucket", connection id): a Postgres
+// OAuth token (forja "gitlab", "bitbucket" or "forgejo", connection id): a Postgres
 // advisory lock on a connection of its own, so two processes never refresh
 // the same token at once (the forja replaces the refresh token on each
 // use, and the second refresh would fail with the old one). Whoever gets

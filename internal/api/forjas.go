@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -16,6 +17,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/rendimiento-ai/rendimiento/internal/bitbucket"
+	"github.com/rendimiento-ai/rendimiento/internal/forgejo"
 	"github.com/rendimiento-ai/rendimiento/internal/gitlab"
 	"github.com/rendimiento-ai/rendimiento/internal/i18n"
 	"github.com/rendimiento-ai/rendimiento/internal/store"
@@ -27,9 +29,33 @@ import (
 // installations are before an operator gives one to another organization.
 
 // GitLabStore adapts the store's connections to the gitlab package.
-type GitLabStore struct{ Store *store.Store }
+type GitLabStore struct {
+	Store *store.Store
+	// Fuera, when set, refuses a GitLab outside (the mode «nothing
+	// external», NADA_EXTERNO=1): the platform acts as if it were not
+	// connected, and the error says why.
+	Fuera func(ctx context.Context, id, address, variable string) error
+}
 
-// GitLabConnection is one connection, gitlab.ErrNotConnected when none.
+// GitLabAddress is where a connection's GitLab is (gitlab.com when its
+// address is empty).
+func GitLabAddress(baseURL string) string {
+	if baseURL == "" {
+		return "https://gitlab.com"
+	}
+	return baseURL
+}
+
+func (g GitLabStore) fuera(ctx context.Context, c *store.GitLabConnection) error {
+	if g.Fuera == nil {
+		return nil
+	}
+	a := GitLabAddress(c.BaseURL)
+	return g.Fuera(ctx, "forja-"+hostOf(a), a, "")
+}
+
+// GitLabConnection is one connection, gitlab.ErrNotConnected when none
+// (or when the mode «nothing external» refuses it).
 func (g GitLabStore) GitLabConnection(ctx context.Context, id int64) (*gitlab.Connection, error) {
 	c, err := g.Store.GitLabConnection(ctx, id)
 	if errors.Is(err, store.ErrNotFound) {
@@ -38,20 +64,35 @@ func (g GitLabStore) GitLabConnection(ctx context.Context, id int64) (*gitlab.Co
 	if err != nil {
 		return nil, err
 	}
+	if err := g.fuera(ctx, c); err != nil {
+		return nil, fmt.Errorf("%w: %s", gitlab.ErrNotConnected, err.Error())
+	}
 	return toGitLab(c), nil
 }
 
-// GitLabConnections lists every connection.
+// GitLabConnections lists every connection (but those the mode «nothing
+// external» refuses).
 func (g GitLabStore) GitLabConnections(ctx context.Context) ([]*gitlab.Connection, error) {
 	list, err := g.Store.GitLabConnections(ctx)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]*gitlab.Connection, len(list))
-	for i, c := range list {
-		out[i] = toGitLab(c)
+	out := make([]*gitlab.Connection, 0, len(list))
+	for _, c := range list {
+		if g.fuera(ctx, c) == nil {
+			out = append(out, toGitLab(c))
+		}
 	}
 	return out, nil
+}
+
+// hostOf is an address's host ("" when it has none).
+func hostOf(address string) string {
+	u, err := url.Parse(address)
+	if err != nil {
+		return ""
+	}
+	return u.Hostname()
 }
 
 // LockToken holds the connection's token refresh for this process alone
@@ -132,6 +173,12 @@ type forjaView struct {
 	Bitbucket         []bitbucketView `json:"bitbucket"`
 	BitbucketCallback string          `json:"bitbucketCallback"`
 	BitbucketWebhook  string          `json:"bitbucketWebhook"`
+	// Forgejo are the Forgejos (or Giteas) connected; ForgejoCallback is
+	// the redirect URI their OAuth2 application needs, and ForgejoWebhook
+	// where they deliver.
+	Forgejo         []forgejoView `json:"forgejo"`
+	ForgejoCallback string        `json:"forgejoCallback"`
+	ForgejoWebhook  string        `json:"forgejoWebhook"`
 }
 
 type gitlabView struct {
@@ -146,6 +193,7 @@ func (s *Server) listForjas(w http.ResponseWriter, r *http.Request, _ string) {
 	var v forjaView
 	v.Callback, v.Webhook = s.BaseURL+gitlab.CallbackPath, s.BaseURL+gitlab.WebhookPath
 	v.BitbucketCallback, v.BitbucketWebhook = s.BaseURL+bitbucket.CallbackPath, s.BaseURL+bitbucket.WebhookPath
+	v.ForgejoCallback, v.ForgejoWebhook = s.BaseURL+forgejo.CallbackPath, s.BaseURL+forgejo.WebhookPath
 	if app, err := s.GitHub.Get(); err == nil {
 		c := app.Credentials()
 		v.GitHub.Configured, v.GitHub.Slug, v.GitHub.HTMLURL = true, c.Slug, c.HTMLURL
@@ -174,6 +222,10 @@ func (s *Server) listForjas(w http.ResponseWriter, r *http.Request, _ string) {
 		v.GitLab = append(v.GitLab, gv)
 	}
 	if v.Bitbucket, err = s.bitbucketViews(r.Context(), counts); err != nil {
+		httpError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if v.Forgejo, err = s.forgejoViews(r.Context(), counts); err != nil {
 		httpError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
@@ -231,6 +283,9 @@ func (s *Server) keepGitLab(w http.ResponseWriter, r *http.Request, login string
 		httpError(w, http.StatusBadRequest, i18n.M("%s is not a GitLab address like https://git.example.com", req.BaseURL))
 		return nil
 	}
+	if !s.dentro(w, r, "forja-"+hostOf(GitLabAddress(base)), GitLabAddress(base), "") {
+		return nil
+	}
 	req.ApplicationID, req.ApplicationSecret = strings.TrimSpace(req.ApplicationID), strings.TrimSpace(req.ApplicationSecret)
 	if req.ApplicationID == "" || len(req.ApplicationID) > 200 || strings.ContainsAny(req.ApplicationID, " \t\n") {
 		httpError(w, http.StatusBadRequest, i18n.M("the OAuth application's id is missing"))
@@ -268,9 +323,27 @@ func (s *Server) keepGitLab(w http.ResponseWriter, r *http.Request, login string
 	return c
 }
 
-// gitlabConnection is the connection {id} of the URL; nil means the answer
-// was already written.
+// gitlabConnection is the connection {id} of the URL, when the platform
+// may use it (the mode «nothing external» refuses a GitLab outside); nil
+// means the answer was already written.
 func (s *Server) gitlabConnection(w http.ResponseWriter, r *http.Request) *store.GitLabConnection {
+	c := s.gitlabConnectionAny(w, r)
+	if c != nil && !s.dentroGitLab(w, r, c) {
+		return nil
+	}
+	return c
+}
+
+// dentroGitLab answers 403 when the mode «nothing external» refuses the
+// connection's GitLab; false means the answer was written.
+func (s *Server) dentroGitLab(w http.ResponseWriter, r *http.Request, c *store.GitLabConnection) bool {
+	a := GitLabAddress(c.BaseURL)
+	return s.dentro(w, r, "forja-"+hostOf(a), a, "")
+}
+
+// gitlabConnectionAny is the connection {id} of the URL, used or not
+// (forgetting one is always allowed); nil means the answer was written.
+func (s *Server) gitlabConnectionAny(w http.ResponseWriter, r *http.Request) *store.GitLabConnection {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
 		httpError(w, http.StatusBadRequest, "bad connection id")
@@ -302,7 +375,7 @@ func (s *Server) reauthorizeGitLab(w http.ResponseWriter, r *http.Request, _ str
 // deleteGitLab is DELETE /api/forjas/gitlab/{id}: forget a connection no
 // app uses.
 func (s *Server) deleteGitLab(w http.ResponseWriter, r *http.Request, login string) {
-	c := s.gitlabConnection(w, r)
+	c := s.gitlabConnectionAny(w, r)
 	if c == nil {
 		return
 	}
@@ -358,7 +431,7 @@ func (s *Server) linkGitLab(w http.ResponseWriter, r *http.Request, login string
 }
 
 // myIdentities is GET /api/me/identities: the person's linked accounts,
-// and the GitLabs and Bitbucket workspaces they could link one of (and
+// and the GitLabs, Bitbucket workspaces and Forgejos they could link one of (and
 // whether GitHub is connected: Members offers the forjas people sign in
 // with).
 func (s *Server) myIdentities(w http.ResponseWriter, r *http.Request, login string) {
@@ -389,8 +462,36 @@ func (s *Server) myIdentities(w http.ResponseWriter, r *http.Request, login stri
 	for _, c := range workspaces {
 		bb = append(bb, option{c.ID, c.Workspace})
 	}
+	forgejos, err := s.Store.ForgejoConnections(r.Context())
+	if err != nil {
+		httpError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	fj := []option{}
+	for _, c := range forgejos {
+		fj = append(fj, option{c.ID, forgejo.Host(c.BaseURL)})
+	}
+	// The organization's sign-in connections (internal/api/sso.go).
+	type ssoOption struct {
+		ID      int64  `json:"id"`
+		Kind    string `json:"kind"`
+		Name    string `json:"name"`
+		Address string `json:"address"`
+		Domain  string `json:"domain"` // people unlinked sign in as name@domain
+	}
+	conns := []ssoOption{}
+	if s.SSO != nil {
+		list, err := s.Store.SSOConnections(r.Context(), orgOf(r))
+		if err != nil {
+			httpError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		for _, c := range list {
+			conns = append(conns, ssoOption{c.ID, c.Kind, c.Name, ssoAddress(c), c.Domain})
+		}
+	}
 	_, gherr := s.GitHub.Get()
-	writeJSON(w, map[string]any{"login": login, "identities": ids, "github": gherr == nil, "gitlab": opts, "bitbucket": bb})
+	writeJSON(w, map[string]any{"login": login, "identities": ids, "github": gherr == nil, "gitlab": opts, "bitbucket": bb, "forgejo": fj, "sso": conns})
 }
 
 // unlinkIdentity is DELETE /api/me/identities: one of the person's own
@@ -438,6 +539,9 @@ func (s *Server) gitlabCallback(w http.ResponseWriter, r *http.Request) {
 	c, err := s.Store.GitLabConnection(r.Context(), id)
 	if err != nil {
 		httpError(w, http.StatusNotFound, i18n.M("no such GitLab connection"))
+		return
+	}
+	if !s.dentroGitLab(w, r, c) {
 		return
 	}
 	sec, err := s.GitLab.Keys.Load(r.Context(), c.ID)
@@ -577,6 +681,9 @@ func (s *Server) gitlabRepoAllowed(w http.ResponseWriter, r *http.Request, login
 	c, err := s.Store.GitLabConnection(r.Context(), id)
 	if err != nil {
 		httpError(w, http.StatusForbidden, i18n.M("no such GitLab connection"))
+		return false
+	}
+	if !s.dentroGitLab(w, r, c) {
 		return false
 	}
 	if !strings.HasPrefix(repo, gitlab.Host(c.BaseURL)+"/") {

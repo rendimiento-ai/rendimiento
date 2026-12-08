@@ -171,7 +171,7 @@ function DialogoDormir({ s, cerrar, poner }: { s: Sueno; cerrar: () => void; pon
               <p className="small muted">{tn(s.corriendo, "1 run is going: it stops now and runs again on waking, not marked failed.", "{n} runs are going: they stop now and run again on waking, not marked failed.")}</p>
             )}
             <div className="dormir-datos">
-              <div><strong>{t("Webhooks")}</strong><span>{t("GitHub's, GitLab's and Bitbucket's are kept and handled on waking, in order.")}</span></div>
+              <div><strong>{t("Webhooks")}</strong><span>{t("GitHub's, GitLab's, Bitbucket's and Forgejo's are kept and handled on waking, in order.")}</span></div>
               <div><strong>{t("The apps' addresses")}</strong><span>{t("They answer “Back soon” while it sleeps.")}</span></div>
             </div>
             <label className="dormir-hora">

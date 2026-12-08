@@ -418,6 +418,13 @@ func (p *Platform) Register(ctx context.Context, req OnboardRequest) (*store.App
 		_ = p.Store.DeleteApp(ctx, app.ID)
 		return nil, err
 	}
+	// How its branch is protected, so the app's page says what is missing
+	// from the start (encargo 141).
+	go func() {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
+		defer cancel()
+		_, _ = p.RevisarProteccion(ctx, app)
+	}()
 	return app, nil
 }
 
@@ -979,7 +986,7 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 		}
 		toRun[i].DependsOn = deps
 	}
-	src := pipeline.Source{Repo: p.cloneURL(ctx, app), SHA: run.SHA, Branch: run.Branch, Deploy: run.Deploy}
+	src := pipeline.Source{Repo: p.cloneURL(ctx, app), SHA: run.SHA, Branch: run.Branch, Deploy: run.Deploy, App: app.Name}
 	results, err := p.Runner.Run(withInstallation(runCtx, app), strconv.FormatInt(run.ID, 10), src, toRun)
 	for id, r := range kept {
 		if results == nil {

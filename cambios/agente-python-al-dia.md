@@ -1,0 +1,1 @@
+- **Observe:** the Python agent is 0.67b1 (OpenTelemetry 1.46.1), so apps with `opentelemetry-api` 1.46 are traced again; when an app's API is newer than the agent's SDK, its log now says so, with both versions, instead of the agent failing silently.

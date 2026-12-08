@@ -65,6 +65,20 @@ func TestBranchLinks(t *testing.T) {
 	if u := NewPullURL(GitHub, "o/a", "previas", "fix"); u != "https://github.com/o/a/compare/previas...fix?expand=1" {
 		t.Error(u)
 	}
+	// A Forgejo's: its pull requests, and its compare pages.
+	if u := PullURL(Forgejo, "git.example.lan/ana/tienda", 7); u != "https://git.example.lan/ana/tienda/pulls/7" {
+		t.Error(u)
+	}
+	for _, base := range []string{"", "previas"} {
+		link := NewPullURL(Forgejo, "git.example.lan/ana/tienda", base, "rama/nueva")
+		repo, branch, ok := BranchOfLink(link)
+		if want := base == ""; ok != want || (ok && (repo != "git.example.lan/ana/tienda" || branch != "rama/nueva")) {
+			t.Errorf("%s: %q %q %v", link, repo, branch, ok)
+		}
+	}
+	if repo, branch, ok := BranchOfLink("https://git.example.lan/ana/tienda/src/branch/rama"); !ok || repo != "git.example.lan/ana/tienda" || branch != "rama" {
+		t.Errorf("src/branch: %q %q %v", repo, branch, ok)
+	}
 }
 
 func TestFilesOf(t *testing.T) {

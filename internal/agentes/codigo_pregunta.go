@@ -715,7 +715,7 @@ func (j *job) rerun(ctx context.Context, sha string, run *store.Run) (string, *s
 // reason that passes (a dropped connection, a 5xx, a 429).
 type retryRepos struct{ r Repos }
 
-var forjaBusy = regexp.MustCompile(`(github|gitlab|bitbucket) [A-Z]+ \S+: (429|5\d\d)\b`)
+var forjaBusy = regexp.MustCompile(`(github|gitlab|bitbucket|forgejo) [A-Z]+ \S+: (429|5\d\d)\b`)
 
 // forjaPassing says whether a forja's error passes by itself.
 func forjaPassing(err error) bool {

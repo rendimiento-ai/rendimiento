@@ -95,13 +95,21 @@ function Ilustracion({ n }: { n: number }) {
 export type SignInOption = { forja?: string; id: number; host: string };
 
 /**
- * The ways in, one button each: GitHub when it is connected, then each GitLab and Bitbucket workspace. With no forja
- * connected at all it still offers GitHub, whose sign-in leads to the first-run setup: the page never ends with no
+ * The ways in, one button each: GitHub when it is connected, then each GitLab, Bitbucket workspace and Forgejo, each OpenID
+ * Connect provider and each LDAP directory (by the name an administrator gave it). With no way
+ * in connected at all it still offers GitHub, whose sign-in leads to the first-run setup: the page never ends with no
  * way in. An older server does not say whether GitHub is connected; then it is.
  */
 export function entradas(signIn: SignInOption[], github: boolean | undefined) {
-  const otras = signIn.map((g) => g.forja === "bitbucket"
+  const otras = signIn.map((g) => g.forja === "oidc"
+    ? { key: `oidc-${g.id}`, href: `/api/auth/oidc/${g.id}`, label: t("Sign in with {name}", { name: g.host }) }
+    : g.forja === "ldap"
+    // A directory asks for the username and password on /entrar (Entrar.tsx), never on another page.
+    ? { key: `ldap-${g.id}`, href: `/entrar?ldap=${g.id}`, label: t("Sign in with {name}", { name: g.host }) }
+    : g.forja === "bitbucket"
     ? { key: `bitbucket-${g.id}`, href: `/api/auth/bitbucket/${g.id}`, label: t("Sign in with Bitbucket ({workspace})", { workspace: g.host }) }
+    : g.forja === "forgejo"
+    ? { key: `forgejo-${g.id}`, href: `/api/auth/forgejo/${g.id}`, label: t("Sign in with Forgejo ({host})", { host: g.host }) }
     : { key: `gitlab-${g.id}`, href: `/api/auth/gitlab/${g.id}`, label: t("Sign in with GitLab ({host})", { host: g.host }) });
   const conGitHub = github !== false || otras.length === 0;
   return [...(conGitHub ? [{ key: "github", href: "/api/auth/login", label: t("Sign in with GitHub") }] : []), ...otras];

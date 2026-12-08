@@ -70,7 +70,7 @@ export function Setup() {
 
 /**
  * What the address says ahead, from the installer or the Windows app: the setup token (?token=), and where the code lives
- * (?forja=github|gitlab|bitbucket, and ?gitlab= its address), so the page opens on it.
+ * (?forja=github|gitlab|bitbucket|forgejo, and ?gitlab= or ?forgejo= its address), so the page opens on it.
  */
 const deAntemano = () => new URLSearchParams(location.search);
 
@@ -113,11 +113,12 @@ const opciones: { forja: Forja; text: string }[] = [
   { forja: "github", text: "The GitHub App is created with one click (its manifest)." },
   { forja: "gitlab", text: "gitlab.com or your own, with an OAuth application of your group." },
   { forja: "bitbucket", text: "Bitbucket Cloud, with an OAuth consumer of your workspace." },
+  { forja: "forgejo", text: "Your own Forgejo or Gitea, with an OAuth2 application." },
 ];
 
-/** Step 2: where the code lives, three cards; the one chosen shows what it needs. */
+/** Step 2: where the code lives, one card per forja; the one chosen shows what it needs. */
 function PasoForja({ install }: { install: InstallState }) {
-  const puede = (f: Forja) => f === "github" || (f === "gitlab" ? install.canGitLab : install.canBitbucket);
+  const puede = (f: Forja) => f === "github" || (f === "gitlab" ? install.canGitLab : f === "forgejo" ? !!install.canForgejo : install.canBitbucket);
   const pedida = deAntemano().get("forja") as Forja | null;
   const [forja, setForja] = useState<Forja>(pedida && opciones.some((o) => o.forja === pedida) && puede(pedida) ? pedida : "github");
   return (
@@ -144,6 +145,7 @@ function PasoForja({ install }: { install: InstallState }) {
       )}
       {forja === "gitlab" && <ConGitLab callback={install.gitlabCallback} address={deAntemano().get("gitlab") || "https://gitlab.com"} />}
       {forja === "bitbucket" && <ConBitbucket callback={install.bitbucketCallback} />}
+      {forja === "forgejo" && <ConForgejo callback={install.forgejoCallback ?? ""} address={deAntemano().get("forgejo") || ""} />}
     </div>
   );
 }
@@ -238,6 +240,43 @@ function ConBitbucket({ callback }: { callback: string }) {
   );
 }
 
+/** Step 2 with a Forgejo or a Gitea: its address, the OAuth2 application's client ID and secret; it then asks to authorize it. */
+function ConForgejo({ callback, address }: { callback: string; address: string }) {
+  const [baseUrl, setBaseUrl] = useState(address);
+  const [clientId, setClientId] = useState("");
+  const [secret, setSecret] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<unknown>();
+  const send = (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true); setErr(undefined);
+    api.setupForgejo(baseUrl, clientId, secret).then((r) => { location.href = r.authorizeUrl; }, (e) => { setBusy(false); setErr(e); });
+  };
+  return (
+    <form className="stack" onSubmit={send}>
+      <div className="form-grid">
+        <label className="field"><span>{t("Address")}</span>
+          <input value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} inputMode="url" placeholder="https://git.example.lan" autoComplete="off" required />
+        </label>
+        <label className="field"><span>{t("Client ID")}</span>
+          <input value={clientId} onChange={(e) => setClientId(e.target.value)} autoComplete="off" required />
+        </label>
+        <label className="field"><span>{t("Client secret")}</span>
+          <input type="password" value={secret} onChange={(e) => setSecret(e.target.value)} autoComplete="new-password" required />
+        </label>
+      </div>
+      <Instrucciones>
+        <strong>{t("On Forgejo or Gitea: Settings → Applications → Create a new OAuth2 application")}</strong>
+        <span>{t("Redirect URI (copy it as is):")}</span>
+        <Copiar value={callback} label={t("Redirect URI")} />
+        <span>{t("Confidential client: yes. Create it with the account rendimiento will act as; it needs to administer the repositories.")}</span>
+      </Instrucciones>
+      <ErrorBox error={err} />
+      <div className="setup-pie"><button className="primary big" type="submit" disabled={busy || !baseUrl || !clientId || !secret}>{busy ? t("Connecting…") : t("Connect Forgejo and continue")}</button></div>
+    </form>
+  );
+}
+
 /**
  * Step 3, signed in: the person who authorized the forja came in as the first administrator. They add the other
  * administrators now (by forja and username) or later in Members, and go in.
@@ -262,7 +301,8 @@ export function PrimerosAdmins({ me }: { me: string }) {
     setBusy(true); setErr(undefined);
     p.then(() => api.members()).then((ms) => { setMembers(ms); setBusy(false); setUser(""); }, (e) => { setBusy(false); setErr(e); });
   };
-  const mia = forjaDeLogin(me);
+  const fjHosts = forjas.filter((x) => x.forja === "forgejo").map((x) => x.host);
+  const mia = forjaDeLogin(me, fjHosts);
   return (
     <main className="setup">
       <h1>{t("The first administrators")}</h1>
@@ -275,7 +315,7 @@ export function PrimerosAdmins({ me }: { me: string }) {
           <ul className="setup-admins">
             {admins.map((m) => (
               <li key={m.login}>
-                <span className={`forja-sello ${forjaDeLogin(m.login)}`} aria-hidden="true">{forjaSello(forjaDeLogin(m.login))}</span>
+                <span className={`forja-sello ${forjaDeLogin(m.login, fjHosts)}`} aria-hidden="true">{forjaSello(forjaDeLogin(m.login, fjHosts))}</span>
                 <strong className="mono">{m.login}</strong>
                 {yo(m.login) ? <span className="muted small">{t("You · administrator")}</span>
                   : <button type="button" disabled={busy} onClick={() => act(api.removeMember(m.login))}>{t("Remove")}</button>}
@@ -298,7 +338,7 @@ export function PrimerosAdmins({ me }: { me: string }) {
           <div className="setup-pie"><button className="primary big" onClick={() => navigate("/", { replace: true })}>{t("Finish and go in")}</button></div>
           <div className="small stack">
             <div><strong>{t("How each one is written")}</strong>
-              <p style={{ margin: "2px 0 0" }}>{t("GitHub: ana. GitLab: ana@gitlab.com or ana@git.example.com. Bitbucket: ana@bitbucket.org.")}</p></div>
+              <p style={{ margin: "2px 0 0" }}>{t("GitHub: ana. GitLab: ana@gitlab.com or ana@git.example.com. Bitbucket: ana@bitbucket.org. Forgejo or Gitea: ana@git.example.lan.")}</p></div>
             <div><strong>{t("With ALLOWED_USERS")}</strong>
               <p style={{ margin: "2px 0 0" }}>{t("Whoever installs with Helm can keep naming them there, the same way: ALLOWED_USERS=ana@gitlab.com,luis@gitlab.com. It only counts while there are no members.")}</p></div>
             <div><strong>{t("What does not change")}</strong>

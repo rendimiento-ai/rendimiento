@@ -71,6 +71,7 @@ plugins:
             A tour of the UI: Un recorrido por la interfaz
             Your environment: Su entorno
             How the platform is deployed: Cómo se despliega la plataforma
+            Nothing external: Sin nada externo
             Architecture: Arquitectura
             Big picture: Panorama general
             Flows, step by step: Flujos, paso a paso
@@ -101,6 +102,8 @@ plugins:
             Members and roles (who can sign in and do what): Miembros y funciones (quién entra y qué puede hacer)
             Connecting GitLab (gitlab.com and your own): Conectar GitLab (gitlab.com y el suyo propio)
             Connecting Bitbucket (Bitbucket Cloud, by workspace): Conectar Bitbucket (Bitbucket Cloud, por espacio de trabajo)
+            Connecting Forgejo or Gitea (your own): Conectar Forgejo o Gitea (el suyo propio)
+            Signing in without a forja (OpenID Connect and LDAP): Entrar sin forja (OpenID Connect y LDAP)
             "AI: the gateway, providers and caps": "IA: la pasarela, los proveedores y los topes"
             Built for agents (roles, tools, where it is going): Hecha para agentes (funciones, herramientas, hacia dónde va)
             La Ruta (memory for people and agents, over MCP): La Ruta (la memoria de personas y agentes, por MCP)
@@ -179,6 +182,7 @@ nav:
   - Your environment:
       - environment/index.md
       - How the platform is deployed: environment/deploy.md
+      - Nothing external: environment/sin-nada-externo.md
   - Architecture:
       - architecture/index.md
       - Big picture: architecture/overview.md
@@ -211,6 +215,8 @@ nav:
       - Members and roles (who can sign in and do what): guide/members.md
       - Connecting GitLab (gitlab.com and your own): guide/gitlab.md
       - Connecting Bitbucket (Bitbucket Cloud, by workspace): guide/bitbucket.md
+      - Connecting Forgejo or Gitea (your own): guide/forgejo.md
+      - Signing in without a forja (OpenID Connect and LDAP): guide/sso.md
       - "AI: the gateway, providers and caps": guide/ai.md
       - Built for agents (roles, tools, where it is going): guide/agents.md
       - La Ruta (memory for people and agents, over MCP): guide/ruta.md

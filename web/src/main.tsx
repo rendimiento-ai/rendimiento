@@ -1,7 +1,7 @@
 import { StrictMode, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Link, NavLink, Navigate, Route, Routes } from "react-router-dom";
-import { api, ApiError, session, type Forja, type MemberRole, type Org } from "./api";
+import { api, ApiError, session, type SignInKind, type MemberRole, type Org } from "./api";
 import { MenuCuenta, OrgSwitch, memberRoleLabel } from "./components/cuenta";
 import { Buscador, type PaginaBuscable } from "./components/buscador";
 import { t } from "./i18n";
@@ -27,6 +27,7 @@ import { AvisoConexion } from "./components/conexion-aviso";
 import { AvisoSueno, BotonDormir } from "./components/dormir";
 import { Ayudante } from "./components/ayudante";
 import { olvidarGuardado, quienEs, registrarTrabajador } from "./trabajador/registro";
+import "./fuentes/fuentes.css";
 import "./styles.css";
 
 registrarTrabajador(); // the page opens without a connection, from what this browser kept
@@ -55,7 +56,7 @@ const SenalesPage = perezosa(() => import("./pages/SenalesPage").then((m) => m.S
 const IA = perezosa(() => import("./pages/IA").then((m) => m.IA));
 const Buzon = perezosa(() => import("./pages/Buzon").then((m) => m.Buzon));
 const AlEquipo = perezosa(() => import("./pages/AlEquipo").then((m) => m.AlEquipo));
-type SignIn = { forja: Forja; id: number; host: string };
+type SignIn = { forja: SignInKind; id: number; host: string };
 const Cuentas = perezosa(() => import("./pages/Cuentas").then((m) => m.Cuentas));
 const Members = perezosa(() => import("./pages/Members").then((m) => m.Members));
 

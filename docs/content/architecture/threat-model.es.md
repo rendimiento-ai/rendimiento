@@ -40,7 +40,9 @@ rendimiento quiere ser el plano de control por el que los agentes entregan softw
 
 ### El acceso a git de los agentes (encargo 115) {#git-access}
 
-**No está hecho.** Un agente de fuera de la plataforma empuja con las credenciales de git que tenga su máquina, una llave SSH o un token personal, a cualquier rama que alcancen. El encargo 115 les da a los agentes git a través de rendimiento, con su llave de agente, y nunca a la rama principal.
+**Protege.** [Git a través de rendimiento](../guide/agents.md#git): un agente clona y empuja en `/git/<app>` con su llave de agente, y a la forja va la credencial de la plataforma. Un push a la rama principal, a una etiqueta o a cualquier referencia que no sea una rama se rechaza antes de llegar a la forja, y cada push queda en la bitácora con la llave, su cargo y su encargo.
+
+**No protege.** Solo sirve cuando la máquina del agente no tiene otra entrada: un agente que todavía tiene una llave SSH o un token personal empuja por fuera. Quitárselos, y proteger la rama principal en la forja, le toca a quien instala ([abajo](#installer)).
 
 ### Las políticas por escrito (encargo 116) {#policies}
 
@@ -58,9 +60,9 @@ rendimiento quiere ser el plano de control por el que los agentes entregan softw
 
 ### Nada externo (encargos 110 y 111) {#nothing-external}
 
-**Hecho en parte.** La plataforma habla con la forja, con el proveedor de IA que escogió cada organización, con el correo y con los proveedores de DNS. [Lo que sale de aquí](../environment/deploy.md#what-leaves-here), en la página Entorno, muestra cada uno, dice si es local o externo y prueba desde un pod lo que de verdad sale.
+**Hecho.** La plataforma habla con la forja, con el proveedor de IA que escogió cada organización, con el correo y con los proveedores de DNS. [Lo que sale de aquí](../environment/deploy.md#what-leaves-here), en la página Entorno, muestra cada uno, dice si es local o externo y prueba desde un pod lo que de verdad sale. Con [`NADA_EXTERNO=1`](../environment/sin-nada-externo.md) la plataforma arranca sin nada de eso, se niega a usarlo y dice qué; una NetworkPolicy opcional le cierra internet al espacio de la plataforma. Quien no tiene una forja propia entra con su propio [proveedor de OpenID Connect o directorio LDAP](../guide/sso.md) (encargo 113).
 
-**No protege.** Todavía nada lo impide: el encargo 111 agrega un modo que arranca sin nada de eso y se niega a usarlo. Qué IA ve el código de cada app es el encargo 120.
+**No protege.** Las construcciones todavía llegan a imágenes base y registros de paquetes de fuera (encargo 114). Qué IA ve el código de cada app es el encargo 120.
 
 ### Los secretos {#secrets}
 
@@ -75,7 +77,7 @@ rendimiento quiere ser el plano de control por el que los agentes entregan softw
 - **BuildKit corre con privilegios**, y escapar de él llega a su nodo.
 - **Una sola cuenta de servicio** maneja los espacios de nombres de todas las organizaciones: la frontera entre organizaciones es el código de la plataforma, no Kubernetes ([las organizaciones en el clúster](security.md#organizations-in-the-cluster)).
 - **El registro** acepta imágenes sin credenciales ni firmas (encargo 117).
-- **Los agentes de fuera de la plataforma empujan con las credenciales de git de su máquina** (encargo 115).
+- **Un agente que todavía tiene las credenciales de git de su máquina** empuja por fuera de rendimiento: [git a través de rendimiento](../guide/agents.md#git) sirve cuando se las quitan.
 - **Los secretos en reposo** dependen del cifrado del almacén de datos del clúster (encargo 121).
 - **Lo que lee un agente le llega a su modelo**: el proveedor de IA que escogió una organización ve el código y los registros que leen sus agentes (encargo 120).
 - **Los respaldos se quedan en el clúster** (encargo 123).
@@ -87,7 +89,7 @@ La lista de [huecos conocidos](security.md#known-gaps) tiene el resto, en orden.
 
 1. **Proteger la rama principal en la forja.** Exija solicitudes de cambios y pruebas que pasen para la rama principal del repositorio de cada app, y no deje que la app de la plataforma se salte la regla. rendimiento integra con solicitudes de cambios, así que sigue funcionando; la regla es lo que detiene a un token que empuja directo a ella.
 2. **Cifrar los secretos en reposo.** Encienda el cifrado de los Secrets del clúster (en k3s, `--secrets-encryption`), y mantenga sellados los de la plataforma con `SECRETS_KEY_FILE` donde aplique.
-3. **Quitarles las credenciales de git a las máquinas de los agentes.** Un agente de fuera de la plataforma empuja con lo que encuentre: una llave SSH, un token personal. Dele solo una llave de agente, limitada a sus apps, y cuando llegue el encargo 115, git a través de rendimiento.
+3. **Quitarles las credenciales de git a las máquinas de los agentes.** Un agente de fuera de la plataforma empuja con lo que encuentre: una llave SSH, un token personal. Dele solo una llave de agente, limitada a sus apps, y [git a través de rendimiento](../guide/agents.md#git).
 4. **Dejar el kubeconfig y los nodos a las personas.** Nunca monte el kubeconfig en un pod, en un paso de CI ni en la máquina de un agente.
 5. **Darle al sandbox un kernel propio** donde se pueda: gVisor o Kata en los nodos de trabajo, y `CODER_SANDBOX_RUNTIME_CLASS`.
 6. **Mantener las construcciones fuera de los nodos que no aplican políticas de red** (`BUILD_EXCLUDE_NODES`, o la página Entorno).

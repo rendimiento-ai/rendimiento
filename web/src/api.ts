@@ -347,7 +347,7 @@ export interface App {
   mergeAny: boolean; // any open pull request, not only the runs a person approved in rendimiento
   repo: string;
   installationId: number;
-  /** Where its code lives: GitHub, a GitLab (whose repo starts with its address, git.example.com/group/project) or Bitbucket (bitbucket.org/workspace/repo). */
+  /** Where its code lives: GitHub, a GitLab or a Forgejo (whose repo starts with its address, git.example.com/group/project) or Bitbucket (bitbucket.org/workspace/repo). */
   forja?: Forja;
   defaultBranch: string;
   spec: Spec;
@@ -1155,8 +1155,27 @@ export interface Portada {
   unowned: Encargo[];
   /** Encargos an agent took and nothing was heard of for an hour. */
   sinNoticias?: EncargoTrabajo[];
+  /** Apps whose default branch's rule, at its last look, misses something (encargo 141). */
+  proteger?: string[];
   counts: { withAgents: number; pendientes: number; doneToday: number; vividoNew: number };
   latest: RutaEntry[];
+}
+
+/** How an app's default branch is protected on its forja, at its last look (api.ProteccionVista, encargo 141). */
+export interface ProteccionVista {
+  /**
+   * completa; falta: something is missing; sin-reglas: the forja's plan allows no rules for the repository (GitHub's
+   * free plan, private repository); pendiente: not looked at yet; sin-forja: its forja cannot say.
+   */
+  estado: "completa" | "falta" | "sin-reglas" | "pendiente" | "sin-forja";
+  proteccion?: { pull: boolean; check: boolean; noForzar: boolean; noBorrar: boolean; sinReglas?: boolean; error?: string; revisada: string };
+  /** There is a rule to download and import (GitHub's ruleset). */
+  regla: boolean;
+  rulesetsUrl?: string;
+  /** Where the repository's visibility is changed, when its plan allows no rules. */
+  ajustesUrl?: string;
+  /** The app's address through rendimiento (/git/<app>). */
+  git: string;
 }
 
 /** The coding agent's queue (api.Cola). */
@@ -1969,8 +1988,9 @@ export const api = {
   deleteDemoLink: (id: number) => request<void>("DELETE", `/api/demo-links/${id}`),
   logout: () => request<void>("POST", "/api/auth/logout"),
   setupStatus: () => request<{ configured: boolean; appSlug?: string; installURL?: string; book?: { en?: string; es?: string }; activity?: boolean; tokenCommand?: string;
-    /** The GitLabs and Bitbucket workspaces one can sign in with, besides GitHub (host is a workspace's slug for Bitbucket). */
-    signIn?: { forja: Forja; id: number; host: string }[];
+    /** The GitLabs, Bitbucket workspaces, Forgejos, OpenID Connect providers and LDAP directories one can sign in with, besides GitHub
+     * (host is a workspace's slug for Bitbucket, the connection's name for a provider or a directory). */
+    signIn?: { forja: SignInKind; id: number; host: string }[];
     /** Whether "Sign in with GitHub" leads anywhere: the GitHub App is set up. Older servers leave it out. */
     github?: boolean;
     /** Where people without access write (CONTACT_EMAIL): someone who signs in without access is shown it. */
@@ -1986,6 +2006,8 @@ export const api = {
     request<{ authorizeUrl: string }>("POST", "/api/setup/gitlab", { baseUrl, applicationId, applicationSecret }),
   setupBitbucket: (workspace: string, consumerKey: string, consumerSecret: string) =>
     request<{ authorizeUrl: string }>("POST", "/api/setup/bitbucket", { workspace, consumerKey, consumerSecret }),
+  setupForgejo: (baseUrl: string, clientId: string, clientSecret: string) =>
+    request<{ authorizeUrl: string }>("POST", "/api/setup/forgejo", { baseUrl, clientId, clientSecret }),
   publicActivity: () => request<PublicActivity>("GET", "/api/public/activity"),
   /** The accounts this organization creates apps from, and those its administrator could connect (the App on their own GitHub account). */
   installations: () => request<{ installations: Installation[]; connectable: Installation[]; installURL: string }>("GET", "/api/installations"),
@@ -2146,6 +2168,9 @@ export const api = {
   doEncargos: (ids: number[], notes?: Record<number, string>) => request<{ sent: number }>("POST", "/api/encargos/do", { ids, notes }),
   setAppAutoEncargo: (app: string, mode: AutoEncargo | "") => request<void>("PUT", `/api/apps/${app}/auto-encargo`, { mode }),
   setAppAutoMerge: (app: string, on: boolean, any: boolean) => request<void>("PUT", `/api/apps/${app}/auto-merge`, { on, any }),
+  proteccion: (app: string) => request<ProteccionVista>("GET", `/api/apps/${app}/proteccion`),
+  revisarProteccion: (app: string) => request<ProteccionVista>("POST", `/api/apps/${app}/proteccion`),
+  reglaProteccionURL: (app: string) => `/api/apps/${app}/proteccion/regla`,
   appAccess: (app: string) => request<AppAccess>("GET", `/api/apps/${app}/members`),
   setAppList: (app: string, list: boolean) => request<AppAccess>("PUT", `/api/apps/${app}/members`, { list }),
   setAppMember: (app: string, login: string, role: MemberRole) => request<AppAccess>("PUT", `/api/apps/${app}/members/${encodeURIComponent(login)}`, { role }),
@@ -2458,13 +2483,21 @@ export interface InstallState {
   bitbucketCallback: string;
   gitlab: { id: number; host: string; authorized: boolean }[];
   bitbucket: { id: number; host: string; authorized: boolean }[];
+  /** A Forgejo or a Gitea of one's own; older servers leave these out. */
+  canForgejo?: boolean;
+  forgejoCallback?: string;
+  forgejo?: { id: number; host: string; authorized: boolean }[];
 }
 
 /** Who would lose access if a forja's connection went: everyone, and the administrators among them. */
 export interface ForjaAcceso { members: string[]; admins: string[] }
 
 /** A forja (a forge) rendimiento works with. */
-export type Forja = "github" | "gitlab" | "bitbucket";
+export type Forja = "github" | "gitlab" | "bitbucket" | "forgejo";
+
+/** A way to sign in: a forja, an OpenID Connect provider or an LDAP directory (internal/api/sso.go). */
+export type SignInKind = Forja | SSOKind;
+export type SSOKind = "oidc" | "ldap";
 
 /** A GitLab connected on the Environment page (store.GitLabConnection). */
 export interface GitLabConnection {
@@ -2491,6 +2524,35 @@ export interface ForjasView {
   bitbucket: BitbucketConnection[];
   bitbucketCallback: string;
   bitbucketWebhook: string;
+  /** The Forgejos (or Giteas) connected, the redirect URI their OAuth2 application needs, and where they deliver webhooks. Older servers leave them out. */
+  forgejo?: ForgejoConnection[];
+  forgejoCallback?: string;
+  forgejoWebhook?: string;
+}
+
+/** A Forgejo or a Gitea of one's own connected on the Environment page (store.ForgejoConnection). */
+export interface ForgejoConnection {
+  id: number;
+  baseUrl: string;
+  host: string;
+  clientId: string;
+  /** The account rendimiento acts as; empty until someone authorized it. */
+  username: string;
+  authorized: boolean;
+  apps: number;
+  addedBy: string;
+  createdAt: string;
+}
+
+/** A Forgejo repository the wizard can make an app of (forgejo.Repository). */
+export interface ForgejoRepository {
+  id: number;
+  fullName: string;
+  repo: string;
+  defaultBranch: string;
+  webUrl: string;
+  private: boolean;
+  updatedAt: string;
 }
 
 /** A Bitbucket Cloud workspace connected on the Environment page (store.BitbucketConnection). */
@@ -2531,7 +2593,7 @@ export interface GitLabProject {
 /** An account on another forja that is the same person (store.Identity). */
 export interface Identity {
   login: string;
-  forja: Forja;
+  forja: Forja | SSOKind;
   baseUrl: string;
   externalId: string;
   username: string;
@@ -2552,10 +2614,77 @@ export const forjasApi = {
   removeBitbucket: (id: number) => request<void>("DELETE", `/api/forjas/bitbucket/${id}`),
   accesoBitbucket: (id: number) => request<ForjaAcceso>("GET", `/api/forjas/bitbucket/${id}/acceso`),
   bitbucketRepos: (id: number) => request<BitbucketRepository[]>("GET", `/api/forjas/bitbucket/${id}/repos`),
-  identities: () => request<{ login: string; identities: Identity[]; github?: boolean; gitlab: { id: number; host: string }[]; bitbucket?: { id: number; host: string }[] }>("GET", "/api/me/identities"),
-  link: (id: number, forja: "gitlab" | "bitbucket" = "gitlab") => request<{ authorizeUrl: string }>("POST", `/api/me/identities/${forja}/${id}`),
+  connectForgejo: (baseUrl: string, clientId: string, clientSecret: string) =>
+    request<{ connection: ForgejoConnection; authorizeUrl: string }>("POST", "/api/forjas/forgejo", { baseUrl, clientId, clientSecret }),
+  authorizeForgejo: (id: number) => request<{ authorizeUrl: string }>("POST", `/api/forjas/forgejo/${id}/authorize`),
+  removeForgejo: (id: number) => request<void>("DELETE", `/api/forjas/forgejo/${id}`),
+  accesoForgejo: (id: number) => request<ForjaAcceso>("GET", `/api/forjas/forgejo/${id}/acceso`),
+  forgejoRepos: (id: number) => request<ForgejoRepository[]>("GET", `/api/forjas/forgejo/${id}/repos`),
+  identities: () => request<{ login: string; identities: Identity[]; github?: boolean; gitlab: { id: number; host: string }[]; bitbucket?: { id: number; host: string }[]; forgejo?: { id: number; host: string }[];
+    sso?: { id: number; kind: SSOKind; name: string; address: string; domain: string }[] }>("GET", "/api/me/identities"),
+  link: (id: number, forja: "gitlab" | "bitbucket" | "forgejo" = "gitlab") => request<{ authorizeUrl: string }>("POST", `/api/me/identities/${forja}/${id}`),
   unlink: (i: Identity) =>
     request<void>("DELETE", `/api/me/identities?${new URLSearchParams({ forja: i.forja, baseUrl: i.baseUrl, externalId: i.externalId })}`),
+};
+
+// ---- signing in without a forja: OpenID Connect providers and LDAP directories (internal/api/sso.go) ----
+
+/** A group at the provider or directory and the role it gives in the organization. */
+export interface GroupRole { group: string; role: MemberRole }
+
+export interface OIDCSettings {
+  issuer: string; clientId: string; scopes?: string[]; groupsClaim?: string; usernameClaim?: string;
+  /** Refuse a sign-in whose token does not say the provider asked for a second factor. */
+  requireMfa?: boolean; mfaAcr?: string;
+}
+
+/** Whether a directory asks for an authenticator app's code after the password. */
+export type SecondFactor = "" | "all" | "admins";
+
+export interface LDAPSettings {
+  url: string; startTls?: boolean; caCert?: string; bindDn?: string; baseDn: string; userFilter?: string;
+  usernameAttr?: string; nameAttr?: string; emailAttr?: string; groupBaseDn?: string; groupFilter?: string; groupNameAttr?: string;
+  secondFactor?: SecondFactor;
+}
+
+/** After a directory's password, when it asks for a second factor: the step to send the code with. setup carries a new app's key and its QR code (rows of 0 and 1). */
+export interface FactorStep { factor: "code" | "setup"; step: string; key?: string; qr?: string[]; account?: string }
+
+/** Where to go once the code was right; recoveryCodes only when an app was just set up, shown once. */
+export interface FactorDone { to: string; recoveryCodes?: string[] }
+
+/** A person's authenticator app at a directory connection (its key and recovery codes are never sent). */
+export interface SSOFactor { connectionId: number; name: string; login: string; recoveryLeft: number; createdAt: string }
+
+/** A sign-in connection of the organization (api.ssoView): its secret is never sent back, only whether it has one. */
+export interface SSOConnection {
+  id: number; orgId: number; kind: SSOKind; name: string; domain: string;
+  config: OIDCSettings & LDAPSettings; groupRoles: GroupRole[]; addedBy: string; createdAt: string;
+  address: string; hasSecret: boolean;
+}
+
+/** What is sent to add or change one; an empty secret keeps the one kept. */
+export interface SSORequest { kind: SSOKind; name: string; domain: string; oidc?: OIDCSettings; ldap?: LDAPSettings; secret?: string; groupRoles: GroupRole[] }
+
+export const ssoApi = {
+  list: () => request<{ connections: SSOConnection[]; ready: boolean; canEdit: boolean; redirectUri: string }>("GET", "/api/sso"),
+  add: (c: SSORequest) => request<SSOConnection>("POST", "/api/sso", c),
+  update: (id: number, c: SSORequest) => request<SSOConnection>("PUT", `/api/sso/${id}`, c),
+  remove: (id: number) => request<void>("DELETE", `/api/sso/${id}`),
+  probar: (id: number) => request<{ ok: boolean; error?: string }>("POST", `/api/sso/${id}/probar`),
+  /** Signing in with a directory: the answer says where to go, or the step of its second factor. The password is sent only here and never kept. */
+  ldapLogin: (id: number, username: string, password: string) => request<{ to: string } | FactorStep>("POST", `/api/auth/ldap/${id}`, { username, password }),
+  /** The app's code (or a recovery code) after the password. */
+  ldapFactor: (id: number, step: string, code: string) => request<FactorDone>("POST", `/api/auth/ldap/${id}/factor`, { step, code }),
+  linkOIDC: (id: number) => request<{ authorizeUrl: string }>("POST", `/api/me/identities/oidc/${id}`),
+  linkLDAP: (id: number, username: string, password: string) => request<FactorStep | undefined>("POST", `/api/me/identities/ldap/${id}`, { username, password }),
+  /** Who set up an app at the organization's connections; an administrator removes one (a lost phone). */
+  factors: () => request<SSOFactor[]>("GET", "/api/sso/factors"),
+  removeFactor: (id: number, login: string) => request<void>("DELETE", `/api/sso/${id}/factors/${encodeURIComponent(login)}`),
+  /** One's own apps; new recovery codes, or removing it (a new phone), each with a code of it. */
+  myFactors: () => request<SSOFactor[]>("GET", "/api/me/factors"),
+  newRecoveryCodes: (id: number, code: string) => request<{ recoveryCodes: string[] }>("POST", `/api/me/factors/${id}/recovery`, { code }),
+  removeMyFactor: (id: number, code: string) => request<void>("POST", `/api/me/factors/${id}/remove`, { code }),
 };
 
 export interface RestoreDrillAttempt {
@@ -3283,8 +3412,8 @@ export interface TrampasVista {
   llave: boolean;
 }
 
-/** «What leaves here» (encargo 110): where each dependency goes. */
-export type EstadoExterno = "local" | "externo" | "apagado" | "sin_configurar";
+/** «What leaves here» (encargo 110): where each dependency goes; «rechazado» is one outside that NADA_EXTERNO=1 does not use (encargo 111). */
+export type EstadoExterno = "local" | "externo" | "rechazado" | "apagado" | "sin_configurar";
 
 export interface DependenciaExterna {
   id: string;
@@ -3308,6 +3437,9 @@ export interface PruebaExternos {
 export interface ExternosVista {
   dependencias: DependenciaExterna[];
   externas: number;
+  /** NADA_EXTERNO=1 (encargo 111): nothing outside is used, and these many were refused. */
+  nadaExterno?: boolean;
+  rechazadas?: number;
   puedeProbar: boolean;
   ultima?: PruebaExternos;
 }

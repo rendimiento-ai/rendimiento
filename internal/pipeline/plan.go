@@ -99,6 +99,9 @@ type Source struct {
 	Branch string
 	// Deploy is true for pushes to the default branch; PR runs only verify.
 	Deploy bool
+	// App is the app's name: the Runner looks up how long its steps took
+	// before, to give a turn first to those with the most work behind them.
+	App string
 }
 
 // CloneURL is where a pod clones Repo from: Repo itself when it is an

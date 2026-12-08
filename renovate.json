@@ -1,0 +1,46 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "rendimiento's own updates come a few at a time, and a person merges each: a merge makes a release, and the platform updates only from Entorno, Actualizar.",
+  "prConcurrentLimit": 3,
+  "prHourlyLimit": 1,
+  "automerge": false,
+  "customManagers": [
+    {
+      "description": "The OpenTelemetry agents observe injects (DefaultAgents in internal/render/observe.go).",
+      "customType": "regex",
+      "managerFilePatterns": ["/^internal/render/observe\\.go$/"],
+      "matchStrings": ["\"(?<depName>ghcr\\.io/open-telemetry/opentelemetry-operator/autoinstrumentation-[a-z]+):(?<currentValue>[^\"@]+)\""],
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "loose"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Never merged by Renovate here, whatever the shared configuration says: a person merges.",
+      "matchUpdateTypes": ["major", "minor", "patch", "pin", "digest", "lockFileMaintenance", "rollback", "bump", "replacement"],
+      "automerge": false
+    },
+    {
+      "description": "A major update waits for a yes on the Dependency Dashboard.",
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Go modules, minor and patch, in one branch.",
+      "matchManagers": ["gomod"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "Go modules"
+    },
+    {
+      "description": "The web's npm packages, minor and patch, in one branch.",
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "web npm packages"
+    },
+    {
+      "description": "The OpenTelemetry agents together: a Python app's start depends on them (encargo 140).",
+      "matchManagers": ["custom.regex"],
+      "groupName": "OpenTelemetry agents"
+    }
+  ]
+}

@@ -105,10 +105,10 @@ type App struct {
 	AutoMerge bool `json:"autoMerge"`
 	MergeAny  bool `json:"mergeAny"`
 	// Forja is where the app's code lives: "github" (ForjaGitHub),
-	// "gitlab" or "bitbucket". A GitLab app's Repo starts with its GitLab's
-	// address (git.example.com/group/project), a Bitbucket app's with
-	// bitbucket.org/<workspace>, and its InstallationID is its connection's
-	// id.
+	// "gitlab", "bitbucket" or "forgejo". A GitLab or a Forgejo app's Repo
+	// starts with its forja's address (git.example.com/group/project), a
+	// Bitbucket app's with bitbucket.org/<workspace>, and its InstallationID
+	// is its connection's id.
 	Forja string `json:"forja"`
 }
 

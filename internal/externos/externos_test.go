@@ -106,12 +106,13 @@ func TestListaCasa(t *testing.T) {
 	r["ollama.ia"] = []string{"10.43.12.7"}
 	r["garage.storage"] = []string{"10.43.80.2"}
 	deps := porID(Lista(context.Background(), casa(), r))
-	for _, id := range []string{"forja", "login", "ia", "correo", "dns", "senales", "versiones", "fuentes"} {
+	for _, id := range []string{"forja", "login", "ia", "correo", "dns", "senales", "versiones"} {
 		if d := deps[id]; d.Estado != Externo {
 			t.Errorf("%s: %s (%s), want external", id, d.Estado, d.Host)
 		}
 	}
-	for _, id := range []string{"ia-local", "archivo"} {
+	// The web's fonts come from the image (encargo 111).
+	for _, id := range []string{"ia-local", "archivo", "fuentes"} {
 		if d := deps[id]; d.Estado != Local {
 			t.Errorf("%s: %s (%s), want local", id, d.Estado, d.Host)
 		}

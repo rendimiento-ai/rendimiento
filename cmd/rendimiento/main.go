@@ -33,7 +33,6 @@ import (
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
 	"github.com/rendimiento-ai/rendimiento/api/v1alpha1"
-	"github.com/rendimiento-ai/rendimiento/internal/actualizar"
 	"github.com/rendimiento-ai/rendimiento/internal/addon"
 	"github.com/rendimiento-ai/rendimiento/internal/agentes"
 	"github.com/rendimiento-ai/rendimiento/internal/ajustes"
@@ -49,6 +48,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/environment"
 	"github.com/rendimiento-ai/rendimiento/internal/events"
 	"github.com/rendimiento-ai/rendimiento/internal/externos"
+	"github.com/rendimiento-ai/rendimiento/internal/forgejo"
 	"github.com/rendimiento-ai/rendimiento/internal/forja"
 	"github.com/rendimiento-ai/rendimiento/internal/generate"
 	gh "github.com/rendimiento-ai/rendimiento/internal/github"
@@ -75,6 +75,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/secretos"
 	"github.com/rendimiento-ai/rendimiento/internal/selfupdate"
 	"github.com/rendimiento-ai/rendimiento/internal/senales"
+	"github.com/rendimiento-ai/rendimiento/internal/sso"
 	"github.com/rendimiento-ai/rendimiento/internal/store"
 	"github.com/rendimiento-ai/rendimiento/internal/traces"
 	"github.com/rendimiento-ai/rendimiento/internal/trampas"
@@ -137,6 +138,8 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	}
 	runs := func(r string) bool { return role == "all" || role == r }
 	log = log.With("role", role)
+	// NADA_EXTERNO=1 (encargo 111): nothing outside is set up or used.
+	nada, fuera := nadaExterno(log)
 
 	// --8<-- [start:startup]
 	ns := env("NAMESPACE", "rendimiento-system")
@@ -184,7 +187,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 		// The setup page makes the first administrator: whoever proves the
 		// setup token and authorizes the forja (internal/api/instalar.go).
 		if os.Getenv("SETUP_TOKEN") == "" {
-			return errors.New("nobody can sign in: set ALLOWED_USERS to the first administrators (ana on GitHub, ana@gitlab.com, ana@bitbucket.org), or SETUP_TOKEN to install from the setup page")
+			return errors.New("nobody can sign in: set ALLOWED_USERS to the first administrators (ana on GitHub, ana@gitlab.com, ana@bitbucket.org, ana@ and a Forgejo's address), or SETUP_TOKEN to install from the setup page")
 		}
 		log.Info("no administrators yet: whoever installs from the setup page, with the setup token, becomes the first")
 	}
@@ -252,7 +255,10 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 
 	var dnsProvider dns.Provider = dns.Noop{}
 	ddns := func() {} // started on the leader only
-	if tok := os.Getenv("CLOUDFLARE_API_TOKEN"); tok != "" {
+	// Cloudflare is outside: the mode «nothing external» leaves DNS by hand.
+	cfToken := os.Getenv("CLOUDFLARE_API_TOKEN")
+	cfRechazado := cfToken != "" && nada.Rechaza(ctx, "dns", "https://api.cloudflare.com", "CLOUDFLARE_API_TOKEN")
+	if tok := cfToken; tok != "" && !cfRechazado {
 		target := os.Getenv("DNS_TARGET")
 		if target == "" {
 			return errors.New("DNS_TARGET (public IP, hostname, or \"auto\" for dynamic DNS) is required with CLOUDFLARE_API_TOKEN")
@@ -267,7 +273,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 			log.Info("dynamic DNS enabled: records follow this network's public IP", "interval", every)
 			ddns = func() { go cf.Run(ctx, every, log.Info) }
 		}
-	} else {
+	} else if !cfRechazado {
 		log.Warn("CLOUDFLARE_API_TOKEN not set: DNS records must be created by hand")
 	}
 
@@ -316,7 +322,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	// TELEMETRY_ENDPOINT is the OpenTelemetry collector (OTLP/HTTP) that
 	// apps with `observe` send traces to; unset, observe does nothing.
 	renderOpts.Telemetry = render.Telemetry{
-		Endpoint:    os.Getenv("TELEMETRY_ENDPOINT"),
+		Endpoint:    usar(ctx, nada, "telemetria", os.Getenv("TELEMETRY_ENDPOINT"), "TELEMETRY_ENDPOINT"),
 		SampleRatio: os.Getenv("TELEMETRY_SAMPLE_RATIO"),
 		Agents:      render.DefaultAgents(),
 	}
@@ -358,6 +364,9 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	// beside the GitHub App's.
 	var gitlabKeys gitlab.Keys = api.GitLabSecrets{Client: kube, Namespace: ns}
 	var bitbucketKeys bitbucket.Keys = api.BitbucketSecrets{Client: kube, Namespace: ns}
+	var forgejoKeys forgejo.Keys = api.ForgejoSecrets{Client: kube, Namespace: ns}
+	// And so do the OIDC providers and directories people sign in with.
+	var ssoKeys sso.Keys = api.SSOSecrets{Client: kube, Namespace: ns}
 	var aiKeys interface {
 		ia.Keys
 		api.IAKeys
@@ -373,11 +382,22 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 		}
 		creds, aiKeys = secretos.Credenciales{Caja: caja}, secretos.LlavesIA{Caja: caja}
 		gitlabKeys, bitbucketKeys = secretos.GitLab{Caja: caja}, secretos.Bitbucket{Caja: caja}
+		forgejoKeys = secretos.Forgejo{Caja: caja}
+		ssoKeys = secretos.SSO{Caja: caja}
 	}
-	gitlabForja := &gitlab.Forja{Connections: api.GitLabStore{Store: st}, Keys: gitlabKeys, BaseURL: baseURL}
-	bitbucketForja := &bitbucket.Forja{Connections: api.BitbucketStore{Store: st}, Keys: bitbucketKeys, BaseURL: baseURL}
+	gitlabForja := &gitlab.Forja{Connections: api.GitLabStore{Store: st, Fuera: fuera}, Keys: gitlabKeys, BaseURL: baseURL}
+	bitbucketForja := &bitbucket.Forja{Connections: api.BitbucketStore{Store: st, Fuera: fuera}, Keys: bitbucketKeys, BaseURL: baseURL}
+	forgejoForja := &forgejo.Forja{Connections: api.ForgejoStore{Store: st, Fuera: fuera}, Keys: forgejoKeys, BaseURL: baseURL}
+	// The GitHub App talks to GitHub's API and signs people in at GitHub:
+	// in the mode «nothing external», only a GitHub inside (Enterprise
+	// Server at home) is used.
+	githubFuera := func() bool {
+		return nada.Rechaza(ctx, "forja", gh.APIBase, "GITHUB_API_URL") || nada.Rechaza(ctx, "login", gh.OAuthBase, "GITHUB_URL")
+	}
 	if c, err := creds.Load(ctx); err != nil {
 		return fmt.Errorf("load GitHub credentials: %w", err)
+	} else if c != nil && githubFuera() {
+		log.Warn("GitHub App not loaded: NADA_EXTERNO=1 and GitHub is outside", "slug", c.Slug)
 	} else if c != nil {
 		app, err := gh.New(*c)
 		if err != nil {
@@ -426,7 +446,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 		return fmt.Errorf("STEP_START_WAIT must be a duration of at least 1m, got %q", os.Getenv("STEP_START_WAIT"))
 	}
 	p := &platform.Platform{
-		Store: st, Kube: kube, Forja: holder, Forjas: map[string]forja.Repos{gitlab.Name: gitlabForja, bitbucket.Name: bitbucketForja}, Generator: generate.Templates{}, Hub: events.NewHub(), Log: log,
+		Store: st, Kube: kube, Forja: holder, Forjas: map[string]forja.Repos{gitlab.Name: gitlabForja, bitbucket.Name: bitbucketForja, forgejo.Name: forgejoForja}, Generator: generate.Templates{}, Hub: events.NewHub(), Log: log,
 		Config: platform.Config{Registry: env("REGISTRY", "registry.example.lan:5000"), BaseURL: baseURL, Zone: os.Getenv("DNS_ZONE"), Railpack: os.Getenv("RAILPACK_IMAGE") != ""},
 	}
 	p.LiveQuota = liveQuota(settings)
@@ -448,6 +468,8 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 				case <-configured:
 					if c, err := creds.Load(ctx); err != nil || c == nil {
 						log.Warn("could not load the GitHub App's credentials", "err", err)
+					} else if githubFuera() {
+						log.Warn("GitHub App not loaded: NADA_EXTERNO=1 and GitHub is outside", "slug", c.Slug)
 					} else if app, err := gh.New(*c); err == nil {
 						holder.Set(app)
 						log.Info("GitHub App loaded", "slug", c.Slug)
@@ -494,6 +516,9 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	executor.Caches = capacity.Caches
 	p.Runner = pipeline.NewRunner(executor, p, parallel)
 	p.Runner.Log = log.With("component", "runner")
+	// A free slot goes first to a deploy's step, then to the step with the
+	// most work behind it, from how long the app's steps took before.
+	p.Runner.Duraciones = st
 	// The apps' declared fixes run in the build namespace too, each in a pod
 	// of its own (the coding agent's run_fix, the run page's button, and
 	// Renovate's branches by themselves).
@@ -509,12 +534,13 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	renovateRunner := &renovate.Runner{
 		Kube: clientset, Namespace: executor.Namespace, ExcludeNodes: executor.ExcludeNodes,
 		Store: st, GitHub: holder, Log: log,
-		Forjas: map[string]renovate.Connection{gitlab.Name: gitlabForja, bitbucket.Name: bitbucketForja},
+		Forjas: map[string]renovate.Connection{gitlab.Name: gitlabForja, bitbucket.Name: bitbucketForja, forgejo.Name: forgejoForja},
 	}
 
 	srv := &api.Server{
 		BookURL: os.Getenv("BOOK_URL"), BookURLEs: os.Getenv("BOOK_URL_ES"),
-		Platform: p, Store: st, Kube: kube, GitHub: holder, GitLab: gitlabForja, Bitbucket: bitbucketForja, Credentials: creds, DNS: dnsProvider, Log: log,
+		Platform: p, Store: st, Kube: kube, GitHub: holder, GitLab: gitlabForja, Bitbucket: bitbucketForja, Forgejo: forgejoForja, Credentials: creds, DNS: dnsProvider, Log: log,
+		SSO:     api.NewSSOSignIn(ssoKeys),
 		BaseURL: baseURL, AllowedUsers: users, SetupToken: os.Getenv("SETUP_TOKEN"), Capacity: capacity, Settings: settings,
 		AppName: env("GITHUB_APP_NAME", "rendimiento"), UI: web.Dist(),
 		Catalog:  &catalog.Builder{Kube: kube},
@@ -552,7 +578,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	// operator's allowances and AI_PLATFORM_CAP dollars a month in all (a
 	// live setting: checked at boot with the others, then what the AI page
 	// saves).
-	srv.IA = &ia.Gateway{Store: st, Keys: aiKeys,
+	srv.IA = &ia.Gateway{Store: st, Keys: aiKeys, Fuera: fuera,
 		LocalURL: os.Getenv("AI_LOCAL_URL"), LocalModel: env("AI_LOCAL_MODEL", ia.DefaultLocalModel),
 		PlatformKey: os.Getenv("AI_PLATFORM_KEY"), PlatformModel: env("AI_PLATFORM_MODEL", ia.DefaultAnthropicModel),
 		PlatformCapMicros: ajustes.AIPlatformCapMicros(settings.Boot),
@@ -604,7 +630,11 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	if srv.Mercado != nil {
 		rutaSrv.Mercado = srv.Mercado
 	}
+	// /git/<app>: agents fetch and push with their key, never the default
+	// branch, and the platform's credential goes to the forja (encargo 115).
+	rutaSrv.Git = p
 	srv.MCP = rutaSrv.Handler()
+	srv.Git = rutaSrv.GitHandler()
 	// Updates from rendimiento's own releases: SELF_APP is the app built
 	// from its repository, whose builds: entry SELF_BUILD is this image.
 	if self := os.Getenv("SELF_APP"); self != "" {
@@ -658,7 +688,8 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	if prober != nil {
 		prober.NotifyAfter = outageAfter
 	}
-	if key := os.Getenv("RESEND_API_KEY"); key != "" {
+	// Resend is outside: the mode «nothing external» sends no email.
+	if key := os.Getenv("RESEND_API_KEY"); key != "" && !nada.Rechaza(ctx, "correo", "https://api.resend.com", "RESEND_API_KEY") {
 		notifier.Sender = &notify.Resend{APIKey: key, From: env("NOTIFY_EMAIL_FROM", "rendimiento <alerts@example.com>")}
 	}
 	notifier.OnSent = func() {
@@ -723,7 +754,8 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 
 	srv.Senales = enviadorDeSenales(st, "kubernetes", "kubernetes", log)
 	srv.Version, srv.Modo = version, "kubernetes"
-	srv.Publicadas = &actualizar.Consultor{API: env("GITHUB_API_URL", "")}
+	senalesFuera := nadaSinSenalesNiVersiones(ctx, nada, srv)
+	srv.Fuera = fuera
 	srv.SenalesRecibir = env("SENALES_RECIBIR", "") == "1"
 	// The coding agent's run tool runs commands in sandbox pods of the build
 	// namespace (CODER_SANDBOX=off: never).
@@ -742,7 +774,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	srv.PublicOrigins = splitList(os.Getenv("PUBLIC_STATS_ORIGINS"))
 	srv.PublicTimeZone = env("PUBLIC_STATS_TZ", "UTC")
 	// Visitor numbers from Umami, read with a view-only Umami user.
-	if umamiURL := os.Getenv("UMAMI_URL"); umamiURL != "" {
+	if umamiURL := usar(ctx, nada, "visitas", os.Getenv("UMAMI_URL"), "UMAMI_URL"); umamiURL != "" {
 		if os.Getenv("UMAMI_USERNAME") == "" || os.Getenv("UMAMI_PASSWORD") == "" {
 			log.Warn("UMAMI_URL is set but UMAMI_USERNAME or UMAMI_PASSWORD is not: visitor numbers are off")
 		} else {
@@ -751,7 +783,9 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 		}
 	}
 	// rendimiento's own pages, counted in Umami like any app's.
-	if id := os.Getenv("UMAMI_WEBSITE_ID"); id != "" {
+	// The browser loads Umami's script from UMAMI_PUBLIC_URL: none from outside
+	// in the mode «nothing external».
+	if id := os.Getenv("UMAMI_WEBSITE_ID"); id != "" && !nada.Rechaza(ctx, "visitas-web", os.Getenv("UMAMI_PUBLIC_URL"), "UMAMI_PUBLIC_URL") {
 		if srv.Tracker = api.TrackerTag(os.Getenv("UMAMI_PUBLIC_URL"), id); srv.Tracker == "" {
 			log.Warn("UMAMI_WEBSITE_ID is set but it is not a website id, or UMAMI_PUBLIC_URL is not an address: rendimiento's own visits are not counted")
 		} else {
@@ -782,24 +816,33 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	if gitImage == "" {
 		gitImage = "alpine/git:2.47.2"
 	}
-	entrada := externos.Entrada{ForjaAPI: gh.APIBase, ForjaWeb: gh.OAuthBase, Forjas: forjasDirecciones(st)}
+	entrada := externos.Entrada{ForjaAPI: gh.APIBase, ForjaWeb: gh.OAuthBase, Forjas: forjasDirecciones(st), Entradas: entradasDirecciones(st)}
 	entrada.GitHubApp = func(context.Context) bool { return holder.Ready() == nil }
 	entrada.IA = func(context.Context) (string, bool) {
 		local, _ := srv.IA.LocalNow()
 		return local, srv.IA.PlatformKeyNow() != ""
 	}
-	entrada.Correo = notifier.Sender != nil
-	entrada.DNS = func(ctx context.Context) string { return dnsProvider.Describe(ctx).ID }
+	// Email and Cloudflare say what was set up, also when the mode «nothing
+	// external» refused it (the row then says refused).
+	entrada.Correo = notifier.Sender != nil || os.Getenv("RESEND_API_KEY") != ""
+	entrada.DNS = func(ctx context.Context) string {
+		if cfRechazado {
+			return "cloudflare"
+		}
+		return dnsProvider.Describe(ctx).ID
+	}
 	entrada.SenalesURL, entrada.SenalesOff = env("SENALES_URL", senales.URL), env("SENALES", "on") == "off"
 	entrada.Versiones, entrada.Archivo = env("GITHUB_API_URL", ""), os.Getenv("LOG_ARCHIVE_ENDPOINT")
 	entrada.Telemetria, entrada.Umami = os.Getenv("TELEMETRY_ENDPOINT"), os.Getenv("UMAMI_URL")
-	srv.Externos = &externos.Externos{Lista: func(ctx context.Context) []externos.Dependencia { return externos.Lista(ctx, entrada, nil) }}
+	entrada.NadaExterno = nada.Activa()
+	srv.Externos = &externos.Externos{Lista: func(ctx context.Context) []externos.Dependencia { return externos.Lista(ctx, entrada, nil) },
+		NadaExterno: nada.Activa()}
 	srv.Externos.Probador = &externos.Probador{Kube: kube, Namespace: executor.Namespace, Imagen: gitImage, Excluir: executor.ExcludeNodes}
 	// Log archive: finished runs' step logs move to S3-compatible storage (Garage here),
 	// which deletes them after LOG_RETENTION_DAYS.
 	var logArchive *logarchive.Archive
 	var logBucket *logarchive.MinIO
-	if endpoint := os.Getenv("LOG_ARCHIVE_ENDPOINT"); endpoint != "" {
+	if endpoint := usar(ctx, nada, "archivo", os.Getenv("LOG_ARCHIVE_ENDPOINT"), "LOG_ARCHIVE_ENDPOINT"); endpoint != "" {
 		days, err := strconv.Atoi(env("LOG_RETENTION_DAYS", "365"))
 		if err != nil || days < 1 {
 			return fmt.Errorf("LOG_RETENTION_DAYS must be a number of days, got %q", os.Getenv("LOG_RETENTION_DAYS"))
@@ -831,6 +874,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	// no restart: every process follows a change within 15 seconds.
 	llavesCambian, recargador := llavesQueCambian(kube, st, ns, baseURL, renderOpts.ClusterIssuer, dnsProvider, notifier, srv.IA,
 		logBucket, umami, log.With("component", "llaves"))
+	llavesCambian.Fuera = fuera
 	srv.Llaves = llavesCambian
 	go recargador.Run(ctx)
 
@@ -984,8 +1028,12 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 			}
 			go srv.Senales.Run(ctx)
 			go srv.Infra.Run(ctx) // the infrastructure agent's hourly look
-			// The answers to the comments its people wrote to the team (decision 145).
-			go srv.Senales.RecogerRespuestas(ctx, st)
+			go p.ProteccionLoop(ctx) // each app's default branch, once a day (encargo 141)
+			// The answers to the comments its people wrote to the team (decision 145),
+			// asked of rendimiento.ai: not in the mode «nothing external».
+			if !senalesFuera {
+				go srv.Senales.RecogerRespuestas(ctx, st)
+			}
 			if gh.Local(baseURL) {
 				// No forja can send webhooks to this computer: ask them for new commits.
 				go (&platform.Vigia{P: p, Every: pollEvery, Branches: p.Repos().Branches}).Run(ctx)
@@ -1197,8 +1245,24 @@ func (b busyRuns) BusyRuns(ctx context.Context) (int, error) {
 	return len(runs), err
 }
 
-// forjasDirecciones are the addresses of the GitLabs and Bitbucket
-// workspaces connected, for «What leaves here».
+// entradasDirecciones are the addresses of the OIDC providers and
+// directories organizations sign in with (internal/api/sso.go).
+func entradasDirecciones(st *store.Store) func(context.Context) []string {
+	return func(ctx context.Context) []string {
+		var out []string
+		if list, err := st.SSOConnections(ctx, 0); err == nil {
+			for _, c := range list {
+				if a := api.SSOAddress(c); a != "" {
+					out = append(out, a)
+				}
+			}
+		}
+		return out
+	}
+}
+
+// forjasDirecciones are the addresses of the GitLabs, Bitbucket
+// workspaces and Forgejos connected, for «What leaves here».
 func forjasDirecciones(st *store.Store) func(context.Context) []string {
 	return func(ctx context.Context) []string {
 		var out []string
@@ -1206,6 +1270,13 @@ func forjasDirecciones(st *store.Store) func(context.Context) []string {
 			for _, c := range list {
 				if c.Username != "" {
 					out = append(out, cmp.Or(c.BaseURL, "https://gitlab.com"))
+				}
+			}
+		}
+		if list, err := st.ForgejoConnections(ctx); err == nil {
+			for _, c := range list {
+				if c.Username != "" {
+					out = append(out, c.BaseURL)
 				}
 			}
 		}

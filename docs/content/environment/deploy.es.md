@@ -121,11 +121,12 @@ read -rs CF && kubectl -n rendimiento-system create secret generic rendimiento-d
 Una plataforma nueva abre en su página de instalación, en tres pasos:
 
 1. **La ficha de instalación** (el secreto `rendimiento-setup`; en una computadora, el archivo que la página nombra). Es la llave: sin ella nadie puede escoger forja ni nombrarse administrador. Una ficha buena abre una *sesión de instalación* en ese navegador, por una hora: una cookie firmada con la ficha (la ficha misma nunca viaja en ella).
-2. **Dónde vive su código**: GitHub, GitLab o Bitbucket. Escoja una para empezar; las otras se conectan después en la página Entorno.
+2. **Dónde vive su código**: GitHub, GitLab, Bitbucket o Forgejo. Escoja una para empezar; las otras se conectan después en la página Entorno.
     - **GitHub**: la aplicación se crea con un clic, desde su manifiesto ([abajo](#the-github-app)).
     - **GitLab** (gitlab.com o el suyo propio): una aplicación OAuth de su grupo. La página pide la dirección (`https://gitlab.com` de forma predeterminada), el ID de la aplicación y su secreto, y muestra la URI de redirección que se copia en GitLab, `<baseURL>/api/forjas/gitlab/callback`, con los alcances `api` y `read_user` ([Conectar GitLab](../guide/gitlab.md#creating-the-oauth-application)).
     - **Bitbucket** (Bitbucket Cloud): un consumidor OAuth de su espacio de trabajo. La página pide el espacio de trabajo, la clave y el secreto, y muestra la URL de retorno, `<baseURL>/api/forjas/bitbucket/callback` ([Conectar Bitbucket](../guide/bitbucket.md#creating-the-oauth-consumer)).
-3. **Quién administra**. Quien autorizó la forja en el paso 2 vuelve con la sesión iniciada, como **primer administrador**, aunque `ALLOWED_USERS` no lo nombre: comprobó la ficha de instalación. Con GitHub, inicia sesión con él en cuanto la aplicación está instalada. Agrega a los demás administradores ahora (la forja y el usuario: `ana`, `ana@gitlab.com`, `ana@bitbucket.org`) o después en [Miembros](../guide/members.md#the-first-administrators), y toca **Terminar y entrar**.
+    - **Forgejo** (o Gitea) propio: una aplicación OAuth2 de la cuenta con la que actúa rendimiento. La página pide la dirección, el ID de cliente y el secreto de cliente, y muestra la URI de redirección, `<baseURL>/api/forjas/forgejo/callback` ([Conectar Forgejo o Gitea](../guide/forgejo.md#creating-the-oauth2-application)).
+3. **Quién administra**. Quien autorizó la forja en el paso 2 vuelve con la sesión iniciada, como **primer administrador**, aunque `ALLOWED_USERS` no lo nombre: comprobó la ficha de instalación. Con GitHub, inicia sesión con él en cuanto la aplicación está instalada. Agrega a los demás administradores ahora (la forja y el usuario: `ana`, `ana@gitlab.com`, `ana@bitbucket.org`, `ana@git.example.lan`) o después en [Miembros](../guide/members.md#the-first-administrators), y toca **Terminar y entrar**.
 
 La respuesta de OAuth queda atada a la sesión de instalación: el estado de la forja vuelve al navegador que empezó, con la sesión de ese navegador, o nadie se vuelve administrador. En cuanto la plataforma está instalada (la página de instalación terminó, o ya hay un administrador y una forja), todas las puertas de la página de instalación responden *no existe*, aun con la ficha. Después, un administrador conecta GitHub desde la página Entorno, sin ficha: su tarjeta dice **Conectar GitHub**, como las otras.
 
@@ -399,11 +400,12 @@ Plegados abajo: la [Capacidad](#capacity), todas las revisiones por categoría y
 
 - **Local**: dentro del clúster o de su red. Un host cuenta como local cuando es una dirección en un rango privado, de bucle local, de enlace local o compartido (100.64.0.0/10, el de Tailscale), un nombre sin punto o que termina en `.svc`, `.cluster.local`, `.local`, `.lan`, `.internal`, `.home.arpa` o `.localhost`, o un nombre cuyas direcciones son todas privadas. Todo lo demás, y un nombre que no resuelve, es **externo**.
 - **Apagado**: apagado a propósito (`SENALES=off`).
+- **Rechazado**: está fuera, y no se usa por [`NADA_EXTERNO=1`](sin-nada-externo.md).
 - **Sin configurar**: no sale nada por él.
 
 **Probar qué sale** no se fía solo de los ajustes. Corre un pod corto en el espacio de nombres de los builds, sin identidad, sin root y sin capacidades, como el sandbox del agente de código, así que se topa con la misma política de red. Intenta llegar por HTTPS a cada destino configurado y a una lista fija de destinos conocidos (rendimiento.ai, api.github.com, api.anthropic.com, fonts.googleapis.com, registry-1.docker.io, registry.npmjs.org, proxy.golang.org…), y dice cuáles respondieron y desde qué nodo. Un destino que respondió es uno al que podría llegar un build o un agente. Uno local que no responde es la política de red haciendo su trabajo.
 
-Los agentes leen lo mismo con `externos_leer` (con el permiso de ver la plataforma; solo las llaves de la organización principal). Lo que todavía no está hecho: un modo que se niega a todo lo externo (encargo 111), una forja propia (112) y entrar sin forja (113).
+Los agentes leen lo mismo con `externos_leer` (con el permiso de ver la plataforma; solo las llaves de la organización principal). Para arrancar sin nada de fuera y negarse a usarlo, vea [Sin nada externo](sin-nada-externo.md). Una forja propia es un [GitLab](../guide/gitlab.md) o un [Forgejo o Gitea](../guide/forgejo.md), y quien no tiene una entra con su propio [proveedor de OpenID Connect o directorio LDAP](../guide/sso.md).
 
 ### El agente de la infraestructura {#the-infrastructure-agent}
 

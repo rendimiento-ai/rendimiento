@@ -92,6 +92,12 @@ type Gateway struct {
 	HTTP   *http.Client
 	// AnthropicURL replaces Anthropic's API address (tests).
 	AnthropicURL string
+	// Fuera, when set, refuses an address outside (the mode «nothing
+	// external», NADA_EXTERNO=1): id is the dependency, variable the
+	// setting that points it elsewhere. A provider it refuses is never
+	// called: the local model answers, and the note says why; a local
+	// model it refuses is no model.
+	Fuera func(ctx context.Context, id, address, variable string) error
 	// Trampas checks every conversation before it reaches a model
 	// (trampas.Revisor, decision 276): one that holds a honeytoken is cut,
 	// and its error says so. nil: not checked.
@@ -228,9 +234,19 @@ func (g *Gateway) choose(ctx context.Context, set store.AISettings) (target, str
 	if err != nil {
 		return target{}, "", err
 	}
+	anthropicURL := or(g.AnthropicURL, "https://api.anthropic.com")
 	switch set.Provider {
 	case store.AIOwn:
+		address := anthropicURL
+		if set.Kind == "openai" {
+			address = set.BaseURL
+		}
 		key, err := g.Keys.OrgKey(ctx, set.OrgID)
+		if err == nil && key != "" {
+			if rech := g.fuera(ctx, "ia-org", address, ""); rech != nil {
+				return local, rech.Error(), nil
+			}
+		}
 		switch {
 		case err != nil || key == "":
 			return local, "the organization's key is not set", nil
@@ -243,6 +259,11 @@ func (g *Gateway) choose(ctx context.Context, set store.AISettings) (target, str
 		}
 	case store.AIPlatform:
 		limit := min(set.CapMicros, set.AllowanceMicros)
+		if g.PlatformKeyNow() != "" {
+			if rech := g.fuera(ctx, "ia", anthropicURL, "AI_PLATFORM_KEY"); rech != nil {
+				return local, rech.Error(), nil
+			}
+		}
 		total, err := g.Store.AIPlatformSpent(ctx, g.clock())
 		switch {
 		case err != nil:
@@ -317,6 +338,10 @@ func (g *Gateway) complete(ctx context.Context, orgID int64, source, provider st
 func (g *Gateway) call(ctx context.Context, orgID int64, source string, t target, req Request, note string) (Response, error) {
 	if url, _ := g.LocalNow(); t.provider == store.AILocal && url == "" {
 		return Response{Note: note}, ErrNoModel
+	} else if t.provider == store.AILocal {
+		if err := g.fuera(ctx, "ia-local", url, "AI_LOCAL_URL"); err != nil {
+			return Response{Note: note}, fmt.Errorf("%w (%s)", ErrNoModel, err.Error())
+		}
 	}
 	text, in, out, err := t.client.complete(ctx, t.model, req)
 	res := Response{Text: text, Provider: t.provider, Model: t.model, InputTokens: in, OutputTokens: out, Note: note}
@@ -332,6 +357,14 @@ func (g *Gateway) call(ctx context.Context, orgID int64, source string, t target
 		err = rerr
 	}
 	return res, err
+}
+
+// fuera is Fuera, nil when it is not set.
+func (g *Gateway) fuera(ctx context.Context, id, address, variable string) error {
+	if g.Fuera == nil {
+		return nil
+	}
+	return g.Fuera(ctx, id, address, variable)
 }
 
 // Dollars writes millionths of a dollar as dollars: $0.15, $5.00.

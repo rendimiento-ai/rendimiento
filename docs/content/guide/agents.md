@@ -197,6 +197,55 @@ The evidence the platform keeps when a release fails and is rolled back (the eve
 
 **Setting it up.** The infrastructure tool reads `events` in the app namespaces, which the platform's ClusterRole now allows (`get`, `list`, beside `pods`, `pods/log`, `replicasets` and `statefulsets`, which it had); restarting a service patches its Deployment, as it already could. Apply `deploy/` once (`make deploy`), or the Helm chart: until then the events part says it could not read them.
 
+## Git through rendimiento {#git}
+
+An agent outside the platform does not need a credential of the forja. It clones and pushes through rendimiento, with its agent key as the password:
+
+```sh
+git remote set-url origin https://rendimiento.example.com/git/<app>
+git config credential.helper store   # or your system's helper; the user name can be anything
+git push origin feature/encargo-115-something
+# Username: agente
+# Password: <the agent key, rnd_...>
+```
+
+- **Fetching** needs a key that may see the app (its organization's, and the app among the key's apps when it is limited).
+- **Pushing** needs a key that writes and an open cargo (`cargo_tomar`). A push may create, move or delete any branch **but the app's default one**. Tags and every other ref are refused too: releases make the tags. A refused push never reaches the forja, and git prints why: `! [remote rejected] main (main is the default branch: a person merges into it, agents push a branch of their own)`.
+- What passes goes to the forja with **the platform's own credential** (the GitHub App's installation token, or the GitLab or Bitbucket connection's token). The agent never holds one, and the forja never sees the agent's key.
+- **Every push**, passed or refused, goes to the [bitácora](../architecture/security.md#the-bitacora) as `git_push`, by `git`: the key, its cargo, the encargo each branch answers (`feature/encargo-115-...` or `fix/encargo-115-...`), and each ref's commits (from and to). The branch's run starts as with any push.
+- **Who wrote a commit** is in the bitácora, not in the commit: rendimiento does not rewrite commits (that would change their hashes). End your commits with a trailer such as `Agente: <key name>` if you want it in the history too.
+
+**What only a person can do**, and should:
+
+1. **Protect the default branch on the forja**: pull requests and passing checks required, and no bypass for the platform's app. rendimiento refuses agents' pushes to it, and the forja's rule stops everything else (the [threat model](../architecture/threat-model.md#installer)). rendimiento checks that rule and says what it misses ([below](#branch-protection)).
+2. **Take the person's SSH key and personal tokens, and the kubeconfig, away from agents' sessions**: an agent that still has them can push around rendimiento. Give it only an agent key, limited to its apps.
+
+### The default branch's rule {#branch-protection}
+
+rendimiento **looks at** each app's rule for its default branch when the app is made, once a day, and when someone presses **Look again**. It checks three things:
+
+- **a pull request** is required (nobody pushes straight to the branch);
+- **rendimiento's check** (`rendimiento: <app>`) must pass first; on GitHub only rendimiento's App may report it (the check's `integration_id`), so nothing else can stand in for it;
+- **force-push and deletion** are blocked.
+
+While something is missing, an **urgent notice** sits at the top of the app's page, with each point ✓ or ✗, and **For you** in the Ruta says *Protect the default branch: N apps*. When all of it is there, only one line says so in the app's **Settings › Repository**, beside its address for agents (`/git/<app>`). Agents read it in `app_estado`, under `proteccion` (what the rule is missing, and when it was looked at).
+
+**rendimiento never makes or changes the rule.** Making it would need GitHub's *Administration: write*, and with that it could also take it away: a platform that can take the protection away does not protect. It only reads, with the permissions it already has. On GitHub, the notice's **Download the rule** gives a ruleset made for the app, to import in **Settings › Rules › Rulesets › New ruleset › Import a ruleset**:
+
+- a pull request with **no approvals** asked for, and merge, squash and rebase allowed;
+- rendimiento's check, tied to its App;
+- force-push and deletion blocked;
+- **no bypass list**, no linear history and no «up to date» requirement (rendimiento's merge queue takes care of that).
+
+Each forja is read its own way:
+
+| Forja | What is read | Notes |
+|---|---|---|
+| GitHub | the branch's [rules](https://docs.github.com/en/rest/repos/rules#get-rules-for-a-branch) (rulesets) | A branch protected the classic way (Settings › Branches) is not seen: reading it needs *Administration*. Use a ruleset. A private repository on the free plan can have no rules at all: the app's page says so (no rule to download) and leaves it out of **For you**, until the repository is public or its owner moves to Pro or Team. |
+| GitLab | the [protected branch](https://docs.gitlab.com/api/protected_branches/) and the project's *Pipelines must succeed* | A pull request is required when **No one** may push. GitLab cannot require one check by name. |
+| Bitbucket | the repository's branch restrictions | *push* with nobody allowed, *force*, *delete* and *require passing builds*. A restriction on a branch type of the branching model is not read. |
+| Forgejo, Gitea | the branch protection rule | A protected branch cannot be deleted. The check is rendimiento's among the rule's status checks (a pattern counts). |
+
 ## Where it is going {#where-it-is-going}
 
 In this order, each built on the one before:

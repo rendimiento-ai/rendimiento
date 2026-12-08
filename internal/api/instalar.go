@@ -16,8 +16,10 @@ import (
 
 	"github.com/rendimiento-ai/rendimiento/internal/bitbucket"
 	"github.com/rendimiento-ai/rendimiento/internal/environment"
+	"github.com/rendimiento-ai/rendimiento/internal/forgejo"
 	"github.com/rendimiento-ai/rendimiento/internal/gitlab"
 	"github.com/rendimiento-ai/rendimiento/internal/i18n"
+	"github.com/rendimiento-ai/rendimiento/internal/sso"
 	"github.com/rendimiento-ai/rendimiento/internal/store"
 )
 
@@ -159,6 +161,18 @@ func (s *Server) setupGitLab(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// setupForgejo is POST /api/setup/forgejo: step 2 with a Forgejo or a
+// Gitea of one's own.
+func (s *Server) setupForgejo(w http.ResponseWriter, r *http.Request) {
+	nonce := s.installGate(w, r)
+	if nonce == "" || !s.forgejoReady(w) {
+		return
+	}
+	if c := s.keepForgejo(w, r, installedBy); c != nil {
+		writeJSONStatus(w, http.StatusCreated, map[string]any{"connection": c, "authorizeUrl": s.sendToForgejo(w, c, installWhat+nonce, forgejo.ScopeConnect)})
+	}
+}
+
 // setupBitbucket is POST /api/setup/bitbucket: step 2 with a Bitbucket
 // workspace.
 func (s *Server) setupBitbucket(w http.ResponseWriter, r *http.Request) {
@@ -224,13 +238,14 @@ func (s *Server) installView(r *http.Request) map[string]any {
 		"session": session, "github": gherr == nil,
 		"canGitLab": s.GitLab != nil && s.GitLab.Keys != nil, "canBitbucket": s.Bitbucket != nil && s.Bitbucket.Keys != nil,
 		"gitlabCallback": s.BaseURL + gitlab.CallbackPath, "bitbucketCallback": s.BaseURL + bitbucket.CallbackPath,
+		"canForgejo": s.Forgejo != nil && s.Forgejo.Keys != nil, "forgejoCallback": s.BaseURL + forgejo.CallbackPath,
 	}
 	type conn struct {
 		ID         int64  `json:"id"`
 		Host       string `json:"host"`
 		Authorized bool   `json:"authorized"`
 	}
-	gl, bb := []conn{}, []conn{}
+	gl, bb, fj := []conn{}, []conn{}, []conn{}
 	if list, err := s.Store.GitLabConnections(ctx); err == nil {
 		for _, c := range list {
 			gl = append(gl, conn{c.ID, gitlab.Host(c.BaseURL), c.Username != ""})
@@ -241,15 +256,21 @@ func (s *Server) installView(r *http.Request) map[string]any {
 			bb = append(bb, conn{c.ID, c.Workspace, c.Username != ""})
 		}
 	}
-	out["gitlab"], out["bitbucket"] = gl, bb
+	if list, err := s.Store.ForgejoConnections(ctx); err == nil {
+		for _, c := range list {
+			fj = append(fj, conn{c.ID, forgejo.Host(c.BaseURL), c.Username != ""})
+		}
+	}
+	out["gitlab"], out["bitbucket"], out["forgejo"] = gl, bb, fj
 	return out
 }
 
 // ---- who signs in with which forja ----
 
 // Forjas one signs in with, as keys: "github", "gitlab:<host>" (one per
-// GitLab address) and "bitbucket" (any workspace signs in any Bitbucket
-// account).
+// address of a forja of one's own: a GitLab's or a Forgejo's, whose
+// accounts are both named user@host) and "bitbucket" (any workspace signs
+// in any Bitbucket account).
 const (
 	claveGitHub    = "github"
 	claveBitbucket = "bitbucket"
@@ -267,7 +288,7 @@ func claveGitLab(baseURL string) string {
 
 // claveDeLogin is the forja a member's own name signs in with: ana is
 // GitHub's, ana@bitbucket.org Bitbucket's, ana@gitlab.com (any other host)
-// a GitLab's.
+// a GitLab's or a Forgejo's (a host has one forja).
 func claveDeLogin(login string) string {
 	at := strings.LastIndex(login, "@")
 	if at < 0 {
@@ -285,8 +306,10 @@ func claveDeIdentidad(i store.Identity) string {
 	switch i.Forja {
 	case bitbucket.Name:
 		return claveBitbucket
-	case gitlab.Name:
+	case gitlab.Name, forgejo.Name:
 		return claveGitLab(i.BaseURL)
+	case sso.KindOIDC, sso.KindLDAP:
+		return "sso:" + i.BaseURL
 	}
 	return i.Forja
 }
@@ -320,7 +343,9 @@ func pierdenAcceso(accesos []store.Acceso, antes, despues map[string]bool) (miem
 }
 
 // forjasDeEntrada are the forjas one signs in with here, leaving out the
-// connection sin ("gitlab/<id>" or "bitbucket/<id>"; "" leaves none out).
+// connection sin ("gitlab/<id>", "bitbucket/<id>", "forgejo/<id>" or a
+// sign-in connection's "sso/<id>"; ""
+// leaves none out).
 func (s *Server) forjasDeEntrada(ctx context.Context, sin string) (map[string]bool, error) {
 	out := map[string]bool{}
 	if _, err := s.GitHub.Get(); err == nil {
@@ -335,6 +360,15 @@ func (s *Server) forjasDeEntrada(ctx context.Context, sin string) (map[string]bo
 			out[claveGitLab(c.BaseURL)] = true
 		}
 	}
+	fj, err := s.Store.ForgejoConnections(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range fj {
+		if sin != forgejo.Name+"/"+strconv.FormatInt(c.ID, 10) {
+			out[claveGitLab(c.BaseURL)] = true
+		}
+	}
 	bb, err := s.Store.BitbucketConnections(ctx)
 	if err != nil {
 		return nil, err
@@ -342,6 +376,19 @@ func (s *Server) forjasDeEntrada(ctx context.Context, sin string) (map[string]bo
 	for _, c := range bb {
 		if sin != bitbucket.Name+"/"+strconv.FormatInt(c.ID, 10) {
 			out[claveBitbucket] = true
+		}
+	}
+	// A sign-in connection (internal/api/sso.go): its accounts, and the
+	// names at its domain (ana@sso.example.lan), which claveDeLogin reads
+	// as any host's.
+	conns, err := s.Store.SSOConnections(ctx, 0)
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range conns {
+		if sin != ssoSin(c.ID) {
+			out["sso:"+ssoAddress(c)] = true
+			out["gitlab:"+strings.ToLower(c.Domain)] = true
 		}
 	}
 	return out, nil
@@ -381,7 +428,7 @@ func (s *Server) lastForjaOfAnAdmin(w http.ResponseWriter, r *http.Request, sin 
 	return true
 }
 
-// forjaAcceso is GET /api/forjas/{gitlab|bitbucket}/{id}/acceso: who would
+// forjaAcceso is GET /api/forjas/{gitlab|bitbucket|forgejo}/{id}/acceso: who would
 // lose access if the connection went, for the warning before removing it.
 func (s *Server) forjaAcceso(forja string) func(http.ResponseWriter, *http.Request, string) {
 	return func(w http.ResponseWriter, r *http.Request, _ string) {
@@ -399,8 +446,8 @@ func (s *Server) forjaAcceso(forja string) func(http.ResponseWriter, *http.Reque
 	}
 }
 
-// ForjasConectadas lists, for the environment check, the GitLabs and
-// Bitbucket workspaces connected and authorized here.
+// ForjasConectadas lists, for the environment check, the GitLabs,
+// Bitbucket workspaces and Forgejos connected and authorized here.
 func ForjasConectadas(st *store.Store) func(context.Context) []environment.Forja {
 	return func(ctx context.Context) []environment.Forja {
 		out := []environment.Forja{}
@@ -408,6 +455,13 @@ func ForjasConectadas(st *store.Store) func(context.Context) []environment.Forja
 			for _, c := range list {
 				if c.Username != "" {
 					out = append(out, environment.Forja{ID: gitlab.Name, Name: "GitLab " + gitlab.Host(c.BaseURL)})
+				}
+			}
+		}
+		if list, err := st.ForgejoConnections(ctx); err == nil {
+			for _, c := range list {
+				if c.Username != "" {
+					out = append(out, environment.Forja{ID: forgejo.Name, Name: "Forgejo " + forgejo.Host(c.BaseURL)})
 				}
 			}
 		}

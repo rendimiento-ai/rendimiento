@@ -1,0 +1,31 @@
+{
+  "realm": "casa",
+  "enabled": true,
+  "groups": [{ "name": "casa-admins" }, { "name": "familia" }],
+  "clients": [
+    {
+      "clientId": "rendimiento",
+      "name": "rendimiento",
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["https://rendimiento.example.lan/api/auth/oidc/callback"],
+      "attributes": { "pkce.code.challenge.method": "S256" },
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ]
+}

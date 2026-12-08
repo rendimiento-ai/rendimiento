@@ -80,7 +80,7 @@ Lo que recibe cada servicio:
 |---|---|
 | `java` | el agente de OpenTelemetry para Java, cargado con `JDK_JAVA_OPTIONS` (Java 9 en adelante), así que el `JAVA_TOOL_OPTIONS` de la propia imagen se queda |
 | `node` | el agente de OpenTelemetry para Node, cargado con `NODE_OPTIONS` (después de las opciones propias de la imagen o de la aplicación) |
-| `python` | el agente de OpenTelemetry para Python, en `PYTHONPATH` (después de las rutas propias de la imagen o de la aplicación) |
+| `python` | el agente de OpenTelemetry para Python, por `PYTHONPATH` (después de las rutas propias de la imagen o de la aplicación), con sus paquetes después de los de la aplicación |
 | `go`, otros, imágenes listas | solo las variables `OTEL_*`, para un SDK de OpenTelemetry en el código |
 
 Cada servicio observado se llama `aplicación/servicio` (`OTEL_SERVICE_NAME`); así un camino medido encuentra sus casas. Un contenedor de inicio pequeño copia el agente al pod; agrega memoria (el de Java es el que más, unos 100 MB) y algo de tiempo de arranque, así que actívelo donde quiera ver. Se conserva una cuarta parte de las trazas (`TELEMETRY_SAMPLE_RATIO`), que basta para los promedios.
@@ -88,8 +88,11 @@ Cada servicio observado se llama `aplicación/servicio` (`OTEL_SERVICE_NAME`); a
 !!! note "Las variables de la propia imagen"
     Una variable que se pone en el pod reemplaza la del `ENV` de la imagen con el mismo nombre; no se le suma. El agente de Java va en `JDK_JAVA_OPTIONS`, así que el `JAVA_TOOL_OPTIONS` de una imagen (memoria, recolector de basura) se queda; una imagen con Java 8 no lee esa variable y no se traza. `NODE_OPTIONS` y `PYTHONPATH` no tienen una gemela así, por eso en cada despliegue rendimiento lee el `ENV` de la imagen en el registro: si pone una de ellas (`NODE_OPTIONS=--max-old-space-size=256`, por ejemplo), el pod recibe ese valor con el agente después. La que se ponga en el `env` del servicio en `rendimiento.yaml` gana sobre la de la imagen, como pasaría sin el agente. Una imagen que el registro no deja ver (una privada en otro lado) recibe el agente solo, y la plataforma anota por qué en su bitácora.
 
+!!! note "Python: ganan los paquetes de la aplicación"
+    El agente de Python trae su propio `opentelemetry`, `protobuf`, `wrapt` y más. rendimiento lo carga con un `sitecustomize` propio que pone la carpeta del agente **al final** de `sys.path`: gana lo que instaló la aplicación, y el agente solo agrega lo que a ella le falta. Una aplicación que sube `opentelemetry-api` (fastapi lo jala) ya no deja de arrancar porque el del agente es más viejo. Si el agente no logra cargar, la aplicación arranca sin trazas y su registro dice `rendimiento: the OpenTelemetry agent did not load`, con la versión de `opentelemetry-api` de la aplicación y la del agente. El SDK del agente tiene que ir con la API de la aplicación: cuando la de la aplicación es más nueva, la imagen del agente va atrasada (`DefaultAgents`, que Renovate mantiene al día en el repositorio de rendimiento).
+
 !!! note "Python en Alpine"
-    El agente de Python está hecho para glibc. Un servicio con una imagen Alpine (musl) puede no cargarlo: use una imagen basada en Debian, o ponga `observe: false` en ese servicio.
+    El agente de Python está hecho para glibc. En una imagen Alpine (musl) puede no cargar: la aplicación arranca igual, sin trazas. Use una imagen basada en Debian para trazarla.
 
 Un servicio en Go se mide de todos modos desde el otro lado: las llamadas *hacia* él desde un servicio observado las cronometra quien llama.
 

@@ -1,0 +1,2 @@
+- **Forjas:** a Forgejo or a Gitea of your own connects on the Environment page, with its address and an OAuth2 application: New app lists its repositories, each push runs, pull requests get their previews, «Merge this branch» merges them, and people sign in with their Forgejo account. The first-run setup offers it too. See *Connecting Forgejo or Gitea* in the book, which also shows how to install Forgejo in the cluster.
+- **Nothing external:** a Forgejo outside your network cannot be connected in that mode; one inside can.

@@ -203,9 +203,11 @@ func TestTaquillaCanceladaNoEsperaTurno(t *testing.T) {
 	cs := fake.NewSimpleClientset(nodoTaq("worker1", "4"),
 		&corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "app-1", Namespace: "a"}, Spec: corev1.PodSpec{NodeName: "worker1", Containers: []corev1.Container{{Resources: corev1.ResourceRequirements{Requests: corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("3")}}}}}})
 	k := &KubeExecutor{Client: cs, Namespace: "builds"}
-	sem := make(chan struct{}, 1)
-	sem <- struct{}{} // this step's slot
-	slot := &lugar{sem: sem, tiene: true}
+	ts := nuevosTurnos(1)
+	slot := ts.lugar(false, 0) // this step's slot
+	if err := slot.Volver(context.Background()); err != nil {
+		t.Fatal(err)
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	var mu sync.Mutex
 	var w bytes.Buffer
@@ -217,10 +219,7 @@ func TestTaquillaCanceladaNoEsperaTurno(t *testing.T) {
 	}()
 	deadline := time.Now().Add(2 * time.Second)
 	for {
-		slot.mu.Lock()
-		tiene := slot.tiene
-		slot.mu.Unlock()
-		if !tiene {
+		if !slot.tiene() {
 			break
 		}
 		if time.Now().After(deadline) {
@@ -228,7 +227,10 @@ func TestTaquillaCanceladaNoEsperaTurno(t *testing.T) {
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	sem <- struct{}{} // a long step takes the slot it gave back
+	largo := ts.lugar(false, 0) // a long step takes the slot it gave back
+	if err := largo.Volver(context.Background()); err != nil {
+		t.Fatal(err)
+	}
 	cancel()
 	select {
 	case err := <-fin:
@@ -239,8 +241,8 @@ func TestTaquillaCanceladaNoEsperaTurno(t *testing.T) {
 		t.Fatal("cancelled, it waited for a slot")
 	}
 	slot.Soltar() // what the Runner does after Execute
-	if len(sem) != 1 || slot.tiene {
-		t.Fatalf("the long step's slot was given back: %d in use, tiene=%v", len(sem), slot.tiene)
+	if ts.ocupados() != 1 || slot.tiene() || !largo.tiene() {
+		t.Fatalf("the long step's slot was given back: %d in use, tiene=%v", ts.ocupados(), slot.tiene())
 	}
 }
 
@@ -338,7 +340,7 @@ func taquillaCancelado(t *testing.T, cuando string) {
 
 	// Run 2's step takes the only slot, finds no room and gives the slot back.
 	fin2 := correr(ctx2, "run-2", "espera")
-	esperar("the step never waited in line without its slot", func() bool { return enFila() == 1 && len(r.sem) == 0 })
+	esperar("the step never waited in line without its slot", func() bool { return enFila() == 1 && r.turnos.ocupados() == 0 })
 	// Run 1's long step takes it.
 	correr(context.Background(), "run-1", "largo")
 	if s := <-e.dentro; s != "largo" {
@@ -386,7 +388,7 @@ func taquillaCancelado(t *testing.T, cuando string) {
 	tq.mu.Unlock()
 
 	// One slot, held by the long step: the next step waits for it.
-	if n := len(r.sem); n != 1 {
+	if n := r.turnos.ocupados(); n != 1 {
 		t.Fatalf("%d slots taken, not the long step's one", n)
 	}
 	correr(context.Background(), "run-3", "rapido")
@@ -405,7 +407,7 @@ func taquillaCancelado(t *testing.T, cuando string) {
 		t.Fatal("the next step never started")
 	}
 	corren.Wait()
-	if n := len(r.sem); n != 0 {
+	if n := r.turnos.ocupados(); n != 0 {
 		t.Fatalf("%d slots still taken with nothing running", n)
 	}
 }
