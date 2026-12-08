@@ -1,7 +1,7 @@
 # The railpack CLI for build pods: it writes the build plan that the
 # railpack BuildKit frontend then builds. Bump VERSION together with
 # RAILPACK_FRONTEND in deploy/rendimiento.yaml.
-FROM alpine:3.20
+FROM alpine:3.25
 ARG TARGETARCH
 ARG VERSION=0.40.0
 ARG SHA256_arm64=86c5a3db888c710b2014262de55fc87a56c85c4e96ba7cd10894e5df210a212b
