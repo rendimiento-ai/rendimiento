@@ -198,7 +198,7 @@ func run(addr, ui, estado string, log *slog.Logger, central *registrocentral.Rec
 		RestoreDrills: &restoredrill.Runner{Store: st, Targets: []restoredrill.Target{{}}},
 	}).Handler()
 	mux.Handle("/api/environment/restore-drills", cluster)
-	mux.Handle("/api/environment/restore-drills/targets", cluster)
+	mux.Handle("/api/environment/restore-drills/", cluster)
 	mux.HandleFunc("POST /e2e/restore-drills/finish", func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		req, err := st.ClaimRestoreDrill(ctx, time.Minute)

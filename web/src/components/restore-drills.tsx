@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { duration, envApi, type RestoreDrillAttempt } from "../api";
 import { locale, t } from "../i18n";
 import { ErrorBox, usePoll } from "./ui";
@@ -60,7 +60,6 @@ function RestoreDrillControls() {
   const target = app !== undefined && targets.includes(app) ? app : targets[0];
   async function enqueue() {
     setBusy(true);
-    setQueued(undefined);
     setError(undefined);
     try {
       setQueued((await envApi.queueRestoreDrill(target)).id);
@@ -80,7 +79,29 @@ function RestoreDrillControls() {
       </label>
       <button onClick={enqueue} disabled={busy}>{t("Test a restoration")}</button>
     </div>
-    {queued !== undefined && <p role="status">{t("Restore drill #{id} queued.", { id: queued })}</p>}
+    {queued !== undefined && <RestoreDrillNotice key={queued} id={queued} />}
     <ErrorBox error={error} />
   </>;
+}
+
+function RestoreDrillNotice({ id }: { id: number }) {
+  const [result, setResult] = useState<RestoreDrillAttempt["result"]>();
+  useEffect(() => {
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    async function check() {
+      const response = await envApi.restoreDrillResult(id).catch(() => undefined);
+      if (!active) return;
+      if (response?.result) setResult(response.result);
+      else timer = setTimeout(check, 5000);
+    }
+    void check();
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [id]);
+  return <p role="status">{result
+    ? t("Restore drill #{id}: {result}", { id, result: resultLabel(result) })
+    : t("Restore drill #{id} queued.", { id })}</p>;
 }

@@ -1,0 +1,1 @@
+- **Environment:** The manual restore notice updates when that specific drill finishes.
