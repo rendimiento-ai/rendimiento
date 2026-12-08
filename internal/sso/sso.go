@@ -12,6 +12,8 @@ package sso
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net"
@@ -64,6 +66,10 @@ type Person struct {
 	Name     string
 	Email    string
 	Groups   []string
+	// AMR and ACR are how the provider says it checked the person (an
+	// OpenID Connect token's amr and acr); empty for a directory.
+	AMR []string
+	ACR string
 }
 
 // RoleFor is the most trusted role the person's groups give, or "" when
@@ -197,4 +203,18 @@ type Keys interface {
 	Save(ctx context.Context, id int64, secret string) error
 	// Delete forgets it (the connection was deleted).
 	Delete(ctx context.Context, id int64) error
+
+	// The keys of people's authenticator apps (a directory's second
+	// factor), kept by the connection and the person's account (their ID).
+	// LoadFactor is "" when the person has none.
+	LoadFactor(ctx context.Context, id int64, account string) (string, error)
+	SaveFactor(ctx context.Context, id int64, account, key string) error
+	DeleteFactor(ctx context.Context, id int64, account string) error
+}
+
+// FactorName is the name an account's app key is kept under: its hash, so
+// a DN, which may hold anything, makes a valid name.
+func FactorName(account string) string {
+	sum := sha256.Sum256([]byte(account))
+	return "f" + hex.EncodeToString(sum[:16])
 }

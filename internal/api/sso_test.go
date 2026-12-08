@@ -392,3 +392,175 @@ func TestSSOLDAPSignIn(t *testing.T) {
 		t.Fatalf("a password in the database: %s %v", kept, err)
 	}
 }
+
+// A directory that asks for a second factor: the first time, Beto sets up
+// his app (a QR code, a code to confirm it, ten recovery codes shown once);
+// then the password alone opens nothing, a code works once, a recovery code
+// once; an administrator removes his app and he sets up another.
+func TestSSOLDAPSecondFactor(t *testing.T) {
+	e := ssoEnv(t)
+	ctx := context.Background()
+	dir := &dirDePrueba{people: map[string]string{"beto": "clave-de-beto"}, groups: map[string][]string{"beto": {"cn=desarrollo,ou=groups,dc=example,dc=lan"}}}
+	e.s.SSO.Directory.Dial = func(context.Context, string, *tls.Config) (sso.Conn, error) { return &connDePrueba{d: dir}, nil }
+	me := e.session(t, "p0dxD")
+	conn := func(factor string) string {
+		return `{"kind":"ldap","name":"Directorio","ldap":{"url":"ldap://openldap.ldap.svc","bindDn":"cn=rendimiento,dc=example,dc=lan","baseDn":"dc=example,dc=lan","secondFactor":"` + factor + `"},"secret":"servicio","domain":"ldap.example.lan","groupRoles":[{"group":"desarrollo","role":"collaborator"}]}`
+	}
+	if r, b := gitlabCall(t, e, "POST", "/api/sso", conn("mucho"), me); r.StatusCode != 400 {
+		t.Fatalf("a second factor that is not one: %d %s", r.StatusCode, b)
+	}
+	if r, b := gitlabCall(t, e, "POST", "/api/sso", conn("all"), me); r.StatusCode != 201 {
+		t.Fatalf("add: %d %s", r.StatusCode, b)
+	}
+	post := func(path, body string) (*http.Response, string) {
+		return e.do(t, "POST", path, body, nil, map[string]string{"Content-Type": "application/json"})
+	}
+	type step struct {
+		Factor        string   `json:"factor"`
+		Step          string   `json:"step"`
+		Key           string   `json:"key"`
+		QR            []string `json:"qr"`
+		Account       string   `json:"account"`
+		To            string   `json:"to"`
+		RecoveryCodes []string `json:"recoveryCodes"`
+	}
+	password := func() step {
+		t.Helper()
+		r, b := post("/api/auth/ldap/1", `{"username":"beto","password":"clave-de-beto"}`)
+		var s step
+		if r.StatusCode != 200 || cookieOf(r, sessionCookie) != nil || json.Unmarshal([]byte(b), &s) != nil || s.Step == "" {
+			t.Fatalf("the password: %d %s", r.StatusCode, b)
+		}
+		return s
+	}
+	code := func(st, c string) (*http.Response, step) {
+		t.Helper()
+		r, b := post("/api/auth/ldap/1/factor", `{"step":"`+st+`","code":"`+c+`"}`)
+		var s step
+		_ = json.Unmarshal([]byte(b), &s)
+		return r, s
+	}
+	wrong := func(right string) string {
+		if right == "000000" {
+			return "111111"
+		}
+		return "000000"
+	}
+
+	// Setting up the app.
+	s := password()
+	if s.Factor != "setup" || len(s.Key) != 32 || len(s.QR) < 21 || s.Account != "beto@ldap.example.lan" {
+		t.Fatalf("setup: %+v", s)
+	}
+	now := sso.TOTPCode(s.Key, time.Now())
+	if r, _ := code(s.Step, wrong(now)); r.StatusCode != 401 {
+		t.Fatalf("a wrong code: %d", r.StatusCode)
+	}
+	if r, _ := code("otro", now); r.StatusCode != 400 {
+		t.Fatalf("a step that is not one: %d", r.StatusCode)
+	}
+	r, done := code(s.Step, now)
+	beto := cookieOf(r, sessionCookie)
+	if r.StatusCode != 200 || beto == nil || done.To != "/" || len(done.RecoveryCodes) != 10 {
+		t.Fatalf("set up: %d %+v", r.StatusCode, done)
+	}
+	if r, _ := code(s.Step, now); r.StatusCode != 400 {
+		t.Fatalf("a step used twice: %d", r.StatusCode)
+	}
+	factors, err := e.store.SSOFactorsOf(ctx, "beto@ldap.example.lan")
+	if err != nil || len(factors) != 1 || factors[0].RecoveryLeft != 10 {
+		t.Fatalf("kept: %+v %v", factors, err)
+	}
+	if key, err := e.s.SSO.Keys.LoadFactor(ctx, 1, factors[0].Account); err != nil || key != s.Key {
+		t.Fatalf("the app's key is not kept with the secrets: %v", err)
+	}
+	if kept, _ := json.Marshal(factors); strings.Contains(string(kept), s.Key) || strings.Contains(string(kept), done.RecoveryCodes[0]) {
+		t.Fatalf("a secret in the database: %s", kept)
+	}
+
+	// Signing in again: the code already used does not work; a recovery
+	// code does, once.
+	c := password()
+	if c.Factor != "code" || c.Key != "" || c.QR != nil {
+		t.Fatalf("code: %+v", c)
+	}
+	if r, _ := code(c.Step, now); r.StatusCode != 401 {
+		t.Fatalf("the same code twice: %d", r.StatusCode)
+	}
+	if r, d := code(c.Step, strings.ToLower(done.RecoveryCodes[3])); r.StatusCode != 200 || d.To != "/" || cookieOf(r, sessionCookie) == nil {
+		t.Fatalf("a recovery code: %d %+v", r.StatusCode, d)
+	}
+	c = password()
+	if r, _ := code(c.Step, done.RecoveryCodes[3]); r.StatusCode != 401 {
+		t.Fatalf("a recovery code twice: %d", r.StatusCode)
+	}
+	if _, b := gitlabCall(t, e, "GET", "/api/me/factors", "", beto); !strings.Contains(b, `"recoveryLeft":9`) || !strings.Contains(b, `"name":"Directorio"`) {
+		t.Fatalf("his factors: %s", b)
+	}
+
+	// New recovery codes, with a code of his app.
+	if r, _ := gitlabCall(t, e, "POST", "/api/me/factors/1/recovery", `{"code":"`+wrong(now)+`"}`, beto); r.StatusCode != 401 {
+		t.Fatalf("new codes with a wrong one: %d", r.StatusCode)
+	}
+	next := sso.TOTPCode(s.Key, time.Now().Add(sso.TOTPStep))
+	r, b := gitlabCall(t, e, "POST", "/api/me/factors/1/recovery", `{"code":"`+next+`"}`, beto)
+	if r.StatusCode != 200 || strings.Count(b, "-") != 10 {
+		t.Fatalf("new codes: %d %s", r.StatusCode, b)
+	}
+
+	// Wrong codes count on his account, and the right password does not
+	// clear them: after five, even the right code waits.
+	for i := 0; i < 4; i++ {
+		if r, _ := code(password().Step, wrong(now)); r.StatusCode != 401 {
+			t.Fatalf("wrong code %d: %d", i, r.StatusCode)
+		}
+	}
+	if r, _ := code(password().Step, sso.TOTPCode(s.Key, time.Now())); r.StatusCode != 429 || r.Header.Get("Retry-After") == "" {
+		t.Fatalf("after five wrong codes: %d", r.StatusCode)
+	}
+
+	// He lost his phone: an administrator removes his app.
+	if _, b := gitlabCall(t, e, "GET", "/api/sso/factors", "", me); !strings.Contains(b, `"login":"beto@ldap.example.lan"`) {
+		t.Fatalf("the organization's: %s", b)
+	}
+	if r, _ := gitlabCall(t, e, "DELETE", "/api/sso/1/factors/nadie@ldap.example.lan", "", me); r.StatusCode != 404 {
+		t.Fatalf("nobody's: %d", r.StatusCode)
+	}
+	if r, b := gitlabCall(t, e, "DELETE", "/api/sso/1/factors/beto@ldap.example.lan", "", me); r.StatusCode != 204 {
+		t.Fatalf("remove: %d %s", r.StatusCode, b)
+	}
+	if key, _ := e.s.SSO.Keys.LoadFactor(ctx, 1, factors[0].Account); key != "" {
+		t.Fatal("the removed app's key is still kept")
+	}
+	if s := password(); s.Factor != "setup" || s.Key == "" {
+		t.Fatalf("after removing it: %+v", s)
+	}
+
+	// Only administrators: Beto is a collaborator, so the password is enough.
+	if r, b := gitlabCall(t, e, "PUT", "/api/sso/1", strings.Replace(conn("admins"), `"secret":"servicio",`, "", 1), me); r.StatusCode != 200 {
+		t.Fatalf("change: %d %s", r.StatusCode, b)
+	}
+	r, b = post("/api/auth/ldap/1", `{"username":"beto","password":"clave-de-beto"}`)
+	if r.StatusCode != 200 || !strings.Contains(b, `"to":"/"`) || cookieOf(r, sessionCookie) == nil {
+		t.Fatalf("a collaborator, only administrators asked: %d %s", r.StatusCode, b)
+	}
+}
+
+// A Keycloak that must have asked for a second factor: a token without one
+// is refused, one whose amr says otp is let in.
+func TestSSOOIDCRequiresSecondFactor(t *testing.T) {
+	e := ssoEnv(t)
+	kc := newOIDCDePrueba(t)
+	me := e.session(t, "p0dxD")
+	if r, b := gitlabCall(t, e, "POST", "/api/sso", `{"kind":"oidc","name":"Casa","oidc":{"issuer":"`+kc.issuer()+`","clientId":"rendimiento","requireMfa":true},"secret":"secreto-del-cliente","domain":"sso.example.lan","groupRoles":[{"group":"casa-admins","role":"admin"}]}`, me); r.StatusCode != 201 {
+		t.Fatalf("add: %d %s", r.StatusCode, b)
+	}
+	r := kc.signIn(t, e, "/api/auth/oidc/1", map[string]any{"sub": "s-ana", "preferred_username": "ana", "groups": []string{"casa-admins"}, "amr": []string{"pwd"}})
+	if r.StatusCode != 302 || r.Header.Get("Location") != "/entrar?sin-factor=1" || cookieOf(r, sessionCookie) != nil {
+		t.Fatalf("a password alone: %d %s", r.StatusCode, r.Header.Get("Location"))
+	}
+	r = kc.signIn(t, e, "/api/auth/oidc/1", map[string]any{"sub": "s-ana", "preferred_username": "ana", "groups": []string{"casa-admins"}, "amr": []string{"pwd", "otp"}})
+	if r.StatusCode != 302 || r.Header.Get("Location") != "/" || cookieOf(r, sessionCookie) == nil {
+		t.Fatalf("with her code: %d %s", r.StatusCode, r.Header.Get("Location"))
+	}
+}

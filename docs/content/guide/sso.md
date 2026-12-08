@@ -64,6 +64,25 @@ A directory with a certificate from a private CA takes that CA in PEM. Plain `ld
 
 **Wrong passwords** are limited: 5 tries per account and 20 per address in 15 minutes. After that the sign-in answers *too many wrong passwords* and says when to try again, even with the right password. A successful sign-in clears the account's count.
 
+## Second factor {#second-factor}
+
+A password alone is not much for someone who can deploy or roll back. Each connection says how a second factor is asked for.
+
+**OpenID Connect.** The provider asks for it, on its own page, with whatever it supports (an app's code, a security key). Tick **Require that the provider asked for a second factor** (on by default for a new connection) and rendimiento lets nobody in whose ID token does not say they used one: the `amr` claim with `otp`, `mfa`, `hwk`, `swk` or `webauthn`, or an `acr` level you write. Someone refused lands on the sign-in page with *Your second factor is missing*.
+
+- **Keycloak:** make **OTP Form** (or WebAuthn) required in the realm's browser flow, give it an *Authentication Reference* of `otp` in its settings, and add an *Authentication Method Reference (AMR)* mapper to the client so the token carries `amr`. Or use Keycloak's levels of authentication and write their `acr` here.
+- **Authentik:** add an *Authenticator Validation* stage to the sign-in flow; its tokens then say `mfa` in `amr`.
+
+**LDAP.** A directory has no second factor of its own, so rendimiento asks for one after the password: the six-digit code of an authenticator app (TOTP, RFC 6238). Choose in the connection whether **everyone** is asked (the default for a new connection), **only administrators** (by the directory's groups or by their role here), or nobody.
+
+- The first time, the person scans a QR code with their app (or types its key), confirms it with a code, and gets **ten recovery codes**, shown once. Each works once in place of the app's code.
+- A code works once, and a wrong code counts as a wrong password for the limits above.
+- On **Your accounts**, the person makes new recovery codes, or removes their app to set up a new phone, each with a code of the app.
+- On **Members**, an administrator of the organization removes someone's app when they lost their phone; the next time they sign in they set up a new one. It is recorded in the bitácora.
+- The app's key is kept with the platform's secrets (in the Secret `rendimiento-sso-<id>-factors`, or in the Caja), never in the database; of the recovery codes only their SHA-256 is kept.
+
+Whoever signs in first with a directory's password sets up the app. If a password may already be known to someone else, have the person sign in and set it up before giving them a role.
+
 ## Removing a connection {#removing-a-connection}
 
 Like a forja, a connection that is the **only way in for an administrator** cannot be removed: Members and the API (`409`) say who would be left out. Link another account to them first, or give the role to someone else. Removing it takes away the roles its groups gave.
@@ -86,7 +105,7 @@ kubectl apply -k deploy/ejemplos/sso
 Then:
 
 1. In Keycloak (`https://sso.example.lan`, user `admin`), open the realm **casa**, create your users, put them in a group, and copy the client **rendimiento**'s secret from its **Credentials** tab.
-2. In rendimiento, on **Members**, press **Connect an OpenID Connect provider**: issuer `https://sso.example.lan/realms/casa`, client `rendimiento`, the secret, domain `sso.example.lan`, and `casa-admins` → administrator, `familia` → guest. Press **Test**.
-3. For OpenLDAP, give `beto` a password (`kubectl -n sso exec deploy/openldap -- ldappasswd -x -D cn=admin,dc=example,dc=lan -W -S uid=beto,ou=people,dc=example,dc=lan`), then **Connect an LDAP directory**: address `ldap://openldap.sso.svc` with StartTLS off (it is inside the cluster), base DN `ou=people,dc=example,dc=lan`, service account `cn=admin,dc=example,dc=lan` with its password, domain `ldap.example.lan`, and `desarrollo` → collaborator.
+2. In rendimiento, on **Members**, press **Connect an OpenID Connect provider**: issuer `https://sso.example.lan/realms/casa`, client `rendimiento`, the secret, domain `sso.example.lan`, and `casa-admins` → administrator, `familia` → guest. Press **Test**. Keep **Require that the provider asked for a second factor** on only after setting up OTP in the realm as in [Second factor](#second-factor).
+3. For OpenLDAP, give `beto` a password (`kubectl -n sso exec deploy/openldap -- ldappasswd -x -D cn=admin,dc=example,dc=lan -W -S uid=beto,ou=people,dc=example,dc=lan`), then **Connect an LDAP directory**: address `ldap://openldap.sso.svc` with StartTLS off (it is inside the cluster), base DN `ou=people,dc=example,dc=lan`, service account `cn=admin,dc=example,dc=lan` with its password, domain `ldap.example.lan`, and `desarrollo` → collaborator. The first time `beto` signs in, rendimiento shows the QR code for their app.
 
 Change `example.lan` to your own domain in `deploy/ejemplos/sso` first.

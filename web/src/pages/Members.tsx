@@ -2,11 +2,12 @@ import { useEffect, useState } from "react";
 import { Senales } from "../components/senales";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, forjasApi, session, timeAgo, type MemberRole, type Org } from "../api";
-import { forjaName, forjasDeEntrada, loginEn, type ForjaDeEntrada } from "../forja";
+import { forjasDeEntrada, loginEn, nombreDeEntrada, type ForjaDeEntrada } from "../forja";
 import { ErrorBox, usePoll } from "../components/ui";
 import { EsqListaDetalle, EsqRenglones, Esqueleto, Hueso } from "../components/esqueleto";
 import { t } from "../i18n";
 import { memberRoleLabel } from "../components/cuenta";
+import { ConexionesDeEntrada, FactorDeLaPersona } from "../components/sso";
 
 // The shell shows these too: they live in components/cuenta, apart from this page.
 export { memberRoleLabel, OrgSwitch } from "../components/cuenta";
@@ -104,6 +105,7 @@ export function Members({ me, role, org }: { me: string; role: MemberRole; org?:
                   })}
                 </ul>
               </div>
+              {admin && <FactorDeLaPersona login={elegido.login} />}
               {admin && (
                 <button style={{ alignSelf: "flex-start" }} onClick={() => confirm(t("Remove {login}? They lose access at once.", { login: elegido.login })) && act(api.removeMember(elegido.login).then(() => setParams({}, { replace: true })))}>
                   {t("Remove @{login}", { login: elegido.login })}
@@ -114,6 +116,7 @@ export function Members({ me, role, org }: { me: string; role: MemberRole; org?:
         </div>
       )}
       {admin && <DemoLinks org={org} />}
+      {admin && <ConexionesDeEntrada />}
       <Orgs />
       {session.operator && <Senales />}
       {session.operator && (
@@ -227,9 +230,9 @@ function AddMember({ onDone, onCancel }: { onDone: (login: string) => void; onCa
             ))}
           </div>
         )}
-        <span className="small muted">{t("Only the forjas connected in Environment show.")}</span>
+        <span className="small muted">{t("Only the forjas connected in Environment, and this organization's sign-in providers below, show.")}</span>
       </div>
-      <label className="field"><span>{f ? t("{forja} username", { forja: forjaName(f.forja) }) : t("Username")}</span>
+      <label className="field"><span>{f ? t("{forja} username", { forja: nombreDeEntrada(f) }) : t("Username")}</span>
         <input value={user} autoFocus onChange={(e) => setUser(e.target.value.trim())} placeholder="marta" />
       </label>
       <div className="roles-elegir" role="radiogroup" aria-label={t("Role")}>
@@ -241,7 +244,7 @@ function AddMember({ onDone, onCancel }: { onDone: (login: string) => void; onCa
         ))}
       </div>
       {f && login && (
-        <p className="small" style={{ margin: 0 }}>{t("They will come in as {login}, with «Sign in with {forja}».", { login, forja: forjaName(f.forja) })}</p>
+        <p className="small" style={{ margin: 0 }}>{t("They will come in as {login}, with «Sign in with {forja}».", { login, forja: nombreDeEntrada(f) })}</p>
       )}
       <ErrorBox error={err} />
       <div className="row">

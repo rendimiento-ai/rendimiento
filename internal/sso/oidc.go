@@ -34,6 +34,12 @@ type OIDCConfig struct {
 	// UsernameClaim is the claim with the name people know each other by
 	// (preferred_username when empty; then the email's part before the @).
 	UsernameClaim string `json:"usernameClaim,omitempty"`
+	// RequireMFA refuses a sign-in whose token does not say the provider
+	// asked for a second factor (UsedSecondFactor).
+	RequireMFA bool `json:"requireMfa,omitempty"`
+	// MFAAcr is an acr level that counts as a second factor (gold in a
+	// Keycloak that maps it to one), besides the amr methods.
+	MFAAcr string `json:"mfaAcr,omitempty"`
 }
 
 // CallbackPath is where every OpenID Connect provider sends people back:
@@ -464,6 +470,14 @@ func personOf(cfg OIDCConfig, claims map[string]any) (*Person, error) {
 		return nil, errors.New("the provider does not say the person's username (preferred_username or email)")
 	}
 	p.Name, _ = claims["name"].(string)
+	if amr, ok := claims["amr"].([]any); ok {
+		for _, m := range amr {
+			if m, ok := m.(string); ok {
+				p.AMR = append(p.AMR, m)
+			}
+		}
+	}
+	p.ACR, _ = claims["acr"].(string)
 	if verified, ok := claims["email_verified"].(bool); !ok || verified {
 		p.Email, _ = claims["email"].(string)
 	}

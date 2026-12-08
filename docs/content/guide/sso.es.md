@@ -64,6 +64,25 @@ Un directorio con un certificado de una CA privada recibe esa CA en PEM. `ldap:/
 
 Las **contraseñas incorrectas** tienen límite: 5 intentos por cuenta y 20 por dirección en 15 minutos. Después, el inicio de sesión responde *demasiadas contraseñas incorrectas* y dice cuándo volver a intentar, aun con la contraseña correcta. Un inicio de sesión que funciona borra los intentos de esa cuenta.
 
+## Segundo factor {#second-factor}
+
+Una contraseña sola es poco para quien puede desplegar o revertir. Cada conexión dice cómo se pide un segundo factor.
+
+**OpenID Connect.** Lo pide el proveedor, en su propia página, con lo que admita (el código de una app, una llave de seguridad). Marque **Exigir que el proveedor haya pedido un segundo factor** (activado al crear una conexión) y rendimiento no deja entrar a nadie cuyo token de ID no diga que usó uno: el claim `amr` con `otp`, `mfa`, `hwk`, `swk` o `webauthn`, o un nivel `acr` que usted escriba. A quien se rechaza llega a la página de entrar con *Falta su segundo factor*.
+
+- **Keycloak:** haga obligatorio **OTP Form** (o WebAuthn) en el flujo de navegador del realm, dele en su configuración un *Authentication Reference* `otp`, y agregue al cliente un mapper *Authentication Method Reference (AMR)* para que el token lleve `amr`. O use los niveles de autenticación de Keycloak y escriba aquí su `acr`.
+- **Authentik:** agregue una etapa *Authenticator Validation* al flujo de inicio de sesión; sus tokens dicen entonces `mfa` en `amr`.
+
+**LDAP.** Un directorio no tiene segundo factor propio, así que rendimiento lo pide después de la contraseña: el código de seis cifras de una app de autenticación (TOTP, RFC 6238). En la conexión se elige si se le pide a **todos** (lo que trae una conexión nueva), **solo a los administradores** (por los grupos del directorio o por su función aquí) o a nadie.
+
+- La primera vez, la persona escanea un código QR con su app (o escribe su clave), lo confirma con un código y recibe **diez códigos de recuperación**, que se muestran una sola vez. Cada uno sirve una vez en lugar del código de la app.
+- Un código sirve una sola vez, y un código incorrecto cuenta como una contraseña incorrecta para los límites de arriba.
+- En **Sus cuentas**, la persona hace códigos de recuperación nuevos, o quita su app para configurar un teléfono nuevo, cada cosa con un código de la app.
+- En **Miembros**, un administrador de la organización le quita la app a quien perdió su teléfono; en su siguiente inicio de sesión configura una nueva. Queda en la bitácora.
+- La clave de la app se guarda con los secretos de la plataforma (en el Secret `rendimiento-sso-<id>-factors`, o en la Caja), nunca en la base de datos; de los códigos de recuperación solo se guarda su SHA-256.
+
+Quien entra primero con la contraseña de un directorio es quien configura la app. Si alguien más pudiera conocer ya esa contraseña, pídale a la persona que entre y la configure antes de darle una función.
+
 ## Quitar una conexión {#removing-a-connection}
 
 Como con una forja, una conexión que es la **única forma de entrar de un administrador** no se puede quitar: Miembros y la API (`409`) dicen quién se quedaría fuera. Primero ligue otra cuenta a esa persona, o dele la función a alguien más. Quitarla se lleva las funciones que daban sus grupos.
@@ -86,7 +105,7 @@ kubectl apply -k deploy/ejemplos/sso
 Luego:
 
 1. En Keycloak (`https://sso.example.lan`, usuario `admin`), abra el realm **casa**, cree sus usuarios, póngalos en un grupo y copie el secreto del cliente **rendimiento** de su pestaña **Credentials**.
-2. En rendimiento, en **Miembros**, presione **Conectar un proveedor de OpenID Connect**: emisor `https://sso.example.lan/realms/casa`, cliente `rendimiento`, el secreto, dominio `sso.example.lan`, y `casa-admins` → administrador, `familia` → invitado. Presione **Probar**.
-3. Para OpenLDAP, dele una contraseña a `beto` (`kubectl -n sso exec deploy/openldap -- ldappasswd -x -D cn=admin,dc=example,dc=lan -W -S uid=beto,ou=people,dc=example,dc=lan`), y luego **Conectar un directorio LDAP**: dirección `ldap://openldap.sso.svc` con StartTLS apagado (está dentro del clúster), DN base `ou=people,dc=example,dc=lan`, cuenta de servicio `cn=admin,dc=example,dc=lan` con su contraseña, dominio `ldap.example.lan`, y `desarrollo` → colaborador.
+2. En rendimiento, en **Miembros**, presione **Conectar un proveedor de OpenID Connect**: emisor `https://sso.example.lan/realms/casa`, cliente `rendimiento`, el secreto, dominio `sso.example.lan`, y `casa-admins` → administrador, `familia` → invitado. Presione **Probar**. Deje marcado **Exigir que el proveedor haya pedido un segundo factor** solo después de configurar OTP en el realm como en [Segundo factor](#second-factor).
+3. Para OpenLDAP, dele una contraseña a `beto` (`kubectl -n sso exec deploy/openldap -- ldappasswd -x -D cn=admin,dc=example,dc=lan -W -S uid=beto,ou=people,dc=example,dc=lan`), y luego **Conectar un directorio LDAP**: dirección `ldap://openldap.sso.svc` con StartTLS apagado (está dentro del clúster), DN base `ou=people,dc=example,dc=lan`, cuenta de servicio `cn=admin,dc=example,dc=lan` con su contraseña, dominio `ldap.example.lan`, y `desarrollo` → colaborador. La primera vez que `beto` entre, rendimiento le muestra el código QR para su app.
 
 Antes, cambie `example.lan` por su propio dominio en `deploy/ejemplos/sso`.

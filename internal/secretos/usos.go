@@ -10,6 +10,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/forgejo"
 	gh "github.com/rendimiento-ai/rendimiento/internal/github"
 	"github.com/rendimiento-ai/rendimiento/internal/gitlab"
+	"github.com/rendimiento-ai/rendimiento/internal/sso"
 )
 
 // Credenciales keeps the GitHub App's credentials in the Caja (as
@@ -187,4 +188,28 @@ func (s SSO) Save(ctx context.Context, id int64, secret string) error {
 // Delete forgets it.
 func (s SSO) Delete(ctx context.Context, id int64) error {
 	return s.Caja.Borrar(ctx, nombreSSO(id))
+}
+
+func nombreFactor(id int64, account string) string {
+	return fmt.Sprintf("sso-%d-%s", id, sso.FactorName(account))
+}
+
+// LoadFactor is a person's authenticator-app key at the connection, ""
+// when they have none.
+func (s SSO) LoadFactor(ctx context.Context, id int64, account string) (string, error) {
+	raw, ok, err := s.Caja.Leer(ctx, nombreFactor(id, account))
+	if err != nil || !ok {
+		return "", err
+	}
+	return string(raw), nil
+}
+
+// SaveFactor keeps it.
+func (s SSO) SaveFactor(ctx context.Context, id int64, account, key string) error {
+	return s.Caja.Guardar(ctx, nombreFactor(id, account), []byte(key))
+}
+
+// DeleteFactor forgets it.
+func (s SSO) DeleteFactor(ctx context.Context, id int64, account string) error {
+	return s.Caja.Borrar(ctx, nombreFactor(id, account))
 }

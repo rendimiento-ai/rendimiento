@@ -4573,3 +4573,24 @@ button.grande{min-height:48px;padding:0 20px;font-size:16px}
 .externos-prueba { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 4px; }
 .trampas-lugares code { overflow-wrap: anywhere; }
 .trampas-prueba { padding: 8px 12px; border-radius: var(--radius); background: var(--ok-bg, color-mix(in srgb, var(--ok) 12%, transparent)); }
+/* Signing in with an LDAP directory, on /entrar (encargo 113). */
+.bv-entrar-ldap{padding:14px 0 16px;border-bottom:1px dashed var(--border)}
+.bv-entrar-ldap h2{margin:0;font-size:20px}
+.forja-sello.oidc { background: var(--rosa); }
+.forja-sello.ldap { background: var(--cempasuchil); }
+/* The organization's sign-in connections, on Members (encargo 113). */
+.sso-conexiones{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.sso-conexiones>li{display:flex;gap:10px;align-items:flex-start}
+.sso-grupos{display:flex;flex-direction:column;gap:6px}
+.sso-grupos .row{gap:6px}
+/* The second factor: an authenticator app's code, its QR code and recovery codes (encargo 113). */
+.factor-paso h2{margin:0;font-size:20px}
+.factor-alta{gap:16px;align-items:flex-start;flex-wrap:wrap}
+.factor-alta .qr{width:168px;height:168px;flex:none;border-radius:8px}
+.factor-llave{font-size:15px;overflow-wrap:anywhere}
+.factor-codigo{font:800 24px/1.2 var(--mono);letter-spacing:.3em;text-align:center;max-width:12ch}
+.factor-recuperacion{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 18px;font-family:var(--mono);font-size:15px;padding:12px 16px;border:1px dashed var(--border);border-radius:var(--radius)}
+.factor-estado{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:1px 9px;background:var(--ok-bg);color:var(--ok)}
+.factor-estado.no{background:var(--warn-bg);color:var(--warn)}
+.factor-ajuste{gap:6px}
+.cuentas-factores{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}

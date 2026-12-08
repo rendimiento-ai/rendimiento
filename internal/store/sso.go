@@ -13,7 +13,7 @@ import (
 )
 
 // SSOConnection is an OpenID Connect provider or a directory (LDAP) an
-// organization signs in with (encargo 113, migration 0088). Its secret (the
+// organization signs in with (encargo 113, migration 0089). Its secret (the
 // client's, or the directory's service password) is not here but with the
 // platform's other secrets.
 type SSOConnection struct {

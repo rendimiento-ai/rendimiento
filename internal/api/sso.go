@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -47,6 +46,8 @@ type SSOSignIn struct {
 	// The limits on wrong passwords given to a directory: per address the
 	// tries come from, and per account tried.
 	PorIP, PorCuenta *sso.Limite
+	// steps are the people between their password and their app's code.
+	steps ssoSteps
 }
 
 // NewSSOSignIn is an SSOSignIn with its usual limits: 20 wrong passwords
@@ -101,13 +102,15 @@ func (g SSOSecrets) Save(ctx context.Context, id int64, secret string) error {
 	return err
 }
 
-// Delete forgets it.
+// Delete forgets it, and the people's app keys with it.
 func (g SSOSecrets) Delete(ctx context.Context, id int64) error {
-	err := g.Client.Delete(ctx, &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: ssoSecretName(id), Namespace: g.Namespace}})
-	if apierrors.IsNotFound(err) {
-		return nil
+	for _, name := range []string{ssoSecretName(id), ssoFactorsName(id)} {
+		err := g.Client.Delete(ctx, &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: g.Namespace}})
+		if err != nil && !apierrors.IsNotFound(err) {
+			return err
+		}
 	}
-	return err
+	return nil
 }
 
 // ssoReady answers 503 when this platform cannot sign in with connections.
@@ -309,6 +312,13 @@ func (s *Server) oidcCallback(w http.ResponseWriter, r *http.Request) {
 		httpError(w, http.StatusBadGateway, i18n.M("the sign-in provider did not accept the sign-in: %s", err.Error()))
 		return
 	}
+	if cfg.RequireMFA && !cfg.UsedSecondFactor(person) {
+		// The provider let them in with a password alone: this connection
+		// wants it to have asked for a second factor.
+		s.Log.Warn("OIDC sign-in refused: no second factor", "id", c.ID, "amr", person.AMR, "acr", person.ACR)
+		http.Redirect(w, r, map[bool]string{true: "/cuentas", false: "/entrar"}[what == "link"]+"?sin-factor="+strconv.FormatInt(c.ID, 10), http.StatusFound)
+		return
+	}
 	switch what {
 	case "login":
 		if to, ok := s.ssoSignIn(w, r, c, person); ok {
@@ -395,68 +405,69 @@ func (s *Server) ssoLink(w http.ResponseWriter, r *http.Request, c *store.SSOCon
 
 // ldapPassword reads a username and password from the page's form (JSON
 // only: a form of another site cannot send it) and asks the directory, with
-// the limits on wrong passwords. nil means the answer was written.
-func (s *Server) ldapPassword(w http.ResponseWriter, r *http.Request) (*store.SSOConnection, *sso.Person) {
+// the limits on wrong passwords. nil means the answer was written; cuenta
+// is the limits' key of the account, whose count the caller clears once the
+// whole sign-in worked (a right password alone does not clear it when an
+// app's code comes next: else the code could be guessed five at a time).
+func (s *Server) ldapPassword(w http.ResponseWriter, r *http.Request) (c *store.SSOConnection, p *sso.Person, cuenta string) {
 	if !s.ssoReady(w) {
-		return nil, nil
+		return nil, nil, ""
 	}
 	if ct := r.Header.Get("Content-Type"); !strings.HasPrefix(ct, "application/json") {
 		httpError(w, http.StatusUnsupportedMediaType, "send JSON")
-		return nil, nil
+		return nil, nil, ""
 	}
 	var req struct {
 		Username string `json:"username"`
 		Password string `json:"password"`
 	}
 	if !readJSON(w, r, &req) {
-		return nil, nil
+		return nil, nil, ""
 	}
-	c := s.ssoConnection(w, r, sso.KindLDAP)
+	c = s.ssoConnection(w, r, sso.KindLDAP)
 	if c == nil || !s.dentroSSO(w, r, c) {
-		return nil, nil
+		return nil, nil, ""
 	}
 	ip := remitente(r)
-	cuenta := strconv.FormatInt(c.ID, 10) + "|" + strings.ToLower(strings.TrimSpace(req.Username))
-	if wait := max(s.SSO.PorIP.Wait(ip), s.SSO.PorCuenta.Wait(cuenta)); wait > 0 {
-		mins := int(math.Ceil(wait.Minutes()))
-		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(wait.Seconds()))))
-		httpError(w, http.StatusTooManyRequests, i18n.M("too many wrong passwords; try again in %d minutes", mins))
-		return nil, nil
+	cuenta = strconv.FormatInt(c.ID, 10) + "|" + strings.ToLower(strings.TrimSpace(req.Username))
+	if !s.tooMany(w, ip, cuenta, "password") {
+		return nil, nil, ""
 	}
 	var cfg sso.LDAPConfig
 	if err := json.Unmarshal(c.Config, &cfg); err != nil {
 		httpError(w, http.StatusInternalServerError, err.Error())
-		return nil, nil
+		return nil, nil, ""
 	}
 	bind, err := s.SSO.Keys.Load(r.Context(), c.ID)
 	if err != nil {
 		httpError(w, http.StatusInternalServerError, err.Error())
-		return nil, nil
+		return nil, nil, ""
 	}
-	p, err := s.SSO.Directory.SignIn(r.Context(), cfg, bind, req.Username, req.Password)
+	p, err = s.SSO.Directory.SignIn(r.Context(), cfg, bind, req.Username, req.Password)
 	if errors.Is(err, sso.ErrBadCredentials) {
 		s.SSO.PorIP.Fail(ip)
 		s.SSO.PorCuenta.Fail(cuenta)
 		s.Log.Warn("LDAP sign-in: wrong username or password", "id", c.ID, "from", ip)
 		httpError(w, http.StatusUnauthorized, i18n.M("wrong username or password"))
-		return nil, nil
+		return nil, nil, ""
 	}
 	if err != nil {
 		s.Log.Warn("LDAP sign-in failed", "id", c.ID, "err", err)
 		httpError(w, http.StatusBadGateway, i18n.M("the directory could not be asked: %s", err.Error()))
-		return nil, nil
+		return nil, nil, ""
 	}
-	s.SSO.PorCuenta.Forget(cuenta)
-	return c, p
+	return c, p, cuenta
 }
 
 // ldapLogin is POST /api/auth/ldap/{id}: {username, password}; the answer
-// is {to}, where the browser goes.
+// is {to}, where the browser goes, or, when the directory asks for a second
+// factor, the step to send its code with (secondFactor, ldapFactor).
 func (s *Server) ldapLogin(w http.ResponseWriter, r *http.Request) {
-	c, p := s.ldapPassword(w, r)
-	if c == nil {
+	c, p, cuenta := s.ldapPassword(w, r)
+	if c == nil || s.secondFactor(w, r, c, p, "login", "", cuenta) {
 		return
 	}
+	s.SSO.PorCuenta.Forget(cuenta)
 	if to, ok := s.ssoSignIn(w, r, c, p); ok {
 		writeJSON(w, map[string]string{"to": to})
 	}
@@ -468,10 +479,11 @@ func (s *Server) linkLDAP(w http.ResponseWriter, r *http.Request, login string) 
 	if !s.mayLink(w, r, login) {
 		return
 	}
-	c, p := s.ldapPassword(w, r)
-	if c == nil || !s.ssoOfTheOrg(w, r, c) {
+	c, p, cuenta := s.ldapPassword(w, r)
+	if c == nil || !s.ssoOfTheOrg(w, r, c) || s.secondFactor(w, r, c, p, "link", login, cuenta) {
 		return
 	}
+	s.SSO.PorCuenta.Forget(cuenta)
 	if s.ssoLink(w, r, c, p) {
 		w.WriteHeader(http.StatusNoContent)
 	}
@@ -574,7 +586,7 @@ func (s *Server) checkSSO(w http.ResponseWriter, r *http.Request, req ssoRequest
 			scopes = append(scopes, sc)
 		}
 		o.Scopes = scopes
-		for _, claim := range []*string{&o.GroupsClaim, &o.UsernameClaim} {
+		for _, claim := range []*string{&o.GroupsClaim, &o.UsernameClaim, &o.MFAAcr} {
 			*claim = strings.TrimSpace(*claim)
 			if *claim != "" && !claimName.MatchString(*claim) {
 				httpError(w, http.StatusBadRequest, i18n.M("%s is not a claim's name", *claim))
@@ -600,6 +612,10 @@ func (s *Server) checkSSO(w http.ResponseWriter, r *http.Request, req ssoRequest
 				httpError(w, http.StatusBadRequest, i18n.M("%s is not an attribute's name", *a))
 				return nil
 			}
+		}
+		if l.SecondFactor != sso.FactorOff && l.SecondFactor != sso.FactorAll && l.SecondFactor != sso.FactorAdmins {
+			httpError(w, http.StatusBadRequest, i18n.M("the second factor is all, admins or empty"))
+			return nil
 		}
 		if err := sso.CheckLDAP(l); err != nil {
 			httpError(w, http.StatusBadRequest, err.Error())
@@ -794,7 +810,12 @@ func (s *Server) deleteSSO(w http.ResponseWriter, r *http.Request, login string)
 	if !s.lastForjaOfAnAdmin(w, r, ssoSin(c.ID)) {
 		return
 	}
-	err := s.Store.DeleteSSOConnection(r.Context(), c.ID)
+	factors, err := s.Store.SSOFactorsAt(r.Context(), c.ID)
+	if err != nil {
+		httpError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	err = s.Store.DeleteSSOConnection(r.Context(), c.ID)
 	if errors.Is(err, store.ErrLastAdmin) {
 		httpError(w, http.StatusConflict, i18n.M("the organization's last administrator came in by this connection's groups: make someone else administrator first"))
 		return
@@ -805,6 +826,11 @@ func (s *Server) deleteSSO(w http.ResponseWriter, r *http.Request, login string)
 	}
 	if s.SSO != nil {
 		if s.SSO.Keys != nil {
+			for _, f := range factors {
+				if err := s.SSO.Keys.DeleteFactor(r.Context(), c.ID, f.Account); err != nil {
+					s.Log.Warn("an app's key not deleted", "id", c.ID, "err", err)
+				}
+			}
 			if err := s.SSO.Keys.Delete(r.Context(), c.ID); err != nil {
 				s.Log.Warn("sign-in connection's secret not deleted", "id", c.ID, "err", err)
 			}

@@ -285,6 +285,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET "+sso.CallbackPath, s.oidcCallback)
 	mux.HandleFunc("GET /api/auth/oidc/{id}", s.oidcLogin)
 	mux.HandleFunc("POST /api/auth/ldap/{id}", s.ldapLogin)
+	mux.HandleFunc("POST /api/auth/ldap/{id}/factor", s.ldapFactor)
 	if !s.StatsInternalOnly {
 		mux.HandleFunc("GET /api/public/stats", s.publicStats)
 	}
@@ -353,6 +354,11 @@ func (s *Server) Handler() http.Handler {
 	auth(store.MemberAdmin, "PUT /api/sso/{id}", s.putSSO)
 	auth(store.MemberAdmin, "DELETE /api/sso/{id}", s.deleteSSO)
 	auth(store.MemberAdmin, "POST /api/sso/{id}/probar", s.probarSSO)
+	auth(store.MemberAdmin, "GET /api/sso/factors", s.orgFactors)
+	auth(store.MemberAdmin, "DELETE /api/sso/{id}/factors/{login}", s.removeFactor)
+	auth(store.MemberGuest, "GET /api/me/factors", s.myFactors)
+	auth(store.MemberGuest, "POST /api/me/factors/{id}/recovery", s.newRecoveryCodes)
+	auth(store.MemberGuest, "POST /api/me/factors/{id}/remove", s.removeMyFactor)
 	auth(store.MemberGuest, "DELETE /api/me/identities", s.unlinkIdentity)
 	// Where the apps' code lives: GitHub and the GitLabs connected here.
 	plat(store.MemberGuest, "GET /api/forjas", s.listForjas)

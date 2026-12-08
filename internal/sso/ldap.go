@@ -44,6 +44,9 @@ type LDAPConfig struct {
 	GroupFilter string `json:"groupFilter,omitempty"`
 	// GroupNameAttr names a group (cn when empty).
 	GroupNameAttr string `json:"groupNameAttr,omitempty"`
+	// SecondFactor asks, after the password, for an authenticator app's
+	// code: FactorAll, FactorAdmins, or FactorOff (the password alone).
+	SecondFactor string `json:"secondFactor,omitempty"`
 }
 
 const (
