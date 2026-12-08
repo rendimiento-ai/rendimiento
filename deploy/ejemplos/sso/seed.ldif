@@ -1,0 +1,33 @@
+# People and groups of the example directory (dc=example,dc=lan). Nobody
+# has a password here: give one with ldappasswd (the book says how).
+dn: ou=people,dc=example,dc=lan
+objectClass: organizationalUnit
+ou: people
+
+dn: ou=groups,dc=example,dc=lan
+objectClass: organizationalUnit
+ou: groups
+
+dn: uid=beto,ou=people,dc=example,dc=lan
+objectClass: inetOrgPerson
+uid: beto
+cn: Beto Ramírez
+sn: Ramírez
+mail: beto@example.lan
+
+dn: uid=carla,ou=people,dc=example,dc=lan
+objectClass: inetOrgPerson
+uid: carla
+cn: Carla Núñez
+sn: Núñez
+mail: carla@example.lan
+
+dn: cn=desarrollo,ou=groups,dc=example,dc=lan
+objectClass: groupOfUniqueNames
+cn: desarrollo
+uniqueMember: uid=beto,ou=people,dc=example,dc=lan
+
+dn: cn=operaciones,ou=groups,dc=example,dc=lan
+objectClass: groupOfUniqueNames
+cn: operaciones
+uniqueMember: uid=carla,ou=people,dc=example,dc=lan

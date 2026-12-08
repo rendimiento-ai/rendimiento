@@ -1,6 +1,6 @@
 # Miembros y funciones {#members-and-roles}
 
-Las personas entran a rendimiento con GitHub, GitLab, Bitbucket o Forgejo (las que estén conectadas), y solo pasan los **miembros**. Cada miembro tiene una **función** que dice qué puede hacer; cada ruta de la API la comprueba, así que la interfaz y la API coinciden.
+Las personas entran a rendimiento con GitHub, GitLab, Bitbucket o Forgejo (las que estén conectadas), o con el [proveedor de OpenID Connect o directorio LDAP](sso.md) de la organización, y solo pasan los **miembros**. Cada miembro tiene una **función** que dice qué puede hacer; cada ruta de la API la comprueba, así que la interfaz y la API coinciden.
 
 | Función | Puede |
 |---|---|
@@ -20,6 +20,7 @@ Cada forja nombra a su gente a su manera, y Miembros, la página de instalación
 | [GitLab](gitlab.md#signing-in-with-gitlab) | `ana@gitlab.com`, o `ana@git.example.com` para su propio GitLab |
 | [Bitbucket](bitbucket.md#signing-in-with-bitbucket) | `ana@bitbucket.org` |
 | [Forgejo o Gitea](forgejo.md#signing-in-with-forgejo) | `ana@git.example.lan`, con la dirección de su Forgejo |
+| [OpenID Connect o LDAP](sso.md#names) | `ana@sso.example.lan`, con el dominio que se le dio a la conexión; sus grupos también pueden dar la función, sin que nadie la agregue ([grupos y funciones](sso.md#groups-and-roles)) |
 
 A una persona con cuentas en varias forjas se le agrega una vez, por una de ellas, y ella misma liga las demás desde **Sus cuentas**: sigue siendo un solo miembro, con sus funciones y su Ruta.
 

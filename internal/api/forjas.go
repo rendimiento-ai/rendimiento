@@ -471,8 +471,27 @@ func (s *Server) myIdentities(w http.ResponseWriter, r *http.Request, login stri
 	for _, c := range forgejos {
 		fj = append(fj, option{c.ID, forgejo.Host(c.BaseURL)})
 	}
+	// The organization's sign-in connections (internal/api/sso.go).
+	type ssoOption struct {
+		ID      int64  `json:"id"`
+		Kind    string `json:"kind"`
+		Name    string `json:"name"`
+		Address string `json:"address"`
+		Domain  string `json:"domain"` // people unlinked sign in as name@domain
+	}
+	conns := []ssoOption{}
+	if s.SSO != nil {
+		list, err := s.Store.SSOConnections(r.Context(), orgOf(r))
+		if err != nil {
+			httpError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		for _, c := range list {
+			conns = append(conns, ssoOption{c.ID, c.Kind, c.Name, ssoAddress(c), c.Domain})
+		}
+	}
 	_, gherr := s.GitHub.Get()
-	writeJSON(w, map[string]any{"login": login, "identities": ids, "github": gherr == nil, "gitlab": opts, "bitbucket": bb, "forgejo": fj})
+	writeJSON(w, map[string]any{"login": login, "identities": ids, "github": gherr == nil, "gitlab": opts, "bitbucket": bb, "forgejo": fj, "sso": conns})
 }
 
 // unlinkIdentity is DELETE /api/me/identities: one of the person's own

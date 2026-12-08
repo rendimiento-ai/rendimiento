@@ -162,3 +162,29 @@ func (f Forgejo) Save(ctx context.Context, id int64, s *forgejo.Secret) error {
 	}
 	return f.Caja.Guardar(ctx, nombreForgejo(id), raw)
 }
+
+// SSO keeps each sign-in connection's secret (an OpenID Connect client's
+// secret, or a directory's service password) in the Caja (as
+// api.SSOSecrets does in Kubernetes).
+type SSO struct{ Caja *Caja }
+
+func nombreSSO(id int64) string { return fmt.Sprintf("sso-%d", id) }
+
+// Load is the connection's secret, "" when it has none.
+func (s SSO) Load(ctx context.Context, id int64) (string, error) {
+	raw, ok, err := s.Caja.Leer(ctx, nombreSSO(id))
+	if err != nil || !ok {
+		return "", err
+	}
+	return string(raw), nil
+}
+
+// Save creates or replaces it.
+func (s SSO) Save(ctx context.Context, id int64, secret string) error {
+	return s.Caja.Guardar(ctx, nombreSSO(id), []byte(secret))
+}
+
+// Delete forgets it.
+func (s SSO) Delete(ctx context.Context, id int64) error {
+	return s.Caja.Borrar(ctx, nombreSSO(id))
+}

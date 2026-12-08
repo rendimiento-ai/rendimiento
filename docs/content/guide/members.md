@@ -1,6 +1,6 @@
 # Members and roles
 
-People sign in to rendimiento with GitHub, GitLab, Bitbucket or Forgejo (whichever are connected), and only **members** get in. Each member has a **role** that says what they may do; every route of the API checks it, so the UI and the API agree.
+People sign in to rendimiento with GitHub, GitLab, Bitbucket or Forgejo (whichever are connected), or with the organization's own [OpenID Connect provider or LDAP directory](sso.md), and only **members** get in. Each member has a **role** that says what they may do; every route of the API checks it, so the UI and the API agree.
 
 | Role | May |
 |---|---|
@@ -20,6 +20,7 @@ Each forja names its people its own way, and Members, the setup page and `ALLOWE
 | [GitLab](gitlab.md#signing-in-with-gitlab) | `ana@gitlab.com`, or `ana@git.example.com` for your own GitLab |
 | [Bitbucket](bitbucket.md#signing-in-with-bitbucket) | `ana@bitbucket.org` |
 | [Forgejo or Gitea](forgejo.md#signing-in-with-forgejo) | `ana@git.example.lan`, with your Forgejo's address |
+| [OpenID Connect or LDAP](sso.md#names) | `ana@sso.example.lan`, with the domain the connection was given; its groups can also give the role, with no one adding them ([groups and roles](sso.md#groups-and-roles)) |
 
 A person with accounts on several forjas is added once, by one of them, and links the others themselves from **Your accounts**: they stay one member, with their roles and their Ruta.
 

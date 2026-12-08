@@ -405,7 +405,7 @@ Plegados abajo: la [Capacidad](#capacity), todas las revisiones por categoría y
 
 **Probar qué sale** no se fía solo de los ajustes. Corre un pod corto en el espacio de nombres de los builds, sin identidad, sin root y sin capacidades, como el sandbox del agente de código, así que se topa con la misma política de red. Intenta llegar por HTTPS a cada destino configurado y a una lista fija de destinos conocidos (rendimiento.ai, api.github.com, api.anthropic.com, fonts.googleapis.com, registry-1.docker.io, registry.npmjs.org, proxy.golang.org…), y dice cuáles respondieron y desde qué nodo. Un destino que respondió es uno al que podría llegar un build o un agente. Uno local que no responde es la política de red haciendo su trabajo.
 
-Los agentes leen lo mismo con `externos_leer` (con el permiso de ver la plataforma; solo las llaves de la organización principal). Para arrancar sin nada de fuera y negarse a usarlo, vea [Sin nada externo](sin-nada-externo.md). Una forja propia es un [GitLab](../guide/gitlab.md) o un [Forgejo o Gitea](../guide/forgejo.md); lo que todavía no está hecho es entrar sin forja (encargo 113).
+Los agentes leen lo mismo con `externos_leer` (con el permiso de ver la plataforma; solo las llaves de la organización principal). Para arrancar sin nada de fuera y negarse a usarlo, vea [Sin nada externo](sin-nada-externo.md). Una forja propia es un [GitLab](../guide/gitlab.md) o un [Forgejo o Gitea](../guide/forgejo.md), y quien no tiene una entra con su propio [proveedor de OpenID Connect o directorio LDAP](../guide/sso.md).
 
 ### El agente de la infraestructura {#the-infrastructure-agent}
 

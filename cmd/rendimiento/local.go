@@ -235,6 +235,7 @@ func runLocal(ctx context.Context, log *slog.Logger, problemLog *problems.Record
 
 	srv := &api.Server{
 		Platform: p, Store: st, GitHub: holder, GitLab: gitlabForja, Bitbucket: bitbucketForja, Forgejo: forgejoForja, Credentials: creds, DNS: dns.Noop{}, Log: log,
+		SSO:     api.NewSSOSignIn(secretos.SSO{Caja: caja}),
 		BaseURL: baseURL, AllowedUsers: users, SetupToken: setupToken, SetupTokenCommand: "cat " + filepath.Join(dir, "ficha-configuracion"),
 		AppName: env("GITHUB_APP_NAME", "rendimiento"), UI: web.Dist(), Settings: settings,
 	}

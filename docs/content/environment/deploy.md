@@ -405,7 +405,7 @@ Folded below: [Capacity](#capacity), every check by category, and, for administr
 
 **Test what gets out** does not trust the settings alone. It runs a short pod in the builds' namespace, with no identity, not root and no capabilities, like the coding agent's sandbox, so it meets the same network policy. It tries every configured destination and a fixed list of well-known ones (rendimiento.ai, api.github.com, api.anthropic.com, fonts.googleapis.com, registry-1.docker.io, registry.npmjs.org, proxy.golang.org…) over HTTPS, and says which answered and from which node. A destination that answered is one a build or an agent could reach. A local one that does not answer is the network policy doing its job.
 
-Agents read the same with `externos_leer` (with the permission to see the platform; only the main organization's keys). To start without anything outside and refuse to use it, see [Nothing external](sin-nada-externo.md). A forja of your own is a [GitLab](../guide/gitlab.md) or a [Forgejo or Gitea](../guide/forgejo.md); what is not built yet is signing in without a forja (encargo 113).
+Agents read the same with `externos_leer` (with the permission to see the platform; only the main organization's keys). To start without anything outside and refuse to use it, see [Nothing external](sin-nada-externo.md). A forja of your own is a [GitLab](../guide/gitlab.md) or a [Forgejo or Gitea](../guide/forgejo.md), and people without one sign in with your own [OpenID Connect provider or LDAP directory](../guide/sso.md).
 
 ### The infrastructure agent {#the-infrastructure-agent}
 
