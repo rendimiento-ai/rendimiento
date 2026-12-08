@@ -71,6 +71,7 @@ plugins:
             A tour of the UI: Un recorrido por la interfaz
             Your environment: Su entorno
             How the platform is deployed: Cómo se despliega la plataforma
+            Nothing external: Sin nada externo
             Architecture: Arquitectura
             Big picture: Panorama general
             Flows, step by step: Flujos, paso a paso
@@ -179,6 +180,7 @@ nav:
   - Your environment:
       - environment/index.md
       - How the platform is deployed: environment/deploy.md
+      - Nothing external: environment/sin-nada-externo.md
   - Architecture:
       - architecture/index.md
       - Big picture: architecture/overview.md

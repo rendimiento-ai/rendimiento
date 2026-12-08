@@ -1,7 +1,10 @@
 package api
 
 import (
+	"context"
 	"net/http"
+
+	gh "github.com/rendimiento-ai/rendimiento/internal/github"
 
 	"github.com/rendimiento-ai/rendimiento/internal/externos"
 )
@@ -29,4 +32,31 @@ func (s *Server) probarExternos(w http.ResponseWriter, r *http.Request, _ string
 		return
 	}
 	s.getExternos(w, r, "")
+}
+
+// fuera is the mode «nothing external» (Fuera) on one address: nil when
+// it may be used, or when the mode is off.
+func (s *Server) fuera(ctx context.Context, id, address, variable string) error {
+	if s.Fuera == nil || address == "" {
+		return nil
+	}
+	return s.Fuera(ctx, id, address, variable)
+}
+
+// dentro answers 403 with the reason when the mode «nothing external»
+// refuses address; false means the answer was written.
+func (s *Server) dentro(w http.ResponseWriter, r *http.Request, id, address, variable string) bool {
+	if err := s.fuera(r.Context(), id, address, variable); err != nil {
+		httpError(w, http.StatusForbidden, err.Error())
+		return false
+	}
+	return true
+}
+
+// githubAPI is GitHub's API address the platform uses.
+func (s *Server) githubAPI() string {
+	if s.GitHubAPI != "" {
+		return s.GitHubAPI
+	}
+	return gh.APIBase
 }

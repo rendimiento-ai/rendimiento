@@ -1,0 +1,20 @@
+# The mode «nothing external» (NADA_EXTERNO=1, encargo 111), to check it for
+# real: the platform's manifests, with NADA_EXTERNO=1 and a NetworkPolicy
+# that lets its namespace reach only addresses inside (the cluster and your
+# network), never the internet. Optional: `kubectl apply -k deploy/nada-externo`,
+# or use it as the base of your own overlay. The book's page «Sin nada
+# externo» says what to point at local addresses first.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ..
+  - networkpolicy.yaml
+patches:
+  - target:
+      kind: ConfigMap
+      name: rendimiento
+      namespace: rendimiento-system
+    patch: |-
+      - op: add
+        path: /data/NADA_EXTERNO
+        value: "1"

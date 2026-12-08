@@ -60,9 +60,9 @@ rendimiento wants to be the control plane agents deliver software through, and t
 
 ### Nothing external (encargos 110 and 111) {#nothing-external}
 
-**Built in part.** The platform talks to the forja, the AI provider an organization chose, email and DNS providers. [What leaves here](../environment/deploy.md#what-leaves-here) on the Environment page lists each, says whether it is local or external, and tests from a pod what really gets out.
+**Built.** The platform talks to the forja, the AI provider an organization chose, email and DNS providers. [What leaves here](../environment/deploy.md#what-leaves-here) on the Environment page lists each, says whether it is local or external, and tests from a pod what really gets out. With [`NADA_EXTERNO=1`](../environment/sin-nada-externo.md) the platform starts without any of it, refuses to use it and says which; an optional NetworkPolicy closes the platform's namespace to the internet.
 
-**Does not.** Nothing stops it yet: encargo 111 adds a mode that starts without any of it and refuses to use it. Which AI sees each app's code is encargo 120.
+**Does not.** Builds still reach base images and package registries outside (encargo 114), and a forja and sign-in of your own other than GitLab are encargos 112 and 113. Which AI sees each app's code is encargo 120.
 
 ### Secrets {#secrets}
 
