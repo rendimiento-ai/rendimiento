@@ -241,7 +241,7 @@ Each forja is read its own way:
 
 | Forja | What is read | Notes |
 |---|---|---|
-| GitHub | the branch's [rules](https://docs.github.com/en/rest/repos/rules#get-rules-for-a-branch) (rulesets) | A branch protected the classic way (Settings › Branches) is not seen: reading it needs *Administration*. Use a ruleset. |
+| GitHub | the branch's [rules](https://docs.github.com/en/rest/repos/rules#get-rules-for-a-branch) (rulesets) | A branch protected the classic way (Settings › Branches) is not seen: reading it needs *Administration*. Use a ruleset. A private repository on the free plan can have no rules at all: the app's page says so (no rule to download) and leaves it out of **For you**, until the repository is public or its owner moves to Pro or Team. |
 | GitLab | the [protected branch](https://docs.gitlab.com/api/protected_branches/) and the project's *Pipelines must succeed* | A pull request is required when **No one** may push. GitLab cannot require one check by name. |
 | Bitbucket | the repository's branch restrictions | *push* with nobody allowed, *force*, *delete* and *require passing builds*. A restriction on a branch type of the branching model is not read. |
 | Forgejo, Gitea | the branch protection rule | A protected branch cannot be deleted. The check is rendimiento's among the rule's status checks (a pattern counts). |

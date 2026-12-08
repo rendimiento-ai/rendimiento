@@ -1,6 +1,9 @@
 package forja
 
-import "context"
+import (
+	"context"
+	"errors"
+)
 
 // Proteccion is what a forja's rules hold for an app's default branch
 // (encargo 141): whether a change must come through a pull request,
@@ -18,6 +21,12 @@ type Proteccion struct {
 	NoForzar bool `json:"noForzar"`
 	NoBorrar bool `json:"noBorrar"`
 }
+
+// ErrSinReglas is a forja that keeps branch rules from this repository
+// altogether: GitHub's free plan has neither rulesets nor branch protection
+// for a private repository. Nothing can be imported until the repository is
+// public or its owner's plan allows rules.
+var ErrSinReglas = errors.New("the forja's plan allows no branch rules for this repository")
 
 // Completa reports whether all of it is there.
 func (p Proteccion) Completa() bool { return p.Pull && p.Check && p.NoForzar && p.NoBorrar }

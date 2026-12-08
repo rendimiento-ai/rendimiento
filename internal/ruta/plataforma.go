@@ -163,6 +163,10 @@ type ProteccionOut struct {
 	Completa bool `json:"completa"`
 	// Falta: lo que la regla de la forja no exige.
 	Falta []string `json:"falta,omitempty"`
+	// SinReglas: el plan de la forja no permite reglas en este repositorio
+	// (GitHub gratis, repositorio privado): no hay nada que importar hasta
+	// que sea público o cambie el plan.
+	SinReglas bool `json:"sin_reglas,omitempty"`
 	// Error: por qué no se pudo revisar la última vez.
 	Error string `json:"error,omitempty"`
 	// Revisada: cuándo se revisó.
@@ -171,7 +175,7 @@ type ProteccionOut struct {
 
 // proteccionOut is the agents' view of a look at the branch.
 func proteccionOut(p *store.Proteccion) *ProteccionOut {
-	out := &ProteccionOut{Completa: p.Completa(), Error: p.Error, Revisada: p.Revisada}
+	out := &ProteccionOut{Completa: p.Completa(), SinReglas: p.SinReglas, Error: p.Error, Revisada: p.Revisada}
 	for _, f := range []struct {
 		ok  bool
 		que string

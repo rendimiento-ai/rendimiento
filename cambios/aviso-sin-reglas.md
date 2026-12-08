@@ -1,0 +1,1 @@
+- **Branch protection:** a private GitHub repository on the free plan, which can have no branch rules, now gets its own notice on the app's page (open the repository's settings, look again) instead of a ruleset it cannot import, and is left out of «Protect the default branch» in For you.

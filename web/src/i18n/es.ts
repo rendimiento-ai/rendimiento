@@ -4375,4 +4375,8 @@ export const es: Record<string, string> = {
   "Protect the default branch: {n} apps": "Proteger la rama principal: {n} aplicaciones",
   "urgent": "urgente",
   "See what is missing": "Ver qué falta",
+  "The default branch of {app} cannot be protected on this plan": "La rama principal de {app} no se puede proteger con este plan",
+  "GitHub allows no branch rules on a private repository with the free plan: neither rulesets nor branch protection. Until the repository is public, or its owner moves to GitHub Pro or Team, anyone with write access could push straight to {branch}; rendimiento's /git/ still refuses its agents.": "GitHub no permite reglas de rama en un repositorio privado con el plan gratuito: ni rulesets ni protección de rama. Mientras el repositorio no sea público, o su dueño no pase a GitHub Pro o Team, cualquiera con permiso de escritura podría enviar directo a {branch}; el /git/ de rendimiento sigue rechazando a sus agentes.",
+  "Open the repository's settings ↗": "Abrir los ajustes del repositorio ↗",
+  "This repository's plan allows no rules: see the notice above": "El plan de este repositorio no permite reglas: vea el aviso de arriba",
 };

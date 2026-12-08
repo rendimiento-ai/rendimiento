@@ -13,7 +13,8 @@ import (
 // ProteccionVista is how an app's default branch is protected, for its
 // page (encargo 141).
 type ProteccionVista struct {
-	// Estado: "completa", "falta" (something is missing), "pendiente"
+	// Estado: "completa", "falta" (something is missing), "sin-reglas"
+	// (the forja's plan allows no rules for the repository), "pendiente"
 	// (not looked at yet) or "sin-forja" (its forja cannot say).
 	Estado string `json:"estado"`
 	// Proteccion is the last look, with what it found.
@@ -22,6 +23,9 @@ type ProteccionVista struct {
 	Regla bool `json:"regla"`
 	// RulesetsURL is where the forja's rules are made (GitHub's page).
 	RulesetsURL string `json:"rulesetsUrl,omitempty"`
+	// AjustesURL is where the repository's visibility is changed, when its
+	// plan allows no rules (GitHub's settings page).
+	AjustesURL string `json:"ajustesUrl,omitempty"`
 	// Git is the app's address through rendimiento (/git/<app>, encargo 115).
 	Git string `json:"git"`
 }
@@ -35,6 +39,12 @@ func (s *Server) proteccionVista(ctx context.Context, a *store.App, p *store.Pro
 	switch {
 	case errors.Is(err, platform.ErrProteccionSinForja):
 		v.Estado = "sin-forja"
+		return v
+	case p != nil && p.SinReglas:
+		v.Estado, v.Proteccion = "sin-reglas", p
+		if _, _, ok := s.Platform.ReglaProteccion(a); ok {
+			v.AjustesURL = "https://github.com/" + a.Repo + "/settings"
+		}
 		return v
 	case p != nil && p.Completa():
 		v.Estado, v.Proteccion = "completa", p
@@ -107,7 +117,9 @@ func (s *Server) reglaProteccion(w http.ResponseWriter, r *http.Request, _ strin
 }
 
 // sinProteger are the organization's apps the person sees whose default
-// branch's rule, at its last look, misses something.
+// branch's rule, at its last look, misses something. An app whose forja's
+// plan allows no rules is left out: nothing in rendimiento or the forja's
+// rules can fix it, and its own page says so.
 func (s *Server) sinProteger(ctx context.Context, org int64, acc store.AppAccess) []string {
 	out := []string{}
 	all, err := s.Store.Protecciones(ctx)
@@ -119,7 +131,7 @@ func (s *Server) sinProteger(ctx context.Context, org int64, acc store.AppAccess
 		return out
 	}
 	for _, a := range apps {
-		if p, ok := all[a.ID]; ok && !p.Completa() && acc.Sees(a.Name) {
+		if p, ok := all[a.ID]; ok && !p.Completa() && !p.SinReglas && acc.Sees(a.Name) {
 			out = append(out, a.Name)
 		}
 	}
