@@ -304,6 +304,7 @@ func runLocal(ctx context.Context, log *slog.Logger, problemLog *problems.Record
 	}
 	senalesFuera := nadaSinSenalesNiVersiones(ctx, nada, srv)
 	go srv.Senales.Run(ctx)
+	go p.ProteccionLoop(ctx) // each app's default branch, once a day (encargo 141)
 	// The answers to the comments its people wrote to the team (decision 145),
 	// asked of rendimiento.ai: not in the mode «nothing external».
 	if !senalesFuera {

@@ -26,6 +26,7 @@ import { BuildNow, puedeConstruir } from "../components/construir";
 import { EvidenciaFallo } from "../components/evidencia";
 import { NodosDeLaApp } from "../components/nodos";
 import { PorRama } from "../components/por-rama";
+import { AvisoProteccion, RepositorioProteccion } from "../components/proteccion";
 
 // The app's sections, each at its own address (/apps/<name>/<id>), so every link that ever pointed at one still does.
 const tabs = [
@@ -133,6 +134,7 @@ export function AppPage() {
         <div className={`alert ${app.status.phase === "Error" || app.status.phase === "Degraded" ? "" : "info"}`} style={{ marginTop: 12 }}>{app.status.message}</div>
       )}
       <VerificationBanner name={name} />
+      <AvisoProteccion name={name} branch={app.defaultBranch} />
       <AppProblems name={name} />
       <Datos app={app} />
       <nav className="app-pestanas" aria-label={t("Parts of the app")}>
@@ -822,7 +824,13 @@ function Settings({ name, app, secrets }: { name: string; app: App; secrets: str
   const nav = useNavigate();
   return (
     <div className="stack">
-      <h2 style={{ marginTop: 0 }}>{t("Merging")}</h2>
+      <h2 style={{ marginTop: 0 }}>{t("Repository")}</h2>
+      <div className="card proteccion-repo">
+        <div className="row between"><span className="muted">{t("Repository")}</span><a href={repoURL(app)} target="_blank" rel="noreferrer">{app.repo}</a></div>
+        <div className="row between"><span className="muted">{t("Default branch")}</span><code>{app.defaultBranch}</code></div>
+        <RepositorioProteccion name={name} />
+      </div>
+      <h2>{t("Merging")}</h2>
       <AutoMergeSetting app={app} />
       <h2>{t("Encargos")}</h2>
       <AutoEncargoSetting app={app} />

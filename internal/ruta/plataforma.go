@@ -151,6 +151,41 @@ type estadoOut struct {
 	Problemas   []Problema `json:"problemas"`
 	// Libreta: lo que se pidió para la aplicación y si ya se hizo.
 	Libreta *LibretaOut `json:"libreta,omitempty"`
+	// Proteccion: cómo protege la forja la rama principal, en su última
+	// revisión (encargo 141).
+	Proteccion *ProteccionOut `json:"proteccion,omitempty"`
+}
+
+// ProteccionOut is how the forja protects an app's default branch, as
+// agents see it.
+type ProteccionOut struct {
+	// Completa: no falta nada.
+	Completa bool `json:"completa"`
+	// Falta: lo que la regla de la forja no exige.
+	Falta []string `json:"falta,omitempty"`
+	// Error: por qué no se pudo revisar la última vez.
+	Error string `json:"error,omitempty"`
+	// Revisada: cuándo se revisó.
+	Revisada time.Time `json:"revisada"`
+}
+
+// proteccionOut is the agents' view of a look at the branch.
+func proteccionOut(p *store.Proteccion) *ProteccionOut {
+	out := &ProteccionOut{Completa: p.Completa(), Error: p.Error, Revisada: p.Revisada}
+	for _, f := range []struct {
+		ok  bool
+		que string
+	}{
+		{p.Pull, "que los cambios entren solo por solicitud de cambios"},
+		{p.Check, "que pase la revisión de rendimiento"},
+		{p.NoForzar, "bloquear el push forzado"},
+		{p.NoBorrar, "bloquear el borrado de la rama"},
+	} {
+		if !f.ok {
+			out.Falta = append(out.Falta, f.que)
+		}
+	}
+	return out
 }
 
 // LineaMesa is a line of the work board as agents see it.
@@ -231,7 +266,7 @@ func short(sha string) string {
 // limited to some apps sees and acts on those only.
 func (s *Server) addPlataformaTools(srv herramientas, write bool) {
 	addTool(s, srv, &mcp.Tool{Name: "apps_listar", Description: "Las aplicaciones que despliega la plataforma, con su última ejecución y su versión en producción."}, s.appsListar)
-	addTool(s, srv, &mcp.Tool{Name: "app_estado", Description: "El estado de una aplicación: sus servicios, sus últimas ejecuciones y versiones (con su verificación y, de una que no la superó, lo que se vio al fallar: el estado de sus pods, los avisos y sus últimas líneas), los problemas abiertos y su libreta (lo que se pidió para ella y si ya se hizo: lo abierto, y lo hecho o descartado esta semana)."}, s.appEstado)
+	addTool(s, srv, &mcp.Tool{Name: "app_estado", Description: "El estado de una aplicación: sus servicios, sus últimas ejecuciones y versiones (con su verificación y, de una que no la superó, lo que se vio al fallar: el estado de sus pods, los avisos y sus últimas líneas), los problemas abiertos, su libreta (lo que se pidió para ella y si ya se hizo: lo abierto, y lo hecho o descartado esta semana) y cómo protege la forja su rama principal (qué le falta a la regla)."}, s.appEstado)
 	addTool(s, srv, &mcp.Tool{Name: "mesa_leer", Description: "La mesa de trabajo de una aplicación: cada rama con su solicitud de integración, su última ejecución y sus encargos, y a quién le toca (usted: una persona; trabajando; sobra: se puede cerrar; hoy: entró hoy). Léala antes de abrir una rama nueva: si ya hay una para lo mismo, siga en esa."}, s.mesaLeer)
 	addTool(s, srv, &mcp.Tool{Name: "ejecucion_leer", Description: "Una ejecución de CI con sus pasos y el estado de cada uno. Para ver por qué falló un paso, use paso_registro."}, s.ejecucionLeer)
 	addTool(s, srv, &mcp.Tool{Name: "paso_registro", Description: "El final del registro de un paso de una ejecución (200 líneas si no se piden más)."}, s.pasoRegistro)
@@ -411,6 +446,13 @@ func (s *Server) appEstado(ctx context.Context, k store.AgentKey, in appIn) (est
 		}
 	} else {
 		s.Log.Warn("app_estado: libreta", "app", a.Name, "err", err)
+	}
+	if pr, ok := s.Plataforma.(interface {
+		Proteccion(ctx context.Context, appID int64) (*store.Proteccion, error)
+	}); ok {
+		if p, err := pr.Proteccion(ctx, a.ID); err == nil {
+			out.Proteccion = proteccionOut(p)
+		}
 	}
 	return out, nil
 }

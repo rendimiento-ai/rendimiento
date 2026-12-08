@@ -4573,3 +4573,11 @@ button.grande{min-height:48px;padding:0 20px;font-size:16px}
 .externos-prueba { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 4px; }
 .trampas-lugares code { overflow-wrap: anywhere; }
 .trampas-prueba { padding: 8px 12px; border-radius: var(--radius); background: var(--ok-bg, color-mix(in srgb, var(--ok) 12%, transparent)); }
+
+/* The default branch's protection (encargo 141): the notice's points, and its line in Settings › Repository. */
+.proteccion-puntos { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 4px; }
+.proteccion-puntos li span[aria-hidden] { display: inline-block; width: 1.2em; font-weight: 700; }
+.proteccion-puntos li.ok { opacity: 0.8; }
+.proteccion-repo button.link { background: none; border: none; padding: 0; color: var(--link); cursor: pointer; font: inherit; }
+.proteccion-repo .row { gap: 12px; flex-wrap: wrap; padding: 4px 0; }
+.proteccion-repo strong.ok { color: var(--ok); }

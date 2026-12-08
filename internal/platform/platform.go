@@ -418,6 +418,13 @@ func (p *Platform) Register(ctx context.Context, req OnboardRequest) (*store.App
 		_ = p.Store.DeleteApp(ctx, app.ID)
 		return nil, err
 	}
+	// How its branch is protected, so the app's page says what is missing
+	// from the start (encargo 141).
+	go func() {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
+		defer cancel()
+		_, _ = p.RevisarProteccion(ctx, app)
+	}()
 	return app, nil
 }
 
