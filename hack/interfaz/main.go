@@ -25,6 +25,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"flag"
 	"fmt"
 	"log/slog"
@@ -39,6 +40,8 @@ import (
 	"sync"
 	"time"
 
+	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+
 	"github.com/rendimiento-ai/rendimiento/internal/agentes"
 	"github.com/rendimiento-ai/rendimiento/internal/ajustes"
 	"github.com/rendimiento-ai/rendimiento/internal/api"
@@ -49,6 +52,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/ia"
 	"github.com/rendimiento-ai/rendimiento/internal/platform"
 	"github.com/rendimiento-ai/rendimiento/internal/registrocentral"
+	"github.com/rendimiento-ai/rendimiento/internal/restoredrill"
 	"github.com/rendimiento-ai/rendimiento/internal/senales"
 	"github.com/rendimiento-ai/rendimiento/internal/spec"
 	"github.com/rendimiento-ai/rendimiento/internal/spec/ejemplos"
@@ -175,7 +179,34 @@ func run(addr, ui, estado string, log *slog.Logger, central *registrocentral.Rec
 	}
 	fmt.Printf("interfaz: listening on %s, signed in as %s (%s)\n", base, persona, estado)
 	log.Info("the browser tests' rendimiento is listening", "addr", addr, "login", persona)
-	return http.Serve(ln, lentas(srv.Handler()))
+	mux := http.NewServeMux()
+	mux.Handle("/", srv.Handler())
+	// Restore routes are cluster-only. Use the real routes with a fake
+	// client for this fixture while the rest of the browser suite stays local.
+	cluster := (&api.Server{
+		Store: st, Log: log, BaseURL: base, Kube: fake.NewClientBuilder().Build(),
+		RestoreDrills: &restoredrill.Runner{Store: st, Targets: []restoredrill.Target{{}}},
+	}).Handler()
+	mux.Handle("/api/environment/restore-drills", cluster)
+	mux.Handle("/api/environment/restore-drills/targets", cluster)
+	mux.HandleFunc("POST /e2e/restore-drills/finish", func(w http.ResponseWriter, r *http.Request) {
+		ctx := r.Context()
+		req, err := st.ClaimRestoreDrill(ctx, time.Minute)
+		if errors.Is(err, store.ErrNotFound) {
+			http.Error(w, "no queued restore drill", http.StatusNotFound)
+			return
+		}
+		if err == nil {
+			err = st.FinishRestoreDrill(ctx, req, "e2e-backup", "verified")
+		}
+		if err != nil {
+			log.Error("finish browser test restore drill", "err", err)
+			http.Error(w, "could not finish the restore drill", http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	return http.Serve(ln, lentas(mux))
 }
 
 // lentas lets a test make rendimiento slow: POST /e2e/lenta?ruta=/api/apps&ms=11000
