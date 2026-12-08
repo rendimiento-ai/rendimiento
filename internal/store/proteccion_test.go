@@ -36,4 +36,17 @@ func TestProteccion(t *testing.T) {
 	if err != nil || !all[app.ID].Completa() || all[app.ID].Error != "" {
 		t.Fatalf("all: %+v %v", all, err)
 	}
+	// A plan with no rules clears the look before; a later look clears it.
+	if err := s.ProteccionSinReglas(ctx, app.ID); err != nil {
+		t.Fatal(err)
+	}
+	if p, err := s.Proteccion(ctx, app.ID); err != nil || !p.SinReglas || p.Pull || p.Completa() {
+		t.Fatalf("with no rules: %+v %v", p, err)
+	}
+	if err := s.GuardarProteccion(ctx, Proteccion{AppID: app.ID, Pull: true}); err != nil {
+		t.Fatal(err)
+	}
+	if p, err := s.Proteccion(ctx, app.ID); err != nil || p.SinReglas || !p.Pull {
+		t.Fatalf("after rules came: %+v %v", p, err)
+	}
 }

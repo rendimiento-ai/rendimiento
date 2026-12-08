@@ -3,6 +3,7 @@ package github
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 	"testing"
@@ -86,5 +87,26 @@ func TestReglaJSONEsCompleta(t *testing.T) {
 		if strings.Contains(string(b), no) {
 			t.Fatalf("it asks for %s: %s", no, b)
 		}
+	}
+}
+
+// A private repository on GitHub's free plan has no rules at all: GitHub
+// answers 403 and the forja says so, rather than an error to show.
+func TestProteccionSinReglas(t *testing.T) {
+	a, _ := newApp(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/access_tokens"):
+			_ = json.NewEncoder(w).Encode(map[string]any{"token": "t", "expires_at": time.Now().Add(time.Hour)})
+		case strings.HasPrefix(r.URL.Path, "/repos/o/r/rules/branches/"):
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = w.Write([]byte(`{"message":"Upgrade to GitHub Pro or make this repository public to enable this feature.","status":"403"}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	h := &Holder{}
+	h.app.Store(a)
+	if _, err := h.Proteccion(context.Background(), 7, "o/r", "main", "rendimiento: tienda"); !errors.Is(err, forja.ErrSinReglas) {
+		t.Fatalf("got %v, want ErrSinReglas", err)
 	}
 }

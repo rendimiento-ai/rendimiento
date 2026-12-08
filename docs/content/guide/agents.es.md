@@ -241,7 +241,7 @@ Cada forja se lee a su manera:
 
 | Forja | Qué se lee | Notas |
 |---|---|---|
-| GitHub | las [reglas](https://docs.github.com/en/rest/repos/rules#get-rules-for-a-branch) de la rama (rulesets) | Una rama protegida a la manera clásica (Settings › Branches) no se ve: leerla requiere *Administration*. Use un ruleset. |
+| GitHub | las [reglas](https://docs.github.com/en/rest/repos/rules#get-rules-for-a-branch) de la rama (rulesets) | Una rama protegida a la manera clásica (Settings › Branches) no se ve: leerla requiere *Administration*. Use un ruleset. Un repositorio privado con el plan gratuito no puede tener ninguna regla: la página de la app lo dice (sin regla que descargar) y no lo cuenta en **Para usted**, hasta que el repositorio sea público o su dueño pase a Pro o Team. |
 | GitLab | la [rama protegida](https://docs.gitlab.com/api/protected_branches/) y *Pipelines must succeed* del proyecto | Se exige solicitud cuando **No one** puede enviar. GitLab no puede exigir una comprobación por su nombre. |
 | Bitbucket | las restricciones de rama del repositorio | *push* sin nadie permitido, *force*, *delete* y *require passing builds*. No se lee una restricción sobre un tipo de rama del modelo de ramas. |
 | Forgejo, Gitea | la regla de protección de la rama | Una rama protegida no se puede borrar. La comprobación es la de rendimiento entre las de la regla (cuenta un patrón). |

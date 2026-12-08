@@ -1163,12 +1163,17 @@ export interface Portada {
 
 /** How an app's default branch is protected on its forja, at its last look (api.ProteccionVista, encargo 141). */
 export interface ProteccionVista {
-  /** completa; falta: something is missing; pendiente: not looked at yet; sin-forja: its forja cannot say. */
-  estado: "completa" | "falta" | "pendiente" | "sin-forja";
-  proteccion?: { pull: boolean; check: boolean; noForzar: boolean; noBorrar: boolean; error?: string; revisada: string };
+  /**
+   * completa; falta: something is missing; sin-reglas: the forja's plan allows no rules for the repository (GitHub's
+   * free plan, private repository); pendiente: not looked at yet; sin-forja: its forja cannot say.
+   */
+  estado: "completa" | "falta" | "sin-reglas" | "pendiente" | "sin-forja";
+  proteccion?: { pull: boolean; check: boolean; noForzar: boolean; noBorrar: boolean; sinReglas?: boolean; error?: string; revisada: string };
   /** There is a rule to download and import (GitHub's ruleset). */
   regla: boolean;
   rulesetsUrl?: string;
+  /** Where the repository's visibility is changed, when its plan allows no rules. */
+  ajustesUrl?: string;
   /** The app's address through rendimiento (/git/<app>). */
   git: string;
 }

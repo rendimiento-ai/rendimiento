@@ -46,6 +46,24 @@ export function AvisoProteccion({ name, branch }: { name: string; branch: string
   const [nuevo, setNuevo] = useState<ProteccionVista>();
   const { busy, error, revisar } = useRevisar(name, (v) => { setNuevo(v); reload(); });
   const v = nuevo ?? data;
+  if (v?.estado === "sin-reglas" && v.proteccion) {
+    return (
+      <section className="alert info proteccion-aviso" style={{ marginTop: 12 }} aria-labelledby="proteccion-titulo">
+        <strong id="proteccion-titulo">{t("The default branch of {app} cannot be protected on this plan", { app: name })}</strong>
+        <p className="small" style={{ margin: "4px 0 8px" }}>
+          {t("GitHub allows no branch rules on a private repository with the free plan: neither rulesets nor branch protection. Until the repository is public, or its owner moves to GitHub Pro or Team, anyone with write access could push straight to {branch}; rendimiento's /git/ still refuses its agents.", { branch })}
+        </p>
+        <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+          {v.ajustesUrl && <a className="btn-link" href={v.ajustesUrl} target="_blank" rel="noreferrer">{t("Open the repository's settings ↗")}</a>}
+          <button disabled={busy} onClick={revisar}>{busy ? t("Looking at it…") : t("Look again")}</button>
+        </div>
+        {error && <p className="small" role="alert">{error}</p>}
+        <p className="small muted" style={{ marginBottom: 0 }}>
+          {t("Looked at {time} · it is looked at every day and when the app is made.", { time: timeAgo(v.proteccion.revisada) })}
+        </p>
+      </section>
+    );
+  }
   if (!v || v.estado !== "falta" || !v.proteccion) return null;
   const archivo = `${name}-${branch.replaceAll("/", "-")}.json`;
   return (
@@ -96,6 +114,7 @@ export function RepositorioProteccion({ name }: { name: string }) {
             <><strong className="ok">{t("✓ Protected")}</strong> <span className="small muted">{t("pull request · rendimiento's check · no force-push · looked at {time}", { time: timeAgo(p.revisada) })}</span></>
           )}
           {v.estado === "falta" && <strong className="falta">{t("✗ Something is missing: see the notice above")}</strong>}
+          {v.estado === "sin-reglas" && <span className="muted">{t("This repository's plan allows no rules: see the notice above")}</span>}
           {v.estado === "pendiente" && <span className="muted">{t("Not looked at yet")}</span>}
           {v.estado === "sin-forja" && <span className="muted">{t("This app's forja cannot say")}</span>}
           {v.estado !== "sin-forja" && <> <button className="link" disabled={busy} onClick={revisar}>{busy ? t("Looking at it…") : t("Look again")}</button></>}

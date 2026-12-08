@@ -3,9 +3,11 @@ package github
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
+	"strings"
 
 	"github.com/rendimiento-ai/rendimiento/internal/forja"
 )
@@ -32,9 +34,20 @@ func (h *Holder) Proteccion(ctx context.Context, installation int64, repo, branc
 	}
 	var reglas []regla
 	if err := a.Client(installation).do(ctx, http.MethodGet, "/repos/"+repo+"/rules/branches/"+url.PathEscape(branch)+"?per_page=100", nil, &reglas); err != nil {
+		if sinReglas(err) {
+			return forja.Proteccion{}, forja.ErrSinReglas
+		}
 		return forja.Proteccion{}, err
 	}
 	return proteccionDe(reglas, check, a.creds.AppID), nil
+}
+
+// sinReglas is GitHub refusing rules for the repository's plan: a private
+// repository on the free plan answers 403 «Upgrade to GitHub Pro or make
+// this repository public to enable this feature».
+func sinReglas(err error) bool {
+	var e *APIError
+	return errors.As(err, &e) && e.Status == http.StatusForbidden && strings.Contains(e.Body, "Upgrade to GitHub Pro")
 }
 
 // proteccionDe is what rules give: the check counts only when it is tied

@@ -43,6 +43,12 @@ func (p *Platform) RevisarProteccion(ctx context.Context, app *store.App) (*stor
 		branch = "main"
 	}
 	got, err := f.Proteccion(ctx, app.InstallationID, app.Repo, branch, CheckName(app))
+	if errors.Is(err, forja.ErrSinReglas) {
+		if e := p.Store.ProteccionSinReglas(ctx, app.ID); e != nil {
+			return nil, e
+		}
+		return p.Store.Proteccion(ctx, app.ID)
+	}
 	if err != nil {
 		if e := p.Store.ProteccionFallo(ctx, app.ID, forja.Says(err)); e != nil {
 			return nil, e
