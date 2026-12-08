@@ -49,3 +49,21 @@ test("New app: a repo without rendimiento.yaml gets a proposal", async ({ page, 
   await expect(detalle).toContainText("node");
   expect(problemas).toEqual([]);
 });
+
+// A repository on a Forgejo of one's own (Ruta 112): hack/interfaz connects a
+// fake Forgejo with ana/tienda-forgejo, a Node app without rendimiento.yaml.
+// The wizard lists it beside GitHub's, proposes its rendimiento.yaml, and
+// creating the app opens the pull request on that Forgejo.
+test("New app: a repository on a Forgejo", async ({ page, problemas }, info) => {
+  const nombre = `tienda-forgejo-${info.project.name}`;
+  await page.goto("/new");
+  await page.locator("button.ld-item", { has: page.locator(".ld-nombre", { hasText: /^ana\/tienda-forgejo$/ }) }).click();
+  const detalle = page.locator("main.ld-detalle");
+  await expect(detalle.locator(".forja-nota"), "what changes with a Forgejo").toBeVisible();
+  await expect(detalle).toContainText("node");
+  await detalle.locator("label.field input").first().fill(nombre);
+  await detalle.locator("button.primary.big").click();
+  await expect(detalle.locator("h2.ld-titulo")).toContainText(nombre);
+  await expect(detalle.locator("a.btn[href*='/ana/tienda-forgejo/pulls/']"), "the pull request on the Forgejo").toBeVisible();
+  expect(problemas).toEqual([]);
+});

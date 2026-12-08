@@ -22,6 +22,9 @@ Todas las rutas se registran en `Server.Handler` (`internal/api/server.go`). La 
 | POST | `/api/webhooks/bitbucket` | los webhooks de los repositorios de Bitbucket (push, pull request), verificados con HMAC-SHA256 en `X-Hub-Signature` ([Conectar Bitbucket](../guide/bitbucket.md)) |
 | GET | `/api/auth/bitbucket/{id}` | iniciar sesión con un espacio de trabajo de Bitbucket conectado |
 | GET | `/api/forjas/bitbucket/callback` | Bitbucket regresa aquí a las personas (la URL de retorno del consumidor OAuth): al conectar, al iniciar sesión o al ligar una cuenta |
+| POST | `/api/webhooks/forgejo` | los webhooks de los repositorios de Forgejo y Gitea (push, rama borrada, pull request), verificados con HMAC-SHA256 en `X-Forgejo-Signature` o `X-Gitea-Signature` ([Conectar Forgejo o Gitea](../guide/forgejo.md)) |
+| GET | `/api/auth/forgejo/{id}` | iniciar sesión con un Forgejo conectado |
+| GET | `/api/forjas/forgejo/callback` | Forgejo regresa aquí a las personas (la URI de redirección de la aplicación OAuth2): al conectar, al iniciar sesión o al ligar una cuenta |
 | GET | `/api/opiniones` | los comentarios recibidos, del más nuevo al más viejo, sin correos (operadores, donde se reciben comentarios) |
 | GET | `/api/opiniones/cuenta` | cuántos comentarios esperan respuesta: `{porRevisar}` |
 | GET | `/api/opiniones/{id}` | un comentario, con su correo hasta que se borra, y su respuesta |
@@ -40,6 +43,7 @@ Todas las rutas se registran en `Server.Handler` (`internal/api/server.go`). La 
 | POST | `/api/setup/token` | `{token}`: instalar, paso 1; la ficha de instalación, comparada en tiempo constante, abre una sesión de instalación (una cookie firmada). `404` una vez instalada |
 | POST | `/api/setup/gitlab` | instalar, paso 2 con un GitLab `{baseUrl, applicationId, applicationSecret}`; necesita la sesión de instalación; responde dónde autorizarlo |
 | POST | `/api/setup/bitbucket` | instalar, paso 2 con un espacio de trabajo de Bitbucket `{workspace, consumerKey, consumerSecret}`; necesita la sesión de instalación |
+| POST | `/api/setup/forgejo` | instalar, paso 2 con un Forgejo o Gitea `{baseUrl, clientId, clientSecret}`; necesita la sesión de instalación; responde dónde autorizarlo |
 | GET | `/api/setup/github` | inicia el flujo de manifiesto de la aplicación (la sesión de instalación, `?token=SETUP_TOKEN`, o la sesión de un administrador de la plataforma) |
 | POST | `/mcp` | la puerta MCP para agentes ([la Ruta](../guide/ruta.md)); necesita una llave de agente como token portador, no una sesión |
 | GET | `/api/setup/github/callback` | GitHub devuelve las credenciales de la aplicación nueva; se guardan en un Secret |
@@ -69,9 +73,15 @@ Todas las rutas se registran en `Server.Handler` (`internal/api/server.go`). La 
 | DELETE | `/api/forjas/bitbucket/{id}` | olvidar una conexión con Bitbucket que ninguna aplicación usa; `409` cuando es la última forja con la que entra un administrador |
 | GET | `/api/forjas/bitbucket/{id}/acceso` | quién perdería el acceso sin ella (`members`, y entre ellos `admins`) |
 | GET | `/api/forjas/bitbucket/{id}/repos` | los repositorios de un espacio de trabajo de Bitbucket, para Nueva aplicación |
+| POST | `/api/forjas/forgejo` | conectar un Forgejo o Gitea `{baseUrl, clientId, clientSecret}`; contesta dónde autorizarlo |
+| POST | `/api/forjas/forgejo/{id}/authorize` | autorizar de nuevo una conexión con Forgejo |
+| DELETE | `/api/forjas/forgejo/{id}` | olvidar una conexión con Forgejo que ninguna aplicación usa; `409` cuando es la última forja con la que entra un administrador |
+| GET | `/api/forjas/forgejo/{id}/acceso` | quién perdería el acceso sin ella (`members`, y entre ellos `admins`) |
+| GET | `/api/forjas/forgejo/{id}/repos` | los repositorios que administra una conexión con Forgejo, para Nueva aplicación |
 | GET | `/api/me/identities` | sus cuentas en otras forjas, ligadas a usted |
 | POST | `/api/me/identities/gitlab/{id}` | ligar su cuenta de un GitLab; contesta dónde autorizarla |
 | POST | `/api/me/identities/bitbucket/{id}` | ligar su cuenta de Bitbucket; contesta dónde autorizarla |
+| POST | `/api/me/identities/forgejo/{id}` | ligar su cuenta de un Forgejo; contesta dónde autorizarla |
 | DELETE | `/api/me/identities` | desligar una de sus cuentas (`?forja&baseUrl&externalId`) |
 | GET | `/api/org-installations` | operadores: todas las instalaciones y las organizaciones a las que se dieron |
 | PUT | `/api/org-installations/{id}` | operadores: darle una instalación a una organización: `{org}` |

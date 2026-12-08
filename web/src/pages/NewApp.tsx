@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { api, catalogApi, EXAMPLE_URL, forjasApi, session, timeAgo, type BitbucketConnection, type CatalogEntry, type Forja, type GitLabConnection, type Installation, type Need, type Proposal, type Repo, type Service, type Size } from "../api";
+import { api, catalogApi, EXAMPLE_URL, forjasApi, session, timeAgo, type BitbucketConnection, type CatalogEntry, type ForgejoConnection, type Forja, type GitLabConnection, type Installation, type Need, type Proposal, type Repo, type Service, type Size } from "../api";
 import { forjaName, forjaSello, pullLabel } from "../forja";
 import { ErrorBox } from "../components/ui";
 import { Esqueleto, Hueso } from "../components/esqueleto";
@@ -18,7 +18,7 @@ const sizes: { value: Size; label: string }[] = [
 
 type Result = Awaited<ReturnType<typeof api.createApp>>;
 
-/** A repository the wizard offers, from GitHub, a GitLab or a Bitbucket workspace: what picking it needs. */
+/** A repository the wizard offers, from GitHub, a GitLab, a Bitbucket workspace or a Forgejo: what picking it needs. */
 interface Cand {
   key: string;
   forja: Forja;
@@ -28,7 +28,7 @@ interface Cand {
   defaultBranch: string;
   private: boolean;
   pushedAt: string;
-  /** A GitLab's address (or bitbucket.org), shown beside the project. */
+  /** A GitLab's or a Forgejo's address (or bitbucket.org), shown beside the project. */
   host?: string;
 }
 
@@ -51,6 +51,9 @@ export function NewApp() {
   // The Bitbucket workspaces connected (and authorized), and their repositories.
   const [workspaces, setWorkspaces] = useState<BitbucketConnection[]>([]);
   const [bbRepos, setBbRepos] = useState<Cand[]>([]);
+  // The Forgejos (or Giteas) connected (and authorized), and their repositories.
+  const [forgejos, setForgejos] = useState<ForgejoConnection[]>([]);
+  const [fjRepos, setFjRepos] = useState<Cand[]>([]);
   const [pestana, setPestana] = useState<Pestana>("all");
   const [filter, setFilter] = useState("");
   const [repo, setRepo] = useState<Cand>();
@@ -77,7 +80,8 @@ export function NewApp() {
     forjasApi.list().then((f) => {
       setGitlabs(f.gitlab.filter((g) => g.authorized));
       setWorkspaces((f.bitbucket ?? []).filter((b) => b.authorized));
-    }, () => { setGitlabs([]); setWorkspaces([]); });
+      setForgejos((f.forgejo ?? []).filter((x) => x.authorized));
+    }, () => { setGitlabs([]); setWorkspaces([]); setForgejos([]); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // An administrator of an organization other than the platform's connects
@@ -118,6 +122,14 @@ export function NewApp() {
       (e) => { setError(e); return [] as Cand[]; },
     ))).then((all) => setBbRepos(all.flat()));
   }, [workspaces]);
+  useEffect(() => {
+    if (forgejos.length === 0) return;
+    Promise.all(forgejos.map((f) => forjasApi.forgejoRepos(f.id).then(
+      (list) => list.map((r): Cand => ({ key: `forgejo-${f.id}-${r.id}`, forja: "forgejo", installation: f.id, fullName: r.repo, name: r.fullName.split("/").pop() ?? r.fullName,
+        defaultBranch: r.defaultBranch || "main", private: r.private, pushedAt: r.updatedAt, host: f.host })),
+      (e) => { setError(e); return [] as Cand[]; },
+    ))).then((all) => setFjRepos(all.flat()));
+  }, [forgejos]);
 
   const pick = async (r: Cand) => {
     setRepo(r);
@@ -181,13 +193,15 @@ export function NewApp() {
       defaultBranch: r.default_branch, private: r.private, pushedAt: r.pushed_at })),
     ...projects,
     ...bbRepos,
-  ], [repos, projects, bbRepos, inst]);
+    ...fjRepos,
+  ], [repos, projects, bbRepos, fjRepos, inst]);
   const shown = useMemo(
     () => cands.filter((r) => (pestana === "all" || r.forja === pestana) && r.fullName.toLowerCase().includes(filter.toLowerCase())),
     [cands, pestana, filter],
   );
   // With another forja than GitHub connected, the list has tabs and each repository its forja's seal.
-  const otras: Forja[] = [...(gitlabs.length > 0 ? ["gitlab" as const] : []), ...(workspaces.length > 0 ? ["bitbucket" as const] : [])];
+  const otras: Forja[] = [...(gitlabs.length > 0 ? ["gitlab" as const] : []), ...(workspaces.length > 0 ? ["bitbucket" as const] : []),
+    ...(forgejos.length > 0 ? ["forgejo" as const] : [])];
   const conOtras = otras.length > 0;
   // No GitHub App here: the code lives on the other forjas, and nothing asks for GitHub.
   const sinGitHub = installs?.github === false;
@@ -315,6 +329,18 @@ export function NewApp() {
                 <div>
                   <strong>{t("What is different")}</strong>
                   <p className="small" style={{ margin: "4px 0 0" }}>{t("Bitbucket has no state for «a person must merge it»: rendimiento shows it as in progress, with a description that says so. Merging checks first that the pull request's head is still the commit tested. rendimiento adds the repository's webhook for you.")}</p>
+                </div>
+              </div>
+            )}
+            {repo?.forja === "forgejo" && (
+              <div className="forja-nota">
+                <div>
+                  <strong>{t("The same as with GitHub")}</strong>
+                  <p className="small" style={{ margin: "4px 0 0" }}>{t("Each push runs its steps; the result shows as a commit status on the commit and its pull request; agents open pull requests.")}</p>
+                </div>
+                <div>
+                  <strong>{t("What is different")}</strong>
+                  <p className="small" style={{ margin: "4px 0 0" }}>{t("It works the same with Forgejo and with Gitea. Merging checks first that the pull request's head is still the commit tested. rendimiento adds the repository's webhook for you, signed with its own secret.")}</p>
                 </div>
               </div>
             )}
@@ -447,7 +473,8 @@ export function NewApp() {
               <>
                 <p style={{ margin: 0 }}>{t("We opened")} <a href={result.pr.html_url} target="_blank" rel="noreferrer">{pullLabel(result.app, result.pr.number)}</a> {t("with the build config. Its build runs right away;")} <strong>{t("merge it to deploy")}</strong>.</p>
                 <p className="muted small" style={{ margin: 0 }}>{result.app.forja === "gitlab" ? t("After that, every push to {branch} builds and deploys automatically. Other branches build and show their status on GitLab, but do not deploy.", { branch: result.app.defaultBranch })
-                  : result.app.forja === "bitbucket" ? t("After that, every push to {branch} builds and deploys automatically. Other branches build and show their status on Bitbucket, but do not deploy.", { branch: result.app.defaultBranch }) : t("After that, every push to {branch} builds and deploys automatically. Other branches build and show their status on GitHub, but do not deploy.", { branch: result.app.defaultBranch })}</p>
+                  : result.app.forja === "bitbucket" ? t("After that, every push to {branch} builds and deploys automatically. Other branches build and show their status on Bitbucket, but do not deploy.", { branch: result.app.defaultBranch })
+                  : result.app.forja === "forgejo" ? t("After that, every push to {branch} builds and deploys automatically. Other branches build and show their status on Forgejo, but do not deploy.", { branch: result.app.defaultBranch }) : t("After that, every push to {branch} builds and deploys automatically. Other branches build and show their status on GitHub, but do not deploy.", { branch: result.app.defaultBranch })}</p>
               </>
             ) : (
               <p style={{ margin: 0 }}>{t("The first build is running now.")}</p>

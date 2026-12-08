@@ -6,7 +6,9 @@
 // rendimiento.yaml, so "New app" can be walked with each kind of app. The
 // fake App is also installed on vecina's own GitHub account (installation
 // 2, one repository): she connects it to her organization and creates an
-// app from it.
+// app from it. A fake Forgejo (forgejotest) is connected too, with one
+// repository without a rendimiento.yaml, so "New app" also walks a
+// repository of a Forgejo of one's own.
 //
 // It signs in the person "prueba" and writes the cookie as Playwright's
 // storage state (-estado), then serves until stopped. A second person,
@@ -44,6 +46,9 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/api"
 	"github.com/rendimiento-ai/rendimiento/internal/dns"
 	"github.com/rendimiento-ai/rendimiento/internal/events"
+	"github.com/rendimiento-ai/rendimiento/internal/forgejo"
+	"github.com/rendimiento-ai/rendimiento/internal/forgejo/forgejotest"
+	"github.com/rendimiento-ai/rendimiento/internal/forja"
 	"github.com/rendimiento-ai/rendimiento/internal/generate"
 	gh "github.com/rendimiento-ai/rendimiento/internal/github"
 	"github.com/rendimiento-ai/rendimiento/internal/ia"
@@ -126,8 +131,13 @@ func run(addr, ui, estado string, log *slog.Logger, central *registrocentral.Rec
 	holder.Set(app)
 
 	base := "http://" + addr
+	fj, err := forgejoFalso(ctx, st, base)
+	if err != nil {
+		return err
+	}
+	defer fj.cerrar()
 	p := &platform.Platform{
-		Store: st, Forja: holder, Generator: generate.Templates{}, Hub: events.NewHub(), Log: log,
+		Store: st, Forja: holder, Forjas: map[string]forja.Repos{forgejo.Name: fj.forja}, Generator: generate.Templates{}, Hub: events.NewHub(), Log: log,
 		Config: platform.Config{Registry: "localhost:5000", BaseURL: base},
 	}
 	// Live settings, as every real process has: the pages that read them
@@ -139,7 +149,7 @@ func run(addr, ui, estado string, log *slog.Logger, central *registrocentral.Rec
 	go settings.Run(ctx)
 	srv := &api.Server{
 		Settings: settings,
-		Platform: p, Store: st, GitHub: holder, Credentials: &credenciales{c: &creds}, DNS: dns.Noop{}, Log: log,
+		Platform: p, Store: st, GitHub: holder, Forgejo: fj.forja, Credentials: &credenciales{c: &creds}, DNS: dns.Noop{}, Log: log,
 		BaseURL: base, AllowedUsers: []string{persona}, SetupToken: "pruebas", AppName: creds.Slug, UI: os.DirFS(ui),
 		IA: &ia.Gateway{Store: st, LocalModel: ia.DefaultLocalModel, PlatformModel: ia.DefaultAnthropicModel,
 			// The platform's total follows what the AI page saves, as in a real process.
@@ -331,6 +341,61 @@ func repositorios() (map[string]*repo, error) {
 		"server.js":    []byte("require('express')().get('/', (_, r) => r.send('hola')).listen(process.env.PORT || 3000);\n"),
 	})
 	return out, nil
+}
+
+// forjaFalsa is the fake Forgejo, connected and authorized as "ana".
+type forjaFalsa struct {
+	forja  *forgejo.Forja
+	cerrar func()
+}
+
+// forgejoFalso connects a fake Forgejo (forgejotest) with the repository
+// ana/tienda-forgejo, a Node app without a rendimiento.yaml. Its connection
+// is stored as one made on the Environment page and already authorized;
+// its secret is kept in memory.
+func forgejoFalso(ctx context.Context, st *store.Store, base string) (*forjaFalsa, error) {
+	srv := forgejotest.New()
+	srv.AddRepo("ana/tienda-forgejo", map[string]string{
+		"package.json": `{"name": "tienda-forgejo", "version": "1.0.0", "scripts": {"start": "node server.js"}, "dependencies": {"express": "^4.21.0"}}`,
+		"server.js":    "require('express')().get('/', (_, r) => r.send('hola')).listen(process.env.PORT || 3000);\n",
+	})
+	c, err := st.AddForgejoConnection(ctx, srv.URL, srv.ClientID, persona)
+	if err != nil {
+		srv.Close()
+		return nil, err
+	}
+	if err := st.SetForgejoUsername(ctx, c.ID, srv.User); err != nil {
+		srv.Close()
+		return nil, err
+	}
+	keys := &llaveroFalso{m: map[int64]forgejo.Secret{}}
+	// The fake's first token (see forgejotest.New), as if just authorized.
+	keys.m[c.ID] = forgejo.Secret{ClientSecret: srv.ClientSecret, WebhookSecret: "pruebas-forgejo",
+		AccessToken: "acceso-0", RefreshToken: "renueva-0", Expires: time.Now().Add(24 * time.Hour)}
+	return &forjaFalsa{forja: &forgejo.Forja{Connections: api.ForgejoStore{Store: st}, Keys: keys, BaseURL: base}, cerrar: srv.Close}, nil
+}
+
+// llaveroFalso keeps the fake Forgejo's secret in memory.
+type llaveroFalso struct {
+	mu sync.Mutex
+	m  map[int64]forgejo.Secret
+}
+
+func (l *llaveroFalso) Load(_ context.Context, id int64) (*forgejo.Secret, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	s, ok := l.m[id]
+	if !ok {
+		return nil, nil
+	}
+	return &s, nil
+}
+
+func (l *llaveroFalso) Save(_ context.Context, id int64, s *forgejo.Secret) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.m[id] = *s
+	return nil
 }
 
 // githubFalso answers the GitHub API calls the wizard makes: the App's

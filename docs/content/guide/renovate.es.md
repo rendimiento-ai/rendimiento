@@ -49,7 +49,7 @@ Con solo lectura de los estados de confirmación, rendimiento le indica a Renova
 
 ## GitLab y Bitbucket {#gitlab-and-bitbucket}
 
-También se cubren las aplicaciones de [GitLab](gitlab.md) o de [Bitbucket](bitbucket.md) que tengan el interruptor encendido: cada conexión tiene su propio pod, con `platform` en `gitlab` (y la API de ese GitLab como `endpoint`) o en `bitbucket`, y la ficha OAuth de la conexión, que se renueva antes si no alcanzaría para toda la ejecución. Renovate confirma con git y abre solicitudes de fusión (solicitudes de incorporación en Bitbucket) como la cuenta que autorizó la conexión; rendimiento las construye y las comprueba como cualquier otra rama, y les aplica igual los [arreglos declarados](fixes.md) de la aplicación. Los **otros repositorios** de los ajustes son de GitHub.
+También se cubren las aplicaciones de [GitLab](gitlab.md), de [Bitbucket](bitbucket.md) o de [Forgejo](forgejo.md) que tengan el interruptor encendido: cada conexión tiene su propio pod, con `platform` en `gitlab` (y la API de ese GitLab como `endpoint`), en `bitbucket`, o en `gitea` (y la API de ese Forgejo como `endpoint`), y la ficha OAuth de la conexión, que se renueva antes si no alcanzaría para toda la ejecución. Renovate confirma con git y abre solicitudes de fusión (solicitudes de incorporación en Bitbucket) como la cuenta que autorizó la conexión; rendimiento las construye y las comprueba como cualquier otra rama, y les aplica igual los [arreglos declarados](fixes.md) de la aplicación. Los **otros repositorios** de los ajustes son de GitHub.
 
 ## Archivos de bloqueo {#lockfiles}
 

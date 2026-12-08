@@ -16,7 +16,7 @@ At start the platform looks at each setting that points somewhere. An address is
 
 | What | Outside by default | What `NADA_EXTERNO=1` does | Local option |
 |---|---|---|---|
-| Forja (repos, webhooks, pull requests) | GitHub (`GITHUB_API_URL`), GitLab.com, Bitbucket Cloud | does not load the GitHub App nor set one up; a GitLab or Bitbucket outside cannot be connected, and one already connected is not used (it can still be removed) | a [GitLab of your own](../guide/gitlab.md); Forgejo or Gitea is encargo 112 |
+| Forja (repos, webhooks, pull requests) | GitHub (`GITHUB_API_URL`), GitLab.com, Bitbucket Cloud | does not load the GitHub App nor set one up; a GitLab, Bitbucket or Forgejo outside cannot be connected, and one already connected is not used (it can still be removed) | a [GitLab of your own](../guide/gitlab.md), or a [Forgejo or Gitea of your own](../guide/forgejo.md) |
 | Signing in | the forja's OAuth | the same: only a forja inside signs people in | a GitLab of your own; OIDC and LDAP are encargo 113 |
 | AI | Anthropic, or an organization's own key | the platform's key and organizations' own keys are not used; everything goes to the local model, and a local model outside is refused | `AI_LOCAL_URL`, a model in your cluster ([AI](../guide/ai.md)) |
 | Email | Resend (`RESEND_API_KEY`) | no email is sent | an SMTP server of your own is not built yet |
@@ -44,5 +44,5 @@ or use it as the base of your own overlay. Whatever the mode missed then fails i
 
 - **Builds**: base images from Docker Hub and quay, npm, Maven and Go's proxy are reached by the builds, not the platform. A registry cache and package mirrors are encargo 114.
 - **Backups'** destinations are encargo 123.
-- **A forja and sign-in of your own** beyond GitLab: encargos 112 and 113.
+- **Signing in without a forja** (OIDC or LDAP): encargo 113. A forja of your own is a [GitLab](../guide/gitlab.md) or a [Forgejo or Gitea](../guide/forgejo.md).
 - **This book** loads its fonts from Google: read it from your own copy if that matters.

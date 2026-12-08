@@ -102,6 +102,7 @@ plugins:
             Members and roles (who can sign in and do what): Miembros y funciones (quién entra y qué puede hacer)
             Connecting GitLab (gitlab.com and your own): Conectar GitLab (gitlab.com y el suyo propio)
             Connecting Bitbucket (Bitbucket Cloud, by workspace): Conectar Bitbucket (Bitbucket Cloud, por espacio de trabajo)
+            Connecting Forgejo or Gitea (your own): Conectar Forgejo o Gitea (el suyo propio)
             "AI: the gateway, providers and caps": "IA: la pasarela, los proveedores y los topes"
             Built for agents (roles, tools, where it is going): Hecha para agentes (funciones, herramientas, hacia dónde va)
             La Ruta (memory for people and agents, over MCP): La Ruta (la memoria de personas y agentes, por MCP)
@@ -213,6 +214,7 @@ nav:
       - Members and roles (who can sign in and do what): guide/members.md
       - Connecting GitLab (gitlab.com and your own): guide/gitlab.md
       - Connecting Bitbucket (Bitbucket Cloud, by workspace): guide/bitbucket.md
+      - Connecting Forgejo or Gitea (your own): guide/forgejo.md
       - "AI: the gateway, providers and caps": guide/ai.md
       - Built for agents (roles, tools, where it is going): guide/agents.md
       - La Ruta (memory for people and agents, over MCP): guide/ruta.md

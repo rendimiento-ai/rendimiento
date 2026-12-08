@@ -347,7 +347,7 @@ export interface App {
   mergeAny: boolean; // any open pull request, not only the runs a person approved in rendimiento
   repo: string;
   installationId: number;
-  /** Where its code lives: GitHub, a GitLab (whose repo starts with its address, git.example.com/group/project) or Bitbucket (bitbucket.org/workspace/repo). */
+  /** Where its code lives: GitHub, a GitLab or a Forgejo (whose repo starts with its address, git.example.com/group/project) or Bitbucket (bitbucket.org/workspace/repo). */
   forja?: Forja;
   defaultBranch: string;
   spec: Spec;
@@ -1969,7 +1969,7 @@ export const api = {
   deleteDemoLink: (id: number) => request<void>("DELETE", `/api/demo-links/${id}`),
   logout: () => request<void>("POST", "/api/auth/logout"),
   setupStatus: () => request<{ configured: boolean; appSlug?: string; installURL?: string; book?: { en?: string; es?: string }; activity?: boolean; tokenCommand?: string;
-    /** The GitLabs and Bitbucket workspaces one can sign in with, besides GitHub (host is a workspace's slug for Bitbucket). */
+    /** The GitLabs, Bitbucket workspaces and Forgejos one can sign in with, besides GitHub (host is a workspace's slug for Bitbucket). */
     signIn?: { forja: Forja; id: number; host: string }[];
     /** Whether "Sign in with GitHub" leads anywhere: the GitHub App is set up. Older servers leave it out. */
     github?: boolean;
@@ -1986,6 +1986,8 @@ export const api = {
     request<{ authorizeUrl: string }>("POST", "/api/setup/gitlab", { baseUrl, applicationId, applicationSecret }),
   setupBitbucket: (workspace: string, consumerKey: string, consumerSecret: string) =>
     request<{ authorizeUrl: string }>("POST", "/api/setup/bitbucket", { workspace, consumerKey, consumerSecret }),
+  setupForgejo: (baseUrl: string, clientId: string, clientSecret: string) =>
+    request<{ authorizeUrl: string }>("POST", "/api/setup/forgejo", { baseUrl, clientId, clientSecret }),
   publicActivity: () => request<PublicActivity>("GET", "/api/public/activity"),
   /** The accounts this organization creates apps from, and those its administrator could connect (the App on their own GitHub account). */
   installations: () => request<{ installations: Installation[]; connectable: Installation[]; installURL: string }>("GET", "/api/installations"),
@@ -2458,13 +2460,17 @@ export interface InstallState {
   bitbucketCallback: string;
   gitlab: { id: number; host: string; authorized: boolean }[];
   bitbucket: { id: number; host: string; authorized: boolean }[];
+  /** A Forgejo or a Gitea of one's own; older servers leave these out. */
+  canForgejo?: boolean;
+  forgejoCallback?: string;
+  forgejo?: { id: number; host: string; authorized: boolean }[];
 }
 
 /** Who would lose access if a forja's connection went: everyone, and the administrators among them. */
 export interface ForjaAcceso { members: string[]; admins: string[] }
 
 /** A forja (a forge) rendimiento works with. */
-export type Forja = "github" | "gitlab" | "bitbucket";
+export type Forja = "github" | "gitlab" | "bitbucket" | "forgejo";
 
 /** A GitLab connected on the Environment page (store.GitLabConnection). */
 export interface GitLabConnection {
@@ -2491,6 +2497,35 @@ export interface ForjasView {
   bitbucket: BitbucketConnection[];
   bitbucketCallback: string;
   bitbucketWebhook: string;
+  /** The Forgejos (or Giteas) connected, the redirect URI their OAuth2 application needs, and where they deliver webhooks. Older servers leave them out. */
+  forgejo?: ForgejoConnection[];
+  forgejoCallback?: string;
+  forgejoWebhook?: string;
+}
+
+/** A Forgejo or a Gitea of one's own connected on the Environment page (store.ForgejoConnection). */
+export interface ForgejoConnection {
+  id: number;
+  baseUrl: string;
+  host: string;
+  clientId: string;
+  /** The account rendimiento acts as; empty until someone authorized it. */
+  username: string;
+  authorized: boolean;
+  apps: number;
+  addedBy: string;
+  createdAt: string;
+}
+
+/** A Forgejo repository the wizard can make an app of (forgejo.Repository). */
+export interface ForgejoRepository {
+  id: number;
+  fullName: string;
+  repo: string;
+  defaultBranch: string;
+  webUrl: string;
+  private: boolean;
+  updatedAt: string;
 }
 
 /** A Bitbucket Cloud workspace connected on the Environment page (store.BitbucketConnection). */
@@ -2552,8 +2587,14 @@ export const forjasApi = {
   removeBitbucket: (id: number) => request<void>("DELETE", `/api/forjas/bitbucket/${id}`),
   accesoBitbucket: (id: number) => request<ForjaAcceso>("GET", `/api/forjas/bitbucket/${id}/acceso`),
   bitbucketRepos: (id: number) => request<BitbucketRepository[]>("GET", `/api/forjas/bitbucket/${id}/repos`),
-  identities: () => request<{ login: string; identities: Identity[]; github?: boolean; gitlab: { id: number; host: string }[]; bitbucket?: { id: number; host: string }[] }>("GET", "/api/me/identities"),
-  link: (id: number, forja: "gitlab" | "bitbucket" = "gitlab") => request<{ authorizeUrl: string }>("POST", `/api/me/identities/${forja}/${id}`),
+  connectForgejo: (baseUrl: string, clientId: string, clientSecret: string) =>
+    request<{ connection: ForgejoConnection; authorizeUrl: string }>("POST", "/api/forjas/forgejo", { baseUrl, clientId, clientSecret }),
+  authorizeForgejo: (id: number) => request<{ authorizeUrl: string }>("POST", `/api/forjas/forgejo/${id}/authorize`),
+  removeForgejo: (id: number) => request<void>("DELETE", `/api/forjas/forgejo/${id}`),
+  accesoForgejo: (id: number) => request<ForjaAcceso>("GET", `/api/forjas/forgejo/${id}/acceso`),
+  forgejoRepos: (id: number) => request<ForgejoRepository[]>("GET", `/api/forjas/forgejo/${id}/repos`),
+  identities: () => request<{ login: string; identities: Identity[]; github?: boolean; gitlab: { id: number; host: string }[]; bitbucket?: { id: number; host: string }[]; forgejo?: { id: number; host: string }[] }>("GET", "/api/me/identities"),
+  link: (id: number, forja: "gitlab" | "bitbucket" | "forgejo" = "gitlab") => request<{ authorizeUrl: string }>("POST", `/api/me/identities/${forja}/${id}`),
   unlink: (i: Identity) =>
     request<void>("DELETE", `/api/me/identities?${new URLSearchParams({ forja: i.forja, baseUrl: i.baseUrl, externalId: i.externalId })}`),
 };

@@ -1,4 +1,4 @@
-// The person's accounts on the forjas (Ruta 102): who they are in rendimiento, and the GitLab and Bitbucket accounts linked to them,
+// The person's accounts on the forjas (Ruta 102): who they are in rendimiento, and the GitLab, Bitbucket and Forgejo accounts linked to them,
 // with which they sign in as themselves (the same roles and the same Ruta).
 import { useState } from "react";
 import { forjasApi, type Identity } from "../api";
@@ -17,7 +17,7 @@ export function Cuentas() {
   const [err, setErr] = useState<unknown>();
   if (error) return <ErrorBox error={error} />;
   if (!data) return <EsqCosa />;
-  const link = (id: number, forja: "gitlab" | "bitbucket") => {
+  const link = (id: number, forja: "gitlab" | "bitbucket" | "forgejo") => {
     setBusy(true); setErr(undefined);
     forjasApi.link(id, forja).then((r) => { location.href = r.authorizeUrl; }, (e) => { setBusy(false); setErr(e); });
   };
@@ -29,7 +29,7 @@ export function Cuentas() {
   return (
     <>
       <h1 data-listo="">{t("Your accounts")}</h1>
-      <p className="sub">{t("You are {login} in rendimiento. Link your account on a GitLab or a Bitbucket connected here, and signing in with it is signing in as you: the same roles and the same Ruta.", { login: data.login })}</p>
+      <p className="sub">{t("You are {login} in rendimiento. Link your account on a GitLab, a Bitbucket or a Forgejo connected here, and signing in with it is signing in as you: the same roles and the same Ruta.", { login: data.login })}</p>
       <ErrorBox error={err} />
       <section className="card stack">
         <h2 style={{ margin: 0 }}>{t("Linked accounts")}</h2>
@@ -44,7 +44,7 @@ export function Cuentas() {
             ))}
           </ul>
         )}
-        {data.gitlab.length > 0 || (data.bitbucket ?? []).length > 0 ? (
+        {data.gitlab.length > 0 || (data.bitbucket ?? []).length > 0 || (data.forgejo ?? []).length > 0 ? (
           <div className="row">
             {data.gitlab.map((g) => (
               <button key={`gitlab-${g.id}`} {...apagado(conexion, busy)} onClick={() => link(g.id, "gitlab")}>{t("Link my account on {host}", { host: g.host })}</button>
@@ -52,8 +52,11 @@ export function Cuentas() {
             {(data.bitbucket ?? []).map((b) => (
               <button key={`bitbucket-${b.id}`} {...apagado(conexion, busy)} onClick={() => link(b.id, "bitbucket")}>{t("Link my Bitbucket account (workspace {workspace})", { workspace: b.host })}</button>
             ))}
+            {(data.forgejo ?? []).map((f) => (
+              <button key={`forgejo-${f.id}`} {...apagado(conexion, busy)} onClick={() => link(f.id, "forgejo")}>{t("Link my account on {host}", { host: f.host })}</button>
+            ))}
           </div>
-        ) : <p className="small muted" style={{ margin: 0 }}>{t("No GitLab or Bitbucket is connected here yet: an operator connects one on the Environment page.")}</p>}
+        ) : <p className="small muted" style={{ margin: 0 }}>{t("No GitLab, Bitbucket or Forgejo is connected here yet: an operator connects one on the Environment page.")}</p>}
       </section>
     </>
   );

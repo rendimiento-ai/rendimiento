@@ -21,6 +21,9 @@ All routes are registered in `Server.Handler` (`internal/api/server.go`). The UI
 | POST | `/api/webhooks/bitbucket` | Bitbucket repository webhooks (push, pull request), verified by HMAC-SHA256 in `X-Hub-Signature` ([Connecting Bitbucket](../guide/bitbucket.md)) |
 | GET | `/api/auth/bitbucket/{id}` | sign in with a connected Bitbucket workspace |
 | GET | `/api/forjas/bitbucket/callback` | Bitbucket sends people back here (the OAuth consumer's callback URL): connecting, signing in or linking an account |
+| POST | `/api/webhooks/forgejo` | Forgejo and Gitea repository webhooks (push, branch deletion, pull request), verified by HMAC-SHA256 in `X-Forgejo-Signature` or `X-Gitea-Signature` ([Connecting Forgejo or Gitea](../guide/forgejo.md)) |
+| GET | `/api/auth/forgejo/{id}` | sign in with a connected Forgejo |
+| GET | `/api/forjas/forgejo/callback` | Forgejo sends people back here (the OAuth2 application's redirect URI): connecting, signing in or linking an account |
 | GET | `/api/opiniones` | the comments received, newest first, without emails (operators, where comments are received) |
 | GET | `/api/opiniones/cuenta` | how many comments wait for an answer: `{porRevisar}` |
 | GET | `/api/opiniones/{id}` | one comment, with its email until it is deleted, and its answer |
@@ -39,6 +42,7 @@ All routes are registered in `Server.Handler` (`internal/api/server.go`). The UI
 | POST | `/api/setup/token` | `{token}`: install, step 1; the setup token, compared in constant time, opens an install session (a signed cookie). `404` once installed |
 | POST | `/api/setup/gitlab` | install, step 2 with a GitLab `{baseUrl, applicationId, applicationSecret}`; needs the install session; answers where to authorize it |
 | POST | `/api/setup/bitbucket` | install, step 2 with a Bitbucket workspace `{workspace, consumerKey, consumerSecret}`; needs the install session |
+| POST | `/api/setup/forgejo` | install, step 2 with a Forgejo or Gitea `{baseUrl, clientId, clientSecret}`; needs the install session; answers where to authorize it |
 | GET | `/api/setup/github` | starts the App manifest flow (the install session, `?token=SETUP_TOKEN`, or a platform administrator's session) |
 | POST | `/mcp` | the MCP endpoint for agents ([la Ruta](../guide/ruta.md)); needs an agent key as a bearer token, not a session |
 | GET | `/api/setup/github/callback` | GitHub returns the new App's credentials; they are saved in a Secret |
@@ -68,9 +72,15 @@ All routes are registered in `Server.Handler` (`internal/api/server.go`). The UI
 | DELETE | `/api/forjas/bitbucket/{id}` | forget a Bitbucket connection no app uses; `409` when it is the last forja an administrator signs in with |
 | GET | `/api/forjas/bitbucket/{id}/acceso` | who would lose access without it (`members`, and `admins` among them) |
 | GET | `/api/forjas/bitbucket/{id}/repos` | the repositories of a Bitbucket workspace, for New app |
+| POST | `/api/forjas/forgejo` | connect a Forgejo or Gitea `{baseUrl, clientId, clientSecret}`; answers where to authorize it |
+| POST | `/api/forjas/forgejo/{id}/authorize` | authorize a Forgejo connection again |
+| DELETE | `/api/forjas/forgejo/{id}` | forget a Forgejo connection no app uses; `409` when it is the last forja an administrator signs in with |
+| GET | `/api/forjas/forgejo/{id}/acceso` | who would lose access without it (`members`, and `admins` among them) |
+| GET | `/api/forjas/forgejo/{id}/repos` | the repositories a Forgejo connection administers, for New app |
 | GET | `/api/me/identities` | your accounts on other forjas, linked to you |
 | POST | `/api/me/identities/gitlab/{id}` | link your account on a GitLab; answers where to authorize it |
 | POST | `/api/me/identities/bitbucket/{id}` | link your Bitbucket account; answers where to authorize it |
+| POST | `/api/me/identities/forgejo/{id}` | link your account on a Forgejo; answers where to authorize it |
 | DELETE | `/api/me/identities` | unlink one of your accounts (`?forja&baseUrl&externalId`) |
 | GET | `/api/org-installations` | operators: every installation and the organizations it is given to |
 | PUT | `/api/org-installations/{id}` | operators: give an installation to an organization: `{org}` |
