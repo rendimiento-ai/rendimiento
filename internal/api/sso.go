@@ -704,14 +704,8 @@ func (s *Server) keepSSOSecret(w http.ResponseWriter, r *http.Request, c *store.
 		}
 		secret = old
 	}
-	need := c.Kind == sso.KindOIDC
-	if c.Kind == sso.KindLDAP {
-		var l sso.LDAPConfig
-		_ = json.Unmarshal(c.Config, &l)
-		need = l.BindDN != ""
-	}
 	if secret == "" {
-		if need {
+		if ssoNeedsSecret(c) {
 			httpError(w, http.StatusBadRequest, i18n.M("the client's secret or the service account's password is missing"))
 			return false
 		}
@@ -722,6 +716,18 @@ func (s *Server) keepSSOSecret(w http.ResponseWriter, r *http.Request, c *store.
 		return false
 	}
 	return true
+}
+
+// ssoNeedsSecret says whether a connection cannot work without a secret:
+// every OpenID Connect client, and a directory searched with a service
+// account.
+func ssoNeedsSecret(c *store.SSOConnection) bool {
+	if c.Kind == sso.KindLDAP {
+		var l sso.LDAPConfig
+		_ = json.Unmarshal(c.Config, &l)
+		return l.BindDN != ""
+	}
+	return c.Kind == sso.KindOIDC
 }
 
 // addSSO is POST /api/sso: connect a provider or a directory to the
@@ -738,7 +744,8 @@ func (s *Server) addSSO(w http.ResponseWriter, r *http.Request, login string) {
 	if c == nil {
 		return
 	}
-	if strings.TrimSpace(req.Secret) == "" && c.Kind == sso.KindOIDC {
+	// Checked before the connection is kept, so a refused one takes no id.
+	if strings.TrimSpace(req.Secret) == "" && ssoNeedsSecret(c) {
 		httpError(w, http.StatusBadRequest, i18n.M("the client's secret or the service account's password is missing"))
 		return
 	}
