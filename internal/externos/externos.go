@@ -111,18 +111,18 @@ func Lista(ctx context.Context, e Entrada, r Resolver) []Dependencia {
 		out = append(out, d)
 	}
 
-	// The forja: GitHub's App, and the GitLabs and Bitbucket connected.
+	// The forja: GitHub's App, and the GitLabs, Bitbucket and Forgejos connected.
 	app := e.GitHubApp != nil && e.GitHubApp(ctx)
 	forja := Dependencia{ID: "forja", Name: M("Code host (forja)"), Summary: M("repositories, webhooks, pull requests"),
 		Host: hostDe(or(e.ForjaAPI, githubAPI)), Variable: "GITHUB_API_URL", Libro: "reference/config/",
-		Note: M("a forja of your own (Forgejo or Gitea) is encargo 112")}
+		Note: M("a forja of your own (GitLab, Forgejo or Gitea) connects on the Environment page")}
 	if !app {
 		forja.Estado = SinConfigurar
 	}
 	add(forja)
 	if e.Forjas != nil {
 		for _, f := range e.Forjas(ctx) {
-			add(Dependencia{ID: "forja-" + hostDe(f), Name: M("Code host (forja)"), Summary: M("a GitLab or Bitbucket connected"),
+			add(Dependencia{ID: "forja-" + hostDe(f), Name: M("Code host (forja)"), Summary: M("a GitLab, Bitbucket or Forgejo connected"),
 				Host: hostDe(f), Libro: "guide/gitlab/"})
 		}
 	}

@@ -8,6 +8,7 @@ import (
 
 	"github.com/rendimiento-ai/rendimiento/internal/bitbucket"
 	"github.com/rendimiento-ai/rendimiento/internal/forja"
+	"github.com/rendimiento-ai/rendimiento/internal/forgejo"
 	"github.com/rendimiento-ai/rendimiento/internal/gitlab"
 	"github.com/rendimiento-ai/rendimiento/internal/platform"
 )
@@ -136,7 +137,8 @@ func (s *Server) AtenderAvisos(ctx context.Context) (hechos, fallidos int) {
 	return hechos, fallidos
 }
 
-// forjaLlamada is the forja by its name ("github", "gitlab", "bitbucket"),
+// forjaLlamada is the forja by its name ("github", "gitlab", "bitbucket",
+// "forgejo"),
 // or nil when it is not here.
 func (s *Server) forjaLlamada(name string) forja.Forja {
 	switch name {
@@ -151,6 +153,10 @@ func (s *Server) forjaLlamada(name string) forja.Forja {
 	case bitbucket.Name:
 		if s.Bitbucket != nil {
 			return s.Bitbucket
+		}
+	case forgejo.Name:
+		if s.Forgejo != nil {
+			return s.Forgejo
 		}
 	}
 	return nil

@@ -40,6 +40,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/environment"
 	"github.com/rendimiento-ai/rendimiento/internal/events"
 	"github.com/rendimiento-ai/rendimiento/internal/externos"
+	"github.com/rendimiento-ai/rendimiento/internal/forgejo"
 	"github.com/rendimiento-ai/rendimiento/internal/forja"
 	"github.com/rendimiento-ai/rendimiento/internal/fresco"
 	gh "github.com/rendimiento-ai/rendimiento/internal/github"
@@ -82,7 +83,7 @@ type Server struct {
 	Externos *externos.Externos
 	// Fuera, when set, refuses an address outside (the mode «nothing
 	// external», NADA_EXTERNO=1, encargo 111): setting up the GitHub App
-	// and connecting a GitLab or Bitbucket outside are refused with the
+	// and connecting a GitLab, Bitbucket or Forgejo outside are refused with the
 	// reason. nil: nothing is refused.
 	Fuera    func(ctx context.Context, id, address, variable string) error
 	Platform *platform.Platform
@@ -94,7 +95,10 @@ type Server struct {
 	GitLab *gitlab.Forja
 	// Bitbucket is Bitbucket Cloud's forja, for every workspace connected
 	// on the Environment page (nil: Bitbucket cannot be connected here).
-	Bitbucket   *bitbucket.Forja
+	Bitbucket *bitbucket.Forja
+	// Forgejo is the forja of every Forgejo or Gitea of one's own connected
+	// on the Environment page (nil: none can be connected here).
+	Forgejo     *forgejo.Forja
 	Credentials CredentialStore
 	DNS         dns.Provider
 	Log         *slog.Logger
@@ -137,7 +141,7 @@ type Server struct {
 	Pregonero *agentes.Pregonero
 	// Vigia is the lookout, for a review an administrator asks for (nil:
 	// this platform does not run it).
-	Vigia      *agentes.Vigia
+	Vigia *agentes.Vigia
 	// Infra is the infrastructure agent (Ruta 203), for a look, a yes or a
 	// «not now» an administrator gives on the Environment page (nil: no
 	// cluster to read).
@@ -270,6 +274,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST "+bitbucket.WebhookPath, s.bitbucketWebhook)
 	mux.HandleFunc("GET "+bitbucket.CallbackPath, s.bitbucketCallback)
 	mux.HandleFunc("GET /api/auth/bitbucket/{id}", s.bitbucketLogin)
+	mux.HandleFunc("POST "+forgejo.WebhookPath, s.forgejoWebhook)
+	mux.HandleFunc("GET "+forgejo.CallbackPath, s.forgejoCallback)
+	mux.HandleFunc("GET /api/auth/forgejo/{id}", s.forgejoLogin)
 	if !s.StatsInternalOnly {
 		mux.HandleFunc("GET /api/public/stats", s.publicStats)
 	}
@@ -293,6 +300,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/setup/token", s.setupToken)
 	mux.HandleFunc("POST /api/setup/gitlab", s.setupGitLab)
 	mux.HandleFunc("POST /api/setup/bitbucket", s.setupBitbucket)
+	mux.HandleFunc("POST /api/setup/forgejo", s.setupForgejo)
 
 	// Everything else requires a session.
 	// Everything else requires a session, and each route says the least
@@ -328,6 +336,7 @@ func (s *Server) Handler() http.Handler {
 	auth(store.MemberGuest, "GET /api/me/identities", s.myIdentities)
 	auth(store.MemberGuest, "POST /api/me/identities/gitlab/{id}", s.linkGitLab)
 	auth(store.MemberGuest, "POST /api/me/identities/bitbucket/{id}", s.linkBitbucket)
+	auth(store.MemberGuest, "POST /api/me/identities/forgejo/{id}", s.linkForgejo)
 	auth(store.MemberGuest, "DELETE /api/me/identities", s.unlinkIdentity)
 	// Where the apps' code lives: GitHub and the GitLabs connected here.
 	plat(store.MemberGuest, "GET /api/forjas", s.listForjas)
@@ -341,6 +350,11 @@ func (s *Server) Handler() http.Handler {
 	plat(store.MemberAdmin, "DELETE /api/forjas/bitbucket/{id}", s.deleteBitbucket)
 	plat(store.MemberAdmin, "GET /api/forjas/bitbucket/{id}/acceso", s.forjaAcceso(bitbucket.Name))
 	auth(store.MemberAdmin, "GET /api/forjas/bitbucket/{id}/repos", s.bitbucketRepos)
+	plat(store.MemberAdmin, "POST /api/forjas/forgejo", s.connectForgejo)
+	plat(store.MemberAdmin, "POST /api/forjas/forgejo/{id}/authorize", s.reauthorizeForgejo)
+	plat(store.MemberAdmin, "DELETE /api/forjas/forgejo/{id}", s.deleteForgejo)
+	plat(store.MemberAdmin, "GET /api/forjas/forgejo/{id}/acceso", s.forjaAcceso(forgejo.Name))
+	auth(store.MemberAdmin, "GET /api/forjas/forgejo/{id}/repos", s.forgejoRepos)
 	// The home page as each person lays it out, and the default (internal/api/inicio.go).
 	auth(store.MemberGuest, "GET /api/inicio", s.verInicio)
 	auth(store.MemberGuest, "PUT /api/inicio", s.putInicio)
@@ -1015,7 +1029,7 @@ func (s *Server) setupStatus(w http.ResponseWriter, r *http.Request) {
 	if s.ProductSite {
 		out["productSite"] = true
 	}
-	// The GitLabs and Bitbucket workspaces one can sign in with, besides
+	// The GitLabs, Bitbucket workspaces and Forgejos one can sign in with, besides
 	// GitHub.
 	signIn := []map[string]any{}
 	if s.GitLab != nil {
@@ -1032,6 +1046,16 @@ func (s *Server) setupStatus(w http.ResponseWriter, r *http.Request) {
 		if list, err := s.Store.BitbucketConnections(context.Background()); err == nil {
 			for _, c := range list {
 				signIn = append(signIn, map[string]any{"forja": bitbucket.Name, "id": c.ID, "host": c.Workspace})
+			}
+		}
+	}
+	if s.Forgejo != nil {
+		if list, err := s.Store.ForgejoConnections(context.Background()); err == nil {
+			for _, c := range list {
+				if s.fuera(r.Context(), "forja-"+hostOf(c.BaseURL), c.BaseURL, "") != nil {
+					continue // the mode «nothing external» refuses it
+				}
+				signIn = append(signIn, map[string]any{"forja": forgejo.Name, "id": c.ID, "host": forgejo.Host(c.BaseURL)})
 			}
 		}
 	}
@@ -1160,6 +1184,16 @@ func (s *Server) gitlabWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.webhookFrom(w, r, s.GitLab)
+}
+
+// forgejoWebhook receives the Forgejos' events: a delivery no
+// connection's secret signed is refused.
+func (s *Server) forgejoWebhook(w http.ResponseWriter, r *http.Request) {
+	if s.Forgejo == nil {
+		httpError(w, http.StatusServiceUnavailable, forgejo.ErrNotConnected.Error())
+		return
+	}
+	s.webhookFrom(w, r, s.Forgejo)
 }
 
 // webhookFrom reads a forja's delivery and acts on it.
@@ -1780,6 +1814,8 @@ func (s *Server) repoAllowed(w http.ResponseWriter, r *http.Request, login, forj
 		return s.gitlabRepoAllowed(w, r, login, installation, repo)
 	case bitbucket.Name:
 		return s.bitbucketRepoAllowed(w, r, login, installation, repo)
+	case forgejo.Name:
+		return s.forgejoRepoAllowed(w, r, login, installation, repo)
 	}
 	httpError(w, http.StatusBadRequest, i18n.M("rendimiento does not know the forja %s", forjaName))
 	return false
@@ -1818,6 +1854,14 @@ func (s *Server) createApp(w http.ResponseWriter, r *http.Request, login string)
 		// the workspace's secret.
 		if err := s.Bitbucket.EnsureHook(r.Context(), req.Installation, req.Repo); err != nil {
 			httpError(w, http.StatusBadGateway, i18n.M("Bitbucket did not add the repository's webhook: %s", bitbucketSays(err)))
+			return
+		}
+	}
+	if hook && req.Forja == forgejo.Name {
+		// And for a Forgejo: the repository's webhook, signed with the
+		// connection's secret.
+		if err := s.Forgejo.EnsureHook(r.Context(), req.Installation, req.Repo); err != nil {
+			httpError(w, http.StatusBadGateway, i18n.M("Forgejo did not add the repository's webhook: %s", forgejoSays(err)))
 			return
 		}
 	}

@@ -25,6 +25,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/destino"
 	"github.com/rendimiento-ai/rendimiento/internal/dns"
 	"github.com/rendimiento-ai/rendimiento/internal/events"
+	"github.com/rendimiento-ai/rendimiento/internal/forgejo"
 	"github.com/rendimiento-ai/rendimiento/internal/forja"
 	"github.com/rendimiento-ai/rendimiento/internal/generate"
 	gh "github.com/rendimiento-ai/rendimiento/internal/github"
@@ -169,6 +170,7 @@ func runLocal(ctx context.Context, log *slog.Logger, problemLog *problems.Record
 	nada, fuera := nadaExterno(log)
 	gitlabForja := &gitlab.Forja{Connections: api.GitLabStore{Store: st, Fuera: fuera}, Keys: secretos.GitLab{Caja: caja}, BaseURL: baseURL}
 	bitbucketForja := &bitbucket.Forja{Connections: api.BitbucketStore{Store: st, Fuera: fuera}, Keys: secretos.Bitbucket{Caja: caja}, BaseURL: baseURL}
+	forgejoForja := &forgejo.Forja{Connections: api.ForgejoStore{Store: st, Fuera: fuera}, Keys: secretos.Forgejo{Caja: caja}, BaseURL: baseURL}
 	if c, err := creds.Load(ctx); err != nil {
 		return fmt.Errorf("load GitHub credentials: %w", err)
 	} else if c != nil && (nada.Rechaza(ctx, "forja", gh.APIBase, "GITHUB_API_URL") || nada.Rechaza(ctx, "login", gh.OAuthBase, "GITHUB_URL")) {
@@ -189,7 +191,7 @@ func runLocal(ctx context.Context, log *slog.Logger, problemLog *problems.Record
 		return fmt.Errorf("STEP_TIMEOUT must be a duration of at least 1m, got %q", os.Getenv("STEP_TIMEOUT"))
 	}
 	p := &platform.Platform{
-		Store: st, Forja: holder, Forjas: map[string]forja.Repos{gitlab.Name: gitlabForja, bitbucket.Name: bitbucketForja}, Generator: generate.Templates{}, Hub: events.NewHub(), Log: log,
+		Store: st, Forja: holder, Forjas: map[string]forja.Repos{gitlab.Name: gitlabForja, bitbucket.Name: bitbucketForja, forgejo.Name: forgejoForja}, Generator: generate.Templates{}, Hub: events.NewHub(), Log: log,
 		Config: platform.Config{Registry: registry, BaseURL: baseURL, Zone: os.Getenv("DNS_ZONE"), Railpack: os.Getenv("RAILPACK_IMAGE") != ""},
 	}
 	// One computer has no network boundary, but the organizations' quota
@@ -232,7 +234,7 @@ func runLocal(ctx context.Context, log *slog.Logger, problemLog *problems.Record
 	sueno := &platform.Sueno{P: p, Cama: loc, Apagar: func() { apagarse(log, apagado) }}
 
 	srv := &api.Server{
-		Platform: p, Store: st, GitHub: holder, GitLab: gitlabForja, Bitbucket: bitbucketForja, Credentials: creds, DNS: dns.Noop{}, Log: log,
+		Platform: p, Store: st, GitHub: holder, GitLab: gitlabForja, Bitbucket: bitbucketForja, Forgejo: forgejoForja, Credentials: creds, DNS: dns.Noop{}, Log: log,
 		BaseURL: baseURL, AllowedUsers: users, SetupToken: setupToken, SetupTokenCommand: "cat " + filepath.Join(dir, "ficha-configuracion"),
 		AppName: env("GITHUB_APP_NAME", "rendimiento"), UI: web.Dist(), Settings: settings,
 	}
@@ -309,7 +311,7 @@ func runLocal(ctx context.Context, log *slog.Logger, problemLog *problems.Record
 	}
 
 	// No forja can send webhooks to this computer: ask them for new commits
-	// (GitHub's, GitLab's and Bitbucket's apps alike).
+	// (GitHub's, GitLab's, Bitbucket's and Forgejo's apps alike).
 	every, err := time.ParseDuration(env("POLL_INTERVAL", "1m"))
 	if err != nil || every < 15*time.Second {
 		return fmt.Errorf("POLL_INTERVAL must be a duration of at least 15s, got %q", os.Getenv("POLL_INTERVAL"))

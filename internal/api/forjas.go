@@ -17,6 +17,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/rendimiento-ai/rendimiento/internal/bitbucket"
+	"github.com/rendimiento-ai/rendimiento/internal/forgejo"
 	"github.com/rendimiento-ai/rendimiento/internal/gitlab"
 	"github.com/rendimiento-ai/rendimiento/internal/i18n"
 	"github.com/rendimiento-ai/rendimiento/internal/store"
@@ -172,6 +173,12 @@ type forjaView struct {
 	Bitbucket         []bitbucketView `json:"bitbucket"`
 	BitbucketCallback string          `json:"bitbucketCallback"`
 	BitbucketWebhook  string          `json:"bitbucketWebhook"`
+	// Forgejo are the Forgejos (or Giteas) connected; ForgejoCallback is
+	// the redirect URI their OAuth2 application needs, and ForgejoWebhook
+	// where they deliver.
+	Forgejo         []forgejoView `json:"forgejo"`
+	ForgejoCallback string        `json:"forgejoCallback"`
+	ForgejoWebhook  string        `json:"forgejoWebhook"`
 }
 
 type gitlabView struct {
@@ -186,6 +193,7 @@ func (s *Server) listForjas(w http.ResponseWriter, r *http.Request, _ string) {
 	var v forjaView
 	v.Callback, v.Webhook = s.BaseURL+gitlab.CallbackPath, s.BaseURL+gitlab.WebhookPath
 	v.BitbucketCallback, v.BitbucketWebhook = s.BaseURL+bitbucket.CallbackPath, s.BaseURL+bitbucket.WebhookPath
+	v.ForgejoCallback, v.ForgejoWebhook = s.BaseURL+forgejo.CallbackPath, s.BaseURL+forgejo.WebhookPath
 	if app, err := s.GitHub.Get(); err == nil {
 		c := app.Credentials()
 		v.GitHub.Configured, v.GitHub.Slug, v.GitHub.HTMLURL = true, c.Slug, c.HTMLURL
@@ -214,6 +222,10 @@ func (s *Server) listForjas(w http.ResponseWriter, r *http.Request, _ string) {
 		v.GitLab = append(v.GitLab, gv)
 	}
 	if v.Bitbucket, err = s.bitbucketViews(r.Context(), counts); err != nil {
+		httpError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if v.Forgejo, err = s.forgejoViews(r.Context(), counts); err != nil {
 		httpError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
@@ -419,7 +431,7 @@ func (s *Server) linkGitLab(w http.ResponseWriter, r *http.Request, login string
 }
 
 // myIdentities is GET /api/me/identities: the person's linked accounts,
-// and the GitLabs and Bitbucket workspaces they could link one of (and
+// and the GitLabs, Bitbucket workspaces and Forgejos they could link one of (and
 // whether GitHub is connected: Members offers the forjas people sign in
 // with).
 func (s *Server) myIdentities(w http.ResponseWriter, r *http.Request, login string) {
@@ -450,8 +462,17 @@ func (s *Server) myIdentities(w http.ResponseWriter, r *http.Request, login stri
 	for _, c := range workspaces {
 		bb = append(bb, option{c.ID, c.Workspace})
 	}
+	forgejos, err := s.Store.ForgejoConnections(r.Context())
+	if err != nil {
+		httpError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	fj := []option{}
+	for _, c := range forgejos {
+		fj = append(fj, option{c.ID, forgejo.Host(c.BaseURL)})
+	}
 	_, gherr := s.GitHub.Get()
-	writeJSON(w, map[string]any{"login": login, "identities": ids, "github": gherr == nil, "gitlab": opts, "bitbucket": bb})
+	writeJSON(w, map[string]any{"login": login, "identities": ids, "github": gherr == nil, "gitlab": opts, "bitbucket": bb, "forgejo": fj})
 }
 
 // unlinkIdentity is DELETE /api/me/identities: one of the person's own
