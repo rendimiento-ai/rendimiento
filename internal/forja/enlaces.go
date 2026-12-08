@@ -11,6 +11,10 @@ const (
 	GitHub    = "github"
 	GitLab    = "gitlab"
 	Bitbucket = "bitbucket"
+	// Forgejo is a Forgejo or a Gitea of one's own. Its repositories are
+	// written as a GitLab's (git.example.lan/owner/repo), so Of says
+	// GitLab for them: what knows the connections tells them apart.
+	Forgejo = "forgejo"
 )
 
 // Of is the forja a repository lives on, read from how rendimiento writes
