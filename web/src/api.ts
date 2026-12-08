@@ -1155,8 +1155,22 @@ export interface Portada {
   unowned: Encargo[];
   /** Encargos an agent took and nothing was heard of for an hour. */
   sinNoticias?: EncargoTrabajo[];
+  /** Apps whose default branch's rule, at its last look, misses something (encargo 141). */
+  proteger?: string[];
   counts: { withAgents: number; pendientes: number; doneToday: number; vividoNew: number };
   latest: RutaEntry[];
+}
+
+/** How an app's default branch is protected on its forja, at its last look (api.ProteccionVista, encargo 141). */
+export interface ProteccionVista {
+  /** completa; falta: something is missing; pendiente: not looked at yet; sin-forja: its forja cannot say. */
+  estado: "completa" | "falta" | "pendiente" | "sin-forja";
+  proteccion?: { pull: boolean; check: boolean; noForzar: boolean; noBorrar: boolean; error?: string; revisada: string };
+  /** There is a rule to download and import (GitHub's ruleset). */
+  regla: boolean;
+  rulesetsUrl?: string;
+  /** The app's address through rendimiento (/git/<app>). */
+  git: string;
 }
 
 /** The coding agent's queue (api.Cola). */
@@ -2148,6 +2162,9 @@ export const api = {
   doEncargos: (ids: number[], notes?: Record<number, string>) => request<{ sent: number }>("POST", "/api/encargos/do", { ids, notes }),
   setAppAutoEncargo: (app: string, mode: AutoEncargo | "") => request<void>("PUT", `/api/apps/${app}/auto-encargo`, { mode }),
   setAppAutoMerge: (app: string, on: boolean, any: boolean) => request<void>("PUT", `/api/apps/${app}/auto-merge`, { on, any }),
+  proteccion: (app: string) => request<ProteccionVista>("GET", `/api/apps/${app}/proteccion`),
+  revisarProteccion: (app: string) => request<ProteccionVista>("POST", `/api/apps/${app}/proteccion`),
+  reglaProteccionURL: (app: string) => `/api/apps/${app}/proteccion/regla`,
   appAccess: (app: string) => request<AppAccess>("GET", `/api/apps/${app}/members`),
   setAppList: (app: string, list: boolean) => request<AppAccess>("PUT", `/api/apps/${app}/members`, { list }),
   setAppMember: (app: string, login: string, role: MemberRole) => request<AppAccess>("PUT", `/api/apps/${app}/members/${encodeURIComponent(login)}`, { role }),

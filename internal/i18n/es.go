@@ -1110,4 +1110,7 @@ var catalog = map[string]string{
 	"NADA_EXTERNO=1: rendimiento does not use %s, which is outside":                              "NADA_EXTERNO=1: rendimiento no usa %s, que está fuera",
 	"NADA_EXTERNO=1 turns it off, unless GITHUB_API_URL is a local mirror":                       "NADA_EXTERNO=1 lo apaga, salvo que GITHUB_API_URL sea un espejo local",
 	"served by rendimiento itself, from its image":                                               "las sirve el propio rendimiento, desde su imagen",
+	// La protección de la rama principal (api/proteccion.go, encargo 141).
+	"this app's forja imports no rule": "la forja de esta aplicación no importa reglas",
+	"the platform is not running here": "la plataforma no corre aquí",
 }

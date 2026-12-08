@@ -65,6 +65,9 @@ type Repo struct {
 	Comments   map[int64]*Comment
 	Statuses   []Status
 	Hooks      []*Hook
+	// Protections are its branch protection rules, as Forgejo's API
+	// gives them (branch_protections).
+	Protections []map[string]any
 }
 
 // Commit is one commit, with its whole tree.
@@ -484,6 +487,13 @@ func (s *Server) repo(w http.ResponseWriter, r *http.Request, repo *Repo, tail s
 			out = append(out, s.commitJSON(repo, c, q.Get("files") == "true"))
 		}
 		write(w, http.StatusOK, map[string]any{"total_commits": len(list), "commits": out})
+
+	case tail == "branch_protections" && r.Method == http.MethodGet:
+		out := []any{}
+		for _, p := range repo.Protections {
+			out = append(out, p)
+		}
+		write(w, http.StatusOK, out)
 
 	case tail == "branches" && r.Method == http.MethodGet:
 		page, _ := strconv.Atoi(q.Get("page"))

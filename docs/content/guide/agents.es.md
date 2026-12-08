@@ -217,8 +217,34 @@ git push origin feature/encargo-115-algo
 
 **Lo que solo una persona puede hacer**, y conviene:
 
-1. **Proteger la rama principal en la forja**: exigir solicitudes de cambios y pruebas que pasen, sin excepción para la app de la plataforma. rendimiento rechaza los push de los agentes a ella, y la regla de la forja detiene todo lo demás (el [modelo de amenazas](../architecture/threat-model.md#installer)).
+1. **Proteger la rama principal en la forja**: exigir solicitudes de cambios y pruebas que pasen, sin excepción para la app de la plataforma. rendimiento rechaza los push de los agentes a ella, y la regla de la forja detiene todo lo demás (el [modelo de amenazas](../architecture/threat-model.md#installer)). rendimiento revisa esa regla y dice qué le falta ([abajo](#branch-protection)).
 2. **Quitarles a las sesiones de los agentes la llave SSH y los tokens personales de la persona, y el kubeconfig**: un agente que todavía los tiene puede empujar por fuera de rendimiento. Dele solo una llave de agente, limitada a sus apps.
+
+### La regla de la rama principal {#branch-protection}
+
+rendimiento **revisa** la regla de la rama principal de cada aplicación al crearla, una vez al día y cuando alguien pulsa **Revisar de nuevo**. Mira tres cosas:
+
+- que se exija **una solicitud de incorporación** (nadie envía directo a la rama);
+- que antes pase **la comprobación de rendimiento** (`rendimiento: <app>`); en GitHub, que solo la app de rendimiento pueda reportarla (el `integration_id` de la comprobación), para que nada más la sustituya;
+- que estén bloqueados **el envío forzado y el borrado**.
+
+Mientras falte algo, un **aviso urgente** queda arriba de la página de la aplicación, con cada punto en ✓ o ✗, y **Para usted** en la Ruta dice *Proteger la rama principal: N aplicaciones*. Cuando está todo, solo lo dice una línea en **Ajustes › Repositorio** de la aplicación, junto a su dirección para agentes (`/git/<app>`). Los agentes lo leen en `app_estado`, en `proteccion` (qué le falta a la regla y cuándo se revisó).
+
+**rendimiento nunca crea ni cambia la regla.** Para crearla necesitaría el permiso *Administration: write* de GitHub, y con él también podría quitarla: una plataforma que puede quitar la protección no protege. Solo lee, con los permisos que ya tiene. En GitHub, **Descargar la regla** del aviso da un ruleset hecho para la aplicación, para importarlo en **Settings › Rules › Rulesets › New ruleset › Import a ruleset**:
+
+- una solicitud de incorporación **sin aprobaciones** exigidas, con merge, squash y rebase permitidos;
+- la comprobación de rendimiento, ligada a su app;
+- el envío forzado y el borrado bloqueados;
+- **sin lista de excepciones**, sin historia lineal y sin exigir que la rama esté «al día» (de eso se encarga la cola de integración de rendimiento).
+
+Cada forja se lee a su manera:
+
+| Forja | Qué se lee | Notas |
+|---|---|---|
+| GitHub | las [reglas](https://docs.github.com/en/rest/repos/rules#get-rules-for-a-branch) de la rama (rulesets) | Una rama protegida a la manera clásica (Settings › Branches) no se ve: leerla requiere *Administration*. Use un ruleset. |
+| GitLab | la [rama protegida](https://docs.gitlab.com/api/protected_branches/) y *Pipelines must succeed* del proyecto | Se exige solicitud cuando **No one** puede enviar. GitLab no puede exigir una comprobación por su nombre. |
+| Bitbucket | las restricciones de rama del repositorio | *push* sin nadie permitido, *force*, *delete* y *require passing builds*. No se lee una restricción sobre un tipo de rama del modelo de ramas. |
+| Forgejo, Gitea | la regla de protección de la rama | Una rama protegida no se puede borrar. La comprobación es la de rendimiento entre las de la regla (cuenta un patrón). |
 
 ## Hacia dónde va {#where-it-is-going}
 

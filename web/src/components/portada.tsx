@@ -255,7 +255,7 @@ export function ParaUsted({ me, cola, onCola }: { me: string; cola?: Cola; onCol
   const [sent, setSent] = useState<string>();
   const change = () => { reload(); onCola(); };
   const p: Portada | undefined = data;
-  const cuantas = p ? (p.asking?.length ?? 0) + (p.permisos?.length ?? 0) + (p.infra?.length ?? 0) + p.review.length + p.decide.length + p.yours.length + p.rate.length + p.unanswered.length + p.unowned.length + (p.sinNoticias?.length ?? 0) : 0;
+  const cuantas = p ? (p.asking?.length ?? 0) + (p.permisos?.length ?? 0) + (p.infra?.length ?? 0) + p.review.length + p.decide.length + p.yours.length + p.rate.length + p.unanswered.length + p.unowned.length + (p.sinNoticias?.length ?? 0) + ((p.proteger?.length ?? 0) > 0 ? 1 : 0) : 0;
   const activas = (llaves ?? []).filter((k) => !k.revokedAt && new Date(k.expiresAt).getTime() > Date.now()).length;
   const encargoDe = (id?: number) => `/ruta?tab=encargos#encargo-${id}`;
   return (
@@ -284,6 +284,11 @@ export function ParaUsted({ me, cola, onCola }: { me: string; cola?: Cola; onCol
                 mas={h.accion === "sin-ci" ? t("It would label the node rendimiento.ai/construye=no") : t("It would restart the daemon's pod")}
                 accion={<Link className="et-boton principal teja" to="/environment#agente-infra">{t("See")}</Link>} />
             ))}
+            {(p.proteger?.length ?? 0) > 0 && (
+              <Fila tono="grana" signo="!" que={tn(p.proteger!.length, "Protect the default branch: {n} app", "Protect the default branch: {n} apps")}
+                mas={<>{p.proteger!.map((a, i) => <span key={a}>{i > 0 && ", "}<Link to={`/apps/${a}`}>{a}</Link></span>)} · {t("urgent")}</>}
+                accion={<Link className="et-boton principal grana" to={`/apps/${p.proteger![0]}`}>{t("See what is missing")}</Link>} />
+            )}
             {(p.asking ?? []).map((e) => <Pregunta key={`q${e.id}`} e={e} onDone={(msg) => { setSent(msg); change(); }} />)}
             {cuantas === 0 && <p className="pu-nada">{t("Nothing needs you now. When an agent delivers something, or something waits for your word, it shows here.")}</p>}
             {p.review.map((e) => (

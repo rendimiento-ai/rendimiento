@@ -51,6 +51,9 @@ type Portada struct {
 	// SinNoticias: encargos an agent took and nothing was heard of for an
 	// hour or more (store.SinNoticiasParaUsted): the person may let them go.
 	SinNoticias []store.EncargoTrabajo `json:"sinNoticias"`
+	// Proteger: the apps whose default branch's rule, at its last look,
+	// misses something (encargo 141).
+	Proteger []string `json:"proteger"`
 	// Counts: with agents, open to-dos, done today, new stories.
 	Counts store.RutaCounts `json:"counts"`
 	// Latest: the entries written last (the notebook's «Lo último»).
@@ -156,6 +159,7 @@ func (s *Server) portada(w http.ResponseWriter, r *http.Request, login string) {
 			}
 		}
 	}
+	out.Proteger = s.sinProteger(ctx, org, acc)
 	writeJSON(w, out)
 }
 
