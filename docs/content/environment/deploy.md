@@ -121,11 +121,12 @@ read -rs CF && kubectl -n rendimiento-system create secret generic rendimiento-d
 A new platform opens on its setup page, in three steps:
 
 1. **The setup token** (the `rendimiento-setup` secret; on a computer, the file the page names). It is the key: without it nobody can pick a forja or become an administrator. A good token opens an *install session* in that browser, for an hour: a cookie signed with the token (the token itself never travels in it).
-2. **Where your code lives**: GitHub, GitLab or Bitbucket. Pick one to start; the others connect later on the Environment page.
+2. **Where your code lives**: GitHub, GitLab, Bitbucket or Forgejo. Pick one to start; the others connect later on the Environment page.
     - **GitHub**: the App is created with one click, from its manifest ([below](#the-github-app)).
     - **GitLab** (gitlab.com or your own): an OAuth application of your group. The page asks for the address (`https://gitlab.com` by default), the application ID and its secret, and shows the redirect URI to copy into GitLab, `<baseURL>/api/forjas/gitlab/callback`, with the scopes `api` and `read_user` ([Connecting GitLab](../guide/gitlab.md#creating-the-oauth-application)).
     - **Bitbucket** (Bitbucket Cloud): an OAuth consumer of your workspace. The page asks for the workspace, the key and the secret, and shows the callback URL, `<baseURL>/api/forjas/bitbucket/callback` ([Connecting Bitbucket](../guide/bitbucket.md#creating-the-oauth-consumer)).
-3. **Who administers**. Whoever authorized the forja in step 2 comes back signed in, as the **first administrator**, even if `ALLOWED_USERS` does not name them: they proved the setup token. With GitHub, they sign in with it once the App is installed. They add the other administrators now (the forja and the username: `ana`, `ana@gitlab.com`, `ana@bitbucket.org`) or later on [Members](../guide/members.md#the-first-administrators), and press **Finish and go in**.
+    - **Forgejo** (or Gitea) of your own: an OAuth2 application of the account rendimiento acts as. The page asks for the address, the client ID and the client secret, and shows the redirect URI, `<baseURL>/api/forjas/forgejo/callback` ([Connecting Forgejo or Gitea](../guide/forgejo.md#creating-the-oauth2-application)).
+3. **Who administers**. Whoever authorized the forja in step 2 comes back signed in, as the **first administrator**, even if `ALLOWED_USERS` does not name them: they proved the setup token. With GitHub, they sign in with it once the App is installed. They add the other administrators now (the forja and the username: `ana`, `ana@gitlab.com`, `ana@bitbucket.org`, `ana@git.example.lan`) or later on [Members](../guide/members.md#the-first-administrators), and press **Finish and go in**.
 
 The OAuth answer is bound to the install session: the forja's state comes back to the browser that started, with that browser's session, or nobody becomes an administrator. Once the platform is installed (the setup page finished, or an administrator and a forja exist), every door of the setup page answers *not found*, even with the token. An administrator connects GitHub afterwards from the Environment page, with no token: its card says **Connect GitHub**, as the others do.
 
@@ -404,7 +405,7 @@ Folded below: [Capacity](#capacity), every check by category, and, for administr
 
 **Test what gets out** does not trust the settings alone. It runs a short pod in the builds' namespace, with no identity, not root and no capabilities, like the coding agent's sandbox, so it meets the same network policy. It tries every configured destination and a fixed list of well-known ones (rendimiento.ai, api.github.com, api.anthropic.com, fonts.googleapis.com, registry-1.docker.io, registry.npmjs.org, proxy.golang.org…) over HTTPS, and says which answered and from which node. A destination that answered is one a build or an agent could reach. A local one that does not answer is the network policy doing its job.
 
-Agents read the same with `externos_leer` (with the permission to see the platform; only the main organization's keys). To start without anything outside and refuse to use it, see [Nothing external](sin-nada-externo.md). What is not built yet: a forja of your own (encargo 112) and signing in without a forja (113).
+Agents read the same with `externos_leer` (with the permission to see the platform; only the main organization's keys). To start without anything outside and refuse to use it, see [Nothing external](sin-nada-externo.md). A forja of your own is a [GitLab](../guide/gitlab.md) or a [Forgejo or Gitea](../guide/forgejo.md); what is not built yet is signing in without a forja (encargo 113).
 
 ### The infrastructure agent {#the-infrastructure-agent}
 

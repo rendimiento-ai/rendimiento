@@ -3359,6 +3359,7 @@ button.menu-cuenta-fila { width: 100%; border: 0; background: none; font: inheri
 .forja-sello.github { background: var(--anil); }
 .forja-sello.gitlab { background: var(--grana); }
 .forja-sello.bitbucket { background: var(--nopal); }
+.forja-sello.forgejo { background: var(--teja); }
 .ld-item .forja-sello { width: 26px; height: 26px; font-size: 11px; border-radius: 8px; }
 .forja-datos { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .forja-pasos { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }

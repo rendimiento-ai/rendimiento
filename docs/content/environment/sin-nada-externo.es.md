@@ -16,7 +16,7 @@ Al arrancar, la plataforma revisa cada ajuste que apunta a algún lado. Una dire
 
 | Qué | Fuera de forma predeterminada | Qué hace `NADA_EXTERNO=1` | Opción local |
 |---|---|---|---|
-| Forja (repos, avisos web, solicitudes de cambios) | GitHub (`GITHUB_API_URL`), GitLab.com, Bitbucket Cloud | no carga la aplicación de GitHub ni deja configurar una; un GitLab o Bitbucket de fuera no se puede conectar, y uno ya conectado no se usa (sí se puede quitar) | un [GitLab propio](../guide/gitlab.md); Forgejo o Gitea es el encargo 112 |
+| Forja (repos, avisos web, solicitudes de cambios) | GitHub (`GITHUB_API_URL`), GitLab.com, Bitbucket Cloud | no carga la aplicación de GitHub ni deja configurar una; un GitLab, Bitbucket o Forgejo de fuera no se puede conectar, y uno ya conectado no se usa (sí se puede quitar) | un [GitLab propio](../guide/gitlab.md), o un [Forgejo o Gitea propio](../guide/forgejo.md) |
 | Inicio de sesión | el OAuth de la forja | lo mismo: solo una forja de dentro deja entrar a las personas | un GitLab propio; OIDC y LDAP son el encargo 113 |
 | IA | Anthropic, o la llave propia de una organización | no se usan la llave de la plataforma ni las de las organizaciones; todo va al modelo local, y un modelo local de fuera se rechaza | `AI_LOCAL_URL`, un modelo en su clúster ([IA](../guide/ai.md)) |
 | Correo | Resend (`RESEND_API_KEY`) | no se manda correo | un servidor SMTP propio todavía no está hecho |
@@ -44,5 +44,5 @@ o úselo como base de su propia capa. Lo que el modo haya dejado pasar falla en 
 
 - **Las construcciones**: las imágenes base de Docker Hub y quay, npm, Maven y el proxy de Go los alcanzan las construcciones, no la plataforma. Una caché del registro y espejos de paquetes son el encargo 114.
 - **Los destinos de los respaldos** son el encargo 123.
-- **Una forja y un inicio de sesión propios** además de GitLab: encargos 112 y 113.
+- **Entrar sin forja** (OIDC o LDAP): encargo 113. Una forja propia es un [GitLab](../guide/gitlab.md) o un [Forgejo o Gitea](../guide/forgejo.md).
 - **Este libro** carga sus fuentes de Google: léalo desde su propia copia si eso importa.

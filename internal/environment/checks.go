@@ -614,8 +614,8 @@ func (c *Checker) checkNotifications(context.Context) Check {
 }
 
 // checkGitHub: where the code lives. The GitHub App is set up, and on
-// which accounts it is installed; without it, a GitLab or a Bitbucket
-// workspace is enough (the check keeps its id, "github", for the
+// which accounts it is installed; without it, a GitLab, a Bitbucket
+// workspace or a Forgejo is enough (the check keeps its id, "github", for the
 // Environment page's source slot).
 func (c *Checker) checkGitHub(ctx context.Context) Check {
 	ch := Check{ID: "github", Name: M("GitHub App"), Category: CatIntegrations, Required: true}
@@ -630,7 +630,7 @@ func (c *Checker) checkGitHub(ctx context.Context) Check {
 			return ch
 		}
 		ch.Name, ch.Status, ch.Summary = M("Where the code lives"), Missing, M("no forja connected; no repos can be deployed")
-		ch.Fix = M("Connect GitHub, GitLab or Bitbucket under «Where your code lives» on %s/environment.", c.Config.PlatformURL)
+		ch.Fix = M("Connect GitHub, GitLab, Bitbucket or Forgejo under «Where your code lives» on %s/environment.", c.Config.PlatformURL)
 		return ch
 	}
 	inst, err := app.Installations(ctx)
@@ -705,7 +705,7 @@ func (c *Checker) providers(ctx context.Context, s *snapshot, checks []Check) []
 		},
 		{
 			Slot: "source", Title: M("Source"), Active: ghActive, Name: ghName, Status: status["github"], Detail: ghDetail,
-			Options: []Option{{ID: "github", Name: "GitHub", Available: true}, {ID: "gitlab", Name: "GitLab", Available: true}, {ID: "bitbucket", Name: "Bitbucket", Available: true}},
+			Options: []Option{{ID: "github", Name: "GitHub", Available: true}, {ID: "gitlab", Name: "GitLab", Available: true}, {ID: "bitbucket", Name: "Bitbucket", Available: true}, {ID: "forgejo", Name: "Forgejo", Available: true}},
 		},
 		{
 			Slot: "registry", Title: M("Registry"), Active: "registry", Name: c.Config.Registry, Status: status["registry"], Detail: summary["registry"],
@@ -714,7 +714,7 @@ func (c *Checker) providers(ctx context.Context, s *snapshot, checks []Check) []
 	}
 }
 
-// otherForjas are the GitLabs and Bitbucket workspaces connected (none
+// otherForjas are the GitLabs, Bitbucket workspaces and Forgejos connected (none
 // when Forjas is not set).
 func (c *Checker) otherForjas(ctx context.Context) []Forja {
 	if c.Forjas == nil {

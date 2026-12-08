@@ -1,7 +1,7 @@
 // «Where your code lives», on the Environment page (Ruta 102): GitHub, through its App, the GitLabs connected here
-// (gitlab.com or one's own), and Bitbucket Cloud workspaces.
+// (gitlab.com or one's own), Bitbucket Cloud workspaces, and Forgejos or Giteas of one's own (Ruta 112).
 import { useState, type FormEvent } from "react";
-import { forjasApi, session, type BitbucketConnection, type GitLabConnection } from "../api";
+import { forjasApi, session, type BitbucketConnection, type ForgejoConnection, type GitLabConnection } from "../api";
 import { ErrorBox, usePoll } from "./ui";
 import { EsqBloques } from "./esqueleto";
 import { t, tn } from "../i18n";
@@ -50,10 +50,13 @@ export function Forjas() {
 
         {(data.bitbucket ?? []).map((b) => <BitbucketTarjeta key={`bitbucket-${b.id}`} b={b} onChange={reload} />)}
         <ConectarBitbucket callback={data.bitbucketCallback} first={false} />
+
+        {(data.forgejo ?? []).map((f) => <ForgejoTarjeta key={`forgejo-${f.id}`} f={f} onChange={reload} />)}
+        {data.forgejoCallback && <ConectarForgejo callback={data.forgejoCallback} />}
       </div>
       <div className="forja-quien">
         <strong>{t("Who signs in")}</strong>
-        <p className="small" style={{ margin: "4px 0 0" }}>{t("People sign in with any of the connected forjas. When the same person has accounts on several (GitHub, GitLab, Bitbucket), they link them from their account menu and are one person in rendimiento (their roles and their Ruta).")}</p>
+        <p className="small" style={{ margin: "4px 0 0" }}>{t("People sign in with any of the connected forjas. When the same person has accounts on several (GitHub, GitLab, Bitbucket, Forgejo), they link them from their account menu and are one person in rendimiento (their roles and their Ruta).")}</p>
       </div>
     </section>
   );
@@ -277,6 +280,114 @@ function ConectarBitbucket({ callback, first }: { callback: string; first: boole
       </label>
       <ErrorBox error={err} />
       <div><button className="primary" type="submit" {...apagado(conexion, busy || !workspace || !key || !secret)}>{busy ? t("Connecting…") : t("Connect Bitbucket")}</button></div>
+    </form>
+  );
+}
+
+/** A Forgejo (or a Gitea) connected here: its address, who rendimiento acts as, and its apps. */
+function ForgejoTarjeta({ f, onChange }: { f: ForgejoConnection; onChange: () => void }) {
+  const conexion = useConexion();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<unknown>();
+  const authorize = () => {
+    setBusy(true); setErr(undefined);
+    forjasApi.authorizeForgejo(f.id).then((r) => { location.href = r.authorizeUrl; }, (e) => { setBusy(false); setErr(e); });
+  };
+  const remove = () => {
+    setBusy(true); setErr(undefined);
+    forjasApi.accesoForgejo(f.id).then((a) => {
+      setBusy(false);
+      if (a.admins.length > 0) return setErr(new Error(t("{who} administers here and signs in only with this Forgejo. Link another account to them (Your accounts) or take away their role first.", { who: a.admins.join(", ") })));
+      if (!confirm(t("Forget the Forgejo at {host}? Its webhooks stop being heard.", { host: f.host }) + pierden(a.members))) return;
+      setBusy(true);
+      forjasApi.removeForgejo(f.id).then(onChange, (e) => { setBusy(false); setErr(e); });
+    }, (e) => { setBusy(false); setErr(e); });
+  };
+  return (
+    <article className="forja-tarjeta">
+      <div className="forja-cabeza">
+        <span className="forja-sello forgejo" aria-hidden="true">FJ</span>
+        <strong>Forgejo</strong>
+        {f.authorized ? <span className="badge ok">{t("Connected")}</span> : <span className="badge warn">{t("Waiting for authorization")}</span>}
+      </div>
+      <p className="small mono" style={{ margin: 0 }}>{f.baseUrl}</p>
+      <p className="small" style={{ margin: 0 }}>
+        {f.authorized ? t("rendimiento acts as @{user} there.", { user: f.username }) : t("Someone must authorize the OAuth2 application on Forgejo before rendimiento can read its repositories.")}
+      </p>
+      <div className="forja-datos small">
+        <span>{tn(f.apps, "{n} app", "{n} apps")}</span>
+        <span className="muted">{t("Push notices signed (HMAC)")}</span>
+      </div>
+      <ErrorBox error={err} />
+      {session.operator && (
+        <div className="row">
+          <button className={f.authorized ? "" : "primary"} {...apagado(conexion, busy)} onClick={authorize}>{f.authorized ? t("Authorize again") : t("Authorize on Forgejo")}</button>
+          {f.apps === 0 && <button {...apagado(conexion, busy)} onClick={remove}>{t("Remove")}</button>}
+        </div>
+      )}
+    </article>
+  );
+}
+
+/** Connecting a Forgejo or a Gitea: its address and an OAuth2 application; then it asks you to authorize it. */
+function ConectarForgejo({ callback }: { callback: string }) {
+  const conexion = useConexion();
+  const [open, setOpen] = useState(false);
+  const [baseUrl, setBaseUrl] = useState("");
+  const [clientId, setClientId] = useState("");
+  const [secret, setSecret] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<unknown>();
+  if (!session.operator) return null;
+  const connect = (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true); setErr(undefined);
+    forjasApi.connectForgejo(baseUrl, clientId, secret).then((r) => { location.href = r.authorizeUrl; }, (e) => { setBusy(false); setErr(e); });
+  };
+  if (!open) {
+    return (
+      <article className="forja-tarjeta">
+        <div className="forja-cabeza">
+          <span className="forja-sello forgejo" aria-hidden="true">FJ</span>
+          <strong>Forgejo</strong>
+        </div>
+        <p className="small" style={{ margin: 0 }}>{t("Your own Forgejo or Gitea, each with its own OAuth2 application.")}</p>
+        <div><button onClick={() => setOpen(true)}>{t("Connect Forgejo")}</button></div>
+      </article>
+    );
+  }
+  return (
+    <form className="forja-tarjeta" onSubmit={connect}>
+      <div className="forja-cabeza">
+        <span className="forja-sello forgejo" aria-hidden="true">FJ</span>
+        <strong>Forgejo</strong>
+      </div>
+      <p className="small" style={{ margin: 0 }}>{t("Your own Forgejo or Gitea. It uses an OAuth2 application; rendimiento creates the push notices for you.")}</p>
+      <label className="field">
+        <span>{t("Address")}</span>
+        <input value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder="https://git.example.lan" inputMode="url" autoComplete="off" required />
+        <span className="small muted">{t("The address people open it at, with https.")}</span>
+      </label>
+      <details className="small">
+        <summary>{t("How to create the OAuth2 application")}</summary>
+        <ol className="forja-pasos">
+          <li>{t("Sign in to Forgejo with the account rendimiento will act as (it must administer the repositories), and open Settings → Applications.")}</li>
+          <li>{t("Under «Manage OAuth2 applications», name it rendimiento.")}</li>
+          <li>{t("Redirect URI:")} <code>{callback}</code></li>
+          <li>{t("Leave «Confidential client» ticked, create it, and copy its client ID and its client secret here.")}</li>
+        </ol>
+      </details>
+      <label className="field">
+        <span>{t("Client ID")}</span>
+        <input value={clientId} onChange={(e) => setClientId(e.target.value)} autoComplete="off" required />
+      </label>
+      <label className="field">
+        <span>{t("Client secret")}</span>
+        <input type="password" value={secret} onChange={(e) => setSecret(e.target.value)} autoComplete="new-password" required />
+        <span className="small muted">{t("It is kept with the platform's other secrets, never shown again.")}</span>
+      </label>
+      <ErrorBox error={err} />
+      <div><button className="primary" type="submit" {...apagado(conexion, busy || !baseUrl || !clientId || !secret)}>{busy ? t("Connecting…") : t("Connect Forgejo")}</button></div>
     </form>
   );
 }

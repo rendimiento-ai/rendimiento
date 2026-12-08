@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"github.com/rendimiento-ai/rendimiento/internal/bitbucket"
+	"github.com/rendimiento-ai/rendimiento/internal/forgejo"
 	gh "github.com/rendimiento-ai/rendimiento/internal/github"
 	"github.com/rendimiento-ai/rendimiento/internal/gitlab"
 )
@@ -132,4 +133,32 @@ func (b Bitbucket) Save(ctx context.Context, id int64, s *bitbucket.Secret) erro
 		return err
 	}
 	return b.Caja.Guardar(ctx, nombreBitbucket(id), raw)
+}
+
+// Forgejo keeps each Forgejo connection's secret in the Caja (as
+// api.ForgejoSecrets does in Kubernetes).
+type Forgejo struct{ Caja *Caja }
+
+func nombreForgejo(id int64) string { return fmt.Sprintf("forgejo-%d", id) }
+
+// Load is the connection's secret, nil when it has none.
+func (f Forgejo) Load(ctx context.Context, id int64) (*forgejo.Secret, error) {
+	raw, ok, err := f.Caja.Leer(ctx, nombreForgejo(id))
+	if err != nil || !ok {
+		return nil, err
+	}
+	var s forgejo.Secret
+	if err := json.Unmarshal(raw, &s); err != nil {
+		return nil, err
+	}
+	return &s, nil
+}
+
+// Save creates or replaces it.
+func (f Forgejo) Save(ctx context.Context, id int64, s *forgejo.Secret) error {
+	raw, err := json.Marshal(s)
+	if err != nil {
+		return err
+	}
+	return f.Caja.Guardar(ctx, nombreForgejo(id), raw)
 }

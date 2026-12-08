@@ -13,14 +13,15 @@ import (
 // to 39 characters.
 var githubLogin = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9]|-[A-Za-z0-9]){0,38}$`)
 
-// gitlabLogin is a GitLab or Bitbucket account no one linked to
+// gitlabLogin is a GitLab, Bitbucket or Forgejo account no one linked to
 // themselves, as it signs in: its username at its forja's address
-// (ana@gitlab.com, ana@git.example.com, ana@bitbucket.org; see
-// gitlab.Login and bitbucket.Login).
+// (ana@gitlab.com, ana@git.example.com, ana@bitbucket.org,
+// ana@git.example.lan; see gitlab.Login, bitbucket.Login and
+// forgejo.Login).
 var gitlabLogin = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]{0,254}@[a-z0-9](?:[a-z0-9.-]{0,252}[a-z0-9])?(?::[0-9]{1,5})?$`)
 
 // memberLogin is a name a person can be added by: their GitHub username,
-// or a GitLab or Bitbucket account's user@host. ALLOWED_USERS takes the
+// or a GitLab, Bitbucket or Forgejo account's user@host. ALLOWED_USERS takes the
 // same names.
 func memberLogin(who string) bool {
 	return githubLogin.MatchString(who) || gitlabLogin.MatchString(who)
@@ -48,7 +49,7 @@ func (s *Server) listMembers(w http.ResponseWriter, r *http.Request, _ string) {
 func (s *Server) putMember(w http.ResponseWriter, r *http.Request, login string) {
 	who := r.PathValue("login")
 	if !memberLogin(who) {
-		httpError(w, http.StatusBadRequest, i18n.M("%s is not a username: write ana for GitHub, ana@gitlab.com (or your GitLab's address) for GitLab, ana@bitbucket.org for Bitbucket", who))
+		httpError(w, http.StatusBadRequest, i18n.M("%s is not a username: write ana for GitHub, ana@gitlab.com (or your GitLab's address) for GitLab, ana@bitbucket.org for Bitbucket, ana@ and your Forgejo's address for Forgejo", who))
 		return
 	}
 	var in struct {

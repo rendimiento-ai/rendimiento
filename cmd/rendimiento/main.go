@@ -48,6 +48,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/environment"
 	"github.com/rendimiento-ai/rendimiento/internal/events"
 	"github.com/rendimiento-ai/rendimiento/internal/externos"
+	"github.com/rendimiento-ai/rendimiento/internal/forgejo"
 	"github.com/rendimiento-ai/rendimiento/internal/forja"
 	"github.com/rendimiento-ai/rendimiento/internal/generate"
 	gh "github.com/rendimiento-ai/rendimiento/internal/github"
@@ -185,7 +186,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 		// The setup page makes the first administrator: whoever proves the
 		// setup token and authorizes the forja (internal/api/instalar.go).
 		if os.Getenv("SETUP_TOKEN") == "" {
-			return errors.New("nobody can sign in: set ALLOWED_USERS to the first administrators (ana on GitHub, ana@gitlab.com, ana@bitbucket.org), or SETUP_TOKEN to install from the setup page")
+			return errors.New("nobody can sign in: set ALLOWED_USERS to the first administrators (ana on GitHub, ana@gitlab.com, ana@bitbucket.org, ana@ and a Forgejo's address), or SETUP_TOKEN to install from the setup page")
 		}
 		log.Info("no administrators yet: whoever installs from the setup page, with the setup token, becomes the first")
 	}
@@ -362,6 +363,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	// beside the GitHub App's.
 	var gitlabKeys gitlab.Keys = api.GitLabSecrets{Client: kube, Namespace: ns}
 	var bitbucketKeys bitbucket.Keys = api.BitbucketSecrets{Client: kube, Namespace: ns}
+	var forgejoKeys forgejo.Keys = api.ForgejoSecrets{Client: kube, Namespace: ns}
 	var aiKeys interface {
 		ia.Keys
 		api.IAKeys
@@ -377,9 +379,11 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 		}
 		creds, aiKeys = secretos.Credenciales{Caja: caja}, secretos.LlavesIA{Caja: caja}
 		gitlabKeys, bitbucketKeys = secretos.GitLab{Caja: caja}, secretos.Bitbucket{Caja: caja}
+		forgejoKeys = secretos.Forgejo{Caja: caja}
 	}
 	gitlabForja := &gitlab.Forja{Connections: api.GitLabStore{Store: st, Fuera: fuera}, Keys: gitlabKeys, BaseURL: baseURL}
 	bitbucketForja := &bitbucket.Forja{Connections: api.BitbucketStore{Store: st, Fuera: fuera}, Keys: bitbucketKeys, BaseURL: baseURL}
+	forgejoForja := &forgejo.Forja{Connections: api.ForgejoStore{Store: st, Fuera: fuera}, Keys: forgejoKeys, BaseURL: baseURL}
 	// The GitHub App talks to GitHub's API and signs people in at GitHub:
 	// in the mode «nothing external», only a GitHub inside (Enterprise
 	// Server at home) is used.
@@ -438,7 +442,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 		return fmt.Errorf("STEP_START_WAIT must be a duration of at least 1m, got %q", os.Getenv("STEP_START_WAIT"))
 	}
 	p := &platform.Platform{
-		Store: st, Kube: kube, Forja: holder, Forjas: map[string]forja.Repos{gitlab.Name: gitlabForja, bitbucket.Name: bitbucketForja}, Generator: generate.Templates{}, Hub: events.NewHub(), Log: log,
+		Store: st, Kube: kube, Forja: holder, Forjas: map[string]forja.Repos{gitlab.Name: gitlabForja, bitbucket.Name: bitbucketForja, forgejo.Name: forgejoForja}, Generator: generate.Templates{}, Hub: events.NewHub(), Log: log,
 		Config: platform.Config{Registry: env("REGISTRY", "registry.example.lan:5000"), BaseURL: baseURL, Zone: os.Getenv("DNS_ZONE"), Railpack: os.Getenv("RAILPACK_IMAGE") != ""},
 	}
 	p.LiveQuota = liveQuota(settings)
@@ -526,12 +530,12 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	renovateRunner := &renovate.Runner{
 		Kube: clientset, Namespace: executor.Namespace, ExcludeNodes: executor.ExcludeNodes,
 		Store: st, GitHub: holder, Log: log,
-		Forjas: map[string]renovate.Connection{gitlab.Name: gitlabForja, bitbucket.Name: bitbucketForja},
+		Forjas: map[string]renovate.Connection{gitlab.Name: gitlabForja, bitbucket.Name: bitbucketForja, forgejo.Name: forgejoForja},
 	}
 
 	srv := &api.Server{
 		BookURL: os.Getenv("BOOK_URL"), BookURLEs: os.Getenv("BOOK_URL_ES"),
-		Platform: p, Store: st, Kube: kube, GitHub: holder, GitLab: gitlabForja, Bitbucket: bitbucketForja, Credentials: creds, DNS: dnsProvider, Log: log,
+		Platform: p, Store: st, Kube: kube, GitHub: holder, GitLab: gitlabForja, Bitbucket: bitbucketForja, Forgejo: forgejoForja, Credentials: creds, DNS: dnsProvider, Log: log,
 		BaseURL: baseURL, AllowedUsers: users, SetupToken: os.Getenv("SETUP_TOKEN"), Capacity: capacity, Settings: settings,
 		AppName: env("GITHUB_APP_NAME", "rendimiento"), UI: web.Dist(),
 		Catalog:  &catalog.Builder{Kube: kube},
@@ -1235,8 +1239,8 @@ func (b busyRuns) BusyRuns(ctx context.Context) (int, error) {
 	return len(runs), err
 }
 
-// forjasDirecciones are the addresses of the GitLabs and Bitbucket
-// workspaces connected, for «What leaves here».
+// forjasDirecciones are the addresses of the GitLabs, Bitbucket
+// workspaces and Forgejos connected, for «What leaves here».
 func forjasDirecciones(st *store.Store) func(context.Context) []string {
 	return func(ctx context.Context) []string {
 		var out []string
@@ -1244,6 +1248,13 @@ func forjasDirecciones(st *store.Store) func(context.Context) []string {
 			for _, c := range list {
 				if c.Username != "" {
 					out = append(out, cmp.Or(c.BaseURL, "https://gitlab.com"))
+				}
+			}
+		}
+		if list, err := st.ForgejoConnections(ctx); err == nil {
+			for _, c := range list {
+				if c.Username != "" {
+					out = append(out, c.BaseURL)
 				}
 			}
 		}

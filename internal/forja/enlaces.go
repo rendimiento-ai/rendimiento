@@ -11,6 +11,10 @@ const (
 	GitHub    = "github"
 	GitLab    = "gitlab"
 	Bitbucket = "bitbucket"
+	// Forgejo is a Forgejo or a Gitea of one's own. Its repositories are
+	// written as a GitLab's (git.example.lan/owner/repo), so Of says
+	// GitLab for them: what knows the connections tells them apart.
+	Forgejo = "forgejo"
 )
 
 // Of is the forja a repository lives on, read from how rendimiento writes
@@ -36,10 +40,12 @@ func RepoURL(name, repo string) string {
 	return "https://" + repo
 }
 
-// PullURL is a change's page: the pull request on GitHub and Bitbucket,
-// the merge request on GitLab.
+// PullURL is a change's page: the pull request on GitHub, Bitbucket and
+// Forgejo, the merge request on GitLab.
 func PullURL(name, repo string, n int) string {
 	switch name {
+	case Forgejo:
+		return fmt.Sprintf("%s/pulls/%d", RepoURL(name, repo), n)
 	case GitLab:
 		return fmt.Sprintf("%s/-/merge_requests/%d", RepoURL(name, repo), n)
 	case Bitbucket:
@@ -64,6 +70,12 @@ func NewPullURL(name, repo, base, branch string) string {
 			q.Set("dest", base)
 		}
 		return RepoURL(name, repo) + "/pull-requests/new?" + q.Encode()
+	case Forgejo:
+		// Forgejo compares a branch alone with the default branch.
+		if base != "" {
+			return fmt.Sprintf("%s/compare/%s...%s", RepoURL(name, repo), base, branch)
+		}
+		return RepoURL(name, repo) + "/compare/" + branch
 	}
 	if base != "" {
 		return fmt.Sprintf("%s/compare/%s...%s?expand=1", RepoURL(name, repo), base, branch)
@@ -74,9 +86,11 @@ func NewPullURL(name, repo, base, branch string) string {
 // BranchOfLink reads the repository and branch out of a link to a branch:
 // GitHub's …/pull/new/<branch> or …/tree/<branch>, GitLab's
 // …/-/merge_requests/new?merge_request[source_branch]=<branch> or
-// …/-/tree/<branch>, and Bitbucket's …/pull-requests/new?source=<branch> or
-// …/src/<branch>. A link to a change into another branch than the default
-// one (GitHub's compare, a GitLab target_branch, a Bitbucket dest) is not
+// …/-/tree/<branch>, Bitbucket's …/pull-requests/new?source=<branch> or
+// …/src/<branch>, and Forgejo's …/compare/<branch> or
+// …/src/branch/<branch>. A link to a change into another branch than the default
+// one (GitHub's compare, a GitLab target_branch, a Bitbucket dest, a
+// Forgejo compare of base...branch) is not
 // read: what reads these opens changes into the default branch.
 func BranchOfLink(link string) (repo, branch string, ok bool) {
 	u, err := url.Parse(strings.TrimSpace(link))
@@ -111,6 +125,12 @@ func BranchOfLink(link string) (repo, branch string, ok bool) {
 		return host + "/" + r, u.Query().Get("merge_request[source_branch]"), true
 	}
 	if r, b, found := strings.Cut(p, "/-/tree/"); found && b != "" {
+		return host + "/" + r, b, true
+	}
+	if r, b, found := strings.Cut(p, "/src/branch/"); found && b != "" && !strings.Contains(r, "/-/") {
+		return host + "/" + r, b, true
+	}
+	if r, b, found := strings.Cut(p, "/compare/"); found && b != "" && !strings.Contains(b, "...") && !strings.Contains(r, "/-/") {
 		return host + "/" + r, b, true
 	}
 	return "", "", false

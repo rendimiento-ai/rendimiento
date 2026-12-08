@@ -49,7 +49,7 @@ With only read access to commit statuses, rendimiento tells Renovate not to set 
 
 ## GitLab and Bitbucket {#gitlab-and-bitbucket}
 
-Apps on [GitLab](gitlab.md) or [Bitbucket](bitbucket.md) with the switch on are covered too: each connection gets a pod of its own, with `platform` set to `gitlab` (and the GitLab's API as `endpoint`) or `bitbucket`, and the connection's OAuth token, refreshed first when it would not last the run. Renovate commits with git and opens merge requests (pull requests on Bitbucket) as the account that authorized the connection; rendimiento builds and checks them like any other branch, and runs the app's [declared fixes](fixes.md) on them the same way. **Other repositories** in the settings are GitHub's.
+Apps on [GitLab](gitlab.md), [Bitbucket](bitbucket.md) or [Forgejo](forgejo.md) with the switch on are covered too: each connection gets a pod of its own, with `platform` set to `gitlab` (and the GitLab's API as `endpoint`), `bitbucket`, or `gitea` (and the Forgejo's API as `endpoint`), and the connection's OAuth token, refreshed first when it would not last the run. Renovate commits with git and opens merge requests (pull requests on Bitbucket) as the account that authorized the connection; rendimiento builds and checks them like any other branch, and runs the app's [declared fixes](fixes.md) on them the same way. **Other repositories** in the settings are GitHub's.
 
 ## Lockfiles
 

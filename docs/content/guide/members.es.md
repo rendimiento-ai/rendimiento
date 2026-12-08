@@ -1,6 +1,6 @@
 # Miembros y funciones {#members-and-roles}
 
-Las personas entran a rendimiento con GitHub, GitLab o Bitbucket (las que estén conectadas), y solo pasan los **miembros**. Cada miembro tiene una **función** que dice qué puede hacer; cada ruta de la API la comprueba, así que la interfaz y la API coinciden.
+Las personas entran a rendimiento con GitHub, GitLab, Bitbucket o Forgejo (las que estén conectadas), y solo pasan los **miembros**. Cada miembro tiene una **función** que dice qué puede hacer; cada ruta de la API la comprueba, así que la interfaz y la API coinciden.
 
 | Función | Puede |
 |---|---|
@@ -19,12 +19,13 @@ Cada forja nombra a su gente a su manera, y Miembros, la página de instalación
 | GitHub | `ana` |
 | [GitLab](gitlab.md#signing-in-with-gitlab) | `ana@gitlab.com`, o `ana@git.example.com` para su propio GitLab |
 | [Bitbucket](bitbucket.md#signing-in-with-bitbucket) | `ana@bitbucket.org` |
+| [Forgejo o Gitea](forgejo.md#signing-in-with-forgejo) | `ana@git.example.lan`, con la dirección de su Forgejo |
 
 A una persona con cuentas en varias forjas se le agrega una vez, por una de ellas, y ella misma liga las demás desde **Sus cuentas**: sigue siendo un solo miembro, con sus funciones y su Ruta.
 
 ## Desconectar una forja {#disconnecting-a-forja}
 
-Antes de que un administrador quite un GitLab o un espacio de trabajo de Bitbucket en la página Entorno, rendimiento dice, con sus nombres, quién ya no podría entrar: los miembros cuya única cuenta está en esa forja. **Nunca quita la última forja con la que entra un administrador**: la página y la API (`409`) se niegan, y nombran al administrador. Antes, líguele otra cuenta (**Sus cuentas**) o quítele la función.
+Antes de que un administrador quite un GitLab, un espacio de trabajo de Bitbucket o un Forgejo en la página Entorno, rendimiento dice, con sus nombres, quién ya no podría entrar: los miembros cuya única cuenta está en esa forja. **Nunca quita la última forja con la que entra un administrador**: la página y la API (`409`) se niegan, y nombran al administrador. Antes, líguele otra cuenta (**Sus cuentas**) o quítele la función.
 
 ## Alguien que no es miembro {#not-a-member}
 

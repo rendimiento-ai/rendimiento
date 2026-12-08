@@ -55,7 +55,7 @@ var causeWords = []struct {
 	{CauseBudget, regexp.MustCompile(`doble de lo estimado|twice the estimate|presupuesto|budget`)},
 	{CauseCITimeout, regexp.MustCompile(`no terminó en|no termino en|did not end in|no terminó|did not finish`)},
 	{CauseAIError, regexp.MustCompile(`anthropic|api\.openai|el modelo|the model|overloaded|rate limit`)},
-	{CauseForgeError, regexp.MustCompile(`(github|gitlab|bitbucket) (get|post|put|patch|delete) `)},
+	{CauseForgeError, regexp.MustCompile(`(github|gitlab|bitbucket|forgejo) (get|post|put|patch|delete) `)},
 	{CauseConflict, regexp.MustCompile(`conflict|fusionar`)},
 	{CauseNeedsDecision, regexp.MustCompile(`decisi|visto bueno|aprobaci|approv|unclear|no está claro`)},
 	{CauseNoTools, regexp.MustCompile(`herramienta|tools|no tengo git|npm install|no puedo ejecutar|cannot run`)},

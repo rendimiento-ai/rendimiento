@@ -22,10 +22,12 @@ test("back from GitHub, signing in starts by itself", async ({ page, problemas }
 test("the welcome offers the connected forjas, and always a way in", async ({ page, problemas }) => {
   const gitlab = { forja: "gitlab", id: 7, host: "git.example.com" };
   const bitbucket = { forja: "bitbucket", id: 8, host: "equipo-ejemplo" };
+  const forgejo = { forja: "forgejo", id: 9, host: "git.example.lan" };
   const casos: { github: boolean; signIn: object[]; ve: string[] }[] = [
     { github: true, signIn: [], ve: ["/api/auth/login"] },
     { github: true, signIn: [gitlab, bitbucket], ve: ["/api/auth/login", "/api/auth/gitlab/7", "/api/auth/bitbucket/8"] },
     { github: false, signIn: [gitlab], ve: ["/api/auth/gitlab/7"] },
+    { github: false, signIn: [gitlab, forgejo], ve: ["/api/auth/gitlab/7", "/api/auth/forgejo/9"] },
     { github: false, signIn: [], ve: ["/api/auth/login"] },
   ];
   for (const c of casos) {
