@@ -576,6 +576,10 @@ func (s *Server) Handler() http.Handler {
 	auth(store.MemberCollaborator, "PUT /api/apps/{app}/addons/{addon}", s.putAppAddon)
 	auth(store.MemberAdmin, "PUT /api/apps/{app}/auto-encargo", s.putAppAutoEncargo)
 	auth(store.MemberAdmin, "PUT /api/apps/{app}/auto-merge", s.putAppAutoMerge)
+	// How the app's default branch is protected on its forja (encargo 141).
+	auth(store.MemberGuest, "GET /api/apps/{app}/proteccion", s.getProteccion)
+	auth(store.MemberCollaborator, "POST /api/apps/{app}/proteccion", s.revisarProteccion)
+	auth(store.MemberGuest, "GET /api/apps/{app}/proteccion/regla", s.reglaProteccion)
 	// Who enters an app: its list, kept by the organization's administrators.
 	auth(store.MemberAdmin, "GET /api/apps/{app}/members", s.getAppMembers)
 	auth(store.MemberAdmin, "PUT /api/apps/{app}/members", s.putAppList)
