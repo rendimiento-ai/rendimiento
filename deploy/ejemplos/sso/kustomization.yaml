@@ -1,0 +1,22 @@
+# A Keycloak and an OpenLDAP to try signing in without a forja (encargo 113;
+# the book's page «Signing in without a forja»). An example, not a
+# production setup: Keycloak runs in development mode with its own
+# database, and both keep their data only while their pod lives.
+#
+#   kubectl create namespace sso
+#   kubectl -n sso create secret generic keycloak-admin --from-literal=password='<a password of yours>'
+#   kubectl -n sso create secret generic openldap-admin --from-literal=password='<a password of yours>'
+#   kubectl apply -k deploy/ejemplos/sso
+#
+# Change example.lan to your own domain first.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: sso
+resources:
+  - keycloak.yaml
+  - openldap.yaml
+configMapGenerator:
+  - name: keycloak-realm
+    files: [casa-realm.json]
+  - name: openldap-seed
+    files: [seed.ldif]

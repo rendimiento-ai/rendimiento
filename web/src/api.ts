@@ -1983,8 +1983,9 @@ export const api = {
   deleteDemoLink: (id: number) => request<void>("DELETE", `/api/demo-links/${id}`),
   logout: () => request<void>("POST", "/api/auth/logout"),
   setupStatus: () => request<{ configured: boolean; appSlug?: string; installURL?: string; book?: { en?: string; es?: string }; activity?: boolean; tokenCommand?: string;
-    /** The GitLabs, Bitbucket workspaces and Forgejos one can sign in with, besides GitHub (host is a workspace's slug for Bitbucket). */
-    signIn?: { forja: Forja; id: number; host: string }[];
+    /** The GitLabs, Bitbucket workspaces, Forgejos, OpenID Connect providers and LDAP directories one can sign in with, besides GitHub
+     * (host is a workspace's slug for Bitbucket, the connection's name for a provider or a directory). */
+    signIn?: { forja: SignInKind; id: number; host: string }[];
     /** Whether "Sign in with GitHub" leads anywhere: the GitHub App is set up. Older servers leave it out. */
     github?: boolean;
     /** Where people without access write (CONTACT_EMAIL): someone who signs in without access is shown it. */
@@ -2489,6 +2490,10 @@ export interface ForjaAcceso { members: string[]; admins: string[] }
 /** A forja (a forge) rendimiento works with. */
 export type Forja = "github" | "gitlab" | "bitbucket" | "forgejo";
 
+/** A way to sign in: a forja, an OpenID Connect provider or an LDAP directory (internal/api/sso.go). */
+export type SignInKind = Forja | SSOKind;
+export type SSOKind = "oidc" | "ldap";
+
 /** A GitLab connected on the Environment page (store.GitLabConnection). */
 export interface GitLabConnection {
   id: number;
@@ -2583,7 +2588,7 @@ export interface GitLabProject {
 /** An account on another forja that is the same person (store.Identity). */
 export interface Identity {
   login: string;
-  forja: Forja;
+  forja: Forja | SSOKind;
   baseUrl: string;
   externalId: string;
   username: string;
@@ -2610,10 +2615,71 @@ export const forjasApi = {
   removeForgejo: (id: number) => request<void>("DELETE", `/api/forjas/forgejo/${id}`),
   accesoForgejo: (id: number) => request<ForjaAcceso>("GET", `/api/forjas/forgejo/${id}/acceso`),
   forgejoRepos: (id: number) => request<ForgejoRepository[]>("GET", `/api/forjas/forgejo/${id}/repos`),
-  identities: () => request<{ login: string; identities: Identity[]; github?: boolean; gitlab: { id: number; host: string }[]; bitbucket?: { id: number; host: string }[]; forgejo?: { id: number; host: string }[] }>("GET", "/api/me/identities"),
+  identities: () => request<{ login: string; identities: Identity[]; github?: boolean; gitlab: { id: number; host: string }[]; bitbucket?: { id: number; host: string }[]; forgejo?: { id: number; host: string }[];
+    sso?: { id: number; kind: SSOKind; name: string; address: string; domain: string }[] }>("GET", "/api/me/identities"),
   link: (id: number, forja: "gitlab" | "bitbucket" | "forgejo" = "gitlab") => request<{ authorizeUrl: string }>("POST", `/api/me/identities/${forja}/${id}`),
   unlink: (i: Identity) =>
     request<void>("DELETE", `/api/me/identities?${new URLSearchParams({ forja: i.forja, baseUrl: i.baseUrl, externalId: i.externalId })}`),
+};
+
+// ---- signing in without a forja: OpenID Connect providers and LDAP directories (internal/api/sso.go) ----
+
+/** A group at the provider or directory and the role it gives in the organization. */
+export interface GroupRole { group: string; role: MemberRole }
+
+export interface OIDCSettings {
+  issuer: string; clientId: string; scopes?: string[]; groupsClaim?: string; usernameClaim?: string;
+  /** Refuse a sign-in whose token does not say the provider asked for a second factor. */
+  requireMfa?: boolean; mfaAcr?: string;
+}
+
+/** Whether a directory asks for an authenticator app's code after the password. */
+export type SecondFactor = "" | "all" | "admins";
+
+export interface LDAPSettings {
+  url: string; startTls?: boolean; caCert?: string; bindDn?: string; baseDn: string; userFilter?: string;
+  usernameAttr?: string; nameAttr?: string; emailAttr?: string; groupBaseDn?: string; groupFilter?: string; groupNameAttr?: string;
+  secondFactor?: SecondFactor;
+}
+
+/** After a directory's password, when it asks for a second factor: the step to send the code with. setup carries a new app's key and its QR code (rows of 0 and 1). */
+export interface FactorStep { factor: "code" | "setup"; step: string; key?: string; qr?: string[]; account?: string }
+
+/** Where to go once the code was right; recoveryCodes only when an app was just set up, shown once. */
+export interface FactorDone { to: string; recoveryCodes?: string[] }
+
+/** A person's authenticator app at a directory connection (its key and recovery codes are never sent). */
+export interface SSOFactor { connectionId: number; name: string; login: string; recoveryLeft: number; createdAt: string }
+
+/** A sign-in connection of the organization (api.ssoView): its secret is never sent back, only whether it has one. */
+export interface SSOConnection {
+  id: number; orgId: number; kind: SSOKind; name: string; domain: string;
+  config: OIDCSettings & LDAPSettings; groupRoles: GroupRole[]; addedBy: string; createdAt: string;
+  address: string; hasSecret: boolean;
+}
+
+/** What is sent to add or change one; an empty secret keeps the one kept. */
+export interface SSORequest { kind: SSOKind; name: string; domain: string; oidc?: OIDCSettings; ldap?: LDAPSettings; secret?: string; groupRoles: GroupRole[] }
+
+export const ssoApi = {
+  list: () => request<{ connections: SSOConnection[]; ready: boolean; canEdit: boolean; redirectUri: string }>("GET", "/api/sso"),
+  add: (c: SSORequest) => request<SSOConnection>("POST", "/api/sso", c),
+  update: (id: number, c: SSORequest) => request<SSOConnection>("PUT", `/api/sso/${id}`, c),
+  remove: (id: number) => request<void>("DELETE", `/api/sso/${id}`),
+  probar: (id: number) => request<{ ok: boolean; error?: string }>("POST", `/api/sso/${id}/probar`),
+  /** Signing in with a directory: the answer says where to go, or the step of its second factor. The password is sent only here and never kept. */
+  ldapLogin: (id: number, username: string, password: string) => request<{ to: string } | FactorStep>("POST", `/api/auth/ldap/${id}`, { username, password }),
+  /** The app's code (or a recovery code) after the password. */
+  ldapFactor: (id: number, step: string, code: string) => request<FactorDone>("POST", `/api/auth/ldap/${id}/factor`, { step, code }),
+  linkOIDC: (id: number) => request<{ authorizeUrl: string }>("POST", `/api/me/identities/oidc/${id}`),
+  linkLDAP: (id: number, username: string, password: string) => request<FactorStep | undefined>("POST", `/api/me/identities/ldap/${id}`, { username, password }),
+  /** Who set up an app at the organization's connections; an administrator removes one (a lost phone). */
+  factors: () => request<SSOFactor[]>("GET", "/api/sso/factors"),
+  removeFactor: (id: number, login: string) => request<void>("DELETE", `/api/sso/${id}/factors/${encodeURIComponent(login)}`),
+  /** One's own apps; new recovery codes, or removing it (a new phone), each with a code of it. */
+  myFactors: () => request<SSOFactor[]>("GET", "/api/me/factors"),
+  newRecoveryCodes: (id: number, code: string) => request<{ recoveryCodes: string[] }>("POST", `/api/me/factors/${id}/recovery`, { code }),
+  removeMyFactor: (id: number, code: string) => request<void>("POST", `/api/me/factors/${id}/remove`, { code }),
 };
 
 export interface RestoreDrillAttempt {

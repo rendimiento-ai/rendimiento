@@ -75,6 +75,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/secretos"
 	"github.com/rendimiento-ai/rendimiento/internal/selfupdate"
 	"github.com/rendimiento-ai/rendimiento/internal/senales"
+	"github.com/rendimiento-ai/rendimiento/internal/sso"
 	"github.com/rendimiento-ai/rendimiento/internal/store"
 	"github.com/rendimiento-ai/rendimiento/internal/traces"
 	"github.com/rendimiento-ai/rendimiento/internal/trampas"
@@ -364,6 +365,8 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	var gitlabKeys gitlab.Keys = api.GitLabSecrets{Client: kube, Namespace: ns}
 	var bitbucketKeys bitbucket.Keys = api.BitbucketSecrets{Client: kube, Namespace: ns}
 	var forgejoKeys forgejo.Keys = api.ForgejoSecrets{Client: kube, Namespace: ns}
+	// And so do the OIDC providers and directories people sign in with.
+	var ssoKeys sso.Keys = api.SSOSecrets{Client: kube, Namespace: ns}
 	var aiKeys interface {
 		ia.Keys
 		api.IAKeys
@@ -380,6 +383,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 		creds, aiKeys = secretos.Credenciales{Caja: caja}, secretos.LlavesIA{Caja: caja}
 		gitlabKeys, bitbucketKeys = secretos.GitLab{Caja: caja}, secretos.Bitbucket{Caja: caja}
 		forgejoKeys = secretos.Forgejo{Caja: caja}
+		ssoKeys = secretos.SSO{Caja: caja}
 	}
 	gitlabForja := &gitlab.Forja{Connections: api.GitLabStore{Store: st, Fuera: fuera}, Keys: gitlabKeys, BaseURL: baseURL}
 	bitbucketForja := &bitbucket.Forja{Connections: api.BitbucketStore{Store: st, Fuera: fuera}, Keys: bitbucketKeys, BaseURL: baseURL}
@@ -536,6 +540,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	srv := &api.Server{
 		BookURL: os.Getenv("BOOK_URL"), BookURLEs: os.Getenv("BOOK_URL_ES"),
 		Platform: p, Store: st, Kube: kube, GitHub: holder, GitLab: gitlabForja, Bitbucket: bitbucketForja, Forgejo: forgejoForja, Credentials: creds, DNS: dnsProvider, Log: log,
+		SSO:     api.NewSSOSignIn(ssoKeys),
 		BaseURL: baseURL, AllowedUsers: users, SetupToken: os.Getenv("SETUP_TOKEN"), Capacity: capacity, Settings: settings,
 		AppName: env("GITHUB_APP_NAME", "rendimiento"), UI: web.Dist(),
 		Catalog:  &catalog.Builder{Kube: kube},
@@ -811,7 +816,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	if gitImage == "" {
 		gitImage = "alpine/git:2.47.2"
 	}
-	entrada := externos.Entrada{ForjaAPI: gh.APIBase, ForjaWeb: gh.OAuthBase, Forjas: forjasDirecciones(st)}
+	entrada := externos.Entrada{ForjaAPI: gh.APIBase, ForjaWeb: gh.OAuthBase, Forjas: forjasDirecciones(st), Entradas: entradasDirecciones(st)}
 	entrada.GitHubApp = func(context.Context) bool { return holder.Ready() == nil }
 	entrada.IA = func(context.Context) (string, bool) {
 		local, _ := srv.IA.LocalNow()
@@ -1238,6 +1243,22 @@ type busyRuns struct{ st *store.Store }
 func (b busyRuns) BusyRuns(ctx context.Context) (int, error) {
 	runs, err := b.st.ActiveRuns(ctx, 1)
 	return len(runs), err
+}
+
+// entradasDirecciones are the addresses of the OIDC providers and
+// directories organizations sign in with (internal/api/sso.go).
+func entradasDirecciones(st *store.Store) func(context.Context) []string {
+	return func(ctx context.Context) []string {
+		var out []string
+		if list, err := st.SSOConnections(ctx, 0); err == nil {
+			for _, c := range list {
+				if a := api.SSOAddress(c); a != "" {
+					out = append(out, a)
+				}
+			}
+		}
+		return out
+	}
 }
 
 // forjasDirecciones are the addresses of the GitLabs, Bitbucket

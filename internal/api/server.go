@@ -59,6 +59,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/restoredrill"
 	"github.com/rendimiento-ai/rendimiento/internal/selfupdate"
 	"github.com/rendimiento-ai/rendimiento/internal/senales"
+	"github.com/rendimiento-ai/rendimiento/internal/sso"
 	"github.com/rendimiento-ai/rendimiento/internal/store"
 	"github.com/rendimiento-ai/rendimiento/internal/trampas"
 	"github.com/rendimiento-ai/rendimiento/internal/universe"
@@ -98,7 +99,10 @@ type Server struct {
 	Bitbucket *bitbucket.Forja
 	// Forgejo is the forja of every Forgejo or Gitea of one's own connected
 	// on the Environment page (nil: none can be connected here).
-	Forgejo     *forgejo.Forja
+	Forgejo *forgejo.Forja
+	// SSO signs people in with an OpenID Connect provider or a directory
+	// (LDAP) an organization connected (nil: none can be connected here).
+	SSO         *SSOSignIn
 	Credentials CredentialStore
 	DNS         dns.Provider
 	Log         *slog.Logger
@@ -277,6 +281,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST "+forgejo.WebhookPath, s.forgejoWebhook)
 	mux.HandleFunc("GET "+forgejo.CallbackPath, s.forgejoCallback)
 	mux.HandleFunc("GET /api/auth/forgejo/{id}", s.forgejoLogin)
+	// Signing in without a forja (internal/api/sso.go).
+	mux.HandleFunc("GET "+sso.CallbackPath, s.oidcCallback)
+	mux.HandleFunc("GET /api/auth/oidc/{id}", s.oidcLogin)
+	mux.HandleFunc("POST /api/auth/ldap/{id}", s.ldapLogin)
+	mux.HandleFunc("POST /api/auth/ldap/{id}/factor", s.ldapFactor)
 	if !s.StatsInternalOnly {
 		mux.HandleFunc("GET /api/public/stats", s.publicStats)
 	}
@@ -337,6 +346,19 @@ func (s *Server) Handler() http.Handler {
 	auth(store.MemberGuest, "POST /api/me/identities/gitlab/{id}", s.linkGitLab)
 	auth(store.MemberGuest, "POST /api/me/identities/bitbucket/{id}", s.linkBitbucket)
 	auth(store.MemberGuest, "POST /api/me/identities/forgejo/{id}", s.linkForgejo)
+	auth(store.MemberGuest, "POST /api/me/identities/oidc/{id}", s.linkOIDC)
+	auth(store.MemberGuest, "POST /api/me/identities/ldap/{id}", s.linkLDAP)
+	// The organization's sign-in connections (internal/api/sso.go).
+	auth(store.MemberAdmin, "GET /api/sso", s.listSSO)
+	auth(store.MemberAdmin, "POST /api/sso", s.addSSO)
+	auth(store.MemberAdmin, "PUT /api/sso/{id}", s.putSSO)
+	auth(store.MemberAdmin, "DELETE /api/sso/{id}", s.deleteSSO)
+	auth(store.MemberAdmin, "POST /api/sso/{id}/probar", s.probarSSO)
+	auth(store.MemberAdmin, "GET /api/sso/factors", s.orgFactors)
+	auth(store.MemberAdmin, "DELETE /api/sso/{id}/factors/{login}", s.removeFactor)
+	auth(store.MemberGuest, "GET /api/me/factors", s.myFactors)
+	auth(store.MemberGuest, "POST /api/me/factors/{id}/recovery", s.newRecoveryCodes)
+	auth(store.MemberGuest, "POST /api/me/factors/{id}/remove", s.removeMyFactor)
 	auth(store.MemberGuest, "DELETE /api/me/identities", s.unlinkIdentity)
 	// Where the apps' code lives: GitHub and the GitLabs connected here.
 	plat(store.MemberGuest, "GET /api/forjas", s.listForjas)
@@ -957,27 +979,36 @@ const noAccessCookie = "sin_acceso"
 // (/pronto), which tells them which account they came in with, instead of
 // an error page.
 func (s *Server) openSessionTo(w http.ResponseWriter, r *http.Request, login, to string) {
+	if to, ok := s.startSession(w, r, login, to); ok {
+		http.Redirect(w, r, to, http.StatusFound)
+	}
+}
+
+// startSession is openSessionTo without the redirect, for a sign-in made
+// from a page's form (a directory's, internal/api/sso.go): it sets the
+// cookies and answers where the browser goes next. false means the answer
+// (an error) was already written.
+func (s *Server) startSession(w http.ResponseWriter, r *http.Request, login, to string) (string, bool) {
 	ok, err := s.Store.IsMemberAnywhere(r.Context(), login)
 	if err != nil {
 		s.Log.Error("login: membership", "login", login, "err", err)
 		httpError(w, http.StatusInternalServerError, "could not check membership; try again")
-		return
+		return "", false
 	}
 	if !ok {
 		s.Log.Warn("login refused", "login", login)
 		// The account's name goes in a short cookie, not in the address: a link
 		// someone else made cannot put words of its own on that page.
 		http.SetCookie(w, &http.Cookie{Name: noAccessCookie, Value: url.QueryEscape(login), Path: "/pronto", MaxAge: 600, Secure: s.secureCookies(), SameSite: http.SameSiteLaxMode})
-		http.Redirect(w, r, "/pronto?sin-acceso", http.StatusFound)
-		return
+		return "/pronto?sin-acceso", true
 	}
 	token := randomToken()
 	if err := s.Store.CreateSession(r.Context(), hashToken(token), login, 7*24*time.Hour); err != nil {
 		httpError(w, http.StatusInternalServerError, "could not create session")
-		return
+		return "", false
 	}
 	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: token, Path: "/", MaxAge: 7 * 24 * 3600, HttpOnly: true, Secure: s.secureCookies(), SameSite: http.SameSiteLaxMode})
-	http.Redirect(w, r, to, http.StatusFound)
+	return to, true
 }
 
 // Session signs login in, as GitHub's login does: the cookie of a new
@@ -1063,6 +1094,9 @@ func (s *Server) setupStatus(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	// The providers and directories organizations sign in with
+	// (internal/api/sso.go).
+	signIn = append(signIn, s.ssoSignInOptions(r.Context())...)
 	out["signIn"] = signIn
 	if err == nil {
 		c := app.Credentials()

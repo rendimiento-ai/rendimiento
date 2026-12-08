@@ -10,6 +10,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/forgejo"
 	gh "github.com/rendimiento-ai/rendimiento/internal/github"
 	"github.com/rendimiento-ai/rendimiento/internal/gitlab"
+	"github.com/rendimiento-ai/rendimiento/internal/sso"
 )
 
 // Credenciales keeps the GitHub App's credentials in the Caja (as
@@ -161,4 +162,54 @@ func (f Forgejo) Save(ctx context.Context, id int64, s *forgejo.Secret) error {
 		return err
 	}
 	return f.Caja.Guardar(ctx, nombreForgejo(id), raw)
+}
+
+// SSO keeps each sign-in connection's secret (an OpenID Connect client's
+// secret, or a directory's service password) in the Caja (as
+// api.SSOSecrets does in Kubernetes).
+type SSO struct{ Caja *Caja }
+
+func nombreSSO(id int64) string { return fmt.Sprintf("sso-%d", id) }
+
+// Load is the connection's secret, "" when it has none.
+func (s SSO) Load(ctx context.Context, id int64) (string, error) {
+	raw, ok, err := s.Caja.Leer(ctx, nombreSSO(id))
+	if err != nil || !ok {
+		return "", err
+	}
+	return string(raw), nil
+}
+
+// Save creates or replaces it.
+func (s SSO) Save(ctx context.Context, id int64, secret string) error {
+	return s.Caja.Guardar(ctx, nombreSSO(id), []byte(secret))
+}
+
+// Delete forgets it.
+func (s SSO) Delete(ctx context.Context, id int64) error {
+	return s.Caja.Borrar(ctx, nombreSSO(id))
+}
+
+func nombreFactor(id int64, account string) string {
+	return fmt.Sprintf("sso-%d-%s", id, sso.FactorName(account))
+}
+
+// LoadFactor is a person's authenticator-app key at the connection, ""
+// when they have none.
+func (s SSO) LoadFactor(ctx context.Context, id int64, account string) (string, error) {
+	raw, ok, err := s.Caja.Leer(ctx, nombreFactor(id, account))
+	if err != nil || !ok {
+		return "", err
+	}
+	return string(raw), nil
+}
+
+// SaveFactor keeps it.
+func (s SSO) SaveFactor(ctx context.Context, id int64, account, key string) error {
+	return s.Caja.Guardar(ctx, nombreFactor(id, account), []byte(key))
+}
+
+// DeleteFactor forgets it.
+func (s SSO) DeleteFactor(ctx context.Context, id int64, account string) error {
+	return s.Caja.Borrar(ctx, nombreFactor(id, account))
 }

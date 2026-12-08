@@ -103,6 +103,7 @@ plugins:
             Connecting GitLab (gitlab.com and your own): Conectar GitLab (gitlab.com y el suyo propio)
             Connecting Bitbucket (Bitbucket Cloud, by workspace): Conectar Bitbucket (Bitbucket Cloud, por espacio de trabajo)
             Connecting Forgejo or Gitea (your own): Conectar Forgejo o Gitea (el suyo propio)
+            Signing in without a forja (OpenID Connect and LDAP): Entrar sin forja (OpenID Connect y LDAP)
             "AI: the gateway, providers and caps": "IA: la pasarela, los proveedores y los topes"
             Built for agents (roles, tools, where it is going): Hecha para agentes (funciones, herramientas, hacia dónde va)
             La Ruta (memory for people and agents, over MCP): La Ruta (la memoria de personas y agentes, por MCP)
@@ -215,6 +216,7 @@ nav:
       - Connecting GitLab (gitlab.com and your own): guide/gitlab.md
       - Connecting Bitbucket (Bitbucket Cloud, by workspace): guide/bitbucket.md
       - Connecting Forgejo or Gitea (your own): guide/forgejo.md
+      - Signing in without a forja (OpenID Connect and LDAP): guide/sso.md
       - "AI: the gateway, providers and caps": guide/ai.md
       - Built for agents (roles, tools, where it is going): guide/agents.md
       - La Ruta (memory for people and agents, over MCP): guide/ruta.md

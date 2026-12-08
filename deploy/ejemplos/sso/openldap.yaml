@@ -1,0 +1,52 @@
+# OpenLDAP for dc=example,dc=lan with the memberOf overlay, seeded with
+# seed.ldif: beto in desarrollo, carla in operaciones. Its admin is
+# cn=admin,dc=example,dc=lan, with the password in the Secret
+# openldap-admin. Inside the cluster it answers at ldap://openldap.sso.svc.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: openldap
+  labels: { app: openldap }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: openldap }
+  template:
+    metadata:
+      labels: { app: openldap }
+    spec:
+      containers:
+        - name: openldap
+          image: osixia/openldap:1.5.0
+          # --copy-service lets the image read the seed from a read-only ConfigMap.
+          args: [--copy-service]
+          env:
+            - { name: LDAP_ORGANISATION, value: Example }
+            - { name: LDAP_DOMAIN, value: example.lan }
+            - name: LDAP_ADMIN_PASSWORD
+              valueFrom: { secretKeyRef: { name: openldap-admin, key: password } }
+            - { name: LDAP_TLS, value: "false" }
+          ports:
+            - { name: ldap, containerPort: 389 }
+          readinessProbe:
+            tcpSocket: { port: ldap }
+            initialDelaySeconds: 10
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          volumeMounts:
+            - name: seed
+              mountPath: /container/service/slapd/assets/config/bootstrap/ldif/custom
+              readOnly: true
+      volumes:
+        - name: seed
+          configMap: { name: openldap-seed }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: openldap
+spec:
+  selector: { app: openldap }
+  ports:
+    - { name: ldap, port: 389, targetPort: ldap }

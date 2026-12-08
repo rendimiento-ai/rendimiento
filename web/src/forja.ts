@@ -1,7 +1,7 @@
 // Where an app's code lives (Ruta 102): GitHub, a GitLab, a Bitbucket workspace or a Forgejo connected on the Environment page. Each says
 // things its own way (a merge request !7 on GitLab, a pull request #7 on GitHub and Bitbucket), and its pages are at other
 // addresses; rendimiento follows each.
-import type { App, Forja } from "./api";
+import type { App, Forja, SSOKind } from "./api";
 import { t } from "./i18n";
 
 /** The app's forja, GitHub when it says none (every app from before GitLab). */
@@ -10,13 +10,13 @@ export function forjaOf(app: Pick<App, "forja">): Forja {
 }
 
 /** The forja's name, as people write it. */
-export function forjaName(f: Forja): string {
-  return f === "gitlab" ? "GitLab" : f === "bitbucket" ? "Bitbucket" : f === "forgejo" ? "Forgejo" : "GitHub";
+export function forjaName(f: Forja | SSOKind): string {
+  return f === "gitlab" ? "GitLab" : f === "bitbucket" ? "Bitbucket" : f === "forgejo" ? "Forgejo" : f === "oidc" ? "OpenID Connect" : f === "ldap" ? "LDAP" : "GitHub";
 }
 
 /** The forja's two letters, on its seal. */
-export function forjaSello(f: Forja): string {
-  return f === "gitlab" ? "GL" : f === "bitbucket" ? "BB" : f === "forgejo" ? "FJ" : "GH";
+export function forjaSello(f: Forja | SSOKind): string {
+  return f === "gitlab" ? "GL" : f === "bitbucket" ? "BB" : f === "forgejo" ? "FJ" : f === "oidc" ? "ID" : f === "ldap" ? "LD" : "GH";
 }
 
 /** The repository's page. A GitLab or Forgejo app's repo starts with its forja's address, a Bitbucket app's with bitbucket.org. */
@@ -65,20 +65,28 @@ export function pullWord(app: Pick<App, "forja">): string {
 }
 
 /** A forja a person can sign in with here: GitHub, one GitLab or Forgejo (by its address) or Bitbucket (any of its workspaces). */
-export interface ForjaDeEntrada { forja: Forja; host: string; label: string }
+export interface ForjaDeEntrada { forja: Forja | SSOKind; host: string; label: string }
 
 /**
  * The forjas people sign in with here, from /api/me/identities: GitHub when its App is set up, each GitLab and Forgejo, and
- * Bitbucket once (an account signs in through any workspace).
+ * Bitbucket once (an account signs in through any workspace), and each OpenID Connect provider and LDAP directory, whose
+ * people come in as name@its domain.
  */
-export function forjasDeEntrada(ids: { github?: boolean; gitlab: { host: string }[]; bitbucket?: { host: string }[]; forgejo?: { host: string }[] }): ForjaDeEntrada[] {
+export function forjasDeEntrada(ids: { github?: boolean; gitlab: { host: string }[]; bitbucket?: { host: string }[]; forgejo?: { host: string }[];
+  sso?: { kind: SSOKind; name: string; domain: string }[] }): ForjaDeEntrada[] {
   const out: ForjaDeEntrada[] = [];
   if (ids.github) out.push({ forja: "github", host: "github.com", label: "GitHub" });
   for (const g of ids.gitlab) out.push({ forja: "gitlab", host: g.host.split("/")[0], label: `GitLab (${g.host})` });
   for (const f of ids.forgejo ?? []) out.push({ forja: "forgejo", host: f.host.split("/")[0], label: `Forgejo (${f.host})` });
   const bb = ids.bitbucket ?? [];
   if (bb.length > 0) out.push({ forja: "bitbucket", host: "bitbucket.org", label: `Bitbucket (${bb.map((b) => b.host).join(", ")})` });
+  for (const c of ids.sso ?? []) out.push({ forja: c.kind, host: c.domain, label: c.name || c.domain });
   return out;
+}
+
+/** What the sign-in button of a way in says it is: the forja's name, or a provider's or directory's own name. */
+export function nombreDeEntrada(f: ForjaDeEntrada): string {
+  return f.forja === "oidc" || f.forja === "ldap" ? f.label : forjaName(f.forja);
 }
 
 /**

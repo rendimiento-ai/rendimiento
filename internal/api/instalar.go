@@ -19,6 +19,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/forgejo"
 	"github.com/rendimiento-ai/rendimiento/internal/gitlab"
 	"github.com/rendimiento-ai/rendimiento/internal/i18n"
+	"github.com/rendimiento-ai/rendimiento/internal/sso"
 	"github.com/rendimiento-ai/rendimiento/internal/store"
 )
 
@@ -307,6 +308,8 @@ func claveDeIdentidad(i store.Identity) string {
 		return claveBitbucket
 	case gitlab.Name, forgejo.Name:
 		return claveGitLab(i.BaseURL)
+	case sso.KindOIDC, sso.KindLDAP:
+		return "sso:" + i.BaseURL
 	}
 	return i.Forja
 }
@@ -340,7 +343,8 @@ func pierdenAcceso(accesos []store.Acceso, antes, despues map[string]bool) (miem
 }
 
 // forjasDeEntrada are the forjas one signs in with here, leaving out the
-// connection sin ("gitlab/<id>", "bitbucket/<id>" or "forgejo/<id>"; ""
+// connection sin ("gitlab/<id>", "bitbucket/<id>", "forgejo/<id>" or a
+// sign-in connection's "sso/<id>"; ""
 // leaves none out).
 func (s *Server) forjasDeEntrada(ctx context.Context, sin string) (map[string]bool, error) {
 	out := map[string]bool{}
@@ -372,6 +376,19 @@ func (s *Server) forjasDeEntrada(ctx context.Context, sin string) (map[string]bo
 	for _, c := range bb {
 		if sin != bitbucket.Name+"/"+strconv.FormatInt(c.ID, 10) {
 			out[claveBitbucket] = true
+		}
+	}
+	// A sign-in connection (internal/api/sso.go): its accounts, and the
+	// names at its domain (ana@sso.example.lan), which claveDeLogin reads
+	// as any host's.
+	conns, err := s.Store.SSOConnections(ctx, 0)
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range conns {
+		if sin != ssoSin(c.ID) {
+			out["sso:"+ssoAddress(c)] = true
+			out["gitlab:"+strings.ToLower(c.Domain)] = true
 		}
 	}
 	return out, nil

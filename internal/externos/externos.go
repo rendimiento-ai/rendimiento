@@ -59,6 +59,9 @@ type Entrada struct {
 	// Forjas are the GitLabs and Bitbucket workspaces connected: their
 	// addresses.
 	Forjas func(ctx context.Context) []string
+	// Entradas are the OIDC providers and LDAP directories organizations
+	// sign in with: their addresses.
+	Entradas func(ctx context.Context) []string
 	// IA says the local model's address and whether the platform's key is
 	// set (Anthropic).
 	IA func(ctx context.Context) (local string, llave bool)
@@ -128,11 +131,17 @@ func Lista(ctx context.Context, e Entrada, r Resolver) []Dependencia {
 	}
 	login := Dependencia{ID: "login", Name: M("Sign in"), Summary: M("people sign in with the forja's account"),
 		Host: hostDe(or(e.ForjaWeb, githubWeb)), Variable: "GITHUB_URL", Libro: "guide/members/",
-		Note: M("signing in without a forja (OIDC, LDAP) is encargo 113")}
+		Note: M("an OIDC provider or an LDAP directory to sign in with connects on the Members page")}
 	if !app {
 		login.Estado = SinConfigurar
 	}
 	add(login)
+	if e.Entradas != nil {
+		for _, a := range e.Entradas(ctx) {
+			add(Dependencia{ID: "login-" + hostDe(a), Name: M("Sign in"), Summary: M("an OIDC provider or LDAP directory connected"),
+				Host: hostDe(a), Libro: "guide/sso/"})
+		}
+	}
 
 	// The platform's AI: a local model, Anthropic, or neither.
 	local, llave := "", false
