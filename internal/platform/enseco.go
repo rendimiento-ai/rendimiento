@@ -11,6 +11,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/pruebas"
 	"github.com/rendimiento-ai/rendimiento/internal/spec"
 	"github.com/rendimiento-ai/rendimiento/internal/store"
+	"github.com/rendimiento-ai/rendimiento/internal/uptime"
 
 	. "github.com/rendimiento-ai/rendimiento/internal/i18n" //nolint:revive // M marks messages for people
 )
@@ -79,19 +80,28 @@ func (p *Platform) testsOnCopy(ctx context.Context, app *store.App, sp spec.Spec
 
 // dryRun runs the branch's checks en seco when it touches them or the app,
 // and records it on the run (run.Dry). images are the run's images: a
-// check in a build (build:<name>) uses the branch's own image of it.
-func (p *Platform) dryRun(ctx context.Context, app *store.App, run *store.Run, sp spec.Spec, files []string, images map[string]string) {
-	if run.Deploy || len(sp.DryChecks()) == 0 {
+// check in a build (build:<name>) uses the branch's own image of it. A
+// branch that updates dependencies (deps) is tested running on a short
+// copy of itself, whatever checks the app declares (spec.DepsPlan).
+func (p *Platform) dryRun(ctx context.Context, app *store.App, run *store.Run, sp spec.Spec, files []string, images map[string]string, deps bool) {
+	if run.Deploy || (!deps && len(sp.DryChecks()) == 0) {
 		return
 	}
 	log := p.Log.With("app", app.Name, "run", run.ID)
-	plan, published, err := p.dryPlan(ctx, app, sp, files)
-	if err != nil {
-		log.Warn("en seco: the published release", "err", err)
-		return
-	}
-	if !plan.Touched() {
-		return // only the book, say: nothing runs
+	var plan spec.DryPlan
+	var published *store.Release
+	var advisory []string
+	if deps {
+		plan, advisory = sp.DepsPlan()
+	} else {
+		var err error
+		if plan, published, err = p.dryPlan(ctx, app, sp, files); err != nil {
+			log.Warn("en seco: the published release", "err", err)
+			return
+		}
+		if !plan.Touched() {
+			return // only the book, say: nothing runs
+		}
 	}
 	var mu sync.Mutex
 	d := store.DryRun{}
@@ -137,10 +147,36 @@ func (p *Platform) dryRun(ctx context.Context, app *store.App, run *store.Run, s
 		})
 	}
 
-	// Against a copy of the branch: it changes the app, or a check asks.
-	if plan.RunsOnCopy() {
-		p.dryOnCopy(ctx, app, run, sp, plan, images, record)
+	// Against a copy of the branch: it changes the app, or a check asks,
+	// or it updates dependencies.
+	if deps || plan.RunsOnCopy() {
+		p.dryOnCopy(ctx, app, run, sp, plan, images, record, depsCopy{on: deps, advisory: advisory})
 	}
+}
+
+// depsCopy is how a dependency update's copy differs: it is made even with
+// no checks, it must come up, be ready and pass the checks of a release's
+// verification first, and not being tested running keeps it from being
+// merged. advisory are its checks that only warn.
+type depsCopy struct {
+	on       bool
+	advisory []string
+}
+
+// depsHealthWindow is how long a dependency update's copy is checked, as a
+// release is during its verification, once it is ready.
+const depsHealthWindow = time.Minute
+
+// depsUpdate says whether a branch updates dependencies: Renovate's (its
+// own branch, not a person's or a fork's of that name) or Dependabot's.
+func (p *Platform) depsUpdate(ctx context.Context, app *store.App, branch string) bool {
+	if kindOf(branch, app.DefaultBranch, nil) != KindDeps {
+		return false
+	}
+	if strings.HasPrefix(branch, "renovate/") {
+		return p.isRenovateBranch(ctx, app, branch)
+	}
+	return true
 }
 
 // dryOnPublished runs the plan's checks against the published release:
@@ -173,36 +209,122 @@ func (p *Platform) dryOnPublished(ctx context.Context, app *store.App, run *stor
 }
 
 // judged reads the tests' report in a dry run's results, and says whether
-// one of the checks (want of them) did not pass, or did not run.
-func judged(results []store.ReleaseTask, want int, save func(store.ReleaseTask)) ([]store.ReleaseTask, bool) {
+// one of the checks (want of them) did not pass, or did not run. One named
+// in advisory only warns.
+func judged(results []store.ReleaseTask, want int, save func(store.ReleaseTask), advisory ...string) ([]store.ReleaseTask, bool) {
+	warns := map[string]bool{}
+	for _, a := range advisory {
+		warns[a] = true
+	}
 	failed := len(results) < want
 	for i, r := range results {
 		if r.Name == spec.TestsTaskName && r.Status == store.TaskSucceeded {
 			results[i] = judgeDryTests(r)
 			save(results[i])
 		}
-		failed = failed || results[i].Status != store.TaskSucceeded
+		failed = failed || (results[i].Status != store.TaskSucceeded && !warns[r.Name])
 	}
 	return results, failed
 }
 
+// copyEvidence is what a copy's pods show now (nil when it cannot be read),
+// kept for whoever looks at why the update failed.
+func (p *Platform) copyEvidence(ctx context.Context, c copia, run *store.Run, copySpec spec.Spec, images map[string]string) *store.ReleaseEvidence {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), evidenceTimeout)
+	defer cancel()
+	ev, err := p.Evidence(ctx, &store.App{Name: c.name()}, &store.Release{Number: run.ID, SHA: run.SHA, Images: images, Spec: copySpec})
+	if err != nil {
+		if !errors.Is(err, ErrSinEvidencia) {
+			p.Log.Warn("en seco: what the copy showed", "copy", c.name(), "err", err)
+		}
+		return nil
+	}
+	return ev
+}
+
+// copyHealth checks a copy as a release's verification checks it, for
+// depsHealthWindow: each service inside the cluster (its public address
+// may still be waiting for its certificate). It says DryOK, DryFailed
+// with why, or "" when nothing could be checked.
+func (p *Platform) copyHealth(ctx context.Context, app *store.App, c copia, copySpec spec.Spec) (string, string) {
+	if p.Verify.Check == nil {
+		return "", ""
+	}
+	var targets []uptime.Target
+	for _, t := range uptime.Targets([]*store.App{{ID: app.ID, Name: c.name(), Spec: copySpec}}) {
+		if t.Kind == uptime.KindInternal {
+			targets = append(targets, t)
+		}
+	}
+	if len(targets) == 0 {
+		return "", ""
+	}
+	every := p.Verify.Every
+	if every <= 0 || every > 10*time.Second {
+		every = 10 * time.Second
+	}
+	window := p.Verify.CopyWindow
+	if window <= 0 {
+		window = depsHealthWindow
+	}
+	got := map[[2]string]*windowStats{}
+	end := time.Now().Add(window)
+	for {
+		for _, t := range targets {
+			r := p.Verify.Check(ctx, t)
+			k := [2]string{t.Service, t.Kind}
+			if got[k] == nil {
+				got[k] = &windowStats{}
+			}
+			got[k].add(r)
+		}
+		if !time.Now().Before(end) {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return "", ""
+		case <-time.After(every):
+		}
+	}
+	if ok, why, _ := judge(nil, got); !ok {
+		return store.DryFailed, why
+	}
+	return store.DryOK, ""
+}
+
 // dryOnCopy runs the plan's copy checks against a copy of the branch: its
 // pull request's, once it runs this commit, or a short one made for them.
-func (p *Platform) dryOnCopy(ctx context.Context, app *store.App, run *store.Run, sp spec.Spec, plan spec.DryPlan, images map[string]string, record func(func(*store.DryRun))) {
+func (p *Platform) dryOnCopy(ctx context.Context, app *store.App, run *store.Run, sp spec.Spec, plan spec.DryPlan, images map[string]string, record func(func(*store.DryRun)), deps depsCopy) {
 	log := p.Log.With("app", app.Name, "run", run.ID)
-	note := func(kind string, failed bool, msg string) {
+	// set changes the copy's record, made the first time.
+	set := func(change func(*store.DryCopy)) {
 		record(func(d *store.DryRun) {
 			if d.Copy == nil {
 				d.Copy = &store.DryCopy{}
 			}
-			if kind != "" {
-				d.Copy.Kind = kind
-			}
-			d.Copy.Note, d.Copy.Failed = msg, d.Copy.Failed || failed
+			change(d.Copy)
 		})
+	}
+	note := func(kind string, failed bool, msg string) {
+		set(func(c *store.DryCopy) {
+			if kind != "" {
+				c.Kind = kind
+			}
+			c.Note, c.Failed = msg, c.Failed || failed
+		})
+	}
+	// untested: a dependency update that could not be tested running is
+	// not merged by itself; for the others nothing ran, which only says so.
+	untested := deps.on
+	if deps.on {
+		set(func(c *store.DryCopy) { c.Deps, c.Advisory = true, deps.advisory })
 	}
 	copias := p.copias()
 	switch {
+	case sp.Previews == nil && deps.on:
+		note(store.DryCopyOff, false, M("this branch updates dependencies, so it would be tested running on a short copy of itself before it is merged, and the app has no previews: it was not"))
+		return
 	case sp.Previews == nil:
 		note(store.DryCopyOff, false, M("this branch changes the app, so its checks would run en seco against a copy of it, and the app has no previews: nothing ran"))
 		return
@@ -218,7 +340,7 @@ func (p *Platform) dryOnCopy(ctx context.Context, app *store.App, run *store.Run
 		// to it just before. A dependency update has none: it gets a
 		// short copy, as a branch with no pull request does.
 		c, copySpec = copia{App: app.Name, Number: number}, spec.PreviewOf(sp, number)
-		record(func(d *store.DryRun) { d.Copy = &store.DryCopy{Kind: store.DryCopyPull, Pull: number} })
+		set(func(dc *store.DryCopy) { dc.Kind, dc.Pull = store.DryCopyPull, number })
 		if _, ok := copias.Get(ctx, app.Name, number); !ok {
 			note("", false, M("the copy of pull request #%d was not made (the app needs a domain for its address): nothing ran en seco against it", number))
 			return
@@ -229,30 +351,28 @@ func (p *Platform) dryOnCopy(ctx context.Context, app *store.App, run *store.Run
 		// (a pull request's copy is never deleted for it).
 		copies, err := copias.List(ctx, app.Name)
 		if err != nil {
-			note(store.DryCopyShort, false, M("the app's copies could not be read (%v): nothing ran en seco", err))
+			note(store.DryCopyShort, untested, M("the app's copies could not be read (%v): nothing ran en seco", err))
 			return
 		}
 		if room := sp.Previews.Copies(); len(copies) >= room {
-			note(store.DryCopyShort, false, M("no room for a short copy of this branch: the app already has %d of its %d copies (previews.max), and a pull request's copy is not deleted for one. Nothing ran en seco; opening a pull request gives the branch its copy", len(copies), room))
+			note(store.DryCopyShort, untested, M("no room for a short copy of this branch: the app already has %d of its %d copies (previews.max), and a pull request's copy is not deleted for one. Nothing ran en seco; opening a pull request gives the branch its copy", len(copies), room))
 			return
 		}
 		org, err := p.orgSlug(ctx, app.ID)
 		if err != nil {
-			note(store.DryCopyShort, false, M("the app's organization could not be read: nothing ran en seco"))
+			note(store.DryCopyShort, untested, M("the app's organization could not be read: nothing ran en seco"))
 			return
 		}
 		c, copySpec = copia{App: app.Name, Run: run.ID}, spec.ShortCopyOf(sp, run.ID)
 		if err := copias.PutShort(ctx, app, org, copySpec, images, run); err != nil {
-			note(store.DryCopyShort, false, M("the short copy could not be made (%v): nothing ran en seco", err))
+			note(store.DryCopyShort, untested, M("the short copy could not be made (%v): nothing ran en seco", err))
 			return
 		}
 		log.Info("en seco: short copy made", "copy", c.name())
 		if err := p.Store.CopiaMade(ctx, app.ID, 0, run.ID, run.ID, run.Branch); err != nil {
 			log.Warn("en seco: recording the short copy", "err", err)
 		}
-		record(func(d *store.DryRun) {
-			d.Copy = &store.DryCopy{Kind: store.DryCopyShort, URL: copias.URL(copySpec, c)}
-		})
+		set(func(dc *store.DryCopy) { dc.Kind, dc.URL = store.DryCopyShort, copias.URL(copySpec, c) })
 		defer func() {
 			// Its checks ended: the short copy goes, whatever they said.
 			if err := copias.Delete(context.WithoutCancel(ctx), c); err != nil {
@@ -267,7 +387,7 @@ func (p *Platform) dryOnCopy(ctx context.Context, app *store.App, run *store.Run
 		}()
 	}
 
-	// The copy must run this commit first.
+	// The copy must run this commit first: it comes up and is ready.
 	if ok, why := p.waitRollout(ctx, c.name(), run.ID); !ok {
 		switch {
 		case why == errSuperseded.Error():
@@ -275,15 +395,39 @@ func (p *Platform) dryOnCopy(ctx context.Context, app *store.App, run *store.Run
 		case why == "":
 			note("", false, M("the run was cancelled before the copy ran this commit"))
 		default:
-			// The branch's app did not come up: a person should look.
+			// The branch's app did not come up: a person should look, at
+			// what its pods showed (before the copy goes).
+			ev := p.copyEvidence(ctx, c, run, copySpec, images)
 			note("", true, M("the copy did not come to run this commit: %s", why))
+			set(func(dc *store.DryCopy) { dc.Started, dc.Evidence = store.DryFailed, ev })
 		}
 		return
+	}
+	set(func(dc *store.DryCopy) { dc.Started = store.DryOK })
+
+	// A dependency update's copy then passes the checks a release passes in
+	// its verification, before its own checks run.
+	if deps.on {
+		switch health, why := p.copyHealth(ctx, app, c, copySpec); health {
+		case store.DryFailed:
+			ev := p.copyEvidence(ctx, c, run, copySpec, images)
+			note("", true, M("the copy came up, and its checks failed: %s", why))
+			set(func(dc *store.DryCopy) { dc.Health, dc.Evidence = store.DryFailed, ev })
+			return
+		case store.DryOK:
+			set(func(dc *store.DryCopy) { dc.Health = store.DryOK })
+		}
+		if len(plan.Copy) == 0 {
+			return // the app has no checks: coming up was the test
+		}
 	}
 
 	target := &store.App{ID: app.ID, Name: c.name(), Repo: app.Repo, OrgID: app.OrgID, InstallationID: app.InstallationID}
 	rel := &store.Release{Number: run.ID, SHA: run.SHA, Images: images, Spec: copySpec}
 	checks := copySpec.DryChecksAmong(plan.Copy)
+	if deps.on {
+		checks = copySpec.DepsChecksAmong(plan.Copy)
+	}
 	for i := range checks {
 		checks[i].Stage = spec.StageDryRun
 		if checks[i].Name == spec.TestsTaskName && copySpec.Tests != nil && copySpec.Tests.URL == "" {
@@ -311,7 +455,7 @@ func (p *Platform) dryOnCopy(ctx context.Context, app *store.App, run *store.Run
 			testsLog = r.Log
 		}
 	}
-	results, failed := judged(raw, len(checks), save)
+	results, failed := judged(raw, len(checks), save, deps.advisory...)
 	record(func(d *store.DryRun) { d.Copy.Tasks, d.Copy.Failed = results, d.Copy.Failed || failed })
 	// The pull request's comment says how its tests went, as its copy's
 	// own run of them (testPreview) does, which waited for these.
@@ -359,6 +503,11 @@ func judgeDryTests(r store.ReleaseTask) store.ReleaseTask {
 func dryFailedNames(run *store.Run) string {
 	var names []string
 	seen := map[string]bool{}
+	if c := dryCopyOf(run); c != nil {
+		for _, a := range c.Advisory {
+			seen[a] = true // only warned
+		}
+	}
 	add := func(tasks []store.ReleaseTask) {
 		for _, t := range tasks {
 			if t.Status != store.TaskSucceeded && !seen[t.Name] {
@@ -420,6 +569,16 @@ func dryWhere(run *store.Run) string {
 // dryFailedTitle is the GitHub check's title for a run that passed with a
 // check that failed en seco.
 func dryFailedTitle(run *store.Run) string {
+	if c := dryCopyOf(run); c != nil && c.Deps && c.Failed {
+		switch {
+		case c.Started == store.DryFailed:
+			return "Build succeeded, but this dependency update did not come up on a short copy: a person must merge this"
+		case c.Health == store.DryFailed:
+			return "Build succeeded, but this dependency update failed its health checks on a short copy: a person must merge this"
+		case c.Started == "":
+			return "Build succeeded, but this dependency update could not be tested running: a person must merge this"
+		}
+	}
 	return fmt.Sprintf("Build succeeded, but %s failed en seco %s: a person must merge this", dryFailedNames(run), dryWhere(run))
 }
 
@@ -433,8 +592,17 @@ func dryFailedSummary(p *Platform, app *store.App, run *store.Run) string {
 	why := fmt.Sprintf("The run passed, and this branch changes only %s's checks, so the new checks ran en seco against release #%d, the one published.", app.Name, run.Dry.Release)
 	if c := dryCopyOf(run); c != nil && c.Failed {
 		why = fmt.Sprintf("The run passed, and the checks ran en seco %s, where the branch's change is live.", dryWhere(run))
+		if c.Deps {
+			why = "The run passed, and this branch updates dependencies, so rendimiento tested it running on a short copy of itself, with the same observe, variables and a database of its own."
+		}
 		if c.Note != "" {
 			why += " " + c.Note + "."
+		}
+		if c.Deps && (c.Started != store.DryOK || c.Health == store.DryFailed) {
+			return fmt.Sprintf("%s "+
+				"Nothing was rolled back and the release was not touched, but rendimiento does not merge it by itself, and this check stays short of success so tools that wait for green checks (Renovate's automerge) wait too.\n\n"+
+				"What its pods showed is on the [run's page](%s/apps/%s/runs/%d), where **Merge anyway** merges it (it is noted in the Ruta).",
+				why, p.Config.BaseURL, app.Name, run.ID)
 		}
 	}
 	return fmt.Sprintf("%s %s failed there. "+

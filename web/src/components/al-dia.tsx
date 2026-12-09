@@ -5,12 +5,13 @@
 // one-line stroke, with a sun that rises over the road.
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { api, dollars, session, timeAgo, type AlDiaAjustes, type AlDiaInforme, type App } from "../api";
+import { api, dollars, session, timeAgo, type AlDiaAjustes, type AlDiaInforme, type App, type Run } from "../api";
 import { ErrorBox, Switch, usePoll } from "./ui";
 import { t, tn } from "../i18n";
 import { useConexion } from "../conexion";
 import { apagado } from "./conexion-aviso";
 import { mayActOnCopies } from "./copias";
+import { FranjaProbada } from "./probada-corriendo";
 
 /** The drawings, in the same stroke as the agents' (permisos-dibujos.tsx). */
 const trazos: Record<string, string> = {
@@ -120,6 +121,7 @@ function Informe({ app, r, i, may, quien, onChange }: { app: string; r: AlDiaInf
           </span>
         </div>
       </header>
+      <Probada runId={r.runId} cuando={r.updatedAt} />
 
       {r.estado === "pendiente" && (
         <p className="al-dia-pensando" role="status">
@@ -188,6 +190,20 @@ function Informe({ app, r, i, may, quien, onChange }: { app: string; r: AlDiaInf
       )}
     </article>
   );
+}
+
+/** Whether the update was tested running on a short copy of itself (Renovate 3): its run's band, when it was. */
+function Probada({ runId, cuando }: { runId: number; cuando: string }) {
+  const [run, setRun] = useState<Run>();
+  useEffect(() => {
+    let vivo = true;
+    api.run(runId).then((x) => vivo && setRun(x), () => {});
+    return () => {
+      vivo = false;
+    };
+  }, [runId, cuando]);
+  if (!run?.dry?.copy?.deps) return null;
+  return <FranjaProbada run={run} compacta />;
 }
 
 /** The «Put up to date» card of the AI page. */

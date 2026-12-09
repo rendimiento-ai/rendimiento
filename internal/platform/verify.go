@@ -36,6 +36,9 @@ type VerifySettings struct {
 	Check func(ctx context.Context, t uptime.Target) store.Probe
 	// Rollout reports a release's rollout; nil asks the destination.
 	Rollout func(ctx context.Context, app string, release int64) (RolloutState, string, error)
+	// CopyWindow is how long a dependency update's short copy is checked
+	// once it is ready (default depsHealthWindow).
+	CopyWindow time.Duration
 	// RunTask runs one post-deploy task; nil runs it as a Job.
 	RunTask func(ctx context.Context, app *store.App, rel *store.Release, t spec.Task) store.ReleaseTask
 }

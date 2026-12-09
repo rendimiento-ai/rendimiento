@@ -196,3 +196,45 @@ func TestDryRunOnRules(t *testing.T) {
 		t.Fatalf("dryRunOn both with previews: %v", err)
 	}
 }
+
+// A dependency update runs on its short copy every check that can run
+// there, even with no dryRun: those without it only warn, and one that
+// reaches production (service:, or a command naming the app's domain)
+// never runs.
+func TestDepsPlan(t *testing.T) {
+	s := enSeco()
+	s.Tests.DryRun = false
+	s.Tasks = append(s.Tasks,
+		Task{Name: "humo-sin-seco", Stage: StagePostDeploy, Image: "curlimages/curl:8.17.0", Command: "curl -fsS http://web/salud", After: []string{"humo", "migrate"}},
+		Task{Name: "publica", Stage: StagePostDeploy, Image: "curlimages/curl:8.17.0", Command: "curl -fsS https://tienda.example.com/"},
+		Task{Name: "aviso", Stage: StagePostDeploy, Image: "curlimages/curl:8.17.0", Command: "curl -fsS \"$URL\"", Env: map[string]string{"URL": "https://tienda.example.com/aviso"}},
+	)
+	plan, advisory := s.DepsPlan()
+	var names []string
+	for _, c := range plan.Copy {
+		names = append(names, c.Name)
+	}
+	if !reflect.DeepEqual(names, []string{"humo", "humo-sin-seco", TestsTaskName}) {
+		t.Fatalf("checks on the copy %v", names)
+	}
+	if !reflect.DeepEqual(advisory, []string{"humo-sin-seco", TestsTaskName}) {
+		t.Fatalf("advisory %v", advisory)
+	}
+	if !plan.RunsOnCopy() || plan.Runs() || !plan.AppChanged {
+		t.Fatalf("a dependency update runs only against a copy: %+v", plan)
+	}
+	if got := plan.Copy[1].After; !reflect.DeepEqual(got, []string{"humo"}) {
+		t.Errorf("humo-sin-seco waits for %v", got)
+	}
+	// The copy's spec gives the same checks, at the copy's addresses.
+	copia := ShortCopyOf(s, 2600)
+	among := copia.DepsChecksAmong(plan.Copy)
+	if len(among) != 3 || among[2].Name != TestsTaskName {
+		t.Fatalf("the copy's checks %+v", among)
+	}
+	// An app with no checks at all still gets its copy: it must come up.
+	plan, advisory = Spec{Services: []Service{{Name: "web", Path: "web"}}}.DepsPlan()
+	if plan.RunsOnCopy() || !plan.AppChanged || advisory != nil {
+		t.Fatalf("no checks: %+v %v", plan, advisory)
+	}
+}

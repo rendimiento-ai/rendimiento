@@ -326,3 +326,89 @@ func sameJSON(a, b any) bool {
 	y, err2 := json.Marshal(b)
 	return err1 == nil && err2 == nil && string(x) == string(y)
 }
+
+// DepsPlan is what a branch that updates dependencies (Renovate's,
+// Dependabot's) runs en seco: always against a short copy of itself, even
+// when the app declares no dry checks, since an update that builds and
+// passes its tests can still fail to start. Its checks are every one that
+// can run against the copy without reaching production: the dry checks,
+// the app's tests (they always point at the copy) and the post-deploy
+// tasks without dryRun, except one with service: (the app's environment)
+// and one whose command or variables name one of the app's hosts.
+// Advisory are the ones without dryRun: they were not written for a copy
+// (its database starts empty), so they only warn.
+func (s Spec) DepsPlan() (plan DryPlan, advisory []string) {
+	plan.AppChanged = true
+	hosts := s.hosts()
+	var checks []Task
+	for _, t := range s.Tasks {
+		if !t.PostDeploy() || t.Service != "" || (!t.DryRun && reaches(t, hosts)) {
+			continue
+		}
+		checks = append(checks, t)
+		if !t.DryRun {
+			advisory = append(advisory, t.Name)
+		}
+	}
+	if s.Tests != nil {
+		checks = append(checks, s.Tests.Task(&s))
+		if !s.Tests.DryRun {
+			advisory = append(advisory, TestsTaskName)
+		}
+	}
+	plan.Copy = onlyAmong(checks)
+	return plan, advisory
+}
+
+// DepsChecksAmong are this spec's checks named in among, as DepsPlan
+// gives them (a copy's spec gives them their copy's addresses).
+func (s Spec) DepsChecksAmong(among []Task) []Task {
+	want := map[string]bool{}
+	for _, t := range among {
+		want[t.Name] = true
+	}
+	all, _ := s.DepsPlan()
+	var out []Task
+	for _, t := range all.Copy {
+		if want[t.Name] {
+			out = append(out, t)
+		}
+	}
+	return onlyAmong(out)
+}
+
+// hosts are the names the app answers at: its services' domains, aliases
+// and routes.
+func (s Spec) hosts() []string {
+	var out []string
+	for _, svc := range s.Services {
+		if svc.Domain != "" {
+			out = append(out, svc.Domain)
+		}
+		out = append(out, svc.Aliases...)
+		for _, r := range svc.Routes {
+			name, _, _ := strings.Cut(r, "/")
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
+// reaches says whether a task names one of hosts in its command or its
+// variables: against a copy it would still reach what is live.
+func reaches(t Task, hosts []string) bool {
+	for _, h := range hosts {
+		if h == "" {
+			continue
+		}
+		if strings.Contains(t.Command, h) {
+			return true
+		}
+		for _, v := range t.Env {
+			if strings.Contains(v, h) {
+				return true
+			}
+		}
+	}
+	return false
+}

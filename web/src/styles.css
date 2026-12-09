@@ -275,6 +275,23 @@ tr.clickable:hover td { background: var(--surface-2); }
 .en-seco-cabeza p { margin: 0; line-height: 1.5; }
 .en-seco-fila { padding: 10px 16px; border-top: 1px solid var(--border); margin: 0; }
 .en-seco-fila .row { flex-wrap: wrap; }
+/* Probada corriendo (Renovate 3): a dependency update tested running on a short copy, four boxes in order. */
+.probada { border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin: 16px 0; }
+.probada.bad { border-color: var(--bad); }
+.probada h2 { margin: 0 0 6px; font-size: 1.05rem; }
+.probada-franja { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 10px 0 0; padding: 0; }
+.probada-franja.compacta { margin: 8px 0; }
+.probada-casilla { display: flex; gap: 8px; align-items: flex-start; border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; }
+.probada-franja.compacta .probada-casilla { padding: 5px 8px; font-size: .85rem; }
+.probada-que { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.probada-marca { font-weight: 800; width: 1.2em; flex: none; }
+.probada-casilla.ok .probada-marca { color: var(--ok); }
+.probada-casilla.falla { border-color: var(--bad); } .probada-casilla.falla .probada-marca { color: var(--bad); }
+.probada-casilla.aviso { border-color: var(--warn); } .probada-casilla.aviso .probada-marca { color: var(--warn); }
+.probada-casilla.espera .probada-marca, .probada-casilla.no .probada-marca { color: var(--muted); }
+.probada-casilla.no { opacity: .65; }
+.probada-evidencia { margin-top: 10px; }
+@media (max-width: 720px) { .probada-franja { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .en-seco-marca { font-weight: 800; width: 1.2em; }
 .en-seco-marca.succeeded { color: var(--ok); } .en-seco-marca.failed { color: var(--bad); } .en-seco-marca.skipped, .en-seco-marca.running { color: var(--muted); }
 .en-seco-accion { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px !important; }
