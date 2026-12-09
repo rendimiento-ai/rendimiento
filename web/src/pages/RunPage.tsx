@@ -12,6 +12,7 @@ import { forjaOf } from "../forja";
 import { Pasos } from "../components/pasos";
 import { EsqCosa, EsqRenglones } from "../components/esqueleto";
 import { anotar } from "../uso";
+import { ProbarIntegracion } from "../components/probar-integracion";
 import { SoloAbrir } from "../components/solo-abrir";
 
 /** A run's page: why it failed, its steps with when each ran, live as they go, and the log of the step chosen. */
@@ -141,6 +142,9 @@ export function RunPage() {
       {run.merge === "conflict" && <Conflict run={run} app={name} />}
       <Untested run={run} app={app} />
       {app && <Approve run={run} app={app} onApproved={setRun} />}
+      {app && forjaOf(app) === "github" && !app.autoMerge && !run.deploy && run.status === "succeeded" &&
+        run.branch !== app.defaultBranch && run.event !== "integration-candidate" &&
+        <ProbarIntegracion key={run.id} run={run} app={app} />}
 
       {run.steps?.length ? (
         <div className="ejecucion">

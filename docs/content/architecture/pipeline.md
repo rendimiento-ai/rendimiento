@@ -112,3 +112,5 @@ For a push to the default branch, `Platform.changes` compares the new commit wit
 ## Integration candidates {#integration-candidates}
 
 The integration queue worker checks the first approved request for each app with a supported forge. If the default branch advances, the same request keeps its position and gets fresh CI on a new candidate. If the pull request commit changes, the request closes and the new commit needs its own approval. Retired scratch branches stay available until CI finishes, then the worker retries cleanup as needed. This worker prepares and tracks CI evidence. Publishing a tested commit is a separate operation.
+
+In a GitHub app that merges manually, open a ready pull request into the default branch. From the passing run of that exact commit, a collaborator can choose **Test with** followed by the default branch name. The run page shows the request status and links to the candidate's CI.

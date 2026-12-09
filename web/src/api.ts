@@ -260,6 +260,12 @@ export interface PullOpened {
   alreadyOpen?: boolean;
 }
 
+export interface IntegrationStatus {
+  id?: number;
+  state?: "queued" | "testing" | "passed" | "failed" | "superseded" | "merged";
+  candidateId?: number;
+}
+
 export interface Run {
   id: number;
   appId: number;
@@ -2197,6 +2203,8 @@ export const api = {
   cancelRun: (id: number) => request<void>("POST", `/api/runs/${id}/cancel`),
   retryRun: (id: number) => request<Run>("POST", `/api/runs/${id}/retry`),
   approveMerge: (id: number) => request<Run>("POST", `/api/runs/${id}/merge`),
+  integrationStatus: (id: number) => request<IntegrationStatus>("GET", `/api/runs/${id}/integration`),
+  requestIntegrationTest: (id: number) => request<IntegrationStatus>("POST", `/api/runs/${id}/integration`),
   /** The inbox «Para integrar»: what is ready in every app, in order (Ruta 272). */
   bandeja: () => request<Bandeja>("GET", "/api/bandeja"),
   /** Merges one ready branch from the inbox. */

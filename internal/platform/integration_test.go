@@ -64,10 +64,30 @@ func TestIntegrationWorkerReplacesStaleCandidates(t *testing.T) {
 		spec.FileName: {Data: []byte("tasks:\n  - name: check\n    image: alpine:3\n    command: echo checked\n")},
 	}}
 	p := &Platform{Store: db, Forja: forge, Hub: events.NewHub()}
-	id, err := db.QueueIntegration(ctx, app.ID, 1, pr.Head.Ref, head, "reviewer")
-	if err != nil {
+	source := &store.Run{AppID: app.ID, Branch: pr.Head.Ref, SHA: head, Event: "branch"}
+	if err := db.CreateRun(ctx, source, nil); err != nil {
 		t.Fatal(err)
 	}
+	var reject *NotApprovable
+	if _, err := p.RequestIntegrationTest(ctx, source.ID, "reviewer"); !errors.As(err, &reject) {
+		t.Fatalf("accepted a run that had not passed: %v", err)
+	}
+	if err := db.FinishRun(ctx, source.ID, store.RunSucceeded, ""); err != nil {
+		t.Fatal(err)
+	}
+	forge.pulls[0].Head.SHA = base
+	if _, err := p.RequestIntegrationTest(ctx, source.ID, "reviewer"); !errors.As(err, &reject) {
+		t.Fatalf("accepted a different pull request commit: %v", err)
+	}
+	forge.pulls[0].Head.SHA = head
+	queued, err := p.RequestIntegrationTest(ctx, source.ID, "reviewer")
+	if err != nil || queued.ID == 0 || queued.State != "queued" {
+		t.Fatalf("request = %+v, %v", queued, err)
+	}
+	if duplicate, err := p.RequestIntegrationTest(ctx, source.ID, "reviewer"); err != nil || duplicate.ID != queued.ID {
+		t.Fatalf("same commit produced another queue entry: %+v, %v", duplicate, err)
+	}
+	id := queued.ID
 	tick := func() {
 		t.Helper()
 		if err := p.advanceIntegrationQueue(ctx, app); err != nil {
@@ -95,6 +115,9 @@ func TestIntegrationWorkerReplacesStaleCandidates(t *testing.T) {
 	}
 	tick()
 	first := getRun(front())
+	if status, err := db.IntegrationStatusForRun(ctx, source.ID); err != nil || status.State != "testing" || status.CandidateID != first.ID {
+		t.Fatalf("status while in CI = %+v, %v", status, err)
+	}
 	forge.refs["main"] = newBase
 	tick()
 	if item := front(); item.RunID != 0 || item.Head != head {
@@ -124,6 +147,9 @@ func TestIntegrationWorkerReplacesStaleCandidates(t *testing.T) {
 	tick()
 	if _, err := db.NextIntegrationCandidate(ctx, app.ID); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("the new PR commit should require approval: %v", err)
+	}
+	if status, err := db.IntegrationStatusForRun(ctx, source.ID); err != nil || status.State != "superseded" {
+		t.Fatalf("status after the PR changed = %+v, %v", status, err)
 	}
 	if err := db.FinishRun(ctx, second.ID, store.RunFailed, "test"); err != nil {
 		t.Fatal(err)

@@ -1,0 +1,1 @@
+- **Cola de integración:** en aplicaciones de GitHub que se integran manualmente, un colaborador puede pedir que se pruebe el commit combinado y seguir su ejecución desde la página de la rama.
