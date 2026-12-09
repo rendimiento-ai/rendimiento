@@ -1198,6 +1198,23 @@ func (m plataformaMCP) RetryRun(ctx context.Context, id int64) (*store.Run, erro
 	return m.p.RetryRun(ctx, id)
 }
 
+// Retenciones, Retener and LevantarRetencion are an app's retentions for
+// the agents (ruta.Retenedor, encargo 143).
+func (m plataformaMCP) Retenciones(ctx context.Context, appID int64, lifted bool) ([]store.Retencion, error) {
+	return m.p.Retenciones(ctx, appID, lifted)
+}
+
+func (m plataformaMCP) Retener(ctx context.Context, app *store.App, r store.Retencion) (store.RetencionHecha, error) {
+	return m.p.Retener(ctx, app, r)
+}
+
+func (m plataformaMCP) LevantarRetencion(ctx context.Context, app *store.App, id int64, who, why string) (store.RetencionHecha, error) {
+	return m.p.LevantarRetencion(ctx, app, id, who, why)
+}
+
+// plataformaMCP holds what the agents do with retentions.
+var _ ruta.Retenedor = plataformaMCP{}
+
 // WaitRun wakes on the run's live events (from whichever process runs it)
 // and checks the database every 20 seconds too, in case an event is lost.
 func (m plataformaMCP) WaitRun(ctx context.Context, id int64) (*store.Run, error) {
