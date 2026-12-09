@@ -13,6 +13,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/externos"
 	"github.com/rendimiento-ai/rendimiento/internal/libreta"
 	"github.com/rendimiento-ai/rendimiento/internal/mesa"
+	"github.com/rendimiento-ai/rendimiento/internal/paquetes"
 	"github.com/rendimiento-ai/rendimiento/internal/store"
 )
 
@@ -97,6 +98,11 @@ type Corrida struct {
 	Creada    time.Time  `json:"creada"`
 	Termino   *time.Time `json:"termino,omitempty"`
 	Pasos     []Paso     `json:"pasos,omitempty"`
+	// Fijadas: las versiones que la rama fija o baja en los manifiestos de
+	// la app sin una retención que diga por qué (encargo 143). Antes de
+	// integrarla, retenga cada una con su porqué (retencion_dejar) o quite
+	// el pin.
+	Fijadas []paquetes.Cambio `json:"fijadas,omitempty"`
 }
 
 // Paso is one step of a run.
@@ -276,7 +282,7 @@ func (s *Server) addPlataformaTools(srv herramientas, write bool) {
 	addTool(s, srv, &mcp.Tool{Name: "apps_listar", Description: "Las aplicaciones que despliega la plataforma, con su última ejecución y su versión en producción."}, s.appsListar)
 	addTool(s, srv, &mcp.Tool{Name: "app_estado", Description: "El estado de una aplicación: sus servicios, sus últimas ejecuciones y versiones (con su verificación y, de una que no la superó, lo que se vio al fallar: el estado de sus pods, los avisos y sus últimas líneas), los problemas abiertos, su libreta (lo que se pidió para ella y si ya se hizo: lo abierto, y lo hecho o descartado esta semana), cómo protege la forja su rama principal (qué le falta a la regla) y las dependencias que retiene, con su porqué."}, s.appEstado)
 	addTool(s, srv, &mcp.Tool{Name: "mesa_leer", Description: "La mesa de trabajo de una aplicación: cada rama con su solicitud de integración, su última ejecución y sus encargos, y a quién le toca (usted: una persona; trabajando; sobra: se puede cerrar; hoy: entró hoy). Léala antes de abrir una rama nueva: si ya hay una para lo mismo, siga en esa."}, s.mesaLeer)
-	addTool(s, srv, &mcp.Tool{Name: "ejecucion_leer", Description: "Una ejecución de CI con sus pasos y el estado de cada uno. Para ver por qué falló un paso, use paso_registro."}, s.ejecucionLeer)
+	addTool(s, srv, &mcp.Tool{Name: "ejecucion_leer", Description: "Una ejecución de CI con sus pasos y el estado de cada uno, y las versiones que la rama fija sin una retención que diga por qué. Para ver por qué falló un paso, use paso_registro."}, s.ejecucionLeer)
 	addTool(s, srv, &mcp.Tool{Name: "paso_registro", Description: "El final del registro de un paso de una ejecución (200 líneas si no se piden más)."}, s.pasoRegistro)
 	addTool(s, srv, &mcp.Tool{Name: "solicitudes_listar", Description: "Las solicitudes que guardó el servicio de trazas (las que fallaron, las lentas y una muestra), de la más nueva a la más vieja; por servicio o solo las que fallaron."}, s.solicitudesListar)
 	addTool(s, srv, &mcp.Tool{Name: "solicitud_leer", Description: "Una solicitud guardada con todos sus tramos (la cascada): servicio, nombre, duración, error, atributos y eventos de cada paso."}, s.solicitudLeer)
@@ -476,7 +482,15 @@ func (s *Server) ejecucionLeer(ctx context.Context, k store.AgentKey, in ejecuci
 	if err := s.permitir(ctx, k, store.PermPlatformRead, a, "", fmt.Sprintf("la ejecución %d", in.ID)); err != nil {
 		return Corrida{}, err
 	}
-	return corrida(r, a.Name), nil
+	c := corrida(r, a.Name)
+	if f, ok := s.Plataforma.(interface {
+		FijadasDe(ctx context.Context, runID int64) ([]paquetes.Cambio, error)
+	}); ok {
+		if fijadas, err := f.FijadasDe(ctx, r.ID); err == nil && len(fijadas) > 0 {
+			c.Fijadas = fijadas
+		}
+	}
+	return c, nil
 }
 
 // pasoRegistro (paso_registro) is the end of a step's log.

@@ -90,3 +90,45 @@ func TestFijadas(t *testing.T) {
 		t.Fatalf("forgotten: %v", got)
 	}
 }
+
+// A report keeps what the lockfiles changed when it is asked for, and the
+// analysis once written: the advisories, the decision and its reason, the
+// retention it proposes and the one it is about.
+func TestAlDiaAnalisis(t *testing.T) {
+	s := open(t)
+	ctx := context.Background()
+	app := &App{Name: "al-dia-analisis", Repo: "o/al-dia-analisis"}
+	if err := s.CreateApp(ctx, app); err != nil {
+		t.Fatal(err)
+	}
+	pandas := paquetes.Cambio{Paquete: "pandas", Ecosistema: paquetes.PyPI, Antes: "==2.2.3", Despues: "==3.0.0", Archivo: "requirements.txt", Directa: true}
+	if ok, err := s.PedirAlDia(ctx, AlDia{AppID: app.ID, Pull: 12, Titulo: "Update pandas to v3", Branch: "renovate/pandas-3.x", SHA: "abc", RunID: 9001,
+		RunFailed: true, Paquetes: []paquetes.Cambio{pandas}}); err != nil || !ok {
+		t.Fatalf("asked %v %v", ok, err)
+	}
+	pend, err := s.AlDiaPendientes(ctx, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var r AlDia
+	for _, p := range pend {
+		if p.RunID == 9001 {
+			r = p
+		}
+	}
+	if r.ID == 0 || len(r.Paquetes) != 1 || r.Paquetes[0] != pandas || len(r.Avisos) != 0 {
+		t.Fatalf("pending %+v", r)
+	}
+	held := int64(7)
+	r.Estado, r.Decision, r.Porque, r.RompeAPI = AlDiaListo, RetencionEsperar, "pandas 3 quita append", true
+	r.Dependencia, r.Permitidas, r.Retenida, r.RetencionID, r.Corrige = "pandas", "<3", "3.0.0", &held, false
+	r.Avisos, r.AvisosNota = []AlDiaAviso{{Paquete: "pandas", Version: "==2.2.3", De: "actual", ID: "PYSEC-1"}}, ""
+	if err := s.GuardarInformeAlDia(ctx, r); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.AlDiaPorID(ctx, r.ID)
+	if err != nil || got.Decision != RetencionEsperar || !got.RompeAPI || got.Permitidas != "<3" || got.RetencionID == nil || *got.RetencionID != 7 ||
+		len(got.Avisos) != 1 || got.Avisos[0].ID != "PYSEC-1" || got.Porque != "pandas 3 quita append" {
+		t.Fatalf("written %+v, %v", got, err)
+	}
+}

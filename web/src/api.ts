@@ -2070,6 +2070,7 @@ export const api = {
   ponerAlDia: (app: string, id: number) => request<{ encargo: number }>("POST", `/api/apps/${app}/al-dia/${id}/poner`),
   retenciones: (app: string) => request<{ retenciones: Retencion[] }>("GET", `/api/apps/${app}/retenciones`),
   retener: (app: string, r: RetenerIn) => request<RetencionHecha>("POST", `/api/apps/${app}/retenciones`, r),
+  fijadas: (runId: number) => request<{ fijadas: PaqueteCambio[] }>("GET", `/api/runs/${runId}/fijadas`),
   levantarRetencion: (app: string, id: number, razon: string) => request<RetencionHecha>("POST", `/api/apps/${app}/retenciones/${id}/levantar`, { razon }),
   alDiaAjustes: () => request<AlDiaAjustes>("GET", "/api/ia/al-dia"),
   putAlDiaAjustes: (a: AlDiaAjustes) => request<AlDiaAjustes>("PUT", "/api/ia/al-dia", a),
@@ -3301,7 +3302,11 @@ export const suenoApi = {
 };
 
 /** Poner al día (decision 191): the report on a run of a dependency update's pull request. */
-export type AlDiaEstado = "pendiente" | "listo" | "sin_cambios" | "fallo";
+export type AlDiaEstado = "pendiente" | "listo" | "sin_cambios" | "fallo" | "retenida";
+/** One dependency whose version an update (or a branch) changes, from its manifests and lockfiles (encargo 143). */
+export interface PaqueteCambio { paquete: string; ecosistema: string; antes?: string; despues?: string; archivo: string; directa?: boolean }
+/** A security advisory on a version an update changes: of the version kept (actual) or of the new one. */
+export interface AlDiaAviso { paquete: string; version: string; de: "actual" | "nueva"; id: string; resumen?: string; severidad?: string }
 export type AlDiaRiesgo = "bajo" | "medio" | "alto";
 export interface AlDiaCambio { archivo: string; mas: number; menos: number }
 export interface AlDiaInforme {
@@ -3327,6 +3332,20 @@ export interface AlDiaInforme {
   puestoPor?: string;
   encargoStatus?: string;
   encargoRoute?: string;
+  /** The analysis (encargo 143): the lockfiles' difference, the advisories, whether it breaks the API, and the decision. */
+  paquetes: PaqueteCambio[];
+  avisos: AlDiaAviso[];
+  avisosNota?: string;
+  rompeApi?: boolean;
+  decision?: "tomarla" | RetencionDecision;
+  porque?: string;
+  /** The retention it proposes, with esperar or no_tomar. */
+  dependencia?: string;
+  permitidas?: string;
+  retenida?: string;
+  /** The live retention it is about, and whether this version fixes its reason. */
+  retencionId?: number;
+  corrige?: boolean;
   createdAt: string;
   updatedAt: string;
 }

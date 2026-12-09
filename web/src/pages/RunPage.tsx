@@ -15,6 +15,7 @@ import { anotar } from "../uso";
 import { ProbarIntegracion } from "../components/probar-integracion";
 import { SoloAbrir } from "../components/solo-abrir";
 import { ProbadaCorriendo } from "../components/probada-corriendo";
+import { Fijadas } from "../components/fijadas";
 
 /** A run's page: why it failed, its steps with when each ran, live as they go, and the log of the step chosen. */
 export function RunPage() {
@@ -181,6 +182,7 @@ export function RunPage() {
         <p className="muted">{t("Waiting to start…")}</p>
       )}
       <EnSeco run={run} />
+      <Fijadas run={run} app={app} name={name} />
     </>
   );
 }

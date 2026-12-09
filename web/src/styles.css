@@ -4178,6 +4178,21 @@ a.et-insignia:hover { text-decoration: none; filter: brightness(.97); }
 .al-dia-chip.no { background: var(--surface-2); color: var(--muted); }
 .al-dia-guardado { color: var(--ok); font-weight: 800; animation: al-dia-entra .35s ease-out both; }
 
+/* Renovate 4's analysis on a report, and a branch's pins (components/al-dia.tsx, components/fijadas.tsx). */
+.al-dia-analisis { display: flex; flex-direction: column; gap: 8px; }
+.al-dia-decision { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+.al-dia-decision strong { padding: 2px 10px; border-radius: 999px; color: #fff; background: var(--nopal); }
+.al-dia-decision.decision-esperar strong { background: var(--cempasuchil); }
+.al-dia-decision.decision-no_tomar strong { background: var(--grana); }
+.al-dia-paquetes, .al-dia-avisos { margin: 6px 0; padding-left: 18px; font-size: 13px; }
+.al-dia-paquetes li { overflow-wrap: anywhere; }
+.al-dia-paquetes li.directa code { font-weight: 700; }
+.al-dia-retenida { margin: 0; padding: 6px 12px; border-left: 4px solid var(--cempasuchil); }
+.fijadas { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+.fijadas h2 { margin: 0; font-size: 18px; }
+.fijadas ul { margin: 0; padding-left: 18px; }
+.fijada-retener { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin: 6px 0; }
+.fijada-retener label { display: flex; flex-direction: column; gap: 4px; flex: 1 1 200px; }
 /* Retenciones (components/retenciones.tsx, encargo 143): the updates an app holds back, with their reason. */
 .retenciones { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
 .retenciones h2 { margin: 0; font-family: var(--display); font-size: 22px; color: var(--accent); }
