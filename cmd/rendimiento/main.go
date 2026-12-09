@@ -834,6 +834,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	entrada.SenalesURL, entrada.SenalesOff = env("SENALES_URL", senales.URL), env("SENALES", "on") == "off"
 	entrada.Versiones, entrada.Archivo = env("GITHUB_API_URL", ""), os.Getenv("LOG_ARCHIVE_ENDPOINT")
 	entrada.Telemetria, entrada.Umami = os.Getenv("TELEMETRY_ENDPOINT"), os.Getenv("UMAMI_URL")
+	entrada.Avisos = env("OSV_URL", "")
 	entrada.NadaExterno = nada.Activa()
 	srv.Externos = &externos.Externos{Lista: func(ctx context.Context) []externos.Dependencia { return externos.Lista(ctx, entrada, nil) },
 		NadaExterno: nada.Activa()}
@@ -942,7 +943,8 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 		coder.Infra = platform.AgentInfra{P: p} // infra_read, copies, effects (each by its permission)
 		est := &agentes.Estimator{Store: st, Model: srv.IA, Lang: env("NOTIFY_LANG", "en"), Log: log.With("component", "agents")}
 		// Each dependency update's report, and the encargo that puts the app up to date (decision 191).
-		alDia := &agentes.AlDia{Store: st, Model: srv.IA, Diag: diag, Est: est, Lang: env("NOTIFY_LANG", "en"), Log: log.With("component", "agents")}
+		alDia := &agentes.AlDia{Store: st, Model: srv.IA, Diag: diag, Est: est, OSV: avisosOSV(ctx, nada), Lang: env("NOTIFY_LANG", "en"),
+			Log: log.With("component", "agents")}
 		// Where comments are received (rendimiento.ai), the platform's AI
 		// sorts each one and drafts its answer, for a person to send.
 		var clas *agentes.Clasificador

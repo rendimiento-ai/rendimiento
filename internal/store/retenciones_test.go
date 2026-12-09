@@ -5,6 +5,8 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/rendimiento-ai/rendimiento/internal/paquetes"
 )
 
 // A retention is kept with its reason and its review, one live per
@@ -56,5 +58,35 @@ func TestRetenciones(t *testing.T) {
 	}
 	if _, err := s.CrearRetencion(ctx, Retencion{AppID: app.ID, Dependencia: "pandas", Permitidas: "<3.1", Decision: RetencionEsperar, Razon: "otra", Quien: "y"}); err != nil {
 		t.Fatalf("holding it again after lifting: %v", err)
+	}
+}
+
+// A run keeps the pins it adds without a retention, and none forgets them.
+func TestFijadas(t *testing.T) {
+	s := open(t)
+	ctx := context.Background()
+	app := &App{Name: "fijadas", Repo: "o/fijadas"}
+	if err := s.CreateApp(ctx, app); err != nil {
+		t.Fatal(err)
+	}
+	run := &Run{AppID: app.ID, SHA: "a", Branch: "fija-fastapi", Event: "branch"}
+	if err := s.CreateRun(ctx, run, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.FijadasDe(ctx, run.ID); err != nil || len(got) != 0 {
+		t.Fatalf("none yet: %v %v", got, err)
+	}
+	pin := paquetes.Cambio{Paquete: "fastapi", Ecosistema: paquetes.PyPI, Antes: ">=0.110", Despues: "==0.115.0", Archivo: "requirements.txt", Directa: true}
+	if err := s.GuardarFijadas(ctx, run.ID, []paquetes.Cambio{pin}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.FijadasDe(ctx, run.ID); err != nil || len(got) != 1 || got[0] != pin {
+		t.Fatalf("kept %v %v", got, err)
+	}
+	if err := s.GuardarFijadas(ctx, run.ID, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.FijadasDe(ctx, run.ID); len(got) != 0 {
+		t.Fatalf("forgotten: %v", got)
 	}
 }

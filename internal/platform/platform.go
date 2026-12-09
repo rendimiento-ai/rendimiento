@@ -1098,6 +1098,7 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 	}
 	if !candidate && (status == store.RunSucceeded || status == store.RunFailed) {
 		go p.pedirAlDia(context.WithoutCancel(ctx), app, run, status == store.RunFailed) // a dependency update's report (decision 191)
+		go p.marcarFijadas(context.WithoutCancel(ctx), app, run)                         // pins without a retention (encargo 143)
 	}
 	if status == store.RunFailed && !run.Deploy && !candidate && p.Fixes != nil {
 		// Minutes in a pod of its own: the worker goes on to the next run.

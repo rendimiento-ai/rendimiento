@@ -44,6 +44,16 @@ var catalog = map[string]string{
 	"the Renovate configuration is not plain JSON: add this rule to its packageRules by hand: %s": "la configuración de Renovate no es JSON simple: agregue esta regla a mano en su packageRules: %s",
 	// Retenciones.
 	"the Renovate configuration is not plain JSON: take the rule whose description starts with «%s%d» out of its packageRules by hand": "la configuración de Renovate no es JSON simple: quite a mano de su packageRules la regla cuya description empieza con «%s%d»",
+	// What leaves here: OSV (externos/externos.go, encargo 143).
+	"Security advisories (OSV)": "Avisos de seguridad (OSV)",
+	// What leaves here: OSV.
+	"the advisories of the versions a dependency update changes, for its report": "los avisos de las versiones que cambia una actualización de dependencias, para su informe",
+	// What leaves here: OSV.
+	"NADA_EXTERNO=1 turns it off, unless OSV_URL is a local mirror": "NADA_EXTERNO=1 lo apaga, salvo que OSV_URL sea un espejo local",
+	// Al día's analysis (agentes/al_dia.go, encargo 143).
+	"the security advisories were not looked at: OSV is off (the mode «nothing external», or OSV_URL)": "no se revisaron los avisos de seguridad: OSV está apagado (el modo «nada externo», u OSV_URL)",
+	// Al día's analysis.
+	"the security advisories could not be looked at: %s": "no se pudieron revisar los avisos de seguridad: %s",
 	// Retenciones.
 	"its rule was not in the default branch: close branch %s without merging it": "su regla no estaba en la rama principal: cierre la rama %s sin integrarla",
 	// Retenciones.
