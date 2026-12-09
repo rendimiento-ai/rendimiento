@@ -23,6 +23,22 @@ func (s *Server) retencionesRoutes(auth func(role, pattern string, h func(http.R
 	auth(store.MemberGuest, "GET /api/apps/{app}/retenciones", s.appRetenciones)
 	auth(store.MemberCollaborator, "POST /api/apps/{app}/retenciones", s.retener)
 	auth(store.MemberCollaborator, "POST /api/apps/{app}/retenciones/{id}/levantar", s.levantarRetencion)
+	auth(store.MemberGuest, "GET /api/runs/{id}/fijadas", s.runFijadas)
+}
+
+// runFijadas are the pins a branch's run adds without a retention: its
+// page asks why each version is pinned.
+func (s *Server) runFijadas(w http.ResponseWriter, r *http.Request, _ string) {
+	run, _, ok := s.fixRunApp(w, r)
+	if !ok {
+		return
+	}
+	list, err := s.Store.FijadasDe(r.Context(), run.ID)
+	if err != nil {
+		httpError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, map[string]any{"fijadas": list})
 }
 
 func (s *Server) appRetenciones(w http.ResponseWriter, r *http.Request, _ string) {

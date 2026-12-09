@@ -36,8 +36,9 @@ func (p *Platform) pedirAlDia(ctx context.Context, app *store.App, run *store.Ru
 	if r := []rune(notas); len(r) > alDiaNotas {
 		notas = string(r[:alDiaNotas]) + "…"
 	}
+	// What the lockfiles changed, for the report to weigh (encargo 143).
 	asked, err := p.Store.PedirAlDia(ctx, store.AlDia{OrgID: app.OrgID, AppID: app.ID, Pull: pr.Number, Titulo: pr.Title, Notas: notas,
-		Branch: run.Branch, SHA: run.SHA, RunID: run.ID, RunFailed: failed})
+		Branch: run.Branch, SHA: run.SHA, RunID: run.ID, RunFailed: failed, Paquetes: p.cambiosPaquetes(ctx, app, run)})
 	if err != nil {
 		p.Log.Warn("al día: asking for the report", "app", app.Name, "run", run.ID, "err", err)
 	} else if asked {

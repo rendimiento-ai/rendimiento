@@ -122,7 +122,7 @@ func TestListaNadaExterno(t *testing.T) {
 		}
 	}
 	m := porID(deps)
-	for _, id := range []string{"forja", "login", "ia", "correo", "dns", "senales", "versiones", "telemetria"} {
+	for _, id := range []string{"forja", "login", "ia", "correo", "dns", "senales", "versiones", "telemetria", "avisos"} {
 		if d := m[id]; d.Estado != Rechazado {
 			t.Errorf("%s: %s, want refused", id, d.Estado)
 		}
@@ -137,7 +137,7 @@ func TestListaNadaExterno(t *testing.T) {
 	}
 	x := &Externos{Lista: func(ctx context.Context) []Dependencia { return Lista(ctx, e, fuera()) }, NadaExterno: true}
 	v := x.Ver(context.Background())
-	if v.Externas != 0 || v.Rechazadas != 8 || !v.NadaExterno {
+	if v.Externas != 0 || v.Rechazadas != 9 || !v.NadaExterno {
 		t.Errorf("view: %d external, %d refused, mode %v", v.Externas, v.Rechazadas, v.NadaExterno)
 	}
 	// A refused host is still tried by the test: it shows it does not get out.
