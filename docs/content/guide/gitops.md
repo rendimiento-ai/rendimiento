@@ -1,0 +1,51 @@
+# Configuration in git (GitOps)
+
+An app can keep its configuration in a git repository of its own. In **Espejo** mode rendimiento writes there each version it leaves running: what the app ran with, which version and images, and where. What runs is still decided by rendimiento; the repository is the record anyone can read, compare and restore from.
+
+This is the first of seven steps. Environments and promotion, the mode where git decides, and Renovate in the configuration repository come later.
+
+## Turning it on {#turning-it-on}
+
+On the app's **Settings → Configuration in git** (administrators):
+
+1. Choose **Espejo: write each version to git**.
+2. Give the **configuration repository** as `owner/name` on the app's forja (`git.example.com/team/configuration` on GitLab or Forgejo). It must not be the app's own repository: a write there would start a run.
+3. The **branch** is `main` unless you give another. The **folder** is optional: apps that share one repository each take a folder (`shop/`).
+4. **Save**, then **Write to git now** to write the version running today. From then on each new version writes itself.
+
+The installation that reads the app's code must be able to write to the configuration repository (on GitHub, add it to the rendimiento app's installation).
+
+## What it writes {#what-it-writes}
+
+One branch, a folder per environment, as is recommended for configuration repositories:
+
+```
+README.md
+base/rendimiento.yaml               the app as it was deployed
+ambientes/produccion/version.yaml   which version runs there
+ambientes/produccion/destino.yaml   where it runs
+```
+
+`version.yaml` holds the number, the commit, the images by digest, when it was made, how its verification went and, for a rollback, which version it returned to:
+
+```yaml
+app: shop
+numero: 77
+commit: 5e2f90b…
+imagenes:
+  web: registry.example.lan/shop/web@sha256:…
+desplegada: "2026-12-09T14:00:00Z"
+verificacion: passed
+```
+
+Only the files that changed are written, in one commit named `shop #77 en produccion (5e2f90b)`. The same version again writes nothing. Secrets are never written, only their names, as in `rendimiento.yaml`.
+
+## When it writes {#when-it-writes}
+
+When a version is left running: it passed its verification, it had none to pass (a rollback is one), or it failed and was kept because there was nothing to go back to. A version rolled back is not written; the rollback that replaces it is.
+
+The deploy never waits for git and never fails because of it. If a write fails (the repository does not exist, the installation cannot write there), the app's Settings show why, and **Write to git now** tries again. `app_estado` shows agents the same.
+
+## What it does not do yet {#what-it-does-not-do-yet}
+
+A change made in the repository is not applied: in Espejo, rendimiento decides what runs. The mode where git decides, environments other than production with promotion between them, and the advice on what runs that is not in git come in the next steps.

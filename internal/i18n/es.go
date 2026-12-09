@@ -1161,4 +1161,14 @@ var catalog = map[string]string{
 	"this branch updates dependencies, so it would be tested running on a short copy of itself before it is merged, and the app has no previews: it was not": "esta rama actualiza dependencias, así que se probaría corriendo en una copia corta de sí misma antes de integrarla, y la aplicación no tiene vistas previas: no se probó",
 	// Su copia arrancó y no pasó las revisiones de una versión.
 	"the copy came up, and its checks failed: %s": "la copia arrancó, y sus revisiones fallaron: %s",
+
+	// GitOps 1/7, Espejo: el repositorio de configuración de una aplicación (gitops, platform/gitops.go, encargo 157).
+	"the configuration repository must be owner/name":                                                "el repositorio de configuración debe ser dueño/nombre",
+	"the configuration repository must not be the app's own: a write there would start its pipeline": "el repositorio de configuración no puede ser el de la aplicación: escribir ahí arrancaría su ejecución",
+	"that is not a valid branch name":                                                                "ese no es un nombre de rama válido",
+	"the folder must be a path inside the repository, without ..":                                    "la carpeta debe ser una ruta dentro del repositorio, sin ..",
+	"the mode must be apagado or espejo":                                                             "el modo debe ser apagado o espejo",
+	"Espejo needs a configuration repository":                                                        "Espejo necesita un repositorio de configuración",
+	"the app has no version running yet":                                                             "la aplicación todavía no tiene una versión corriendo",
+	"the app keeps no configuration repository: choose Espejo and a repository first":                "la aplicación no tiene repositorio de configuración: primero elija Espejo y un repositorio",
 }
