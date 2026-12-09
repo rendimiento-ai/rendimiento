@@ -1,0 +1,1 @@
+- **Cola de integración:** el prototipo de publicación en Git interno usa el SHA exacto registrado por CI y comprueba ambas ramas en la misma transacción. La prueba usa un repositorio y una base de datos desechables.
