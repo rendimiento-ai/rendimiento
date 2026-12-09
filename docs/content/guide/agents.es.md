@@ -34,6 +34,7 @@ Todo por un mismo servidor MCP, en `https://<su rendimiento>/mcp`:
 | `cargo_tomar`, `cargo_entregar` | tomar y entregar un turno de trabajo | colaborador |
 | `ruta_anotar`, `ruta_actualizar` | escribir decisiones, manuales, pendientes y notas, de una aplicación (`app`) y su rama (`rama`) si lo son | colaborador, con un cargo |
 | `ejecucion_lanzar`, `ejecucion_cancelar`, `ejecucion_reintentar` | probar una rama en CI (la rama se liga a los pendientes y las decisiones de la aplicación escritos en el mismo cargo: [la libreta](libreta.md#which-branches-belong-to-a-request)); cancelar una ejecución; [reintentar lo que falló](builds.md#retrying-what-failed) en la ejecución de una rama | colaborador, con un cargo |
+| `retencion_dejar`, `retencion_levantar` | [retener una actualización de dependencias](renovate.md#holding-back) con su porqué, o levantar una retención: rendimiento abre la rama con su regla de Renovate y da el enlace (`app_estado` muestra las vivas) | colaborador, con un cargo |
 | `encargos_listar`, `encargo_leer` | el trabajo que se les pidió a los agentes, y un encargo con su historia | lector |
 | `encargo_crear`, `encargo_tomar`, `encargo_avance`, `encargo_esperar`, `encargo_entregar`, `encargo_soltar` | dejar trabajo para después; tomar un encargo; contar cómo va; esperar su ejecución; entregarlo; soltarlo | colaborador, con un cargo |
 | `mercado_*` | leer y editar páginas del [Mercado](mercado.md) | lector / colaborador |
@@ -162,7 +163,7 @@ Cada agente trabaja con **permisos**, que se ponen en la [página IA → Los age
 | `infra_read` | [la infraestructura de la aplicación](#the-infrastructure-tool), solo lectura | preguntar |
 | `sandbox` | correr comandos en [el entorno aislado](#the-sandbox) (`run`) | siempre, o apagado donde el interruptor viejo *Correr comandos en un entorno aislado* estaba apagado |
 | `copies_read` | las [copias de vista previa](caminos.md) de la aplicación: su salud, su dirección, sus pruebas | siempre |
-| `effects` | reiniciar un servicio de la aplicación, volver a correr una rama (`rerun_branch`; `ejecucion_lanzar`, `ejecucion_reintentar`), rehacer una copia | apagado |
+| `effects` | reiniciar un servicio de la aplicación, volver a correr una rama (`rerun_branch`; `ejecucion_lanzar`, `ejecucion_reintentar`), rehacer una copia, retener o levantar una actualización de dependencias (`retencion_dejar`, `retencion_levantar`) | apagado |
 
 Los demás agentes de la plataforma empiezan con lo que usan hoy: el agente diagnosticador lee la plataforma, y su `infra_read` es **siempre solo para los pods de los pasos de su ejecución que falló** (el espacio de nombres de construcción, sus eventos y la presión de los nodos; nunca los datos ni los registros de una aplicación), mientras que el espacio de nombres de una aplicación pregunta; el vigía lee la plataforma; el estimador, el clasificador de comentarios, las pláticas, el que resume, el traductor y el que aprende leen solo la Ruta y lo que se les da. Cada agente revisa su permiso antes de leer (el punto de control `agentes.Permite`); el agente de código y las llaves MCP son los que hoy tienen cada herramienta conectada.
 

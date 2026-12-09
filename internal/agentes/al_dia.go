@@ -314,6 +314,27 @@ func PonerAlDia(ctx context.Context, st PonerStore, app *store.App, r store.AlDi
 	return enc, err
 }
 
+// What an encargo about a dependency update asks besides fixing it: never
+// a revert or a pin on the default branch without its reason, but a
+// retention (encargo 143).
+const (
+	RetenerES = "Si no conviene tomar la versión nueva ahora, no la revierta ni la fije en la rama principal: déjela retenida con su porqué (retencion_dejar, o en la página de la app, Caminos → Retenciones), que abre la rama con su regla de Renovate; antes, lea en app_estado si ya está retenida."
+	RetenerEN = "If the new version is not worth taking now, do not revert or pin it on the default branch: hold it back with its reason (retencion_dejar, or on the app's page, Caminos → Retenciones), which opens the branch with its Renovate rule; first read in app_estado whether it is held already."
+)
+
+var depsCommit = regexp.MustCompile(`(?i)(renovate/|dependabot/|^(chore|fix|build)\(deps[^)]*\)|^update dependency |^update module |^bump )`)
+
+// DeDependencias reports whether a run is of a dependency update: a
+// Renovate or Dependabot branch, or on the default branch a commit (its
+// subject) that merged one.
+func DeDependencias(app *store.App, run *store.Run, subject string) bool {
+	b := strings.ToLower(run.Branch)
+	if run.Branch != app.DefaultBranch {
+		return strings.HasPrefix(b, "renovate/") || strings.HasPrefix(b, "dependabot/")
+	}
+	return depsCommit.MatchString(strings.TrimSpace(subject))
+}
+
 // informeTexto is the report as an encargo's detail: what to do, on which
 // branch, and what the report found.
 func informeTexto(r store.AlDia, say func(string, string, ...any) string) string {
@@ -335,5 +356,6 @@ func informeTexto(r store.AlDia, say func(string, string, ...any) string) string
 	}
 	lines = append(lines, say("Adapte la aplicación a la versión nueva en la misma rama %s (no en otra, ni en la principal), pruébelo con su ejecución y entréguelo.",
 		"Adapt the app to the new version on the same branch %s (not another, nor the default branch), test it with its run and hand it over.", r.Branch))
+	lines = append(lines, say(RetenerES, RetenerEN))
 	return strings.Join(lines, "\n")
 }

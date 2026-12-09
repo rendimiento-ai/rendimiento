@@ -9,6 +9,7 @@ import { locale, t, tn } from "../i18n";
 import { CaminosMap, Layout, type CaminosSel, type CopiaMark, type PlayState } from "./caminos";
 import { copiaAnchor, CopiasVivas, EsqCopias, goToCopia } from "./copias";
 import { AlDiaInformes } from "./al-dia";
+import { Retenciones } from "./retenciones";
 import { AvisoAbiertas } from "./abiertas-tab";
 import { ErrorBox, usePoll } from "./ui";
 import { EsqBloques } from "./esqueleto";
@@ -57,7 +58,7 @@ export function CaminosTab({ name, app }: { name: string; app?: App }) {
   else road = <CaminosView name={name} data={data} copias={vivas} />;
   // Roads draws two weeks: say when open branches are older than that (Ruta 263).
   const aviso = data ? <AvisoAbiertas app={name} desde={data.from} /> : null;
-  return <>{app && <AlDiaInformes app={app} />}{copiasPart}{aviso}{road}</>;
+  return <>{app && <AlDiaInformes app={app} />}{app && <Retenciones app={app} />}{copiasPart}{aviso}{road}</>;
 }
 
 /** The live copy of each branch (a pull request's first). */
