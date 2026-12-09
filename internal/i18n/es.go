@@ -5,6 +5,11 @@ package i18n
 // problems, statuses). Formal (usted); technical terms in Spanish.
 // Keys are the English formats; TestCatalog checks the two stay in step.
 var catalog = map[string]string{
+	"integration tests require a passing branch run in an app that merges manually on GitHub": "la prueba de integración requiere una ejecución aprobada en una rama de una aplicación que se integra manualmente en GitHub",
+	"this pull request already has an integration request for another commit": "esta solicitud de incorporación ya tiene una prueba de integración para otro commit",
+	"open a ready pull request from this exact commit into the default branch first": "primero abra una solicitud de incorporación lista para revisar desde este commit exacto hacia la rama principal",
+	"could not read the integration request": "no se pudo leer la solicitud de integración",
+	"could not request the integration test": "no se pudo solicitar la prueba de integración",
 	"request a new integration candidate instead of retrying this run": "solicite otro candidato de integración para volver a probar",
 	"the integration candidate spec could not be read": "no se pudo leer la configuración del candidato a integrar",
 	"the integration candidate diff could not be verified": "no se pudo verificar el cambio del candidato a integrar",

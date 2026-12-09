@@ -175,3 +175,34 @@ func (s *Store) IntegrationBaseForRun(ctx context.Context, runID int64) (string,
 		UNION ALL SELECT base_sha FROM integration_retired WHERE run_id = $1`, runID).Scan(&base)
 	return base, err
 }
+
+// IntegrationStatus is the latest queue request for a tested branch commit,
+// or an empty status when nobody has requested one for that commit.
+type IntegrationStatus struct {
+	ID          int64  `json:"id,omitempty"`
+	State       string `json:"state,omitempty"`
+	CandidateID int64  `json:"candidateId,omitempty"`
+}
+
+func (s *Store) IntegrationStatusForRun(ctx context.Context, runID int64) (IntegrationStatus, error) {
+	var status IntegrationStatus
+	err := s.pool.QueryRow(ctx, `
+		SELECT q.id, coalesce(q.test_run_id, 0), CASE
+			WHEN q.closed_at IS NOT NULL THEN q.outcome
+			WHEN r.id IS NULL THEN 'queued'
+			WHEN r.status = 'succeeded' AND cardinality(r.untested) = 0 AND NOT r.dry_failed
+				AND EXISTS (SELECT 1 FROM steps WHERE run_id = r.id AND status = 'succeeded') THEN 'passed'
+			WHEN r.status IN ('succeeded', 'failed', 'cancelled') THEN 'failed'
+			ELSE 'testing'
+		END
+		FROM runs source
+		JOIN integration_queue q ON q.app_id = source.app_id AND q.branch = source.branch AND q.head_sha = source.sha
+		LEFT JOIN runs r ON r.id = q.test_run_id
+		WHERE source.id = $1
+		ORDER BY (q.closed_at IS NULL) DESC, q.id DESC LIMIT 1`, runID).
+		Scan(&status.ID, &status.CandidateID, &status.State)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return status, nil
+	}
+	return status, err
+}

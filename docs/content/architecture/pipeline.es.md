@@ -112,3 +112,5 @@ En un envío a la rama principal, `Platform.changes` compara la confirmación nu
 ## Candidatos de integración {#integration-candidates}
 
 El trabajador de la cola revisa la primera solicitud aprobada de cada aplicación cuya forja admite candidatos. Si avanza la rama principal, la solicitud conserva su turno y recibe una ejecución de CI sobre un candidato nuevo. Si cambia el commit de la solicitud de cambios, la solicitud se cierra y el nuevo commit requiere su propia aprobación. Las ramas temporales retiradas siguen disponibles hasta que terminen sus pruebas. El trabajador reintenta su limpieza cuando hace falta. Este trabajador prepara y registra las pruebas. Publicar el commit probado es una operación aparte.
+
+En una aplicación de GitHub que se integra manualmente, abra una solicitud de incorporación lista para revisar hacia la rama principal. Desde la ejecución exitosa de ese commit, una persona colaboradora puede elegir **Probar con** seguido del nombre de la rama principal. La página muestra el estado de la solicitud y el enlace a las pruebas del candidato.
