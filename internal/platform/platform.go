@@ -1069,6 +1069,9 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 		if run.Untested = p.untested(app, run, sp, branchChanged, complete, known); len(run.Untested) > 0 {
 			if err := p.Store.SetRunUntested(ctx, run.ID, run.Untested); err != nil {
 				log.Error("record untested paths", "err", err)
+				if candidate {
+					status, msg = store.RunFailed, M("the integration candidate diff could not be verified")
+				}
 			}
 		}
 	}

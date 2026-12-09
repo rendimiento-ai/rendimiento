@@ -108,3 +108,7 @@ En un envío a la rama principal, `Platform.changes` compara la confirmación nu
 | correr más pasos a la vez | `MAX_PARALLEL_STEPS` (cuide la memoria de las Pi) |
 | cambiar lo que puede alcanzar un pod de construcción | `deploy/networkpolicy.yaml` |
 | aceptar un registro o una autenticación nuevos | las opciones `--output` y de caché en `buildScript`, y las credenciales como un secreto montado en el contenedor del paso |
+
+## Candidatos de integración {#integration-candidates}
+
+El trabajador de la cola revisa la primera solicitud aprobada de cada aplicación cuya forja admite candidatos. Si avanza la rama principal, la solicitud conserva su turno y recibe una ejecución de CI sobre un candidato nuevo. Si cambia el commit de la solicitud de cambios, la solicitud se cierra y el nuevo commit requiere su propia aprobación. Las ramas temporales retiradas siguen disponibles hasta que terminen sus pruebas. El trabajador reintenta su limpieza cuando hace falta. Este trabajador prepara y registra las pruebas. Publicar el commit probado es una operación aparte.
