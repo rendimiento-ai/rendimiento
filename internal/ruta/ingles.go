@@ -38,6 +38,10 @@ Rules:
 
 // toolsEN are the tools' descriptions in English, by tool name.
 var toolsEN = map[string]string{
+	// Retenciones (encargo 143).
+	"retencion_dejar": "Holds back an update of a dependency the app decided to wait for or not to take, with its reason: rendimiento keeps it and opens a branch that puts its rule in the Renovate configuration (so Renovate stops proposing it); give the link to the person to merge it. Use it instead of reverting or pinning the version on the main branch. Needs an open cargo, and the person gives permission (an action with effect).",
+	// Retenciones (encargo 143).
+	"retencion_levantar": "Lifts a retention (once what held it was fixed, or it no longer applies): rendimiento opens the branch that takes its rule out of the Renovate configuration; give the link to the person. Needs an open cargo, and the person gives permission (an action with effect).",
 	"ruta_inicio":     "Start here: the last cargo handovers, the open to-dos, what is recent, and whether you have a cargo open.",
 	"ruta_buscar":     "Searches the Ruta's entries by text and kind (decision, manual, pendiente, nota, vivido). Returns summaries; use ruta_leer for the whole content.",
 	"ruta_leer":       "Reads a whole Ruta entry by its number.",
@@ -52,10 +56,10 @@ var toolsEN = map[string]string{
 	"mercado_abrir":   "Opens a new stall: creates its public repository and publishes the page at its address. Needs an open cargo and that the person asked for it (pedido_por_la_persona). Photos are added later from the UI.",
 
 	"apps_listar":        "The apps the platform deploys, with their last run and their release in production.",
-	"app_estado":         "An app's state: its services, its last runs and releases (with their verification and, for one that failed it, what was seen when it failed: its pods' state, the warnings and their last lines), its open problems, its libreta (what was asked for it and whether it is done: what is open, and what was done or set aside this week) and how its forja protects its default branch (what the rule misses).",
+	"app_estado":         "An app's state: its services, its last runs and releases (with their verification and, for one that failed it, what was seen when it failed: its pods' state, the warnings and their last lines), its open problems, its libreta (what was asked for it and whether it is done: what is open, and what was done or set aside this week), how its forja protects its default branch (what the rule misses) and the dependencies it holds back, with their reason.",
 	"mesa_leer":          "An app's work board: each branch with its pull request, its last run and its encargos, and who it waits for (usted: a person; trabajando: working; sobra: can be closed; hoy: merged today). Read it before opening a new branch: if there is one for the same thing already, keep to it.",
 	"externos_leer":      "What leaves this installation: each thing the platform talks to (the forja, the AI, email, DNS, the signs of life, the archive...), where it goes and whether it is local, external, off or not set up, with the setting that changes it; and the last test from a pod of which destinations really answered. Main organization only.",
-	"ejecucion_leer":     "A CI run with its steps and each one's state. To see why a step failed, use paso_registro.",
+	"ejecucion_leer":     "A CI run with its steps and each one's state, and the versions the branch pins with no retention that says why. To see why a step failed, use paso_registro.",
 	"paso_registro":      "The end of a run step's log (200 lines unless you ask for more).",
 	"solicitudes_listar": "The requests the traces service kept (the failed ones, the slow ones and a sample), newest first; by service, or only the failed ones.",
 	"solicitud_leer":     "A kept request with all its spans (the waterfall): service, name, duration, error, attributes and events of each step.",
@@ -89,6 +93,30 @@ var toolsEN = map[string]string{
 
 // camposEN are the arguments' descriptions in English, by their Spanish.
 var camposEN = map[string]string{
+	// Retenciones (encargo 143).
+	"el nombre de la dependencia como lo ve Renovate (pandas, @types/node, golang.org/x/net)": "the dependency's name as Renovate sees it (pandas, @types/node, golang.org/x/net)",
+	// Retenciones (encargo 143).
+	"las versiones que Renovate todavía puede proponer, como su allowedVersions (<3, 2.x)": "the versions Renovate may still propose, as its allowedVersions (<3, 2.x)",
+	// Retenciones (encargo 143).
+	"la versión que se retiene (3.0.0), si hay una": "the version held back (3.0.0), if there is one",
+	// Retenciones (encargo 143).
+	"esperar (se toma después) o no_tomar": "esperar (it is taken later) or no_tomar (not taken)",
+	// Retenciones (encargo 143).
+	"por qué: qué rompe o qué costaría, en una o dos oraciones": "why: what it breaks or what it would cost, in one or two sentences",
+	// Retenciones (encargo 143).
+	"lo que lo muestra: la línea del registro, la ejecución, el aviso": "what shows it: the log line, the run, the advisory",
+	// Retenciones (encargo 143).
+	"la ejecución que lo muestra, si hay una": "the run that shows it, if there is one",
+	// Retenciones (encargo 143).
+	"cuándo se vuelve a ver: aviso (un aviso de seguridad sobre la versión que se queda; el de siempre), fecha o version": "when it is looked at again: aviso (a security advisory on the version kept; the default), fecha (a date) or version",
+	// Retenciones (encargo 143).
+	"con revisar fecha: el día, como 2027-03-01": "with revisar fecha: the day, such as 2027-03-01",
+	// Retenciones (encargo 143).
+	"con revisar version: la versión que diga corregirlo": "with revisar version: the version that says it fixes it",
+	// Retenciones (encargo 143).
+	"el número de la retención (app_estado las muestra)": "the retention's number (app_estado shows them)",
+	// Retenciones (encargo 143).
+	"por qué se levanta: qué cambió": "why it is lifted: what changed",
 	"aplicación/servicio, p. ej. shop/web; vacío para todas":                                                            "app/service, such as shop/web; empty for all",
 	"cempasuchil, grana, anil, nopal o rosa":                                                                            "cempasuchil, grana, anil, nopal or rosa",
 	"cómo encontrar al dueño (instagram, facebook, tiktok, whatsapp, correo, telefono, web)":                            "how to find the owner (instagram, facebook, tiktok, whatsapp, correo, telefono, web)",

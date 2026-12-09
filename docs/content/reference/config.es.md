@@ -156,6 +156,7 @@ Se toman del Secret opcional `rendimiento-dns`. Sin token, la automatización de
 | Variable | Predeterminado | Ejemplo | Significado |
 |---|---|---|---|
 | `UMAMI_URL` | *(vacío: apagado)* | `http://umami.umami.svc.cluster.local:3000` | Umami dentro del clúster; se lee para la pestaña [Visitas](../guide/visits.md) y el panel de visitantes del inicio |
+| `OSV_URL` | `https://api.osv.dev` | `off`, o un espejo dentro | dónde busca el informe de una actualización de dependencias los [avisos de seguridad](../guide/al-dia.md); `off` lo apaga, y también `NADA_EXTERNO=1` salvo que sea un espejo dentro |
 | `UMAMI_PUBLIC_URL` | *(vacío: sin enlaces)* | `https://umami.example.com` | la dirección pública de Umami, para los enlaces «Abrir en Umami» |
 | `UMAMI_WEBSITE_ID` | *(vacío: no se cuentan)* | `00000000-1111-2222-3333-444444444444` | el id que Umami le da a un sitio creado para la dirección de rendimiento: con él y `UMAMI_PUBLIC_URL`, cada página de rendimiento carga el guion de Umami (`<UMAMI_PUBLIC_URL>/script.js`), y sus visitas se cuentan como las de cualquier aplicación. El panel de visitantes del inicio las muestra en un renglón aparte, solo a los administradores de la organización de la plataforma (el usuario de solo lectura debe poder leer ese sitio) |
 | `UMAMI_USERNAME`, `UMAMI_PASSWORD` | — | del Secret `rendimiento-umami` | un usuario de Umami **de solo lectura**, en el equipo dueño de los sitios; se cambia, probado antes, en [Llaves y ajustes](../environment/deploy.md#keys-and-settings) |

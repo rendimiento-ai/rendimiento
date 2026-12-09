@@ -12,6 +12,23 @@ Cuando termina una ejecución de la solicitud de una actualización de dependenc
 
 Cuando la ejecución pasó y las notas no le piden nada a la aplicación, dice **Sin cambios**, y la solicitud se puede integrar tal como está. Los informes salen en la pestaña **Caminos** de la aplicación, arriba de sus copias vivas, el último de cada actualización. Una ejecución hecha por el trabajo de una actualización (la de su encargo) no lleva informe nuevo: de ella responde el encargo.
 
+## El análisis y la decisión {#the-analysis}
+
+Además de las notas y la ejecución, el informe pesa:
+
+- **Lo que cambian los archivos de bloqueo:** cada dependencia cuya versión se mueve (`package-lock.json`, `package.json`, `requirements*.txt`, `poetry.lock`, `uv.lock`, `Pipfile.lock`, `go.mod`, `Cargo.lock`), primero las de la aplicación y luego las dependencias de las dependencias, desde donde la rama salió de la principal.
+- **Avisos de seguridad:** lo que sabe [OSV](https://osv.dev) de la versión que se queda y de la nueva, para las dependencias propias de la aplicación que se mueven. En el modo [«nada externo»](../environment/sin-nada-externo.md), o con `OSV_URL=off`, no se revisan, y el informe lo dice; `OSV_URL` puede apuntar a un espejo dentro.
+- **Lo que mostró la copia:** cuando la actualización se [probó corriendo](renovate.md#tested-running), si la copia arrancó, si pasó sus revisiones, y lo que mostraron sus pods cuando no.
+- **Si rompe la API** que usa la aplicación.
+
+Termina con una **decisión y su porqué**: **tomarla** (la aplicación se adapta en la rama de la actualización, nunca fijando la versión en la principal), **esperar** (se toma después) o **no tomarla**. Primero va la seguridad: cuando la versión que se queda tiene avisos, se prefiere tomarla aunque cueste; cuando la nueva trae avisos, no se toma. Luego, qué tan grande es el cambio, qué trae y cuánto costaría adaptar la aplicación. **Poner la app al día** empieza sola solo en una actualización que el informe dice tomar.
+
+Con esperar o no tomarla, el informe propone una [retención](renovate.md#holding-back) (la dependencia, las versiones que Renovate todavía puede proponer, la versión retenida): **Retenerla** la guarda con el porqué del informe y abre la rama con su regla de Renovate.
+
+Cuando llega una versión nueva de algo retenido, el informe lee primero la retención y dice si esta versión corrige su motivo. Si lo corrige, el informe lo dice con **Levantar la retención**, cuya rama deja que Renovate la vuelva a proponer en cuanto se integra; si no, el informe se queda callado, plegado en la pestaña como **Retenida**.
+
+**Un pin sin porqué.** Una rama de una persona que baja una dependencia de los manifiestos propios de la aplicación, o cambia su rango por una sola versión exacta, sin retención para ella, se marca en la página de su ejecución: **¿Por qué se fija esta versión?**, con un botón para retenerla con su porqué en su lugar. Los agentes ven lo mismo en `ejecucion_leer` (`fijadas`).
+
 ## Ponerla al día {#putting-it-up-to-date}
 
 **Poner la app al día** (para quien puede integrar en la aplicación) abre un encargo sobre la ejecución de la actualización, para que se trabaje en la misma rama, nunca en otra ni en la principal, con el informe en su detalle. Si esa rama ya tiene un encargo abierto (el del diagnosticador, por ejemplo), el informe se le agrega a ese. Luego va a quien eligió la organización:

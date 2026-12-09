@@ -227,6 +227,9 @@ func (d *Diagnostician) openEncargo(ctx context.Context, app *store.App, run *st
 	}
 	lines = append(lines, say("Averigüe por qué (ejecucion_leer, paso_registro), arréglelo en una rama, pruébelo ahí y entréguelo con el enlace.",
 		"Find out why (ejecucion_leer, paso_registro), fix it on a branch, test it there and hand it over with the link."))
+	if DeDependencias(app, run, d.subject(ctx, app, run)) {
+		lines = append(lines, say(RetenerES, RetenerEN))
+	}
 	if run.Branch != app.DefaultBranch {
 		if open, err := d.Store.OpenEncargoOnBranch(ctx, app, run.Branch); err == nil {
 			_, err = d.Store.NoteEncargo(ctx, open.ID, DiagnosticianName, strings.Join(lines, "\n"))
@@ -239,6 +242,22 @@ func (d *Diagnostician) openEncargo(ctx context.Context, app *store.App, run *st
 	_, err = d.Store.CreateEncargo(ctx, store.Encargo{Title: say("Arreglar la ejecución #%d de %s", "Fix run #%d of %s", run.ID, app.Name),
 		Body: strings.Join(lines, "\n"), App: app.Name, RunID: &id, CreatedBy: DiagnosticianName, ByAgent: true, OrgID: app.OrgID})
 	return err
+}
+
+// subject is the first line of the run's commit, when the forja tells it
+// ("" otherwise).
+func (d *Diagnostician) subject(ctx context.Context, app *store.App, run *store.Run) string {
+	c, ok := d.Changes.(interface {
+		CommitSubject(ctx context.Context, installation int64, repo, sha string) (string, error)
+	})
+	if !ok || run.Branch != app.DefaultBranch {
+		return ""
+	}
+	s, err := c.CommitSubject(ctx, app.InstallationID, app.Repo, run.SHA)
+	if err != nil {
+		return ""
+	}
+	return s
 }
 
 func short(sha string) string {

@@ -7,9 +7,11 @@ import (
 	"os"
 
 	"github.com/rendimiento-ai/rendimiento/internal/actualizar"
+	"github.com/rendimiento-ai/rendimiento/internal/agentes"
 	"github.com/rendimiento-ai/rendimiento/internal/api"
 	"github.com/rendimiento-ai/rendimiento/internal/externos"
 	gh "github.com/rendimiento-ai/rendimiento/internal/github"
+	"github.com/rendimiento-ai/rendimiento/internal/osv"
 	"github.com/rendimiento-ai/rendimiento/internal/senales"
 )
 
@@ -39,6 +41,17 @@ func usar(ctx context.Context, g *externos.Guardia, id, address, variable string
 		return ""
 	}
 	return address
+}
+
+// avisosOSV is where the dependency updates' reports look up security
+// advisories (OSV, encargo 143), or nil when the mode «nothing external»
+// refuses it: OSV_URL may be a mirror inside, and OSV_URL=off turns it off.
+func avisosOSV(ctx context.Context, g *externos.Guardia) agentes.Avisador {
+	url := env("OSV_URL", osv.API)
+	if url == "off" || usar(ctx, g, "avisos", url, "OSV_URL") == "" {
+		return nil
+	}
+	return &osv.Client{URL: url}
 }
 
 // nadaSinSenalesNiVersiones turns off, in the mode «nothing external», the
