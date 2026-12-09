@@ -4177,6 +4177,25 @@ a.et-insignia:hover { text-decoration: none; filter: brightness(.97); }
 .al-dia-chip.pregunta a { color: inherit; }
 .al-dia-chip.no { background: var(--surface-2); color: var(--muted); }
 .al-dia-guardado { color: var(--ok); font-weight: 800; animation: al-dia-entra .35s ease-out both; }
+
+/* Retenciones (components/retenciones.tsx, encargo 143): the updates an app holds back, with their reason. */
+.retenciones { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
+.retenciones h2 { margin: 0; font-family: var(--display); font-size: 22px; color: var(--accent); }
+.retenciones-lista { display: grid; gap: 10px; }
+.retencion { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 18px; background: var(--surface);
+  border: 1px solid var(--border); border-left: 6px solid var(--cempasuchil); min-width: 0; }
+.retencion.decision-no_tomar { border-left-color: var(--grana, var(--rosa)); }
+.retencion-cabeza { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.retencion-cabeza h3 { margin: 0; font-size: 17px; overflow-wrap: anywhere; }
+.retencion-razon { margin: 0; overflow-wrap: anywhere; }
+.retencion-evidencia { margin: 0; max-height: 9em; overflow: auto; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.retencion-levantar { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.retencion-levantar label { display: flex; flex-direction: column; gap: 4px; flex: 1 1 240px; }
+.retenciones-levantadas ul { margin: 6px 0 0; padding-left: 18px; }
+.retener summary { cursor: pointer; font-weight: 600; }
+.retener-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 10px; }
+.retener-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.retener-form .ancho { grid-column: 1 / -1; }
 @media (max-width: 760px) {
   .al-dia-cifras, .al-dia-opciones { grid-template-columns: minmax(0, 1fr); }
   .al-dia-boton { width: 100%; justify-content: center; }

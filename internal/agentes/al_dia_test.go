@@ -42,3 +42,28 @@ func TestCercarAlDia(t *testing.T) {
 		t.Fatalf("a fence survived: %q", got)
 	}
 }
+
+// A run is of a dependency update on Renovate's and Dependabot's branches,
+// and on the default branch when its commit merged one: those encargos ask
+// for a retention instead of a revert or a pin.
+func TestDeDependencias(t *testing.T) {
+	app := &store.App{DefaultBranch: "main"}
+	for _, tc := range []struct {
+		branch, subject string
+		want            bool
+	}{
+		{"renovate/pandas-3.x", "", true},
+		{"dependabot/pip/fastapi-0.120.0", "", true},
+		{"feature/carrito", "", false},
+		{"main", "Merge pull request #436 from o/renovate/moby-buildkit-0.x", true},
+		{"main", "Update dependency pandas to v3 (#12)", true},
+		{"main", "chore(deps): update eclipse-temurin docker tag to v25", true},
+		{"main", "Bump pyotp from 2.9.0 to 2.10.0", true},
+		{"main", "Arregla el carrito", false},
+		{"main", "", false},
+	} {
+		if got := DeDependencias(app, &store.Run{Branch: tc.branch}, tc.subject); got != tc.want {
+			t.Errorf("%s %q = %v, want %v", tc.branch, tc.subject, got, tc.want)
+		}
+	}
+}

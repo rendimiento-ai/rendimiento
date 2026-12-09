@@ -26,6 +26,8 @@ type fakePlataforma struct {
 	queued    []string // app + " " + branch
 	cancelled []int64
 	choques   choques.Mapa // what Choques answers, of every app
+	// retenciones are what Retener kept (retenciones_test.go).
+	retenciones []store.Retencion
 }
 
 func (f *fakePlataforma) ListApps(context.Context) ([]*store.App, error) { return f.apps, nil }

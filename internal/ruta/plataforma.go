@@ -154,6 +154,10 @@ type estadoOut struct {
 	// Proteccion: cómo protege la forja la rama principal, en su última
 	// revisión (encargo 141).
 	Proteccion *ProteccionOut `json:"proteccion,omitempty"`
+	// Retenciones: las actualizaciones de dependencias que la app decidió
+	// esperar o no tomar, con su porqué (encargo 143). Léalas antes de
+	// revertir o fijar una versión.
+	Retenciones []RetencionOut `json:"retenciones,omitempty"`
 }
 
 // ProteccionOut is how the forja protects an app's default branch, as
@@ -270,7 +274,7 @@ func short(sha string) string {
 // limited to some apps sees and acts on those only.
 func (s *Server) addPlataformaTools(srv herramientas, write bool) {
 	addTool(s, srv, &mcp.Tool{Name: "apps_listar", Description: "Las aplicaciones que despliega la plataforma, con su última ejecución y su versión en producción."}, s.appsListar)
-	addTool(s, srv, &mcp.Tool{Name: "app_estado", Description: "El estado de una aplicación: sus servicios, sus últimas ejecuciones y versiones (con su verificación y, de una que no la superó, lo que se vio al fallar: el estado de sus pods, los avisos y sus últimas líneas), los problemas abiertos, su libreta (lo que se pidió para ella y si ya se hizo: lo abierto, y lo hecho o descartado esta semana) y cómo protege la forja su rama principal (qué le falta a la regla)."}, s.appEstado)
+	addTool(s, srv, &mcp.Tool{Name: "app_estado", Description: "El estado de una aplicación: sus servicios, sus últimas ejecuciones y versiones (con su verificación y, de una que no la superó, lo que se vio al fallar: el estado de sus pods, los avisos y sus últimas líneas), los problemas abiertos, su libreta (lo que se pidió para ella y si ya se hizo: lo abierto, y lo hecho o descartado esta semana), cómo protege la forja su rama principal (qué le falta a la regla) y las dependencias que retiene, con su porqué."}, s.appEstado)
 	addTool(s, srv, &mcp.Tool{Name: "mesa_leer", Description: "La mesa de trabajo de una aplicación: cada rama con su solicitud de integración, su última ejecución y sus encargos, y a quién le toca (usted: una persona; trabajando; sobra: se puede cerrar; hoy: entró hoy). Léala antes de abrir una rama nueva: si ya hay una para lo mismo, siga en esa."}, s.mesaLeer)
 	addTool(s, srv, &mcp.Tool{Name: "ejecucion_leer", Description: "Una ejecución de CI con sus pasos y el estado de cada uno. Para ver por qué falló un paso, use paso_registro."}, s.ejecucionLeer)
 	addTool(s, srv, &mcp.Tool{Name: "paso_registro", Description: "El final del registro de un paso de una ejecución (200 líneas si no se piden más)."}, s.pasoRegistro)
@@ -282,6 +286,7 @@ func (s *Server) addPlataformaTools(srv herramientas, write bool) {
 	if write {
 		addTool(s, srv, &mcp.Tool{Name: "ejecucion_lanzar", Description: "Pone en la cola de CI una ejecución de una rama, para probarla (pruebas y construcción). No se permite la rama principal, porque despliega a producción: eso lo hace una persona. Necesita un cargo abierto."}, s.ejecucionLanzar)
 		addTool(s, srv, &mcp.Tool{Name: "ejecucion_cancelar", Description: "Cancela una ejecución en cola o en curso. Necesita un cargo abierto."}, s.ejecucionCancelar)
+		s.addRetencionesTools(srv)
 		addTool(s, srv, &mcp.Tool{Name: "ejecucion_reintentar", Description: "Vuelve a correr lo que no pasó en una ejecución de una rama que falló (un tropiezo, no un error del código): lo que pasó se conserva. No en la rama principal, que despliega. Necesita un cargo abierto."}, s.ejecucionReintentar)
 	}
 }
@@ -458,6 +463,7 @@ func (s *Server) appEstado(ctx context.Context, k store.AgentKey, in appIn) (est
 			out.Proteccion = proteccionOut(p)
 		}
 	}
+	out.Retenciones = s.retencionesDe(ctx, a)
 	return out, nil
 }
 

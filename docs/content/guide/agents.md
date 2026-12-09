@@ -34,6 +34,7 @@ All of it over one MCP server, at `https://<your rendimiento>/mcp`:
 | `cargo_tomar`, `cargo_entregar` | take and hand over a turn of work | collaborator |
 | `ruta_anotar`, `ruta_actualizar` | write decisions, manuals, to-dos and notes, about an app (`app`) and its branch (`rama`) if they are | collaborator, with a cargo |
 | `ejecucion_lanzar`, `ejecucion_cancelar`, `ejecucion_reintentar` | test a branch in CI (the branch is linked to the to-dos and decisions about the app written in the same cargo: [the libreta](libreta.md#which-branches-belong-to-a-request)); cancel a run; [retry what failed](builds.md#retrying-what-failed) in a branch's run | collaborator, with a cargo |
+| `retencion_dejar`, `retencion_levantar` | [hold a dependency update back](renovate.md#holding-back) with its reason, or lift a retention: rendimiento opens the branch with its Renovate rule and gives the link (`app_estado` shows the live ones) | collaborator, with a cargo |
 | `encargos_listar`, `encargo_leer` | the work asked of agents, and one encargo with its history | reader |
 | `encargo_crear`, `encargo_tomar`, `encargo_avance`, `encargo_esperar`, `encargo_entregar`, `encargo_soltar` | leave work for later; take an encargo; tell how it goes; wait on its run; hand it over; let it go | collaborator, with a cargo |
 | `mercado_*` | read and edit [Mercado](mercado.md) pages | reader / collaborator |
@@ -162,7 +163,7 @@ Every agent works under **permissions**, set on the [AI page → The agents](ai.
 | `infra_read` | [the app's infrastructure](#the-infrastructure-tool), read-only | ask |
 | `sandbox` | running commands in [the sandbox](#the-sandbox) (`run`) | always, or off where the old *Run commands in a sandbox* switch was off |
 | `copies_read` | the app's [preview copies](caminos.md): health, address, tests | always |
-| `effects` | restarting a service of the app, running a branch again (`rerun_branch`; `ejecucion_lanzar`, `ejecucion_reintentar`), remaking a copy | off |
+| `effects` | restarting a service of the app, running a branch again (`rerun_branch`; `ejecucion_lanzar`, `ejecucion_reintentar`), remaking a copy, holding back or lifting a dependency update (`retencion_dejar`, `retencion_levantar`) | off |
 
 The other platform's agents start with what they use today: the diagnostician reads the platform, and its `infra_read` is **always for its failed run's step pods only** (the build namespace, their events and the nodes' pressure; never an app's data or logs), while an app's own namespace asks; the lookout reads the platform; the estimator, the comment sorter, conversations, the summarizer, the translator and the learner read only the Ruta and what they are given. Every agent checks its permission before it reads (the gating hook `agentes.Permite`); the coding agent and MCP keys are the ones whose every tool is wired today.
 
