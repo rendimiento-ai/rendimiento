@@ -428,6 +428,7 @@ func (s *Server) Handler() http.Handler {
 	plat(store.MemberGuest, "GET /api/environment", s.environment)
 	plat(store.MemberAdmin, "GET /api/environment/restore-drills", s.restoreDrills)
 	plat(store.MemberAdmin, "GET /api/environment/restore-drills/targets", s.restoreDrillTargets)
+	plat(store.MemberAdmin, "GET /api/environment/restore-drills/{id}", s.restoreDrillResult)
 	plat(store.MemberAdmin, "POST /api/environment/restore-drills", s.queueRestoreDrill)
 	plat(store.MemberGuest, "GET /api/environment/capacity", s.getCapacity)
 	plat(store.MemberAdmin, "PUT /api/environment/capacity", s.putCapacity)

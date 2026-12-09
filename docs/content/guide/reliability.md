@@ -218,6 +218,7 @@ python3 hack/longhorn-restore-drill.py --snapshot snapshot.json --content conten
 Review the manifest and explicitly use the test context to create it. The manifest starts with a deny-all NetworkPolicy and then creates a new PVC and a bounded Job. Watch the Job log for the verified fixture marker. Record the selected backup, job result, and elapsed time. Remove the drill's Job, PVC and NetworkPolicy by their exact names after collecting the result. Verify the scratch volume is reclaimed and the retained source snapshot and backup still exist.
 
 Platform administrators can open **Environment → Backups** to see the latest restore drill and the latest successful one for each database with a recorded result. The panel shows the backup, completion date, duration, and result.
+After you start a manual drill, its notice shows the result of that specific request when it finishes.
 
 ### Enable manual and monthly drills {#enable-restore-drills}
 

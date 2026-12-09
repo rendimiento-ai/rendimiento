@@ -3,6 +3,7 @@ package api
 import (
 	"errors"
 	"net/http"
+	"strconv"
 
 	"github.com/rendimiento-ai/rendimiento/internal/store"
 )
@@ -25,6 +26,26 @@ func (s *Server) restoreDrillTargets(w http.ResponseWriter, _ *http.Request, _ s
 		}
 	}
 	writeJSON(w, names)
+}
+
+func (s *Server) restoreDrillResult(w http.ResponseWriter, r *http.Request, _ string) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		httpError(w, http.StatusBadRequest, "bad restore drill id")
+		return
+	}
+	result, err := s.Store.RestoreDrillResult(r.Context(), id)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		httpError(w, http.StatusNotFound, "no such restore drill")
+	case err != nil:
+		s.Log.Error("read restore drill result", "err", err)
+		httpError(w, http.StatusInternalServerError, "could not read restore drill result")
+	default:
+		writeJSON(w, struct {
+			Result string `json:"result,omitempty"`
+		}{Result: result})
+	}
 }
 
 func (s *Server) queueRestoreDrill(w http.ResponseWriter, r *http.Request, login string) {

@@ -37,6 +37,20 @@ func (s *Store) QueueRestoreDrill(ctx context.Context, appID *int64, requestedBy
 	return id, err
 }
 
+// RestoreDrillResult reads the result for one request, even after a newer
+// attempt replaces it in the database's history summary. Empty means pending.
+func (s *Store) RestoreDrillResult(ctx context.Context, id int64) (string, error) {
+	var result string
+	err := s.pool.QueryRow(ctx, `
+		SELECT COALESCE(d.result, '') FROM backup_restore_requests r
+		LEFT JOIN backup_restore_drills d ON d.id = $2
+		WHERE r.id = $1`, id, fmt.Sprintf("request-%d", id)).Scan(&result)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return result, err
+}
+
 // ClaimRestoreDrill claims the oldest available request. A restarted worker
 // can reclaim an expired lease and must reconcile the request's scratch
 // resources by ID before it starts another restore.
