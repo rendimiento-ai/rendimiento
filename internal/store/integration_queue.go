@@ -57,16 +57,24 @@ func bindIntegrationCandidate(ctx context.Context, db interface {
 // seen by the caller. Before moving the default branch, the forge must still
 // enforce the expected refs atomically; this read is not a branch lock.
 func (s *Store) IntegrationCandidateReady(ctx context.Context, id int64, currentBase, currentHead string) (bool, error) {
-	var ready bool
+	sha, err := s.IntegrationCandidateSHA(ctx, id, currentBase, currentHead)
+	return sha != "", err
+}
+
+// IntegrationCandidateSHA returns the exact SHA that passed the queue's checks.
+func (s *Store) IntegrationCandidateSHA(ctx context.Context, id int64, currentBase, currentHead string) (string, error) {
+	var sha string
 	err := s.pool.QueryRow(ctx, `
-		SELECT EXISTS (
-			SELECT 1 FROM integration_queue q JOIN runs r ON r.id = q.test_run_id
-			WHERE q.id = $1 AND q.closed_at IS NULL AND q.base_sha = $2 AND q.head_sha = $3
-			  AND r.app_id = q.app_id AND r.sha = q.candidate_sha AND r.event = $4 AND NOT r.deploy
-			  AND r.status = 'succeeded' AND cardinality(r.untested) = 0 AND NOT r.dry_failed
-			  AND EXISTS (SELECT 1 FROM steps step WHERE step.run_id = r.id AND step.status = 'succeeded')
-		)`, id, currentBase, currentHead, IntegrationCandidateEvent).Scan(&ready)
-	return ready, err
+		SELECT q.candidate_sha FROM integration_queue q JOIN runs r ON r.id = q.test_run_id
+		WHERE q.id = $1 AND q.closed_at IS NULL AND q.base_sha = $2 AND q.head_sha = $3
+		  AND r.app_id = q.app_id AND r.sha = q.candidate_sha AND r.event = $4 AND NOT r.deploy
+		  AND r.status = 'succeeded' AND cardinality(r.untested) = 0 AND NOT r.dry_failed
+		  AND EXISTS (SELECT 1 FROM steps step WHERE step.run_id = r.id AND step.status = 'succeeded')`,
+		id, currentBase, currentHead, IntegrationCandidateEvent).Scan(&sha)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	return sha, err
 }
 
 // CloseIntegration records a terminal rejection or a head superseded by
