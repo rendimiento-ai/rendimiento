@@ -94,7 +94,7 @@ func TestRetencionesTools(t *testing.T) {
 		t.Fatalf("app_estado retenciones = %v %q", out["retenciones"], msg)
 	}
 
-	if _, msg := call(t, col, "retencion_levantar", map[string]any{"app": "stocks", "id": 1}); !strings.Contains(msg, "por qué") {
+	if _, msg := call(t, col, "retencion_levantar", map[string]any{"app": "stocks", "id": 1}); !strings.Contains(msg, "razon") {
 		t.Fatalf("lifting without a reason: %q", msg)
 	}
 	out, msg = call(t, col, "retencion_levantar", map[string]any{"app": "stocks", "id": 1, "razon": "pandas 3.0.1 regresa append"})
