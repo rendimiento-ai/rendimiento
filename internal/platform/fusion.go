@@ -71,7 +71,7 @@ func (p *Platform) MergeReady(ctx context.Context, app *store.App) {
 		return
 	}
 	for _, pr := range pulls {
-		if pr.Base.Ref != app.DefaultBranch || pr.Head.Ref == app.DefaultBranch || pr.Draft {
+		if pr.Base.Ref != app.DefaultBranch || pr.Head.Ref == app.DefaultBranch || forja.ReservedIntegrationBranch(pr.Head.Ref) || pr.Draft {
 			continue
 		}
 		if fork := pr.Head.Repo.FullName; fork != "" && !strings.EqualFold(fork, app.Repo) {
@@ -206,6 +206,8 @@ func (p *Platform) ApproveMerge(ctx context.Context, runID int64, who string) (*
 	switch {
 	case !app.AutoMerge:
 		return nil, &NotApprovable{Why: M("this app does not merge by itself (its Settings say who merges)")}
+	case forja.ReservedIntegrationBranch(run.Branch):
+		return nil, &NotApprovable{Why: M("an integration candidate is only for testing")}
 	case run.Deploy || run.Branch == app.DefaultBranch:
 		return nil, &NotApprovable{Why: M("a run of the default branch has nothing to merge")}
 	case run.Status == store.RunFailed || run.Status == store.RunCancelled:

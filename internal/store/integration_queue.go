@@ -5,6 +5,8 @@ import (
 	"errors"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/rendimiento-ai/rendimiento/internal/pipeline"
 )
 
 const IntegrationCandidateEvent = "integration-candidate"
@@ -30,7 +32,13 @@ func (s *Store) QueueIntegration(ctx context.Context, appID, pull int64, branch,
 // candidate. Its CI run must belong to that app and be a non-deploy run
 // explicitly created for the candidate.
 func (s *Store) BindIntegrationCandidate(ctx context.Context, id int64, base, candidate string, runID int64) (bool, error) {
-	tag, err := s.pool.Exec(ctx, `
+	return bindIntegrationCandidate(ctx, s.pool, id, base, candidate, runID)
+}
+
+func bindIntegrationCandidate(ctx context.Context, db interface {
+	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
+}, id int64, base, candidate string, runID int64) (bool, error) {
+	tag, err := db.Exec(ctx, `
 		UPDATE integration_queue q SET base_sha = $2, candidate_sha = $3, test_run_id = $4
 		FROM runs r
 		WHERE q.id = $1 AND q.test_run_id IS NULL AND q.closed_at IS NULL
@@ -70,4 +78,55 @@ func (s *Store) CloseIntegration(ctx context.Context, id int64, outcome string) 
 		UPDATE integration_queue SET closed_at = now(), outcome = $2
 		WHERE id = $1 AND closed_at IS NULL`, id, outcome)
 	return tag.RowsAffected() != 0, err
+}
+
+// IntegrationRequest is the pinned head of the current front of an app's queue.
+type IntegrationRequest struct {
+	ID     int64
+	Pull   int
+	Branch string
+	Head   string
+}
+
+func (s *Store) NextIntegrationCandidate(ctx context.Context, appID int64) (IntegrationRequest, error) {
+	var r IntegrationRequest
+	err := s.pool.QueryRow(ctx, `
+		SELECT id, pull_number, branch, head_sha
+		FROM (
+			SELECT id, pull_number, branch, head_sha, test_run_id FROM integration_queue
+			WHERE app_id = $1 AND closed_at IS NULL ORDER BY id LIMIT 1
+		) front WHERE test_run_id IS NULL`, appID).Scan(&r.ID, &r.Pull, &r.Branch, &r.Head)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return r, ErrNotFound
+	}
+	return r, err
+}
+
+// QueueIntegrationCandidate attaches a run before any worker can observe it.
+// If a competing preparation claimed the position, its unused run rolls back.
+func (s *Store) QueueIntegrationCandidate(ctx context.Context, request int64, base string, run *Run, steps []pipeline.Step) error {
+	if run.Event != IntegrationCandidateEvent || run.Deploy {
+		return errors.New("invalid integration candidate run")
+	}
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := createRun(ctx, tx, run, steps); err != nil {
+			return err
+		}
+		ok, err := bindIntegrationCandidate(ctx, tx, request, base, run.SHA, run.ID)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return ErrIntegrationQueueOpen
+		}
+		return nil
+	})
+}
+
+// IntegrationBaseForRun pins coverage checks to the base the candidate used,
+// which may no longer be the default branch head when its CI finishes.
+func (s *Store) IntegrationBaseForRun(ctx context.Context, runID int64) (string, error) {
+	var base string
+	err := s.pool.QueryRow(ctx, "SELECT base_sha FROM integration_queue WHERE test_run_id = $1", runID).Scan(&base)
+	return base, err
 }
