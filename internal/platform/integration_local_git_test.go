@@ -2,10 +2,12 @@ package platform
 
 import (
 	"context"
+	"fmt"
 	"os/exec"
 	"strings"
 	"testing"
 
+	"github.com/rendimiento-ai/rendimiento/internal/events"
 	"github.com/rendimiento-ai/rendimiento/internal/pgprueba"
 	"github.com/rendimiento-ai/rendimiento/internal/pipeline"
 	"github.com/rendimiento-ai/rendimiento/internal/store"
@@ -34,9 +36,10 @@ func TestPublishLocalIntegrationFromQueue(t *testing.T) {
 		return strings.TrimSpace(string(out))
 	}
 	git("", "init", "--bare", "--initial-branch=main")
+	specBlob := git("tasks:\n  - name: check\n    image: alpine:3\n    command: echo checked\n", "hash-object", "-w", "--stdin")
 	tree := func(content string) string {
 		blob := git(content, "hash-object", "-w", "--stdin")
-		return git("100644 blob "+blob+"\tcheck.txt\n", "mktree")
+		return git("100644 blob "+blob+"\tcheck.txt\n100644 blob "+specBlob+"\trendimiento.yaml\n", "mktree")
 	}
 	base := git("", "commit-tree", git("", "mktree"), "-m", "base")
 	testedTree := tree("tested\n")
@@ -87,7 +90,7 @@ func TestPublishLocalIntegrationFromQueue(t *testing.T) {
 			// Move the refs after reading the evidence and before publication.
 			git("", "update-ref", "refs/heads/main", tc.currentBase, base)
 			git("", "update-ref", "refs/heads/proposal", tc.currentHead, head)
-			err = publishLocalIntegration(ctx, repo, "main", "proposal", base, head, approved)
+			err = publishLocalIntegration(ctx, repo, "main", "proposal", base, head, approved, "")
 			if (err == nil) != (tc.want == candidate) {
 				t.Fatalf("unexpected publication result: %v", err)
 			}
@@ -99,4 +102,32 @@ func TestPublishLocalIntegrationFromQueue(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("approved publication recovers queued deployment", func(t *testing.T) {
+		git("", "update-ref", "refs/heads/main", base)
+		git("", "update-ref", "refs/heads/proposal", head)
+		p := &Platform{Store: db, Hub: events.NewHub()}
+		approval := localPublicationApproval{RequestID: id, Base: base, Head: head, Candidate: candidate}
+		if _, err := p.publishLocalRelease(ctx, app, repo, approval); err == nil {
+			t.Fatal("publication without a person was accepted")
+		}
+		approval.By = "reviewer"
+		// Simulate Git committing just before the database transaction is lost.
+		receipt := fmt.Sprintf("refs/rendimiento/publicaciones/%d", id)
+		if err := publishLocalIntegration(ctx, repo, "main", "proposal", base, head, candidate, receipt); err != nil {
+			t.Fatal(err)
+		}
+		deploy, err := p.publishLocalRelease(ctx, app, repo, approval)
+		if err != nil || !deploy.Deploy || deploy.SHA != candidate || deploy.Branch != "main" {
+			t.Fatalf("deploy = %+v, %v", deploy, err)
+		}
+		if _, err := p.publishLocalRelease(ctx, app, repo, approval); err == nil {
+			t.Fatal("publication queued a second deploy")
+		}
+		stored, err := db.GetRun(ctx, deploy.ID)
+		if err != nil || stored.SHA != candidate || !stored.Deploy || len(stored.Steps) != 1 {
+			t.Fatalf("stored deploy = %+v, %v", stored, err)
+		}
+	})
+
 }

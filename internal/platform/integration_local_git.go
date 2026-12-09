@@ -12,7 +12,7 @@ import (
 // publishLocalIntegration is the Git half of publication for a repository
 // owned by the platform. repoDir must come from trusted server configuration.
 // The caller must separately check the person's approval and exact CI evidence.
-func publishLocalIntegration(ctx context.Context, repoDir, defaultBranch, proposalBranch, base, head, candidate string) error {
+func publishLocalIntegration(ctx context.Context, repoDir, defaultBranch, proposalBranch, base, head, candidate, receipt string) error {
 	if !filepath.IsAbs(repoDir) || defaultBranch == proposalBranch ||
 		!fullSHA.MatchString(base) || !fullSHA.MatchString(head) || !fullSHA.MatchString(candidate) {
 		return errors.New("invalid local integration request")
@@ -38,7 +38,22 @@ func publishLocalIntegration(ctx context.Context, repoDir, defaultBranch, propos
 
 	// Git checks both old values while holding the ref locks. The candidate
 	// itself becomes the new tip, with its original tree and commit identity.
-	input := fmt.Sprintf("start\nverify %s %s\nupdate %s %s %s\nprepare\ncommit\n", headRef, head, baseRef, candidate, base)
+	if receipt != "" {
+		if _, err := git("", "check-ref-format", receipt); err != nil || !strings.HasPrefix(receipt, "refs/rendimiento/publicaciones/") {
+			return errors.New("invalid local integration receipt")
+		}
+		// A previous call may have committed Git before PostgreSQL committed.
+		// The receipt and main must still point to that same candidate to resume.
+		check := fmt.Sprintf("start\nverify %s %s\nverify %s %s\nprepare\ncommit\n", receipt, candidate, baseRef, candidate)
+		if _, err := git(check, "update-ref", "--stdin"); err == nil {
+			return nil
+		}
+	}
+	input := fmt.Sprintf("start\nverify %s %s\nupdate %s %s %s\n", headRef, head, baseRef, candidate, base)
+	if receipt != "" {
+		input += fmt.Sprintf("create %s %s\n", receipt, candidate)
+	}
+	input += "prepare\ncommit\n"
 	if out, err := git(input, "update-ref", "--stdin"); err != nil {
 		return fmt.Errorf("publish local integration: %w: %s", err, strings.TrimSpace(string(out)))
 	}
