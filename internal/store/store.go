@@ -286,7 +286,27 @@ type DryCopy struct {
 	Failed bool   `json:"failed,omitempty"`
 	// Tasks are each check's result against the copy.
 	Tasks []ReleaseTask `json:"tasks,omitempty"`
+	// Deps says the copy was made because the branch updates dependencies
+	// (Renovate's, Dependabot's): it is tested running before it is merged.
+	Deps bool `json:"deps,omitempty"`
+	// Started is DryOK when the copy came up and was ready, DryFailed when
+	// it did not, "" when it was never reached.
+	Started string `json:"started,omitempty"`
+	// Health is DryOK or DryFailed for the copy's checks (those of a
+	// release's verification), "" when they did not run.
+	Health string `json:"health,omitempty"`
+	// Advisory are the checks that ran without dryRun on a dependency
+	// update's copy: they were not written for a copy, so they only warn.
+	Advisory []string `json:"advisory,omitempty"`
+	// Evidence is what the copy's pods showed when it failed.
+	Evidence *ReleaseEvidence `json:"evidence,omitempty"`
 }
+
+// How a step of a copy en seco went (DryCopy.Started, DryCopy.Health).
+const (
+	DryOK     = "ok"
+	DryFailed = "failed"
+)
 
 // The kinds of copy a branch's checks ran against en seco.
 const (

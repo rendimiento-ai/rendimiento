@@ -60,13 +60,13 @@ function estado(c: ContainerEvidence) {
   return parts.join(" · ");
 }
 
-/** The evidence: each service's pods and containers, then the events, oldest first. */
-function EvidenciaVista({ ev }: { ev: ReleaseEvidence }) {
+/** The evidence: each service's pods and containers, then the events, oldest first (copia: of a short copy en seco). */
+export function EvidenciaVista({ ev, copia = false }: { ev: ReleaseEvidence; copia?: boolean }) {
   const events = ev.events ?? [];
   return (
     <div className="evidencia-cuerpo">
       <p className="small muted">
-        {ev.where === "local"
+        {copia ? t("Seen {when}, before the short copy was deleted.", { when: timeAgo(ev.capturedAt) }) : ev.where === "local"
           ? t("Seen {when} in this computer's containers, before they were removed.", { when: timeAgo(ev.capturedAt) })
           : t("Seen {when} in the cluster, before the rollback removed the pods.", { when: timeAgo(ev.capturedAt) })}
         {ev.truncated && <> {t("The logs were shortened to fit; their ends are kept.")}</>}

@@ -13,6 +13,7 @@ import { Pasos } from "../components/pasos";
 import { EsqCosa, EsqRenglones } from "../components/esqueleto";
 import { anotar } from "../uso";
 import { SoloAbrir } from "../components/solo-abrir";
+import { ProbadaCorriendo } from "../components/probada-corriendo";
 
 /** A run's page: why it failed, its steps with when each ran, live as they go, and the log of the step chosen. */
 export function RunPage() {
@@ -309,6 +310,7 @@ function EnSeco({ run }: { run: Run }) {
   if (!d) return null;
   return (
     <>
+      <ProbadaCorriendo run={run} />
       {(d.release || d.note) && <EnSecoPublicada run={run} />}
       {d.copy && <EnSecoCopia run={run} />}
     </>

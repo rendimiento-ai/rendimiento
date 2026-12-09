@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 
 	"github.com/jackc/pgx/v5"
@@ -86,10 +87,22 @@ func (s *Store) SetRunDryCopy(ctx context.Context, runID int64, c DryCopy, faile
 		return err
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck // after Commit it does nothing
-	if _, err := tx.Exec(ctx, `INSERT INTO run_dry_copies (run_id, kind, pull, url, note, failed, gone)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
-		ON CONFLICT (run_id) DO UPDATE SET kind = $2, pull = $3, url = $4, note = $5, failed = $6, gone = $7`,
-		runID, c.Kind, c.Pull, c.URL, c.Note, c.Failed, c.Gone); err != nil {
+	var evidence []byte
+	if c.Evidence != nil {
+		// Redacted and capped when it was read (platform.Evidence).
+		if evidence, err = json.Marshal(c.Evidence); err != nil {
+			return err
+		}
+	}
+	advisory := c.Advisory
+	if advisory == nil {
+		advisory = []string{}
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO run_dry_copies (run_id, kind, pull, url, note, failed, gone, deps, started, health, advisory, evidence)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+		ON CONFLICT (run_id) DO UPDATE SET kind = $2, pull = $3, url = $4, note = $5, failed = $6, gone = $7,
+			deps = $8, started = $9, health = $10, advisory = $11, evidence = $12`,
+		runID, c.Kind, c.Pull, c.URL, c.Note, c.Failed, c.Gone, c.Deps, c.Started, c.Health, advisory, evidence); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, `UPDATE runs SET dry_failed = $2 WHERE id = $1`, runID, failed); err != nil {
@@ -102,13 +115,25 @@ func (s *Store) SetRunDryCopy(ctx context.Context, runID int64, c DryCopy, faile
 // branch, with its checks (without their logs), or ErrNotFound.
 func (s *Store) RunDryCopy(ctx context.Context, runID int64) (*DryCopy, error) {
 	var c DryCopy
-	err := s.pool.QueryRow(ctx, `SELECT kind, pull, url, note, failed, gone FROM run_dry_copies WHERE run_id = $1`, runID).
-		Scan(&c.Kind, &c.Pull, &c.URL, &c.Note, &c.Failed, &c.Gone)
+	var evidence []byte
+	err := s.pool.QueryRow(ctx, `SELECT kind, pull, url, note, failed, gone, deps, started, health, advisory, evidence
+		FROM run_dry_copies WHERE run_id = $1`, runID).
+		Scan(&c.Kind, &c.Pull, &c.URL, &c.Note, &c.Failed, &c.Gone, &c.Deps, &c.Started, &c.Health, &c.Advisory, &evidence)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
 	if err != nil {
 		return nil, err
+	}
+	if len(c.Advisory) == 0 {
+		c.Advisory = nil
+	}
+	if len(evidence) > 0 {
+		var e ReleaseEvidence
+		if err := json.Unmarshal(evidence, &e); err != nil {
+			return nil, err
+		}
+		c.Evidence = &e
 	}
 	rows, err := s.pool.Query(ctx, `SELECT name, status, message, started_at, finished_at
 		FROM run_dry_copy_tasks WHERE run_id = $1 ORDER BY started_at NULLS LAST, name`, runID)

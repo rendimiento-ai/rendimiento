@@ -1060,9 +1060,11 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 	if status == store.RunSucceeded && !run.Deploy {
 		// A branch that changes its checks or the app runs them en seco,
 		// against the published release or a copy of the branch: a
-		// failure only warns.
-		if known && complete && !candidate {
-			p.dryRun(runCtx, app, run, sp, branchChanged, runImages(sp, append(toRun, keptSteps...), results, reuse))
+		// failure only warns. A dependency update is tested running on a
+		// short copy of itself, whatever it changed. An integration
+		// candidate runs nothing en seco.
+		if deps := !candidate && p.depsUpdate(ctx, app, run.Branch); deps || (known && complete && !candidate) {
+			p.dryRun(runCtx, app, run, sp, branchChanged, runImages(sp, append(toRun, keptSteps...), results, reuse), deps)
 		}
 		// What of the change no step looked at: the run is not merged by
 		// itself, and its check asks a person.

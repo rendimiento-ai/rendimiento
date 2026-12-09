@@ -318,6 +318,16 @@ export interface DryCopy {
   note?: string;
   failed?: boolean;
   tasks?: ReleaseTask[];
+  /** Made because the branch updates dependencies (Renovate's, Dependabot's): it is tested running before it is merged. */
+  deps?: boolean;
+  /** Whether the copy came up and was ready ("ok", "failed"); absent when it was never reached. */
+  started?: "ok" | "failed";
+  /** The copy's checks, those of a release's verification ("ok", "failed"); absent when they did not run. */
+  health?: "ok" | "failed";
+  /** The checks without dryRun, which only warn on a dependency update's copy. */
+  advisory?: string[];
+  /** What the copy's pods showed when it failed. */
+  evidence?: ReleaseEvidence;
 }
 
 export interface ServiceStatus {

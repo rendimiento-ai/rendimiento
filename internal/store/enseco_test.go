@@ -118,3 +118,42 @@ func TestRunDryCopy(t *testing.T) {
 		t.Fatalf("the copy after its pull request closed: %+v", got.Dry.Copy)
 	}
 }
+
+// A dependency update's short copy keeps how it went step by step (it came
+// up or not, its checks), which checks only warned, and what its pods
+// showed when it failed.
+func TestRunDryCopyDependencias(t *testing.T) {
+	s := open(t)
+	ctx := context.Background()
+	app := &App{Name: "en-seco-deps", Repo: "o/en-seco-deps"}
+	if err := s.CreateApp(ctx, app); err != nil {
+		t.Fatal(err)
+	}
+	run := &Run{AppID: app.ID, SHA: "d", Branch: "renovate/fastapi-0.x", Event: "branch"}
+	if err := s.CreateRun(ctx, run, nil); err != nil {
+		t.Fatal(err)
+	}
+	dc := DryCopy{Kind: DryCopyShort, Deps: true, Started: DryFailed, Failed: true, Advisory: []string{"humo"},
+		Evidence: &ReleaseEvidence{Where: "kubernetes", Services: []ServiceEvidence{{Name: "api"}}}}
+	if err := s.SetRunDryCopy(ctx, run.ID, dc, true); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.GetRun(ctx, run.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := got.Dry.Copy
+	if !got.DryFailed() || !c.Deps || c.Started != DryFailed || c.Health != "" || len(c.Advisory) != 1 || c.Advisory[0] != "humo" ||
+		c.Evidence == nil || c.Evidence.Where != "kubernetes" || len(c.Evidence.Services) != 1 {
+		t.Fatalf("a dependency update's copy that did not come up: %+v", c)
+	}
+	// One that came up and passed its checks keeps no evidence.
+	dc = DryCopy{Kind: DryCopyShort, Deps: true, Started: DryOK, Health: DryOK}
+	if err := s.SetRunDryCopy(ctx, run.ID, dc, false); err != nil {
+		t.Fatal(err)
+	}
+	got, _ = s.GetRun(ctx, run.ID)
+	if c := got.Dry.Copy; got.DryFailed() || c.Started != DryOK || c.Health != DryOK || c.Evidence != nil || c.Advisory != nil {
+		t.Fatalf("a dependency update's copy that passed: %+v", c)
+	}
+}

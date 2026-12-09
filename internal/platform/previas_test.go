@@ -146,8 +146,11 @@ func TestPreviewNotForDeps(t *testing.T) {
 		t.Fatalf("a person's pull request got no copy: %v", err)
 	}
 
-	// Opened on a branch that already passed: still no copy.
+	// Opened on a branch that already passed: still no copy. Its run made
+	// only its short copy, to test it running (Renovate 3), which comes up
+	// here at once and is gone when it ends.
 	fake.files[sha] = fstest.MapFS{spec.FileName: {Data: []byte(yaml)}}
+	p.Verify.Rollout = func(context.Context, string, int64) (RolloutState, string, error) { return RolloutHealthy, "", nil }
 	passedRun(t, p, app, sp, sha, "renovate/maven-3.x")
 	p.OpenedPreview(ctx, "o/dependencias", 21, "renovate/maven-3.x", "o/dependencias")
 	if !gone(ctx, kube, "dependencias-pr-21") {

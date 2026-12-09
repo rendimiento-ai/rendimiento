@@ -1152,4 +1152,8 @@ var catalog = map[string]string{
 	// La protección de la rama principal (api/proteccion.go, encargo 141).
 	"this app's forja imports no rule": "la forja de esta aplicación no importa reglas",
 	"the platform is not running here": "la plataforma no corre aquí",
+	// Renovate 3: una actualización de dependencias se prueba corriendo (platform/enseco.go, encargo 142).
+	"this branch updates dependencies, so it would be tested running on a short copy of itself before it is merged, and the app has no previews: it was not": "esta rama actualiza dependencias, así que se probaría corriendo en una copia corta de sí misma antes de integrarla, y la aplicación no tiene vistas previas: no se probó",
+	// Su copia arrancó y no pasó las revisiones de una versión.
+	"the copy came up, and its checks failed: %s": "la copia arrancó, y sus revisiones fallaron: %s",
 }

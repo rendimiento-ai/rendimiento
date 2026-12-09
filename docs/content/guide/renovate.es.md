@@ -27,6 +27,17 @@ La configuración actual integra sola las actualizaciones **de parche y menores*
 !!! warning "Que se construya no significa que funcione"
     En las aplicaciones sin pruebas, la comprobación solo demuestra que la imagen se construye. Una actualización todavía puede descomponerse al ejecutarse, como le habría pasado a wellness con SQLAlchemy 2.1. Agregue pruebas, o excluya de la integración automática los paquetes riesgosos en la configuración.
 
+## Probada corriendo {#tested-running}
+
+Una construcción que pasa todavía puede no arrancar: la actualización se construye, sus pruebas pasan, y la versión se cae en cuanto corre con la configuración de producción (un OpenTelemetry que inyecta la plataforma, por ejemplo). Por eso, en una aplicación con [vistas previas](../future/previews.md), toda actualización de dependencias (una rama de Renovate, una de Dependabot) se **prueba corriendo** en una copia corta de sí misma antes de integrarla, aunque la aplicación no declare pruebas con `dryRun`. La ejecución la espera, en este orden:
+
+1. **Compilada y probada:** los pasos de la ejecución, como en cualquier rama.
+2. **Igual que producción:** la copia lleva lo que llevan los pods de producción: la inyección de observe, las variables de la aplicación (la variante `-preview` de cada secreto) y una base de datos propia, nunca la de producción. Una copia es un entorno nuevo, como la primera versión de una aplicación, así que ahí no corren las tareas de antes del despliegue: una aplicación que migra al arrancar también migra su copia.
+3. **Arrancó y quedó lista:** cada pod de la copia corre el commit y está listo, dentro del tiempo límite del despliegue; luego la copia pasa las mismas revisiones que la verificación de una versión, durante un minuto, en sus direcciones dentro del clúster (su dirección pública puede estar esperando todavía su certificado).
+4. **Pruebas de después:** las pruebas propias de la aplicación (siempre apuntan a la copia) y sus tareas de después del despliegue, salvo una con `service:` y una cuyo comando o variables nombren uno de los dominios de la aplicación, que llegaría a producción. Las que no tienen `dryRun` solo avisan: no se escribieron para una copia, cuya base de datos empieza vacía. Márquela con `dryRun: true` para que detenga la actualización.
+
+Cuando la copia no arranca, o no pasa sus revisiones, rendimiento guarda lo que mostraron sus pods (su estado, sus últimas líneas y los eventos), borra la copia, y la comprobación de GitHub queda en **Action required**: la integración automática de Renovate espera, y rendimiento no la integra por sí solo. Una que no se pudo probar en absoluto (sin lugar para la copia en `previews.max`) se trata igual. Una persona todavía puede integrarla con **Integrar de todos modos** en la página de la ejecución, lo que queda anotado en la Ruta. La página de la ejecución y el informe de la actualización en [Al día](al-dia.md) muestran las cuatro casillas como la franja **Probada corriendo**.
+
 Cada actualización lleva además un informe en la pestaña Caminos de la aplicación: qué fallaría, qué cambiaría y cuánto, y un botón para que un agente adapte la aplicación a ella. Vea [Poner una aplicación al día](al-dia.md).
 
 ## El repositorio de rendimiento {#own-repository}

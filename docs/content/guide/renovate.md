@@ -27,6 +27,17 @@ The current configuration auto-merges **patch and minor** updates once rendimien
 !!! warning "A passing build is not a passing app"
     For apps without tests, the check only proves the image builds. An update can still break at runtime, as SQLAlchemy 2.1 would have for wellness. Add tests, or exclude risky packages from auto-merge in the config.
 
+## Tested running {#tested-running}
+
+A build that passes can still fail to start: the update builds, its tests pass, and the release crashes once it runs with production's setup (an OpenTelemetry the platform injects, say). So, in an app with [previews](../future/previews.md), every dependency update (a Renovate branch, a Dependabot branch) is **tested running** on a short copy of itself before it is merged, even when the app declares no checks with `dryRun`. The run waits for it, in this order:
+
+1. **Built and tested:** the run's steps, as for any branch.
+2. **Same as production:** the copy carries what production's pods carry: observe's injection, the app's variables (the `-preview` variant of each secret) and a database of its own, never production's. A copy is a new environment, like an app's first release, so pre-deploy tasks do not run there: an app that migrates when it starts migrates its copy too.
+3. **Came up and ready:** every pod of the copy runs the commit and is ready, within the rollout's time limit; then the copy passes the same checks as a release's verification, for a minute, at its addresses inside the cluster (its public address may still be waiting for its certificate).
+4. **After-deploy tests:** the app's own tests (they always point at the copy) and its post-deploy tasks, except one with `service:` and one whose command or variables name one of the app's domains, which would reach production. Those without `dryRun` only warn: they were not written for a copy, whose database starts empty. Mark one `dryRun: true` to have it block the update.
+
+When the copy does not come up, or fails its checks, rendimiento keeps what its pods showed (their state, their last lines and the events), deletes the copy, and the GitHub check concludes **Action required**: Renovate's automerge waits, and rendimiento does not merge it by itself. One that could not be tested at all (no room for the copy at `previews.max`) is treated the same way. A person can still merge it with **Merge anyway** on the run's page, which is noted in the Ruta. The run's page and the update's report in [Up to date](al-dia.md) show the four boxes as the band **Tested running**.
+
 Each update also gets a report on the app's Caminos tab: what would fail, what would change and how much, and a button that has an agent adapt the app to it. See [Putting an app up to date](al-dia.md).
 
 ## rendimiento's own repository {#own-repository}
