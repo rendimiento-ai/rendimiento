@@ -218,6 +218,7 @@ python3 hack/longhorn-restore-drill.py --snapshot snapshot.json --content conten
 Revise el manifiesto y use explícitamente el contexto de pruebas para crearlo. El manifiesto empieza con una NetworkPolicy que deniega todo y luego crea un PVC nuevo y un Job con límite de tiempo. Revise en el registro del Job si se comprobó la fila testigo. Anote el respaldo elegido, el resultado y el tiempo transcurrido. Después borre el Job, el PVC y la NetworkPolicy del simulacro por sus nombres exactos. Compruebe que se eliminó el volumen temporal y que siguen disponibles la instantánea y el respaldo de origen.
 
 Las personas administradoras de la plataforma pueden abrir **Entorno → Respaldos** y ver el último intento y la última restauración exitosa de cada base con resultados registrados. El panel muestra el respaldo, la fecha de término, la duración y el resultado.
+Cuando usted inicia un ensayo manual, su aviso muestra el resultado de esa solicitud al terminar.
 
 ### Habilite los ensayos manuales y mensuales {#enable-restore-drills}
 

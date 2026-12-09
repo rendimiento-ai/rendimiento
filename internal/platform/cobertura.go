@@ -30,7 +30,15 @@ func (p *Platform) branchFiles(ctx context.Context, app *store.App, run *store.R
 	if run.Deploy || run.Branch == app.DefaultBranch || !fullSHA.MatchString(run.SHA) {
 		return nil, false, false
 	}
-	files, complete, err := p.repos(app).ChangedFiles(ctx, app.InstallationID, app.Repo, app.DefaultBranch, run.SHA)
+	base := app.DefaultBranch
+	if run.Event == store.IntegrationCandidateEvent {
+		var err error
+		base, err = p.Store.IntegrationBaseForRun(ctx, run.ID)
+		if err != nil {
+			return nil, false, false
+		}
+	}
+	files, complete, err := p.repos(app).ChangedFiles(ctx, app.InstallationID, app.Repo, base, run.SHA)
 	if err != nil {
 		p.Log.Warn("list the branch's changed files", "app", app.Name, "run", run.ID, "err", err)
 		return nil, false, false

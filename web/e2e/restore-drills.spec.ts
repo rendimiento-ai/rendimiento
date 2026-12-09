@@ -34,6 +34,7 @@ test("Environment keeps the latest successful restore visible after a failure", 
     },
   }] }));
   await page.route("**/api/environment/restore-drills/targets", (route) => route.fulfill({ json: ["restore-fixture"] }));
+  await page.route("**/api/environment/restore-drills/12", (route) => route.fulfill({ json: {} }));
   await page.route("**/api/environment/restore-drills", (route) => {
     if (route.request().method() !== "POST") return route.fallback();
     expect(route.request().postDataJSON()).toEqual({ app: "restore-fixture" });
@@ -53,6 +54,15 @@ test("Environment keeps the latest successful restore visible after a failure", 
 test("Environment queues a restore in Postgres and shows a duplicate request conflict", async ({ page, problemas }, info) => {
   const es = info.project.name === "es";
   await mostrarEntornoDeCluster(page);
+  // Show an unrelated completed attempt for the same database while the
+  // request created by this test is still pending in the real API.
+  await page.route("**/api/environment/restore-drills", (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    return route.fulfill({ json: [{ lastAttempt: {
+      id: "unrelated-attempt", backup: "other-backup", result: "restore_failed",
+      startedAt: "2026-12-05T19:00:00Z", finishedAt: "2026-12-05T19:00:42Z",
+    } }] });
+  });
   await page.goto("/environment");
   await page.locator("#conexion-respaldos").click();
   const panel = page.getByRole("region", { name: es ? "Ensayos de restauración" : "Restore drills" });
@@ -66,19 +76,26 @@ test("Environment queues a restore in Postgres and shows a duplicate request con
   const queued = await clickAndReadResponse();
   expect(queued.status()).toBe(202);
   const { id } = await queued.json();
+  const queuedMessage = es ? `Ensayo de restauración #${id} en cola.` : `Restore drill #${id} queued.`;
   try {
     expect(id).toBeGreaterThan(0);
-    await expect(panel.getByRole("status")).toHaveText(es ? `Ensayo de restauración #${id} en cola.` : `Restore drill #${id} queued.`);
+    await expect(panel.getByText("other-backup", { exact: true })).toBeVisible();
+    await expect(panel.getByRole("status")).toHaveText(queuedMessage);
 
     const duplicate = await clickAndReadResponse();
     expect(duplicate.status()).toBe(409);
     const { error } = await duplicate.json();
     expect(error).toBeTruthy();
     await expect(panel.locator(".alert")).toHaveText(error);
+    await expect(panel.getByRole("status")).toHaveText(queuedMessage);
   } finally {
     const finished = await page.request.post("/e2e/restore-drills/finish");
     expect(finished.status()).toBe(204);
   }
+
+  await expect(panel.getByRole("status")).toHaveText(es
+    ? `Ensayo de restauración #${id}: Restauración verificada`
+    : `Restore drill #${id}: Restoration verified`);
 
   const history = await page.request.get("/api/environment/restore-drills");
   expect(history.ok()).toBe(true);

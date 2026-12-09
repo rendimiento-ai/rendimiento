@@ -5,6 +5,7 @@ export const es: Record<string, string> = {
   "Database to verify": "Base de datos que desea verificar",
   "Test a restoration": "Probar restauración",
   "Restore drill #{id} queued.": "Ensayo de restauración #{id} en cola.",
+  "Restore drill #{id}: {result}": "Ensayo de restauración #{id}: {result}",
   "Restoration verified": "Restauración verificada",
   "Backup unavailable": "Respaldo no disponible",
   "Restoration failed": "No se pudo restaurar",

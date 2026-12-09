@@ -381,27 +381,31 @@ func scanRun(row pgx.Row) (*Run, error) {
 // CreateRun queues a run with its planned steps.
 func (s *Store) CreateRun(ctx context.Context, r *Run, steps []pipeline.Step) error {
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		err := tx.QueryRow(ctx,
-			`INSERT INTO runs (app_id, sha, branch, event, deploy) VALUES ($1, $2, $3, $4, $5) RETURNING id, status, created_at`,
-			r.AppID, r.SHA, r.Branch, r.Event, r.Deploy).Scan(&r.ID, &r.Status, &r.CreatedAt)
-		if err != nil {
+		return createRun(ctx, tx, r, steps)
+	})
+}
+
+func createRun(ctx context.Context, tx pgx.Tx, r *Run, steps []pipeline.Step) error {
+	err := tx.QueryRow(ctx,
+		`INSERT INTO runs (app_id, sha, branch, event, deploy) VALUES ($1, $2, $3, $4, $5) RETURNING id, status, created_at`,
+		r.AppID, r.SHA, r.Branch, r.Event, r.Deploy).Scan(&r.ID, &r.Status, &r.CreatedAt)
+	if err != nil {
+		return err
+	}
+	r.Steps = nil
+	for _, st := range steps {
+		deps := st.DependsOn
+		if deps == nil {
+			deps = []string{}
+		}
+		if _, err := tx.Exec(ctx,
+			`INSERT INTO steps (run_id, step_id, service, kind, depends_on) VALUES ($1, $2, $3, $4, $5)`,
+			r.ID, st.ID, st.Service, string(st.Kind), deps); err != nil {
 			return err
 		}
-		r.Steps = nil
-		for _, st := range steps {
-			deps := st.DependsOn
-			if deps == nil {
-				deps = []string{}
-			}
-			if _, err := tx.Exec(ctx,
-				`INSERT INTO steps (run_id, step_id, service, kind, depends_on) VALUES ($1, $2, $3, $4, $5)`,
-				r.ID, st.ID, st.Service, string(st.Kind), deps); err != nil {
-				return err
-			}
-			r.Steps = append(r.Steps, Step{ID: st.ID, Service: st.Service, Kind: string(st.Kind), DependsOn: deps, Status: string(pipeline.StatusPending)})
-		}
-		return nil
-	})
+		r.Steps = append(r.Steps, Step{ID: st.ID, Service: st.Service, Kind: string(st.Kind), DependsOn: deps, Status: string(pipeline.StatusPending)})
+	}
+	return nil
 }
 
 // --8<-- [start:claim]

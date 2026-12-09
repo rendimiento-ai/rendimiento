@@ -5,6 +5,11 @@ package i18n
 // problems, statuses). Formal (usted); technical terms in Spanish.
 // Keys are the English formats; TestCatalog checks the two stay in step.
 var catalog = map[string]string{
+	"request a new integration candidate instead of retrying this run": "solicite otro candidato de integración para volver a probar",
+	"the integration candidate spec could not be read": "no se pudo leer la configuración del candidato a integrar",
+	"the integration candidate diff could not be verified": "no se pudo verificar el cambio del candidato a integrar",
+	"an integration candidate is only for testing": "el candidato a integrar solo sirve para pruebas",
+
 	"A backup restore drill failed":                                  "Falló un ensayo de restauración de respaldo",
 	"restore drills are disabled":                                    "los ensayos de restauración están desactivados",
 	"this database is not approved for restore drills":               "esta base no está autorizada para ensayos de restauración",
