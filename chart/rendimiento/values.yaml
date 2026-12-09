@@ -33,7 +33,7 @@ registry:
 # otherwise give the address of yours.
 buildkit:
   bundled: true
-  image: moby/buildkit:v0.18.2-rootless
+  image: moby/buildkit:v0.35.1-rootless
   address: ""        # e.g. tcp://buildkitd.devops-tools.svc.cluster.local:1234
   # Where build pods may reach your own BuildKit (the NetworkPolicy).
   namespace: devops-tools
