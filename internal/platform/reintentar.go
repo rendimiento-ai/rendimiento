@@ -34,6 +34,9 @@ func (p *Platform) RetryRun(ctx context.Context, id int64) (*store.Run, error) {
 	if err != nil {
 		return nil, err
 	}
+	if run.Event == store.IntegrationCandidateEvent {
+		return nil, &NotRetryable{Why: M("request a new integration candidate instead of retrying this run")}
+	}
 	if run.Deploy {
 		app, err := p.Store.GetAppByID(ctx, run.AppID)
 		if err != nil {

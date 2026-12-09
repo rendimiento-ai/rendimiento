@@ -15,49 +15,113 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/store"
 )
 
-// PrepareIntegrationCandidate creates and enqueues a GitHub candidate for
-// the front of an app's queue. Moving the published branch is a separate
-// operation; a passing candidate alone never starts a deployment.
-func (p *Platform) PrepareIntegrationCandidate(ctx context.Context, app *store.App) (*store.Run, error) {
+// advanceIntegrationQueue checks the first approved request against the forge.
+// It prepares CI evidence and never publishes a candidate to the default branch.
+func (p *Platform) advanceIntegrationQueue(ctx context.Context, app *store.App) error {
 	repo := p.repos(app)
 	merger, ok := repo.(forja.IntegrationMerger)
 	if !ok {
-		return nil, errors.New("this forge cannot prepare an integration candidate")
+		return nil
 	}
+	cleanupErr := p.cleanIntegrationBranches(ctx, app, repo)
+	return errors.Join(cleanupErr, p.advanceIntegrationRequest(ctx, app, repo, merger))
+}
+
+func (p *Platform) advanceIntegrationRequest(ctx context.Context, app *store.App, repo forja.Repos, merger forja.IntegrationMerger) error {
 	item, err := p.Store.NextIntegrationCandidate(ctx, app.ID)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil
+	}
 	if err != nil {
-		return nil, err
+		return err
 	}
 	pr, err := repo.Pull(ctx, app.InstallationID, app.Repo, item.Pull)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if pr.State != "open" || pr.Draft || pr.Base.Ref != app.DefaultBranch ||
 		pr.Head.Ref != item.Branch || pr.Head.SHA != item.Head || item.Branch == app.DefaultBranch ||
 		!strings.EqualFold(pr.Head.Repo.FullName, app.Repo) {
-		_, err := p.Store.CloseIntegration(ctx, item.ID, "superseded")
-		return nil, errors.Join(errors.New("the approved pull request no longer matches the queue entry"), err)
+		return p.Store.RetireIntegrationCandidate(ctx, item, "superseded")
 	}
 	base, err := repo.BranchSHA(ctx, app.InstallationID, app.Repo, app.DefaultBranch)
 	if err != nil {
-		return nil, err
+		return err
 	}
+	if item.RunID == 0 {
+		return p.prepareIntegrationCandidate(ctx, app, repo, merger, item, base)
+	}
+	if item.Base != base {
+		return p.Store.RetireIntegrationCandidate(ctx, item, "")
+	}
+	run, err := p.Store.GetRun(ctx, item.RunID)
+	if err != nil {
+		return err
+	}
+	switch run.Status {
+	case store.RunFailed, store.RunCancelled:
+		return p.Store.RetireIntegrationCandidate(ctx, item, "failed")
+	case store.RunSucceeded:
+		ready, err := p.Store.IntegrationCandidateReady(ctx, item.ID, base, item.Head)
+		if err != nil {
+			return err
+		}
+		if !ready {
+			return p.Store.RetireIntegrationCandidate(ctx, item, "failed")
+		}
+	}
+	return nil
+}
+
+func (p *Platform) cleanIntegrationBranches(ctx context.Context, app *store.App, repo forja.Repos) error {
+	refs, err := p.Store.RetiredIntegrationBranches(ctx, app.ID)
+	if err != nil {
+		return err
+	}
+	var failures error
+	for _, ref := range refs {
+		if ref.Branch == app.DefaultBranch || !forja.ReservedIntegrationBranch(ref.Branch) {
+			failures = errors.Join(failures, fmt.Errorf("invalid integration scratch branch for run %d", ref.RunID))
+			continue
+		}
+		sha, err := repo.BranchSHA(ctx, app.InstallationID, app.Repo, ref.Branch)
+		switch {
+		case err == nil && sha == ref.SHA:
+			err = repo.DeleteBranch(ctx, app.InstallationID, app.Repo, ref.Branch)
+		case forja.IsNotFound(err):
+			err = nil
+		case err == nil:
+			err = fmt.Errorf("integration scratch branch changed for run %d", ref.RunID)
+		}
+		if err == nil {
+			err = p.Store.ForgetIntegrationBranch(ctx, ref.RunID)
+		}
+		failures = errors.Join(failures, err)
+	}
+	return failures
+}
+
+func (p *Platform) prepareIntegrationCandidate(ctx context.Context, app *store.App, repo forja.Repos, merger forja.IntegrationMerger, item store.IntegrationRequest, base string) error {
 	var suffix [8]byte
 	if _, err := rand.Read(suffix[:]); err != nil {
-		return nil, err
+		return err
 	}
 	branch := fmt.Sprintf("rendimiento-integracion/%d-%x", item.ID, suffix)
 	candidate, err := merger.CreateIntegrationCandidate(ctx, app.InstallationID, app.Repo, branch, base, item.Head)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	run, err := p.queuePreparedIntegration(ctx, app, item.ID, branch, base, candidate)
-	if err != nil {
-		clean, cancel := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
-		defer cancel()
-		return nil, errors.Join(err, repo.DeleteBranch(clean, app.InstallationID, app.Repo, branch))
+	_, err = p.queuePreparedIntegration(ctx, app, item.ID, branch, base, candidate)
+	if err == nil {
+		return nil
 	}
-	return run, nil
+	clean, cancel := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
+	defer cancel()
+	cleanupErr := repo.DeleteBranch(clean, app.InstallationID, app.Repo, branch)
+	if errors.Is(err, store.ErrIntegrationQueueOpen) {
+		return cleanupErr // another worker already attached a candidate
+	}
+	return errors.Join(err, cleanupErr)
 }
 
 func (p *Platform) queuePreparedIntegration(ctx context.Context, app *store.App, id int64, branch, base, candidate string) (*store.Run, error) {

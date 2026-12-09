@@ -45,6 +45,7 @@ func bindIntegrationCandidate(ctx context.Context, db interface {
 		  AND r.id = $4 AND r.app_id = q.app_id AND r.sha = $3 AND r.event = $5 AND NOT r.deploy
 		  AND r.created_at >= q.queued_at
 		  AND NOT EXISTS (SELECT 1 FROM integration_queue other WHERE other.test_run_id = r.id)
+		  AND NOT EXISTS (SELECT 1 FROM integration_retired WHERE run_id = r.id)
 		  AND NOT EXISTS (
 			SELECT 1 FROM integration_queue older
 			WHERE older.app_id = q.app_id AND older.id < q.id AND older.closed_at IS NULL
@@ -86,20 +87,62 @@ type IntegrationRequest struct {
 	Pull   int
 	Branch string
 	Head   string
+	Base   string
+	RunID  int64
 }
 
 func (s *Store) NextIntegrationCandidate(ctx context.Context, appID int64) (IntegrationRequest, error) {
 	var r IntegrationRequest
 	err := s.pool.QueryRow(ctx, `
-		SELECT id, pull_number, branch, head_sha
-		FROM (
-			SELECT id, pull_number, branch, head_sha, test_run_id FROM integration_queue
-			WHERE app_id = $1 AND closed_at IS NULL ORDER BY id LIMIT 1
-		) front WHERE test_run_id IS NULL`, appID).Scan(&r.ID, &r.Pull, &r.Branch, &r.Head)
+		SELECT id, pull_number, branch, head_sha, coalesce(base_sha, ''), coalesce(test_run_id, 0)
+		FROM integration_queue WHERE app_id = $1 AND closed_at IS NULL ORDER BY id LIMIT 1`,
+		appID).Scan(&r.ID, &r.Pull, &r.Branch, &r.Head, &r.Base, &r.RunID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return r, ErrNotFound
 	}
 	return r, err
+}
+
+// RetireIntegrationCandidate compares the exact attempt read by the worker.
+// An empty outcome keeps the request in place for another attempt on a new base.
+func (s *Store) RetireIntegrationCandidate(ctx context.Context, request IntegrationRequest, outcome string) error {
+	if outcome != "" && outcome != "failed" && outcome != "superseded" {
+		return errors.New("invalid integration rejection")
+	}
+	_, err := s.pool.Exec(ctx, `
+		WITH retired AS (
+			UPDATE integration_queue SET base_sha = NULL, candidate_sha = NULL, test_run_id = NULL,
+				closed_at = CASE WHEN $3 = '' THEN NULL ELSE now() END, outcome = nullif($3, '')
+			WHERE id = $1 AND closed_at IS NULL AND test_run_id IS NOT DISTINCT FROM nullif($2::bigint, 0)
+			RETURNING id
+		)
+		INSERT INTO integration_retired (run_id, base_sha)
+		SELECT $2, $4 FROM retired WHERE $2 <> 0`, request.ID, request.RunID, outcome, request.Base)
+	return err
+}
+
+type IntegrationScratch struct {
+	RunID  int64
+	Branch string
+	SHA    string
+}
+
+// RetiredIntegrationBranches returns refs once CI has stopped using them.
+func (s *Store) RetiredIntegrationBranches(ctx context.Context, appID int64) ([]IntegrationScratch, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT r.id, r.branch, r.sha FROM integration_retired retired
+		JOIN runs r ON r.id = retired.run_id
+		WHERE r.app_id = $1 AND r.status IN ('succeeded', 'failed', 'cancelled')
+		ORDER BY r.id`, appID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[IntegrationScratch])
+}
+
+func (s *Store) ForgetIntegrationBranch(ctx context.Context, runID int64) error {
+	_, err := s.pool.Exec(ctx, "DELETE FROM integration_retired WHERE run_id = $1", runID)
+	return err
 }
 
 // QueueIntegrationCandidate attaches a run before any worker can observe it.
@@ -127,6 +170,8 @@ func (s *Store) QueueIntegrationCandidate(ctx context.Context, request int64, ba
 // which may no longer be the default branch head when its CI finishes.
 func (s *Store) IntegrationBaseForRun(ctx context.Context, runID int64) (string, error) {
 	var base string
-	err := s.pool.QueryRow(ctx, "SELECT base_sha FROM integration_queue WHERE test_run_id = $1", runID).Scan(&base)
+	err := s.pool.QueryRow(ctx, `
+		SELECT base_sha FROM integration_queue WHERE test_run_id = $1
+		UNION ALL SELECT base_sha FROM integration_retired WHERE run_id = $1`, runID).Scan(&base)
 	return base, err
 }

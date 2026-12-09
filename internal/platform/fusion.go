@@ -51,7 +51,13 @@ func (p *Platform) mergeLoop(ctx context.Context) {
 			continue
 		}
 		for _, app := range apps {
-			if app.AutoMerge && ctx.Err() == nil {
+			if ctx.Err() != nil {
+				return
+			}
+			if err := p.advanceIntegrationQueue(ctx, app); err != nil {
+				p.Log.Warn("advance integration queue", "app", app.Name, "err", err)
+			}
+			if app.AutoMerge {
 				p.MergeReady(ctx, app)
 			}
 		}

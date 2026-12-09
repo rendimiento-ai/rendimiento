@@ -1,0 +1,1 @@
+- **Cola de integración:** el trabajador vuelve a probar el candidato si cambia la base, exige aprobación para otro SHA del PR y limpia los candidatos retirados cuando terminan sus pruebas.
