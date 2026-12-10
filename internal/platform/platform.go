@@ -939,6 +939,9 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 	files, prev := p.changes(ctx, app, run)
 	reuse, reuseNote := reusable(sp, files, prev)
 	skip := skippedTasks(sp, run.Deploy, files, prev)
+	for id, why := range probadoAntes(sp, steps, p.yaProbado(ctx, app, run)) {
+		skip[id] = why // tested once (ya_probado.go)
+	}
 	// A retried run keeps what already passed: its steps are not run
 	// again, and their results (a build's digest) go on to the release.
 	kept, tried := map[string]pipeline.StepResult{}, map[string]int{}

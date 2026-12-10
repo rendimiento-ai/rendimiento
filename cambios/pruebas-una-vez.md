@@ -1,0 +1,1 @@
+- **Tests run once:** a push to the default branch with exactly the files of a branch's (or an integration candidate's) run that passed in the last 7 days skips its test steps and the tasks a branch runs, naming the run that passed them; builds, `when: deploy` tasks and the deploy go on. Runs by hand still run everything. For every app.

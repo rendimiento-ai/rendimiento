@@ -117,6 +117,8 @@ services:
 
 Everything is rebuilt when `rendimiento.yaml` changes, for manual runs, for services at the repository root, or when the comparison is uncertain. A folder is the same however it is written: `./api`, `api/` and `api` are all `api`.
 
+**Tests run once for the same files.** A push to the default branch whose files are exactly those of a branch's run that passed in the last 7 days (a branch that was up to date, merged; an integration candidate) does not run its tests again: its test steps and the tasks a branch runs show *skipped*, naming the run that passed them. The builds, the tasks with `when: deploy` and the deploy go on as always. rendimiento asks the forja for the differences between the two commits both ways, and skips nothing unless both are empty; a run by hand runs everything.
+
 ## How long builds take
 
 The first build of a service is the slowest: base images and dependencies are downloaded, and native packages (Python wheels, for example) may compile. After that, each image builds on the same BuildKit daemon every time and reuses its cache; a code-only change typically takes seconds to a couple of minutes. Several apps building at once use different nodes. A step may run up to 45 minutes (`STEP_TIMEOUT`), counted from when its command starts: waiting for a node with room and pulling its images have their own 45 minutes (`STEP_START_WAIT`); at most 4 run at once across the cluster (`MAX_PARALLEL_STEPS`).
