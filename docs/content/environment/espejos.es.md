@@ -1,0 +1,76 @@
+# Espejos para las construcciones {#mirrors-for-builds}
+
+Una construcción descarga mucho: imágenes base de Docker Hub, GitHub, Quay o el registro de Microsoft, y paquetes de npm, del proxy de Go, de PyPI o de Maven Central. Con espejos en su clúster, cada una de esas cosas se descarga una vez y se guarda: las construcciones son más rápidas, y funcionan sin internet en cuanto los espejos tienen lo que necesitan. Es el encargo 114 (decisión 269), la parte de [Sin nada externo](sin-nada-externo.md) que alcanzan las construcciones.
+
+rendimiento usa los espejos **siempre**, no solo con `NADA_EXTERNO=1`. [Lo que sale de aquí](deploy.md#what-leaves-here) tiene una fila por cada tipo de paquete y cada registro de imágenes: local cuando tiene espejo, externa (o rechazada) cuando las construcciones todavía van al registro público.
+
+## Instalar los espejos {#installing}
+
+Cada espejo es un addon (**Addons**, categoría *mirrors*), instalado en el espacio de nombres `espejos`, al que pueden conectarse los pods de las construcciones ([abajo](#the-network)):
+
+| Addon | Guarda | Luego configure en la plataforma |
+|---|---|---|
+| **Espejo de imágenes (zot)** | imágenes de Docker Hub, ghcr.io, quay.io y mcr.microsoft.com, cada una traída la primera vez que se pide | `ESPEJO_IMAGENES`, y los archivos de BuildKit y de k3s ([imágenes](#images)) |
+| **Espejo de npm (Verdaccio)** | paquetes de npm, para npm, pnpm y yarn | `ESPEJO_NPM=http://espejo-npm-verdaccio.espejos.svc.cluster.local:4873/` |
+| **Espejo de módulos de Go (Athens)** | módulos de Go, y responde por `sum.golang.org` | `ESPEJO_GO=http://espejo-go-athens-proxy.espejos.svc.cluster.local` |
+| **Espejo de Maven (Reposilite)** | paquetes de Maven: en su panel, agregue antes `https://repo.maven.apache.org/maven2` como host de proxy de `releases` | `ESPEJO_MAVEN=http://espejo-maven-reposilite.espejos.svc.cluster.local:8080/releases` |
+| PyPI: un [devpi](https://devpi.net) propio (todavía no hay addon) | paquetes de Python | `ESPEJO_PIP=http://devpi.espejos.svc.cluster.local:3141/root/pypi/+simple/` |
+
+Los valores van en el ConfigMap de la plataforma (`rendimiento`), o en los valores `espejos:` del chart de Helm, y cuentan cuando la plataforma vuelve a arrancar. Use la dirección que muestra el Service del addon si le puso otro nombre.
+
+## Lo que recibe cada paso {#what-steps-get}
+
+Cada prueba, tarea y construcción recibe los espejos por sí sola; lo que un paso pone en su propio `env` (o `args`) gana.
+
+| Espejo | Pruebas y tareas (entorno) | Construcciones (argumentos) |
+|---|---|---|
+| npm | `NPM_CONFIG_REGISTRY`, `YARN_NPM_REGISTRY_SERVER`, `YARN_REGISTRY` | lo mismo |
+| Go | `GOPROXY` | lo mismo |
+| PyPI | `PIP_INDEX_URL`, `UV_DEFAULT_INDEX` (y `PIP_TRUSTED_HOST` por http) | lo mismo |
+| Maven | `MAVEN_ARGS=-gs …`: ajustes globales cuyo único espejo sustituye a todo repositorio (el `settings.xml` propio del proyecto sigue aplicando encima); requiere Maven 3.9 o posterior | `RENDIMIENTO_MAVEN_MIRROR`, la dirección |
+
+Un **Dockerfile** solo ve un argumento que declara. Para usar los espejos en sus líneas `RUN`:
+
+```dockerfile
+ARG NPM_CONFIG_REGISTRY
+ARG GOPROXY
+ARG PIP_INDEX_URL
+RUN npm ci          # lee NPM_CONFIG_REGISTRY del entorno
+```
+
+Con Maven en un Dockerfile, escriba un `settings.xml` con un espejo a `$RENDIMIENTO_MAVEN_MIRROR` antes de `mvn`. Una construcción con Railpack los recibe todos, como su entorno.
+
+## Imágenes {#images}
+
+Las imágenes las baja BuildKit (el `FROM` de una construcción) y el k3s de cada nodo (la imagen en que corre un paso). Apunte los dos al espejo de imágenes, y avísele a la plataforma para Lo que sale de aquí:
+
+```toml
+# buildkitd.toml: cada daemon de BuildKit del grupo
+[registry."docker.io"]
+  mirrors = ["espejo-imagenes-zot.espejos.svc.cluster.local:5000"]
+[registry."ghcr.io"]
+  mirrors = ["espejo-imagenes-zot.espejos.svc.cluster.local:5000"]
+[registry."espejo-imagenes-zot.espejos.svc.cluster.local:5000"]
+  http = true
+```
+
+```yaml
+# /etc/rancher/k3s/registries.yaml, en cada nodo (luego reinicie k3s o k3s-agent)
+mirrors:
+  docker.io:
+    endpoint: ["http://espejo-imagenes-zot.espejos.svc.cluster.local:5000"]
+  ghcr.io:
+    endpoint: ["http://espejo-imagenes-zot.espejos.svc.cluster.local:5000"]
+```
+
+k3s resuelve el nombre en el propio nodo, donde los nombres del clúster quizá no resuelven: use la IP de clúster del Service, o exponga zot en una dirección de la red local, si un nodo no puede. Los dos vuelven al registro mismo cuando el espejo no responde (salvo que una NetworkPolicy cierre internet). `ESPEJO_IMAGENES=docker.io=espejo-imagenes-zot.espejos.svc.cluster.local:5000,ghcr.io=…` se lo dice a la plataforma; con el chart, `espejos.imagenes` pone eso y el `buildkitd.toml` del BuildKit incluido.
+
+zot busca una imagen primero en Docker Hub, luego en ghcr.io, quay.io y el registro de Microsoft, y guarda la primera que encuentra. Una etiqueta que se mueve (`latest`, `node:22`) se vuelve a revisar después de un día.
+
+## La red {#the-network}
+
+Los pods de las construcciones pueden llegar al DNS, a BuildKit, a internet y, desde el encargo 114, al espacio de nombres `espejos` (la NetworkPolicy `isolate-builds`; `espejos.namespace` del chart). Nada más del clúster ni de su red: un espejo en otro lugar (una dirección de la red local) necesita su propia regla de salida. Los daemons de BuildKit llegan a los espejos desde su propio espacio de nombres.
+
+## Comprobarlo {#checking-it}
+
+Con los espejos llenos, cierre internet al espacio de las construcciones (quite la regla `ipBlock` de `isolate-builds`, o use [`deploy/nada-externo`](sin-nada-externo.md#checking-it)) y corra una aplicación: pasa desde casa. **Probar qué sale**, en la página Entorno, muestra internet cerrado, y Lo que sale de aquí muestra cada espejo como local.

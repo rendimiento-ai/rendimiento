@@ -43,6 +43,6 @@ o úselo como base de su propia capa. Lo que el modo haya dejado pasar falla en 
 
 ## Lo que todavía no cubre {#not-covered}
 
-- **Las construcciones**: las imágenes base de Docker Hub y quay, npm, Maven y el proxy de Go los alcanzan las construcciones, no la plataforma. Una caché del registro y espejos de paquetes son el encargo 114.
+- **Las construcciones** alcanzan por sí mismas las imágenes base y los paquetes, no a través de la plataforma: [Espejos para las construcciones](espejos.md) los guarda en casa (encargo 114).
 - **Los destinos de los respaldos** son el encargo 123.
 - **Este libro** carga sus fuentes de Google: léalo desde su propia copia si eso importa.

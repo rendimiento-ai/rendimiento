@@ -43,8 +43,8 @@ subjects:
     name: rendimiento
     namespace: {{ .Release.Namespace }}
 ---
-# Keep build pods away from everything else: they may reach DNS, BuildKit
-# and the public internet (git, package registries), but not other apps,
+# Keep build pods away from everything else: they may reach DNS, BuildKit,
+# the builds' mirrors (espejos.namespace) and the public internet (git, package registries), but not other apps,
 # databases, the Kubernetes API or the local network.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -81,6 +81,12 @@ spec:
               {{- end }}
       ports:
         - { protocol: TCP, port: 1234 }
+    {{- with .Values.espejos.namespace }}
+    # The builds' mirrors (encargo 114): what is installed in their namespace.
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: {{ . }} }
+    {{- end }}
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0

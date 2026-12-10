@@ -46,6 +46,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/controller"
 	"github.com/rendimiento-ai/rendimiento/internal/dns"
 	"github.com/rendimiento-ai/rendimiento/internal/environment"
+	"github.com/rendimiento-ai/rendimiento/internal/espejos"
 	"github.com/rendimiento-ai/rendimiento/internal/events"
 	"github.com/rendimiento-ai/rendimiento/internal/externos"
 	"github.com/rendimiento-ai/rendimiento/internal/forgejo"
@@ -516,6 +517,9 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	executor.Caches = capacity.Caches
 	p.Runner = pipeline.NewRunner(executor, p, parallel)
 	p.Runner.Log = log.With("component", "runner")
+	// The cluster's package mirrors (ESPEJO_*, encargo 114): every step gets them.
+	mirrors := espejos.DeEntorno(os.Getenv)
+	p.Runner.Espejos = mirrors
 	// A free slot goes first to a deploy's step, then to the step with the
 	// most work behind it, from how long the app's steps took before.
 	p.Runner.Duraciones = st
@@ -836,6 +840,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	entrada.Telemetria, entrada.Umami = os.Getenv("TELEMETRY_ENDPOINT"), os.Getenv("UMAMI_URL")
 	entrada.Avisos = env("OSV_URL", "")
 	entrada.NadaExterno = nada.Activa()
+	entrada.Espejos = mirrors
 	srv.Externos = &externos.Externos{Lista: func(ctx context.Context) []externos.Dependencia { return externos.Lista(ctx, entrada, nil) },
 		NadaExterno: nada.Activa()}
 	srv.Externos.Probador = &externos.Probador{Kube: kube, Namespace: executor.Namespace, Imagen: gitImage, Excluir: executor.ExcludeNodes}

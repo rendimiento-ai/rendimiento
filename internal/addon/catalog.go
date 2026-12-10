@@ -97,6 +97,51 @@ var Catalog = []CatalogEntry{
 		Notes:  M("After installing, set TELEMETRY_ENDPOINT on the platform to this collector (http://opentelemetry-collector.observa.svc.cluster.local:4318) and METRICS_URL to the metrics store, then add `observe: true` to an app's rendimiento.yaml. Traces themselves are not kept: only the numbers."),
 		Values: otelCollectorValues,
 	},
+	// The builds' mirrors (encargo 114): each keeps what builds download, so
+	// they need the internet once, and the platform points steps at them
+	// (ESPEJO_*, environment/espejos in the book).
+	{
+		ID: "espejo-imagenes", Title: M("Image mirror (zot)"), Category: "mirrors", Kind: "helm", Namespace: "espejos",
+		Description: M("Keeps the images builds and steps pull from Docker Hub, GitHub, Quay and Microsoft's registry: each is downloaded once, on demand."),
+		Homepage:    "https://zotregistry.dev",
+		Helm:        &HelmSourceTemplate{Repo: "https://zotregistry.dev/helm-charts", Chart: "zot", Version: "0.2.0"},
+		Fields: []Field{
+			{Key: "pvc.storage", Label: M("Space for the images"), Type: "string", Default: "50Gi"},
+		},
+		Notes:  M("After installing, point BuildKit (buildkitd.toml) and k3s on each node (registries.yaml) at it, and set ESPEJO_IMAGENES on the platform: the book's page «Mirrors for builds» has both files."),
+		Values: zotValues,
+	},
+	{
+		ID: "espejo-npm", Title: M("npm mirror (Verdaccio)"), Category: "mirrors", Kind: "helm", Namespace: "espejos",
+		Description: M("Keeps the npm packages builds install: npm, pnpm and yarn get them from home."),
+		Homepage:    "https://verdaccio.org",
+		Helm:        &HelmSourceTemplate{Repo: "https://charts.verdaccio.org", Chart: "verdaccio", Version: "7.6.0"},
+		Fields: []Field{
+			{Key: "persistence.size", Label: M("Space for the packages"), Type: "string", Default: "20Gi"},
+		},
+		Notes: M("Then set ESPEJO_NPM on the platform to http://espejo-npm-verdaccio.espejos.svc.cluster.local:4873/ (the address its Service shows)."),
+	},
+	{
+		ID: "espejo-go", Title: M("Go module mirror (Athens)"), Category: "mirrors", Kind: "helm", Namespace: "espejos",
+		Description: M("Keeps the Go modules builds download, and answers for their checksums too."),
+		Homepage:    "https://docs.gomods.io",
+		Helm:        &HelmSourceTemplate{Repo: "https://gomods.github.io/athens-charts", Chart: "athens-proxy", Version: "0.19.0"},
+		Fields: []Field{
+			{Key: "storage.disk.persistence.size", Label: M("Space for the modules"), Type: "string", Default: "20Gi"},
+		},
+		Notes:  M("Then set ESPEJO_GO on the platform to http://espejo-go-athens-proxy.espejos.svc.cluster.local (the address its Service shows)."),
+		Values: "storage:\n  disk:\n    persistence:\n      enabled: true\n",
+	},
+	{
+		ID: "espejo-maven", Title: M("Maven mirror (Reposilite)"), Category: "mirrors", Kind: "helm", Namespace: "espejos",
+		Description: M("Keeps the Maven packages builds download."),
+		Homepage:    "https://reposilite.com",
+		Helm:        &HelmSourceTemplate{Repo: "https://helm.reposilite.com", Chart: "reposilite", Version: "1.4.8"},
+		Fields: []Field{
+			{Key: "persistence.size", Label: M("Space for the packages"), Type: "string", Default: "20Gi"},
+		},
+		Notes: M("Reposilite proxies nothing until told to: in its dashboard, under Settings → Maven → releases, add https://repo.maven.apache.org/maven2 as a proxied host. Then set ESPEJO_MAVEN on the platform to http://espejo-maven-reposilite.espejos.svc.cluster.local:8080/releases."),
+	},
 	{
 		ID: "custom-helm", Title: M("Any Helm chart"), Category: "", Kind: "custom-helm",
 		Description: M("Install a chart from any Helm repository by its URL, name and version, with your own values."),
@@ -157,4 +202,33 @@ config:
         receivers: [servicegraph, spanmetrics]
         processors: [memory_limiter, batch]
         exporters: [prometheusremotewrite]
+`
+
+// zotValues run zot as a mirror of the public registries: each image is
+// fetched the first time a build or a node asks for it (onDemand) and kept
+// on its volume, from the first registry in the list that has it (Docker
+// Hub first: its names have no host, ghcr's and quay's carry their owner). Tags are not checked again for a day, so a moving tag
+// (latest, 20) is at most a day behind.
+const zotValues = `persistence: true
+service:
+  type: ClusterIP
+mountConfig: true
+configFiles:
+  config.json: |-
+    {
+      "storage": { "rootDirectory": "/var/lib/registry", "gc": true, "dedupe": true },
+      "http": { "address": "0.0.0.0", "port": "5000" },
+      "log": { "level": "info" },
+      "extensions": {
+        "sync": {
+          "enable": true,
+          "registries": [
+            { "urls": ["https://registry-1.docker.io"], "onDemand": true, "tlsVerify": true, "maxRetries": 3, "retryDelay": "5s", "pollInterval": "24h" },
+            { "urls": ["https://ghcr.io"], "onDemand": true, "tlsVerify": true, "maxRetries": 3, "retryDelay": "5s", "pollInterval": "24h" },
+            { "urls": ["https://quay.io"], "onDemand": true, "tlsVerify": true, "maxRetries": 3, "retryDelay": "5s", "pollInterval": "24h" },
+            { "urls": ["https://mcr.microsoft.com"], "onDemand": true, "tlsVerify": true, "maxRetries": 3, "retryDelay": "5s", "pollInterval": "24h" }
+          ]
+        }
+      }
+    }
 `

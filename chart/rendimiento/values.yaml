@@ -45,6 +45,20 @@ buildkit:
 # CI steps run here, isolated by a NetworkPolicy.
 buildNamespace: rendimiento-builds
 
+# The builds' mirrors (encargo 114; the book's «Mirrors for builds»): build
+# pods may reach this namespace, where the mirror addons install. Each
+# address goes to the platform as ESPEJO_NPM, ESPEJO_GO, ESPEJO_PIP and
+# ESPEJO_MAVEN; images, as BuildKit's mirrors (below) and k3s's.
+espejos:
+  namespace: espejos
+  npm: ""      # http://espejo-npm-verdaccio.espejos.svc.cluster.local:4873/
+  go: ""       # http://espejo-go-athens-proxy.espejos.svc.cluster.local
+  pip: ""      # http://devpi.espejos.svc.cluster.local:3141/root/pypi/+simple/
+  maven: ""    # http://espejo-maven-reposilite.espejos.svc.cluster.local:8080/releases
+  # Image mirrors by registry, for the bundled BuildKit and ESPEJO_IMAGENES:
+  # { docker.io: espejo-imagenes-zot.espejos.svc.cluster.local:5000 }
+  imagenes: {}
+
 # Postgres keeps everything. bundled runs one here; otherwise give a URL
 # (postgres://user:password@host:5432/db) in an existing Secret's key.
 postgres:

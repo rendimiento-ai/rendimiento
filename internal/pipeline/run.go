@@ -8,6 +8,8 @@ import (
 	"runtime/debug"
 	"sync"
 	"time"
+
+	"github.com/rendimiento-ai/rendimiento/internal/espejos"
 )
 
 // StepResult is what an executor reports for one step.
@@ -58,7 +60,10 @@ type Runner struct {
 	// Duraciones says how long each step of an app took before (Postgres);
 	// without it, or when it fails, every step counts as one minute.
 	Duraciones Duraciones
-	turnos     *turnos
+	// Espejos are the cluster's package mirrors, which every step gets
+	// (encargo 114).
+	Espejos espejos.Espejos
+	turnos  *turnos
 }
 
 // Duraciones knows how long the steps of an app took before: each step's
@@ -268,7 +273,7 @@ func (r *Runner) ejecutar(ctx context.Context, runID string, src Source, s Step,
 			res.Started = started
 		}
 	}()
-	return r.Exec.Execute(ctx, runID, src, s, w)
+	return r.Exec.Execute(ctx, runID, src, conEspejos(s, r.Espejos), w)
 }
 
 // panico is the result of a step that panicked: its stack goes to the
