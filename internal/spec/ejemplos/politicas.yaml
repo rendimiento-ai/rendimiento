@@ -1,0 +1,20 @@
+# Policies (encargo 116): a green Renovate patch whose short copy was
+# verified goes out by itself; an agent's change to migrations, sign-in or
+# deploy/ waits for two people; anything else for one.
+services:
+  - name: web
+    port: 8080
+policies:
+  - name: parches-de-renovate
+    when:
+      author: renovate
+      update: patch
+      copy: verified
+    release: auto
+  - name: lo-delicado
+    when:
+      author: agent
+      files: ["**/migrations/**", "**/auth/**", "deploy/"]
+    people: 2
+  - name: lo-demas
+    people: 1

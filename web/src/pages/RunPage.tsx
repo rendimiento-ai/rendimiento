@@ -460,7 +460,36 @@ function Approve({ run, app, onApproved }: { run: Run; app: App; onApproved: (r:
   const [busy, setBusy] = useState(false);
   const conexion = useConexion();
   const alive = run.status === "queued" || run.status === "running" || run.status === "succeeded";
-  if (!app.autoMerge || run.deploy || run.branch === app.defaultBranch || !alive || run.merge === "merged" || run.merge === "conflict") return null;
+  const policies = (app.spec.policies ?? []).length > 0;
+  if ((!app.autoMerge && !policies) || run.deploy || run.branch === app.defaultBranch || !alive || run.merge === "merged" || run.merge === "conflict") return null;
+  const pol = run.policy;
+  const yeses = pol?.approvedBy ?? [];
+  const missing = pol && !pol.auto ? Math.max((pol.people ?? 1) - yeses.length, 0) : 0;
+  if (pol && (pol.auto || missing > 0 || pol.policy)) {
+    const approve = () => {
+      setBusy(true);
+      anotar("merge");
+      api.approveMerge(run.id).then((r) => { setBusy(false); onApproved({ ...run, ...r, steps: run.steps }); }, (e) => { setBusy(false); alert(e.message); });
+    };
+    return (
+      <div className="card row" id="merge-policy">
+        <span className="small">
+          {pol.auto
+            ? t("Policy «{name}» lets it out by itself: rendimiento merges it into {branch} once this run passes.", { name: pol.policy ?? "", branch: app.defaultBranch })
+            : pol.policy
+            ? t("Policy «{name}» asks {n} different people's yes, none of them its author.", { name: pol.policy, n: pol.people ?? 1 })
+            : t("No policy matched: one person's yes merges it.")}
+          {pol.held === "spec" && <> {t("It changes rendimiento.yaml, where the policies are, so it never goes out by itself.")}</>}
+          {pol.held === "files" && <> {t("Not all of its files were known, so it does not go out by itself.")}</>}
+          {yeses.length > 0 && <> {t("Approved by {who}.", { who: yeses.join(", ") })}</>}
+          {missing > 0 && <> {tn(missing, "{n} more is missing.", "{n} more are missing.")}</>}
+        </span>
+        {missing > 0 && session.role !== "guest" && (
+          <button id="merge-approve" {...apagado(conexion, busy)} onClick={approve}>{yeses.length > 0 ? t("Add your yes") : t("Merge this branch")}</button>
+        )}
+      </div>
+    );
+  }
   if (run.approvedBy) {
     return (
       <div className="card">

@@ -68,6 +68,12 @@ type Spec struct {
 	// branches get them by themselves. Only these run: rendimiento reads
 	// them from the default branch, never from the branch being fixed.
 	Fixes []Fix `json:"fixes,omitempty"`
+	// Policies say what lets a change out (encargo 116, decision 268): the
+	// first whose when matches a branch decides whether rendimiento merges
+	// and releases it by itself, or after how many people say yes. They
+	// are read from the default branch, never from the branch being merged
+	// (see politicas.go).
+	Policies []Policy `json:"policies,omitempty"`
 }
 
 // Fix is one declared fix: a known recipe (npm, go, …) that brings its own
@@ -1150,6 +1156,7 @@ func (s *Spec) Validate() error {
 	errs = append(errs, s.validateBuilds()...)
 	errs = append(errs, s.validateTasks()...)
 	errs = append(errs, s.validateFixes()...)
+	errs = append(errs, s.validatePolicies()...)
 	if v := s.Verify; v != nil && v.Window != 0 && (v.Window < 60 || v.Window > 3600) {
 		errs = append(errs, fmt.Errorf("verify.window %d must be between 60 and 3600 seconds", v.Window))
 	}

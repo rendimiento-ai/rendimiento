@@ -113,5 +113,8 @@ func (p *Platform) queueResolved(ctx context.Context, app *store.App, run *store
 		if err := p.Store.ApproveRun(ctx, next.ID, run.ApprovedBy); err != nil {
 			p.Log.Warn("merge: could not carry over the yes", "app", app.Name, "run", next.ID, "err", err)
 		}
+		if err := p.Store.CopiarAprobaciones(ctx, run.ID, next.ID); err != nil {
+			p.Log.Warn("merge: could not carry over the yeses", "app", app.Name, "run", next.ID, "err", err)
+		}
 	}
 }

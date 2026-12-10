@@ -124,6 +124,10 @@ type Version struct {
 	// LoQueSeVio: of a release that failed verification, what its pods
 	// showed then (their state, the warnings and their last lines).
 	LoQueSeVio string `json:"lo_que_se_vio,omitempty"`
+	// Politicas: what let it out (encargo 116), for an app with policies:
+	// each merge it carries, the policy that decided it and who approved;
+	// or that it came out another way (outside).
+	Politicas []store.ReleasePolitica `json:"politicas,omitempty"`
 }
 
 // AppResumen is one app in apps_listar.
@@ -439,6 +443,11 @@ func (s *Server) appEstado(ctx context.Context, k store.AgentKey, in appIn) (est
 			if ev, err := s.Plataforma.ReleaseEvidence(ctx, a.ID, rel.Number); err == nil {
 				v.LoQueSeVio = ev.Summary(evidenciaLineas)
 			}
+		}
+		if pol, ok := s.Plataforma.(interface {
+			ReleasePoliticas(ctx context.Context, releaseID int64) ([]store.ReleasePolitica, error)
+		}); ok {
+			v.Politicas, _ = pol.ReleasePoliticas(ctx, rel.ID)
 		}
 		out.Versiones = append(out.Versiones, v)
 	}

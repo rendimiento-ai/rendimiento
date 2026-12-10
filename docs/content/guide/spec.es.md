@@ -267,3 +267,20 @@ Comandos que regeneran archivos del repositorio cuando ya no coinciden (un archi
 | `timeout` | segundos | `300` | Hasta 3600, y nunca más que el límite de los pasos de la plataforma. |
 
 Dé `recipe`, o bien `image`, `command` y `writes`.
+
+## Políticas {#policies}
+
+Qué sale solo y qué espera a personas ([Políticas](builds.md#policies)). Se leen de la rama principal; decide la primera política cuyo `when` coincide; si ninguna, el sí de una persona. Como máximo 20.
+
+| Campo | Tipo | Predeterminado | Qué significa |
+|---|---|---|---|
+| `name` | texto ≤ 40 | **obligatorio** | Único entre las políticas; lo muestran la ejecución y la versión. |
+| `when.author` | `person` \| `agent` \| `renovate` | cualquiera | Quién hizo el cambio: la rama de una actualización de dependencias, la de un encargo (`encargo-<n>-…`) o cualquier otra persona. |
+| `when.files` | lista de patrones | cualquiera | Con `release: auto`, coincide cuando **todos** los archivos cambiados coinciden con alguno (el cambio no sale de ellos); con `people`, cuando **alguno** coincide. `**` cruza carpetas, un patrón sin `/` es un nombre de archivo a cualquier profundidad, uno que termina en `/` una carpeta entera. |
+| `when.update` | `patch` \| `minor` \| `major` | cualquiera | Para actualizaciones de dependencias: como mucho este salto (antes de 1.0.0, un salto menor cuenta como mayor). |
+| `when.copy` | `verified` | — | La copia breve de la rama se levantó y pasó sus revisiones. |
+| `when.maxFiles` | número | — | Como mucho tantos archivos cambiados. |
+| `release` | `auto` | — | Se integra sola cuando pasa su ejecución. |
+| `people` | 1–3 | — | El sí de cuántas personas distintas espera, sin contar a quien hizo el cambio. |
+
+Dé `release: auto` o bien `people`. Una política sin `when` coincide con todo, así que va al final.

@@ -898,6 +898,9 @@ type Release struct {
 	// Evidence: what was seen when it failed is kept (ReleaseEvidence;
 	// filled in by the API, not scanned).
 	Evidence bool `json:"evidence,omitempty"`
+	// Policies is what let it out, for an app with policies (encargo 116;
+	// filled in by the API, not scanned).
+	Policies []ReleasePolitica `json:"policies,omitempty"`
 }
 
 // Release verification states.

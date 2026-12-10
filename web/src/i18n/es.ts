@@ -4464,4 +4464,18 @@ export const es: Record<string, string> = {
   "Why it is pinned": "Por qué se fija",
   "Take it": "Tomarla",
   "Do not take it": "No tomarla",
+  // Policies (pages/RunPage.tsx, pages/AppPage.tsx, encargo 116).
+  "outside its policies": "fuera de sus políticas",
+  "Its commit reached the default branch another way (merged on the forja, or pushed): no policy decided it.": "Su commit llegó a la rama principal por otro camino (se integró en la forja o se envió directo): ninguna política lo decidió.",
+  "out by itself under «{name}»": "salió sola con «{name}»",
+  "«{name}»: approved by {who}": "«{name}»: aprobada por {who}",
+  "Policy «{name}» lets it out by itself: rendimiento merges it into {branch} once this run passes.": "La política «{name}» la deja salir sola: rendimiento la integra en {branch} en cuanto pase esta ejecución.",
+  "Policy «{name}» asks {n} different people's yes, none of them its author.": "La política «{name}» pide el sí de {n} personas distintas, y ninguna puede ser quien hizo el cambio.",
+  "No policy matched: one person's yes merges it.": "Ninguna política coincidió: basta el sí de una persona para integrarla.",
+  "It changes rendimiento.yaml, where the policies are, so it never goes out by itself.": "Cambia rendimiento.yaml, donde están las políticas, así que nunca sale sola.",
+  "Not all of its files were known, so it does not go out by itself.": "No se conocieron todos sus archivos, así que no sale sola.",
+  "Approved by {who}.": "Aprobaciones: {who}.",
+  "Add your yes": "Dar también su sí",
+  "{n} more is missing.": "Falta {n} más.",
+  "{n} more are missing.": "Faltan {n} más.",
 };
