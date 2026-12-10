@@ -16,6 +16,8 @@ Each mirror is an addon (**Addons**, category *mirrors*), installed in the names
 | **Maven mirror (Reposilite)** | Maven packages: in its dashboard, add `https://repo.maven.apache.org/maven2` as a proxied host of `releases` first | `ESPEJO_MAVEN=http://espejo-maven-reposilite.espejos.svc.cluster.local:8080/releases` |
 | PyPI: [devpi](https://devpi.net) of your own (there is no addon yet) | Python packages | `ESPEJO_PIP=http://devpi.espejos.svc.cluster.local:3141/root/pypi/+simple/` |
 
+Each mirror's **Storage class** can stay empty (the cluster's default), but a mirror fills itself again from the internet: a class that keeps a single copy is enough, and saves space.
+
 The settings go in the platform's ConfigMap (`rendimiento`), or in the Helm chart's `espejos:` values, and take effect when the platform starts again. Use the address the addon's Service shows if you named it otherwise.
 
 ## What each step gets {#what-steps-get}

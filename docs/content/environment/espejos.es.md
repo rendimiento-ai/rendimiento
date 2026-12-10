@@ -16,6 +16,8 @@ Cada espejo es un addon (**Addons**, categoría *mirrors*), instalado en el espa
 | **Espejo de Maven (Reposilite)** | paquetes de Maven: en su panel, agregue antes `https://repo.maven.apache.org/maven2` como host de proxy de `releases` | `ESPEJO_MAVEN=http://espejo-maven-reposilite.espejos.svc.cluster.local:8080/releases` |
 | PyPI: un [devpi](https://devpi.net) propio (todavía no hay addon) | paquetes de Python | `ESPEJO_PIP=http://devpi.espejos.svc.cluster.local:3141/root/pypi/+simple/` |
 
+La **clase de almacenamiento** de cada espejo puede quedar vacía (la predeterminada del clúster), pero un espejo se vuelve a llenar desde internet: basta una clase que guarde una sola copia, y ahorra espacio.
+
 Los valores van en el ConfigMap de la plataforma (`rendimiento`), o en los valores `espejos:` del chart de Helm, y cuentan cuando la plataforma vuelve a arrancar. Use la dirección que muestra el Service del addon si le puso otro nombre.
 
 ## Lo que recibe cada paso {#what-steps-get}

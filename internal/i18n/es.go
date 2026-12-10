@@ -1242,4 +1242,5 @@ var catalog = map[string]string{
 	"what Maven downloads in tests, tasks and builds": "lo que Maven descarga en pruebas, tareas y construcciones",
 	"Builds: images from %s": "Construcciones: imágenes de %s",
 	"base images of builds, and the images steps run in": "las imágenes base de las construcciones, y las imágenes en que corren los pasos",
+	"Empty: the cluster's default. A mirror fills itself again from the internet, so a class with a single copy is enough.": "Vacía: la predeterminada del clúster. Un espejo se vuelve a llenar desde internet, así que basta una clase con una sola copia.",
 }

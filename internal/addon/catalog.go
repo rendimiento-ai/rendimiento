@@ -107,6 +107,7 @@ var Catalog = []CatalogEntry{
 		Helm:        &HelmSourceTemplate{Repo: "https://zotregistry.dev/helm-charts", Chart: "zot", Version: "0.2.0"},
 		Fields: []Field{
 			{Key: "pvc.storage", Label: M("Space for the images"), Type: "string", Default: "50Gi"},
+			{Key: "pvc.storageClassName", Label: M("Storage class"), Type: "string", Description: M("Empty: the cluster's default. A mirror fills itself again from the internet, so a class with a single copy is enough.")},
 		},
 		Notes:  M("After installing, point BuildKit (buildkitd.toml) and k3s on each node (registries.yaml) at it, and set ESPEJO_IMAGENES on the platform: the book's page «Mirrors for builds» has both files."),
 		Values: zotValues,
@@ -118,6 +119,7 @@ var Catalog = []CatalogEntry{
 		Helm:        &HelmSourceTemplate{Repo: "https://charts.verdaccio.org", Chart: "verdaccio", Version: "7.6.0"},
 		Fields: []Field{
 			{Key: "persistence.size", Label: M("Space for the packages"), Type: "string", Default: "20Gi"},
+			{Key: "persistence.storageClass", Label: M("Storage class"), Type: "string", Description: M("Empty: the cluster's default. A mirror fills itself again from the internet, so a class with a single copy is enough.")},
 		},
 		Notes: M("Then set ESPEJO_NPM on the platform to http://espejo-npm-verdaccio.espejos.svc.cluster.local:4873/ (the address its Service shows)."),
 	},
@@ -128,6 +130,7 @@ var Catalog = []CatalogEntry{
 		Helm:        &HelmSourceTemplate{Repo: "https://gomods.github.io/athens-charts", Chart: "athens-proxy", Version: "0.19.0"},
 		Fields: []Field{
 			{Key: "storage.disk.persistence.size", Label: M("Space for the modules"), Type: "string", Default: "20Gi"},
+			{Key: "storage.disk.persistence.storageClass", Label: M("Storage class"), Type: "string", Description: M("Empty: the cluster's default. A mirror fills itself again from the internet, so a class with a single copy is enough.")},
 		},
 		Notes:  M("Then set ESPEJO_GO on the platform to http://espejo-go-athens-proxy.espejos.svc.cluster.local (the address its Service shows)."),
 		Values: "storage:\n  disk:\n    persistence:\n      enabled: true\n",
@@ -139,6 +142,7 @@ var Catalog = []CatalogEntry{
 		Helm:        &HelmSourceTemplate{Repo: "https://helm.reposilite.com", Chart: "reposilite", Version: "1.4.8"},
 		Fields: []Field{
 			{Key: "persistence.size", Label: M("Space for the packages"), Type: "string", Default: "20Gi"},
+			{Key: "persistence.storageClass", Label: M("Storage class"), Type: "string", Description: M("Empty: the cluster's default. A mirror fills itself again from the internet, so a class with a single copy is enough.")},
 		},
 		Notes: M("Reposilite proxies nothing until told to: in its dashboard, under Settings → Maven → releases, add https://repo.maven.apache.org/maven2 as a proxied host. Then set ESPEJO_MAVEN on the platform to http://espejo-maven-reposilite.espejos.svc.cluster.local:8080/releases."),
 	},

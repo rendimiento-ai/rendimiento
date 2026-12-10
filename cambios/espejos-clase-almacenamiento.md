@@ -1,0 +1,1 @@
+- **Mirror addons:** zot, Verdaccio, Athens and Reposilite ask for their volume's storage class; empty keeps the cluster's default.
