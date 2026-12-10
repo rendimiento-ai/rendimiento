@@ -13,7 +13,7 @@ import (
 )
 
 // gitopsMu keeps an app's writes to its configuration repository one at a
-// time, so two versions close together land in order.
+// time; MirrorRelease skips a version older than the one already written.
 var gitopsMu sync.Map // app id -> *sync.Mutex
 
 func gitopsLock(appID int64) *sync.Mutex {
@@ -65,6 +65,17 @@ func (p *Platform) MirrorRelease(ctx context.Context, app *store.App, rel *store
 	mu := gitopsLock(app.ID)
 	mu.Lock()
 	defer mu.Unlock()
+	// The lock does not keep order: a newer version may have been written
+	// while this one waited. Then the repository already has the right one.
+	if now, err := p.Store.AppGitOps(ctx, app.ID); err == nil {
+		g = now
+		if !g.On() {
+			return "", errGitOpsOff
+		}
+		if g.LastRelease != nil && *g.LastRelease > rel.Number {
+			return "", nil
+		}
+	}
 
 	sha, werr := p.writeGitOps(ctx, app, rel, g)
 	msg := ""

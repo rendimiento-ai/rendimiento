@@ -267,3 +267,20 @@ Commands that regenerate files of the repository when they no longer match (a lo
 | `timeout` | seconds | `300` | Up to 3600, and never longer than the platform's step timeout. |
 
 Give either `recipe`, or `image`, `command` and `writes`.
+
+## Policies {#policies}
+
+What goes out by itself and what waits for people ([Policies](builds.md#policies)). Read from the default branch; the first policy whose `when` matches decides; with none, one person's yes. At most 20.
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `name` | string ≤ 40 | **required** | Unique among the policies; the run and the release show it. |
+| `when.author` | `person` \| `agent` \| `renovate` | any | Who made the change: a dependency update's branch, an encargo's branch (`encargo-<n>-…`), or anyone else. |
+| `when.files` | list of patterns | any | With `release: auto`, matches when **every** changed file matches one (the change stays within them); with `people`, when **any** does. `**` spans folders, a pattern without `/` is a file name at any depth, one ending in `/` a whole folder. |
+| `when.update` | `patch` \| `minor` \| `major` | any | For dependency updates: at most this jump (below 1.0.0, a minor jump counts as major). |
+| `when.copy` | `verified` | — | The branch's short copy came up and passed its checks. |
+| `when.maxFiles` | number | — | At most this many changed files. |
+| `release` | `auto` | — | Merged by itself when its run passes. |
+| `people` | 1–3 | — | How many different people's yes it waits for, its author's not counting. |
+
+Give either `release: auto` or `people`. A policy without `when` matches everything, so it goes last.

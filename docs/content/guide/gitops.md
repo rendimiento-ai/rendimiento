@@ -9,7 +9,7 @@ This is the first of seven steps. Environments and promotion, the mode where git
 On the app's **Settings → Configuration in git** (administrators):
 
 1. Choose **Espejo: write each version to git**.
-2. Give the **configuration repository** as `owner/name` on the app's forja (`git.example.com/team/configuration` on GitLab or Forgejo). It must not be the app's own repository: a write there would start a run.
+2. Give the **configuration repository** as `owner/name` on the app's forja (`git.example.com/team/configuration` on GitLab or Forgejo). It must not be the repository of this app or of any other app rendimiento deploys: a write there would start a run.
 3. The **branch** is `main` unless you give another. The **folder** is optional: apps that share one repository each take a folder (`shop/`).
 4. **Save**, then **Write to git now** to write the version running today. From then on each new version writes itself.
 

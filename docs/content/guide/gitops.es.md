@@ -9,7 +9,7 @@ Este es el primero de siete pasos. Los ambientes y la promoción, el modo en que
 En **Ajustes → Configuración en git** de la aplicación (personas administradoras):
 
 1. Elija **Espejo: escribir cada versión en git**.
-2. Ponga el **repositorio de configuración** como `dueño/nombre` en la forja de la aplicación (`git.example.com/equipo/configuracion` en GitLab o Forgejo). No puede ser el repositorio de la aplicación: escribir ahí arrancaría una ejecución.
+2. Ponga el **repositorio de configuración** como `dueño/nombre` en la forja de la aplicación (`git.example.com/equipo/configuracion` en GitLab o Forgejo). No puede ser el repositorio de esta ni de ninguna otra aplicación que despliegue rendimiento: escribir ahí arrancaría una ejecución.
 3. La **rama** es `main` si no pone otra. La **carpeta** es opcional: las aplicaciones que comparten un repositorio toman cada una una carpeta (`shop/`).
 4. **Guardar**, y luego **Escribir en git ahora** para escribir la versión que corre hoy. Desde entonces cada versión nueva se escribe sola.
 

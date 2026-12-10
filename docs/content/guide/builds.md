@@ -53,6 +53,28 @@ tasks:
     when: always
 ```
 
+### Policies {#policies}
+
+An app can write in `rendimiento.yaml` what goes out by itself and what waits for how many people: its [`policies`](spec.md#policies). With policies, rendimiento merges the branches of that app whatever **Settings → Merging** says, as they decide:
+
+```yaml
+policies:
+  - name: renovate-patches
+    when: { author: renovate, update: patch, copy: verified }
+    release: auto
+  - name: the-delicate-part
+    when: { author: agent, files: ["**/migrations/**", "**/auth/**", "deploy/"] }
+    people: 2
+  - name: the-rest
+    people: 1
+```
+
+- They are read from the **default branch**, never from the branch being merged: a branch cannot loosen the rules that judge it. A branch that changes `rendimiento.yaml` never goes out by itself; nor does one whose files GitHub did not list in full.
+- The **first** policy whose `when` matches decides; when none does, one person's yes merges it, as before.
+- `release: auto` merges it when its run passes (and tested all of the change, and passed en seco). `people: 2` waits for two **different** people's **Merge this branch**: the author's yes does not count (whoever opened the pull request, by their linked account), and an agent's never does.
+- The run's page says which policy decided, who approved and how many are missing; the button then says **Add your yes**.
+- Each release says what let it out: the branches it carries, with their policy and who approved. A commit that reached the default branch another way (merged on GitHub, pushed) is still deployed, but its release says **outside its policies**, a note goes to the app's libreta and the administrators get an email.
+
 ## Dockerfile or Railpack
 
 | The service's folder has… | rendimiento uses… |

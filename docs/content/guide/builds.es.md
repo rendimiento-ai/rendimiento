@@ -53,6 +53,28 @@ tasks:
     when: always
 ```
 
+### Políticas {#policies}
+
+Una aplicación puede escribir en `rendimiento.yaml` qué sale solo y qué espera a cuántas personas: sus [`policies`](spec.md#policies) (políticas). Con políticas, rendimiento integra las ramas de esa aplicación diga lo que diga **Configuración → Integración**, según lo que ellas decidan:
+
+```yaml
+policies:
+  - name: parches-de-renovate
+    when: { author: renovate, update: patch, copy: verified }
+    release: auto
+  - name: lo-delicado
+    when: { author: agent, files: ["**/migrations/**", "**/auth/**", "deploy/"] }
+    people: 2
+  - name: lo-demas
+    people: 1
+```
+
+- Se leen de la **rama principal**, nunca de la rama que se integra: una rama no puede aflojar las reglas que la juzgan. Una rama que cambia `rendimiento.yaml` nunca sale sola, ni una cuyos archivos GitHub no listó completos.
+- Decide la **primera** política cuyo `when` coincide; si ninguna coincide, basta el sí de una persona, como antes.
+- `release: auto` la integra cuando pasa su ejecución (y esta probó todo el cambio y pasó en seco). `people: 2` espera a que dos personas **distintas** pulsen **Integrar esta rama**: no cuenta el sí de quien hizo el cambio (quien abrió la solicitud, según sus cuentas vinculadas), y el de un agente nunca cuenta.
+- La página de la ejecución dice qué política decidió, quién aprobó y cuántos faltan; el botón dice entonces **Dar también su sí**.
+- Cada versión dice qué la dejó salir: las ramas que trae, con su política y quién aprobó. Un commit que llegó a la rama principal por otro camino (integrado en GitHub, enviado directo) se despliega de todos modos, pero su versión dice **fuera de sus políticas**, se anota en la libreta de la aplicación y los administradores reciben un correo.
+
 ## Dockerfile o Railpack {#dockerfile-or-railpack}
 
 | La carpeta del servicio tiene… | rendimiento usa… |

@@ -57,7 +57,7 @@ func (p *Platform) mergeLoop(ctx context.Context) {
 			if err := p.advanceIntegrationQueue(ctx, app); err != nil {
 				p.Log.Warn("advance integration queue", "app", app.Name, "err", err)
 			}
-			if app.AutoMerge {
+			if mergesItself(app) {
 				p.MergeReady(ctx, app)
 			}
 		}
@@ -68,7 +68,7 @@ func (p *Platform) mergeLoop(ctx context.Context) {
 // run, and records on that run what became of it: merged, in conflict with
 // the default branch, or refused by GitHub (a review or a check it asks for).
 func (p *Platform) MergeReady(ctx context.Context, app *store.App) {
-	if !app.AutoMerge {
+	if !mergesItself(app) {
 		return
 	}
 	pulls, err := p.repos(app).OpenPulls(ctx, app.InstallationID, app.Repo)
@@ -87,11 +87,15 @@ func (p *Platform) MergeReady(ctx context.Context, app *store.App) {
 		if err != nil || run.Status != store.RunSucceeded || run.Deploy {
 			continue // not tested yet
 		}
-		if run.ApprovedBy == "" && (!app.MergeAny || depsPull(pr, app) || len(run.Untested) > 0 || run.DryFailed()) {
-			continue // nobody said yes in rendimiento; an open pull request is not one for what no step tested, nor for a check that failed en seco
-		}
 		if run.Merge == store.MergeMerged || run.Merge == store.MergeConflict || run.Merge == store.MergeResolved {
 			continue // a conflict only goes away with a new commit, which runs again
+		}
+		if rp, ok := p.politicaDe(ctx, app, run, &pr); ok {
+			if !p.dejaSalir(ctx, app, run, &pr, rp) {
+				continue // its policy asks for more people's yes (politicas.go)
+			}
+		} else if run.ApprovedBy == "" && (!app.MergeAny || depsPull(pr, app) || len(run.Untested) > 0 || run.DryFailed()) {
+			continue // nobody said yes in rendimiento; an open pull request is not one for what no step tested, nor for a check that failed en seco
 		}
 		if !p.othersPassed(ctx, app, pr.Head.Ref, pr.Head.SHA) {
 			continue
@@ -173,6 +177,7 @@ func (p *Platform) mergePull(ctx context.Context, app *store.App, run *store.Run
 			state, msg = store.MergeBlocked, M("pull request #%d not merged: %s", number, forja.Says(err))
 		} else {
 			p.noteMerged(ctx, app, pr.Head.Ref, run.SHA, time.Now())
+			p.integradaConPolitica(ctx, app, run, time.Now())
 			// The branch did its work.
 			if err := p.repos(app).DeleteBranch(ctx, app.InstallationID, app.Repo, pr.Head.Ref); err != nil {
 				p.Log.Warn("merge: delete the branch", "app", app.Name, "branch", pr.Head.Ref, "err", err)
@@ -210,7 +215,7 @@ func (p *Platform) ApproveMerge(ctx context.Context, runID int64, who string) (*
 		return nil, err
 	}
 	switch {
-	case !app.AutoMerge:
+	case !mergesItself(app):
 		return nil, &NotApprovable{Why: M("this app does not merge by itself (its Settings say who merges)")}
 	case forja.ReservedIntegrationBranch(run.Branch):
 		return nil, &NotApprovable{Why: M("an integration candidate is only for testing")}
@@ -234,7 +239,7 @@ func (p *Platform) ApproveMerge(ctx context.Context, runID int64, who string) (*
 		}
 		return nil, &NotApprovable{Why: inForjaWords(app, M("GitHub did not open the pull request: %s", says))}
 	}
-	if err := p.Store.ApproveRun(ctx, run.ID, who); err != nil {
+	if err := p.Store.AprobarRun(ctx, run.ID, who); err != nil {
 		return nil, err
 	}
 	p.Log.Info("merge approved", "app", app.Name, "branch", run.Branch, "run", run.ID, "pull", number, "by", who)
@@ -276,7 +281,7 @@ func (p *Platform) ApproveLinks(ctx context.Context, links []string, who string)
 			continue
 		}
 		for _, app := range apps {
-			if !app.AutoMerge {
+			if !mergesItself(app) {
 				continue
 			}
 			run, err := p.Store.LastRunOf(ctx, app.ID, branch)

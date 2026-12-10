@@ -70,6 +70,7 @@ type fakeGitHub struct {
 	said    map[int64]string // comment id → "#<pull> <body>"
 	listed  []forja.Branch   // what Branches answers (nil: an error)
 	panico  string           // a commit whose check panics when it starts (panico_test.go)
+	gone    string           // a branch that is not in the repository: BranchSHA fails
 }
 
 func (f *fakeGitHub) tree(ref string) fstest.MapFS {
@@ -210,7 +211,12 @@ func (f *fakeGitHub) CommitMerge(_ context.Context, _ int64, _, _, _, _, _ strin
 	f.merges, f.removed = append(f.merges, files), append(f.removed, remove)
 	return "4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d", nil
 }
-func (f *fakeGitHub) BranchSHA(context.Context, int64, string, string) (string, error) {
+func (f *fakeGitHub) BranchSHA(_ context.Context, _ int64, _, branch string) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if branch != "" && branch == f.gone {
+		return "", &gh.APIError{Status: 422, Body: `{"message":"No commit found for SHA: ` + branch + `"}`}
+	}
 	return strings.Repeat("9", 40), nil
 }
 func (f *fakeGitHub) ChangedFiles(_ context.Context, _ int64, _, base, head string) ([]string, bool, error) {

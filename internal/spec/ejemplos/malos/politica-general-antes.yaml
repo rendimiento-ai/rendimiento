@@ -1,0 +1,10 @@
+# error: policies[0] has no when, so it matches every change
+services:
+  - name: web
+policies:
+  - name: todo
+    people: 1
+  - name: parches
+    when:
+      update: patch
+    release: auto

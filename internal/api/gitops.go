@@ -67,6 +67,19 @@ func (s *Server) putGitOps(w http.ResponseWriter, r *http.Request, login string)
 		httpError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	// Another app's repository: a write on its branch would start its
+	// pipeline, and on its main branch deploy it.
+	if repo != "" {
+		others, err := s.Store.AppsForRepo(r.Context(), repo)
+		if err != nil {
+			httpError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		if len(others) > 0 {
+			httpError(w, http.StatusBadRequest, gitops.ErrAppRepo.Error())
+			return
+		}
+	}
 	if err := s.Store.SetAppGitOps(r.Context(), a.ID, mode, repo, branch, folder, login); err != nil {
 		httpError(w, http.StatusInternalServerError, err.Error())
 		return

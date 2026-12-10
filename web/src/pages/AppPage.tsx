@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { addonsApi, api, appSecretNames, duration, isLibrary, session, subscribe, timeAgo, universeApi, type App, type AppAccess, type AutoEncargo, type BranchKind, type GitOpsMode, type GitOpsVista, type MemberRole, type ReleaseTask, type ReleaseTest, type Run } from "../api";
+import { addonsApi, api, appSecretNames, duration, isLibrary, session, subscribe, timeAgo, universeApi, type App, type AppAccess, type AutoEncargo, type BranchKind, type GitOpsMode, type GitOpsVista, type MemberRole, type ReleasePolicy, type ReleaseTask, type ReleaseTest, type Run } from "../api";
 import { memberRoleLabel } from "./Members";
 import { autoEncargoName } from "./IA";
 import { ErrorBox, PhaseBadge, ResourceTree, RunBadge, Switch, usePoll } from "../components/ui";
@@ -613,6 +613,7 @@ function Releases({ name, current }: { name: string; current?: number }) {
                 <div className="small" style={{ color: r.verifyStatus === "failed" || r.verifyStatus === "failed-kept" || r.verifyStatus === "blocked" ? "var(--bad)" : "var(--muted)" }}>{r.verifyMessage}</div>
               )}
               {r.evidence && <EvidenciaFallo app={name} release={r.number} />}
+              {(r.policies?.length ?? 0) > 0 && <PoliticasDeVersion app={name} policies={r.policies!} />}
               <div className="small muted">
                 <span className="mono">{r.sha.slice(0, 7)}</span> · {timeAgo(r.createdAt)}
                 {r.runId && <> · <Link to={`/apps/${name}/runs/${r.runId}`}>{t("run #{n}", { n: r.runId })}</Link></>}
@@ -625,6 +626,28 @@ function Releases({ name, current }: { name: string; current?: number }) {
         ))}
       </ul>
     </>
+  );
+}
+
+/** What let a release out, in an app with policies (encargo 116): each merge with its policy and who approved, or that it came out another way. */
+function PoliticasDeVersion({ app, policies }: { app: string; policies: ReleasePolicy[] }) {
+  if (policies.length === 1 && policies[0].outside) {
+    return <div className="small"><span className="badge warn">{t("outside its policies")}</span> {t("Its commit reached the default branch another way (merged on the forja, or pushed): no policy decided it.")}</div>;
+  }
+  return (
+    <ul className="small politicas-version">
+      {policies.map((p) => (
+        <li key={p.runId ?? p.branch}>
+          {p.runId ? <Link to={`/apps/${app}/runs/${p.runId}`} className="mono">{p.branch}</Link> : <span className="mono">{p.branch}</span>}
+          {" · "}
+          {p.auto
+            ? t("out by itself under «{name}»", { name: p.policy ?? "" })
+            : p.policy
+            ? t("«{name}»: approved by {who}", { name: p.policy, who: (p.approvedBy ?? []).join(", ") || "—" })
+            : t("approved by {who}", { who: (p.approvedBy ?? []).join(", ") || "—" })}
+        </li>
+      ))}
+    </ul>
   );
 }
 

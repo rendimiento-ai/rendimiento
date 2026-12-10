@@ -118,6 +118,7 @@ var (
 var (
 	ErrRepo         = errors.New(i18n.M("the configuration repository must be owner/name"))
 	ErrOwnRepo      = errors.New(i18n.M("the configuration repository must not be the app's own: a write there would start its pipeline"))
+	ErrAppRepo      = errors.New(i18n.M("the configuration repository is another app's: a write there would start its pipeline"))
 	ErrBranch       = errors.New(i18n.M("that is not a valid branch name"))
 	ErrFolder       = errors.New(i18n.M("the folder must be a path inside the repository, without .."))
 	ErrMode         = errors.New(i18n.M("the mode must be apagado or espejo"))

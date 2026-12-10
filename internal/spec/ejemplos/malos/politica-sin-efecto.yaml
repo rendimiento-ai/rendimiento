@@ -1,0 +1,7 @@
+# error: policies[0] needs release: auto, or people from 1 to 3
+services:
+  - name: web
+policies:
+  - name: nada
+    when:
+      author: agent

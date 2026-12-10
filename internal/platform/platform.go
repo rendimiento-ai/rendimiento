@@ -564,12 +564,15 @@ func (p *Platform) QueueRun(ctx context.Context, app *store.App, branch, sha, ev
 	if forja.ReservedIntegrationBranch(branch) || event == store.IntegrationCandidateEvent {
 		return nil, fmt.Errorf("reserved integration candidate branch")
 	}
+	var headErr error // why the branch head could not be read, for a manual run's answer
 	if sha == "" {
 		// Manual runs build the branch head: pin it to a commit so the image,
 		// the GitHub check and change detection all refer to a real SHA.
-		if head, err := p.repos(app).BranchSHA(ctx, app.InstallationID, app.Repo, branch); err == nil {
+		head, err := p.repos(app).BranchSHA(ctx, app.InstallationID, app.Repo, branch)
+		if err == nil {
 			sha = head
 		}
+		headErr = err
 	}
 	ref := sha
 	if ref == "" {
@@ -578,6 +581,11 @@ func (p *Platform) QueueRun(ctx context.Context, app *store.App, branch, sha, ev
 	raw, err := p.repos(app).FileAt(ctx, app.InstallationID, app.Repo, spec.FileName, ref)
 	if forja.IsNotFound(err) {
 		if event == "manual" || event == "agent" {
+			// A branch that is gone (merged and deleted, say) has no file
+			// either: say so, not that the onboarding is missing.
+			if headErr != nil {
+				return nil, fmt.Errorf("the branch %s was not found in the repository (merged and deleted, or never pushed): %s", branch, forja.Says(headErr))
+			}
 			return nil, fmt.Errorf("%s is not on %s yet; merge the onboarding PR first", spec.FileName, branch)
 		}
 		return nil, nil // repo not onboarded on this branch; ignore
@@ -1099,7 +1107,10 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 	}
 	p.finishCheck(ctx, app, run, checkID, status, msg)
 	p.publishRun(app, run.ID)
-	if status == store.RunSucceeded && !run.Deploy && !candidate && app.AutoMerge {
+	if status == store.RunSucceeded && !run.Deploy && !candidate && conPoliticas(app) && run.Branch != app.DefaultBranch {
+		p.politicaDe(ctx, app, run, nil) // what its policies say, for the run's page (encargo 116)
+	}
+	if status == store.RunSucceeded && !run.Deploy && !candidate && mergesItself(app) {
 		p.MergeReady(ctx, app) // after the check: GitHub may ask for it before merging
 	}
 	if !candidate && (status == store.RunSucceeded || status == store.RunFailed) {
@@ -1128,6 +1139,7 @@ func (p *Platform) release(ctx context.Context, app *store.App, run *store.Run, 
 	if err := p.Store.CreateRelease(ctx, rel); err != nil {
 		return nil, err
 	}
+	p.politicasDeVersion(ctx, app, run, sp, rel) // what let it out (encargo 116)
 	if err := p.preDeploy(ctx, app, rel, first); err != nil {
 		return rel, err
 	}
