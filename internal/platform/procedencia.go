@@ -110,6 +110,14 @@ func (p *Platform) firmarVersion(ctx context.Context, app *store.App, run *store
 			c.Encargos = append(c.Encargos, e)
 		}
 	}
+	// An app without policies (or a commit merged on the forja) leaves no
+	// policy row naming its branch: the branch's run that tested these very
+	// files (tested once) still does.
+	if antes := p.yaProbado(ctx, app, run); antes != nil {
+		if e, ok := p.encargoDe(ctx, app, antes.Branch); ok && !vistos[e.ID] {
+			c.Encargos = append(c.Encargos, e)
+		}
+	}
 	for svc, img := range rel.Images {
 		if !procedencia.EnRegistro(img, p.Config.Registry) {
 			continue // a ready-made image: not built here, the release carries it as given
