@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, timeAgo, type BitacoraRow } from "../api";
+import { api, timeAgo, type BitacoraCheck, type BitacoraRow } from "../api";
 import { locale, t } from "../i18n";
 import { ErrorBox, usePoll } from "../components/ui";
 import { Aprobaciones, Decididas } from "../components/aprobaciones";
@@ -80,6 +80,27 @@ function sobre(row: BitacoraRow): string {
  * changed something) and by agents (each tool call), newest first; whether
  * its hash chain holds; filters, more on request, and an export.
  */
+// Whether the chain was found changed against the tip the platform signed
+// outside the database (encargo 119).
+function anclaRota(c: BitacoraCheck): boolean {
+  return c.anclaEstado === "firma" || c.anclaEstado === "falta" || c.anclaEstado === "reescrita";
+}
+
+// What the check says of the signed tip.
+function anclaTexto(c: BitacoraCheck): string {
+  const fecha = c.ancla ? new Date(c.ancla.cuando).toLocaleString(locale) : "";
+  switch (c.anclaEstado) {
+    case "ok": return t("It matches the tip signed outside the database on {fecha} (row #{id}).", { fecha, id: c.ancla?.id ?? 0 });
+    case "sin": return t("Its first signed tip comes within the hour.");
+    case "apagada": return t("Nothing outside the database anchors it: without the log archive, rewriting the whole chain would not show.");
+    case "firma": return t("Its signed tip does not carry the platform's signature.");
+    case "falta": return t("Row #{id}, signed on {fecha}, is no longer in the database.", { fecha, id: c.ancla?.id ?? 0 });
+    case "reescrita": return t("Row #{id} is not the one signed on {fecha}: the chain was rewritten.", { fecha, id: c.ancla?.id ?? 0 });
+    case "error": return t("Its signed tip cannot be read: {error}", { error: c.error ?? "" });
+    default: return "";
+  }
+}
+
 export function Bitacora() {
   const [quien, setQuien] = useState("");
   const [accion, setAccion] = useState("");
@@ -121,10 +142,12 @@ export function Bitacora() {
       <ErrorBox error={error ?? checkError} />
       {!check && !checkError && <Esqueleto><Hueso h={42} r={10} /></Esqueleto>}
       {check && (
-        <div className={`alert ${check.rotaEn ? "" : "info"}`} role="status">
+        <div className={`alert ${check.rotaEn || anclaRota(check) ? "" : "info"}`} role="status">
           {check.rotaEn
             ? <><strong>{t("The chain is broken at row #{id}.", { id: check.rotaEn })}</strong> {check.motivo === "this row was changed" ? t("That row was changed after it was written.") : t("The row before it was changed or removed.")}</>
-            : <><span className="badge ok">{t("intact")}</span> {t("The chain holds: {n} actions checked.", { n: check.revisados.toLocaleString(locale) })}</>}
+            : anclaRota(check)
+              ? <><strong>{t("The chain does not match its signed tip.")}</strong> {anclaTexto(check)}</>
+              : <><span className="badge ok">{t("intact")}</span> {t("The chain holds: {n} actions checked.", { n: check.revisados.toLocaleString(locale) })} {anclaTexto(check)}</>}
         </div>
       )}
       <div className="row" style={{ flexWrap: "wrap", gap: 8, margin: "12px 0" }}>

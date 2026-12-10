@@ -89,6 +89,9 @@ var toolsEN = map[string]string{
 	"lecciones_leer":     "Lo aprendido: the lessons of a part of rendimiento (and of an app), each «when this happens, do that». Read them before working on that part, so as not to repeat what already went wrong. Those in «aplican» a person confirmed: follow them, and say in your handover which one you used. Those in «por_confirmar» are only kept in mind.",
 	"leccion_proponer":   "Proposes a lesson you learned (when it applies and what to do then), so that a part of rendimiento does not repeat a mistake. It waits to be confirmed: a person confirms it on Lo aprendido, and until then it does not apply. Never include secrets. Needs an open cargo.",
 	"produccion_esperar": "Waits for a person's decision on your request (up to 50 seconds per call) and says how it stands: aprobada (approved, with the new release), rechazada (rejected, with the comment), vencida (expired) or fallida (failed). If it is still pendiente, call again.",
+
+	// The bitácora against its signed tip (encargo 119).
+	"bitacora_verificar": "Checks your organization's bitácora: walks the chain of hashes (each action by people and agents carries the one before it) and holds it against the tip the platform signed outside the database. Says whether it holds, or from which row it broke and why.",
 }
 
 // camposEN are the arguments' descriptions in English, by their Spanish.

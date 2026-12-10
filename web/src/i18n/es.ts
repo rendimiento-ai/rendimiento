@@ -4489,4 +4489,12 @@ export const es: Record<string, string> = {
   "no policies": "sin políticas",
   "not signed: {why}": "sin firmar: {why}",
   "Check it yourself:": "Revíselo usted mismo:",
+  "It matches the tip signed outside the database on {fecha} (row #{id}).": "Coincide con la punta firmada fuera de la base de datos el {fecha} (renglón n.º {id}).",
+  "Its first signed tip comes within the hour.": "Su primera punta firmada llega dentro de una hora.",
+  "Nothing outside the database anchors it: without the log archive, rewriting the whole chain would not show.": "Nada fuera de la base de datos la ancla: sin el archivo de registros, rehacer toda la cadena no se notaría.",
+  "Its signed tip does not carry the platform's signature.": "Su punta firmada no lleva la firma de la plataforma.",
+  "Row #{id}, signed on {fecha}, is no longer in the database.": "El renglón n.º {id}, firmado el {fecha}, ya no está en la base de datos.",
+  "Row #{id} is not the one signed on {fecha}: the chain was rewritten.": "El renglón n.º {id} no es el que se firmó el {fecha}: la cadena se rehízo.",
+  "Its signed tip cannot be read: {error}": "No se puede leer su punta firmada: {error}",
+  "The chain does not match its signed tip.": "La cadena no coincide con su punta firmada.",
 };

@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"testing"
 )
@@ -75,5 +76,37 @@ func TestBitacoraCadena(t *testing.T) {
 	}
 	if v, _ := s.VerificarBitacora(ctx, 2); v.RotaEn != 0 || v.Revisados != 1 {
 		t.Fatalf("the other organization's chain: %+v", v)
+	}
+}
+
+// The tip of a chain and a row's hash, which the signed anchor holds the
+// chain against (encargo 119).
+func TestBitacoraPunta(t *testing.T) {
+	s := open(t)
+	ctx := context.Background()
+	const org = 9119
+	if id, h, err := s.PuntaBitacora(ctx, org); id != 0 || h != "" || err != nil {
+		t.Fatalf("an empty chain's tip: %d %q %v", id, h, err)
+	}
+	var ultima Bitacora
+	for _, accion := range []string{"ruta_anotar", "cargo_entregar"} {
+		b, err := s.AnotarBitacora(ctx, Bitacora{OrgID: org, QuienTipo: QuienAgente, Quien: "claude", Por: "mcp", Accion: accion, Resultado: "ok"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ultima = b
+	}
+	if id, h, err := s.PuntaBitacora(ctx, org); id != ultima.ID || h != ultima.Huella || err != nil {
+		t.Fatalf("the tip: %d %q %v", id, h, err)
+	}
+	if h, err := s.HuellaBitacora(ctx, org, ultima.ID); h != ultima.Huella || err != nil {
+		t.Fatalf("a row's hash: %q %v", h, err)
+	}
+	if _, err := s.HuellaBitacora(ctx, org+1, ultima.ID); err != ErrNotFound {
+		t.Errorf("another organization's row: %v", err)
+	}
+	orgs, err := s.OrgsConBitacora(ctx)
+	if err != nil || !slices.Contains(orgs, int64(org)) {
+		t.Errorf("organizations with a chain: %v %v", orgs, err)
 	}
 }

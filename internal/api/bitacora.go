@@ -129,9 +129,10 @@ func (s *Server) listBitacora(w http.ResponseWriter, r *http.Request, _ string) 
 	writeJSON(w, out)
 }
 
-// verifyBitacora walks the organization's chain and says whether it holds.
+// verifyBitacora walks the organization's chain and says whether it holds,
+// and whether it still holds the row its signed tip names (encargo 119).
 func (s *Server) verifyBitacora(w http.ResponseWriter, r *http.Request, _ string) {
-	v, err := s.Store.VerificarBitacora(r.Context(), orgOf(r))
+	v, err := s.Anclas.Comprobar(r.Context(), s.Store, orgOf(r))
 	if err != nil {
 		httpError(w, http.StatusInternalServerError, err.Error())
 		return
