@@ -203,3 +203,35 @@ func (s *Store) VerificarBitacora(ctx context.Context, orgID int64) (Verificacio
 	}
 	return v, rows.Err()
 }
+
+// OrgsConBitacora are the organizations whose chain has at least a row.
+func (s *Store) OrgsConBitacora(ctx context.Context) ([]int64, error) {
+	rows, err := s.pool.Query(ctx, `SELECT DISTINCT org_id FROM bitacora ORDER BY org_id`)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[int64])
+}
+
+// PuntaBitacora is the last row of an organization's chain: its id and its
+// hash (0 and "" when it has none).
+func (s *Store) PuntaBitacora(ctx context.Context, orgID int64) (int64, string, error) {
+	var id int64
+	var huella string
+	err := s.pool.QueryRow(ctx, `SELECT id, huella FROM bitacora WHERE org_id = $1 ORDER BY id DESC LIMIT 1`, orgID).Scan(&id, &huella)
+	if err == pgx.ErrNoRows {
+		return 0, "", nil
+	}
+	return id, huella, err
+}
+
+// HuellaBitacora is the hash a row of an organization's chain holds today
+// (ErrNotFound when the row is no longer there).
+func (s *Store) HuellaBitacora(ctx context.Context, orgID, id int64) (string, error) {
+	var huella string
+	err := s.pool.QueryRow(ctx, `SELECT huella FROM bitacora WHERE org_id = $1 AND id = $2`, orgID, id).Scan(&huella)
+	if err == pgx.ErrNoRows {
+		return "", ErrNotFound
+	}
+	return huella, err
+}

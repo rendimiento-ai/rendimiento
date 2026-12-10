@@ -33,6 +33,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/agentes"
 	"github.com/rendimiento-ai/rendimiento/internal/ajustes"
 	"github.com/rendimiento-ai/rendimiento/internal/analytics"
+	"github.com/rendimiento-ai/rendimiento/internal/ancla"
 	"github.com/rendimiento-ai/rendimiento/internal/bitbucket"
 	"github.com/rendimiento-ai/rendimiento/internal/catalog"
 	"github.com/rendimiento-ai/rendimiento/internal/destino"
@@ -128,6 +129,9 @@ type Server struct {
 	// PublicActivity serves GET /api/public/activity without login: the
 	// welcome page's "right now" (app names, what is happening, when).
 	PublicActivity bool
+	// Anclas holds each organization's bitácora against its signed tip in
+	// the archive (encargo 119; nil: only the chain is checked).
+	Anclas *ancla.Anclador
 	// Logs reads step logs archived to object storage (nil when off).
 	Logs         *logarchive.Archive
 	public       publicCache

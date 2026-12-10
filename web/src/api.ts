@@ -863,6 +863,13 @@ export interface BitacoraCheck {
   revisados: number;
   rotaEn?: number;
   motivo?: string;
+  // Against the tip the platform signed outside the database (encargo 119):
+  // ok, sin (none yet), apagada (no archive), firma (not the platform's
+  // signature), falta (the signed row is gone), reescrita (it has another
+  // hash), error (the archive could not be read).
+  anclaEstado?: "ok" | "sin" | "apagada" | "firma" | "falta" | "reescrita" | "error";
+  ancla?: { org: number; id: number; huella: string; cuando: string };
+  error?: string;
 }
 
 // The example app of the quickstart: GitHub's page that copies it to the

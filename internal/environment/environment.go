@@ -13,6 +13,7 @@ import (
 	"k8s.io/client-go/discovery"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
+	"github.com/rendimiento-ai/rendimiento/internal/ancla"
 	"github.com/rendimiento-ai/rendimiento/internal/dns"
 	"github.com/rendimiento-ai/rendimiento/internal/fresco"
 	gh "github.com/rendimiento-ai/rendimiento/internal/github"
@@ -207,6 +208,9 @@ type Config struct {
 	// check does not read them).
 	Admision string
 	Avisos   func(ctx context.Context, since time.Time) ([]string, error)
+	// Bitacora checks each organization's bitácora: its chain, and against
+	// its tip signed outside the database (encargo 119; nil: no check).
+	Bitacora func(ctx context.Context) (map[int64]ancla.Estado, error)
 }
 
 // Forja is a GitLab or a Bitbucket workspace connected: its kind ("gitlab",
