@@ -40,6 +40,21 @@ When the copy does not come up, or fails its checks, rendimiento keeps what its 
 
 Each update also gets a report on the app's Caminos tab: what would fail, what would change and how much, and a button that has an agent adapt the app to it. See [Putting an app up to date](al-dia.md).
 
+## Holding an update back {#holding-back}
+
+Some updates are not worth taking yet: pandas 3 drops an API the app uses, and adapting it costs more than it brings today. Reverting the update on the default branch, or pinning the old version there, does not last: Renovate proposes it again, and the next agent does not know why it was pinned. Instead, the app **holds it back** with a *retention*:
+
+- **What:** the dependency, as Renovate names it, and the versions Renovate may still propose (`allowedVersions`, such as `<3`), with the version held back if there is one.
+- **The decision:** *wait* (it is taken later) or *not taken*.
+- **Why, and the evidence:** what it breaks or what it would cost, the log line and the run that show it.
+- **Who decided, and when it is looked at again:** when a security advisory touches the version kept (the default), on a date, or when a version says it fixes the reason.
+
+A person who may merge holds an update back from the app's **Caminos** tab (**Held back**), and an agent with `retencion_dejar`; `app_estado` shows the live retentions to every agent, so it reads them before reverting or pinning anything. Each retention becomes a Renovate rule in the app's configuration (`renovate.json`, or the first of Renovate's configuration files the repository has): rendimiento opens a branch `retencion/<n>-<dependency>` that adds a `packageRules` entry with the dependency and its `allowedVersions`, and gives its link; the person merges it. Each branch writes every live retention of the app, so merging the newest one is enough. The person's own rules stay as they were: rendimiento only touches the rules whose `description` starts with `rendimiento: retención #`. A configuration in JSON5, or with comments, is not rewritten: rendimiento keeps the retention and gives the rule to add by hand.
+
+**Lift** (on the tab, or `retencion_levantar` for an agent) takes it out the same way, with a branch `retencion/levantar-<n>-<dependency>` and the reason it was lifted; when the rule never reached the default branch there is nothing to take out, and rendimiento says to close the branch that would have added it. Lifted retentions stay listed for 30 days, with who lifted them and why.
+
+The encargos that fix a failed dependency update (the diagnostician's, and those [Up to date](al-dia.md) opens) ask for this too: fix it on the update's branch, or hold it back with its reason, never a bare revert or pin on the default branch.
+
 ## rendimiento's own repository {#own-repository}
 
 rendimiento's repository has its own `renovate.json`, stricter than the shared configuration, because a merge there makes a release of the platform:

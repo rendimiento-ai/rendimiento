@@ -616,6 +616,8 @@ func (s *Server) Handler() http.Handler {
 	s.copiasRoutes(auth)
 	// Its dependency updates' reports, and putting it up to date (al_dia.go, decision 191).
 	s.alDiaRoutes(auth)
+	// The dependencies it holds back, and their Renovate rules (retenciones.go, encargo 143).
+	s.retencionesRoutes(auth)
 	auth(store.MemberGuest, "GET /api/apps/{app}/libreta", s.appLibreta)
 	auth(store.MemberCollaborator, "POST /api/apps/{app}/libreta", s.anotarPedido)
 	auth(store.MemberCollaborator, "POST /api/apps/{app}/libreta/{id}/discard", s.descartarPedido)

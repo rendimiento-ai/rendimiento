@@ -40,6 +40,21 @@ Cuando la copia no arranca, o no pasa sus revisiones, rendimiento guarda lo que 
 
 Cada actualización lleva además un informe en la pestaña Caminos de la aplicación: qué fallaría, qué cambiaría y cuánto, y un botón para que un agente adapte la aplicación a ella. Vea [Poner una aplicación al día](al-dia.md).
 
+## Retener una actualización {#holding-back}
+
+Algunas actualizaciones todavía no conviene tomarlas: pandas 3 quita una API que usa la aplicación, y adaptarla cuesta más de lo que trae hoy. Revertir la actualización en la rama principal, o fijar ahí la versión vieja, no dura: Renovate la vuelve a proponer, y el siguiente agente no sabe por qué se fijó. En lugar de eso, la aplicación **la retiene** con una *retención*:
+
+- **Qué:** la dependencia, como la nombra Renovate, y las versiones que Renovate todavía puede proponer (`allowedVersions`, como `<3`), con la versión retenida si hay una.
+- **La decisión:** *esperar* (se toma después) o *no tomarla*.
+- **El porqué y la evidencia:** qué rompe o qué costaría, la línea del registro y la ejecución que lo muestran.
+- **Quién decidió y cuándo se revisa:** cuando un aviso de seguridad toque la versión que se queda (lo de siempre), en una fecha, o cuando una versión diga corregir el motivo.
+
+Una persona que puede integrar retiene una actualización desde la pestaña **Caminos** de la aplicación (**Retenidas**), y un agente con `retencion_dejar`; `app_estado` muestra a todo agente las retenciones vivas, para que las lea antes de revertir o fijar algo. Cada retención se vuelve una regla de Renovate en la configuración de la aplicación (`renovate.json`, o el primero de los archivos de configuración de Renovate que tenga el repositorio): rendimiento abre una rama `retencion/<n>-<dependencia>` que agrega a `packageRules` una entrada con la dependencia y su `allowedVersions`, y da su enlace; la persona la integra. Cada rama escribe todas las retenciones vivas de la aplicación, así que basta con integrar la más nueva. Las reglas propias de la persona quedan como estaban: rendimiento solo toca las reglas cuya `description` empieza con `rendimiento: retención #`. Una configuración en JSON5, o con comentarios, no se reescribe: rendimiento guarda la retención y da la regla para agregarla a mano.
+
+**Levantar** (en la pestaña, o `retencion_levantar` para un agente) la quita igual, con una rama `retencion/levantar-<n>-<dependencia>` y el motivo por el que se levantó; cuando la regla nunca llegó a la rama principal no hay nada que quitar, y rendimiento dice que se cierre la rama que la habría agregado. Las retenciones levantadas siguen en la lista 30 días, con quién las levantó y por qué.
+
+Los encargos que arreglan una actualización de dependencias que falló (los del diagnosticador, y los que abre [Al día](al-dia.md)) también lo piden: arreglarla en la rama de la actualización, o retenerla con su porqué, nunca solo revertirla o fijarla en la rama principal.
+
 ## El repositorio de rendimiento {#own-repository}
 
 El repositorio de rendimiento tiene su propio `renovate.json`, más estricto que la configuración compartida, porque una integración ahí hace una versión de la plataforma:

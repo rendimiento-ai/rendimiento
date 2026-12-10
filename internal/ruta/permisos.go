@@ -126,6 +126,7 @@ var toolPermiso = map[string]string{
 	"paso_registro": store.PermPlatformRead, "externos_leer": store.PermPlatformRead, "solicitudes_listar": store.PermPlatformRead, "solicitud_leer": store.PermPlatformRead,
 	"infra_leer": store.PermInfraRead, "copias_leer": store.PermCopiesRead,
 	"ejecucion_lanzar": store.PermEffects, "ejecucion_reintentar": store.PermEffects, "servicio_reiniciar": store.PermEffects, "copia_rehacer": store.PermEffects,
+	"retencion_dejar": store.PermEffects, "retencion_levantar": store.PermEffects,
 }
 
 // ---- inputs and outputs ----

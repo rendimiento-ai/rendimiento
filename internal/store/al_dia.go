@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/rendimiento-ai/rendimiento/internal/paquetes"
 )
 
 // ---- Poner al día (decision 191) ----
@@ -21,7 +23,25 @@ const (
 	AlDiaListo      = "listo"       // written: something to change
 	AlDiaSinCambios = "sin_cambios" // written: the update needs nothing of the app
 	AlDiaFallo      = "fallo"       // it could not be written (nota says why)
+	// AlDiaRetenida: written, about a dependency held back, and this
+	// version does not fix the retention's reason: it stays quiet.
+	AlDiaRetenida = "retenida"
 )
+
+// DecisionTomarla is a report's decision to take the update (the others
+// are a retention's: RetencionEsperar, RetencionNoTomar).
+const DecisionTomarla = "tomarla"
+
+// AlDiaAviso is a security advisory on a version an update changes: of the
+// version kept (De actual) or of the new one (nueva).
+type AlDiaAviso struct {
+	Paquete   string `json:"paquete"`
+	Version   string `json:"version"`
+	De        string `json:"de"`
+	ID        string `json:"id"`
+	Resumen   string `json:"resumen,omitempty"`
+	Severidad string `json:"severidad,omitempty"`
+}
 
 // The risks a report gives.
 const (
@@ -75,6 +95,21 @@ type AlDia struct {
 	InformeMicros int64         `json:"informeMicros"`
 	EncargoID     *int64        `json:"encargoId,omitempty"`
 	PuestoPor     string        `json:"puestoPor,omitempty"`
+	// What the analysis adds (encargo 143): the lockfiles' difference,
+	// the advisories, whether it breaks the API, and the decision with its
+	// reason; for esperar and no_tomar, the retention it proposes; about
+	// something held, the retention and whether this version fixes it.
+	Paquetes    []paquetes.Cambio `json:"paquetes"`
+	Avisos      []AlDiaAviso      `json:"avisos"`
+	AvisosNota  string            `json:"avisosNota,omitempty"`
+	RompeAPI    bool              `json:"rompeApi,omitempty"`
+	Decision    string            `json:"decision,omitempty"`
+	Porque      string            `json:"porque,omitempty"`
+	Dependencia string            `json:"dependencia,omitempty"`
+	Permitidas  string            `json:"permitidas,omitempty"`
+	Retenida    string            `json:"retenida,omitempty"`
+	RetencionID *int64            `json:"retencionId,omitempty"`
+	Corrige     bool              `json:"corrige,omitempty"`
 	// EncargoStatus is its encargo's state (pending, taken, delivered...)
 	// and EncargoRoute who does it, when it has one.
 	EncargoStatus string    `json:"encargoStatus,omitempty"`
@@ -97,6 +132,7 @@ func (a AlDia) Lineas() int {
 
 const alDiaCols = `d.id, d.org_id, d.app_id, d.pull, d.titulo, d.notas, d.branch, d.sha, d.run_id, d.run_failed, d.estado, d.falla, d.cambia,
 	d.riesgo, d.dificultad, d.costo_micros, d.resumen, d.nota, d.provider, d.model, d.informe_micros, d.encargo_id, d.puesto_por,
+	d.paquetes, d.avisos, d.avisos_nota, d.rompe_api, d.decision, d.porque, d.dependencia, d.permitidas, d.retenida, d.retencion_id, d.corrige,
 	COALESCE(e.status, '') AS encargo_status, COALESCE(e.route, '') AS encargo_route, d.created_at, d.updated_at`
 
 const alDiaFrom = ` FROM al_dia d LEFT JOIN encargos e ON e.id = d.encargo_id`
@@ -105,6 +141,7 @@ func scanAlDia(row pgx.Row) (AlDia, error) {
 	var a AlDia
 	err := row.Scan(&a.ID, &a.OrgID, &a.AppID, &a.Pull, &a.Titulo, &a.Notas, &a.Branch, &a.SHA, &a.RunID, &a.RunFailed, &a.Estado, &a.Falla, &a.Cambia,
 		&a.Riesgo, &a.Dificultad, &a.CostoMicros, &a.Resumen, &a.Nota, &a.Provider, &a.Model, &a.InformeMicros, &a.EncargoID, &a.PuestoPor,
+		&a.Paquetes, &a.Avisos, &a.AvisosNota, &a.RompeAPI, &a.Decision, &a.Porque, &a.Dependencia, &a.Permitidas, &a.Retenida, &a.RetencionID, &a.Corrige,
 		&a.EncargoStatus, &a.EncargoRoute, &a.CreatedAt, &a.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return a, ErrNotFound
@@ -115,6 +152,12 @@ func scanAlDia(row pgx.Row) (AlDia, error) {
 	if a.Cambia == nil {
 		a.Cambia = []AlDiaCambio{}
 	}
+	if a.Paquetes == nil {
+		a.Paquetes = []paquetes.Cambio{}
+	}
+	if a.Avisos == nil {
+		a.Avisos = []AlDiaAviso{}
+	}
 	return a, err
 }
 
@@ -123,11 +166,14 @@ func scanAlDia(row pgx.Row) (AlDia, error) {
 // earlier run of the same pull request is being (or was) put up to date:
 // its encargo's own runs answer for it. false when nothing was asked.
 func (s *Store) PedirAlDia(ctx context.Context, a AlDia) (bool, error) {
-	tag, err := s.pool.Exec(ctx, `INSERT INTO al_dia (org_id, app_id, pull, titulo, notas, branch, sha, run_id, run_failed)
-		SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9
+	if a.Paquetes == nil {
+		a.Paquetes = []paquetes.Cambio{}
+	}
+	tag, err := s.pool.Exec(ctx, `INSERT INTO al_dia (org_id, app_id, pull, titulo, notas, branch, sha, run_id, run_failed, paquetes)
+		SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10
 		WHERE NOT EXISTS (SELECT 1 FROM al_dia WHERE app_id = $2 AND pull = $3 AND encargo_id IS NOT NULL)
 		ON CONFLICT (run_id) DO NOTHING`,
-		orgOr(a.OrgID), a.AppID, a.Pull, a.Titulo, a.Notas, a.Branch, a.SHA, a.RunID, a.RunFailed)
+		orgOr(a.OrgID), a.AppID, a.Pull, a.Titulo, a.Notas, a.Branch, a.SHA, a.RunID, a.RunFailed, a.Paquetes)
 	if err != nil {
 		return false, err
 	}
@@ -156,9 +202,15 @@ func (s *Store) GuardarInformeAlDia(ctx context.Context, a AlDia) error {
 	if a.Cambia == nil {
 		a.Cambia = []AlDiaCambio{}
 	}
+	if a.Avisos == nil {
+		a.Avisos = []AlDiaAviso{}
+	}
 	_, err := s.pool.Exec(ctx, `UPDATE al_dia SET estado = $2, falla = $3, cambia = $4, riesgo = $5, dificultad = $6, costo_micros = $7,
-		resumen = $8, nota = $9, provider = $10, model = $11, informe_micros = $12, updated_at = now() WHERE id = $1`,
-		a.ID, a.Estado, a.Falla, a.Cambia, a.Riesgo, a.Dificultad, a.CostoMicros, a.Resumen, a.Nota, a.Provider, a.Model, a.InformeMicros)
+		resumen = $8, nota = $9, provider = $10, model = $11, informe_micros = $12, avisos = $13, avisos_nota = $14, rompe_api = $15,
+		decision = $16, porque = $17, dependencia = $18, permitidas = $19, retenida = $20, retencion_id = $21, corrige = $22,
+		updated_at = now() WHERE id = $1`,
+		a.ID, a.Estado, a.Falla, a.Cambia, a.Riesgo, a.Dificultad, a.CostoMicros, a.Resumen, a.Nota, a.Provider, a.Model, a.InformeMicros,
+		a.Avisos, a.AvisosNota, a.RompeAPI, a.Decision, a.Porque, a.Dependencia, a.Permitidas, a.Retenida, a.RetencionID, a.Corrige)
 	return err
 }
 

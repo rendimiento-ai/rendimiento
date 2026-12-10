@@ -26,6 +26,7 @@ At start the platform looks at each setting that points somewhere. An address is
 | The web's fonts | — | nothing to do: the web serves its own fonts, from its image, always | — |
 | Log archive | S3 (`LOG_ARCHIVE_ENDPOINT`) | off when the endpoint is outside | Garage in the cluster |
 | Telemetry and visitor numbers | `TELEMETRY_ENDPOINT`, `UMAMI_URL`, `UMAMI_PUBLIC_URL` | each is off when it is outside | an OpenTelemetry collector and Umami in the cluster |
+| Security advisories (OSV) | `OSV_URL` | off: a dependency update's report says its advisories were not looked at | a mirror of OSV inside |
 | Keys on the Environment page | Cloudflare, Resend, Anthropic, S3, Umami | **Change its key** does not try nor save a key for a service outside | — |
 
 ## Checking it for real {#checking-it}

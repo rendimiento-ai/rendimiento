@@ -5,7 +5,7 @@
 // one-line stroke, with a sun that rises over the road.
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { api, dollars, session, timeAgo, type AlDiaAjustes, type AlDiaInforme, type App, type Run } from "../api";
+import { api, dollars, session, timeAgo, type AlDiaAjustes, type AlDiaInforme, type App, type RetencionHecha, type Run } from "../api";
 import { ErrorBox, Switch, usePoll } from "./ui";
 import { t, tn } from "../i18n";
 import { useConexion } from "../conexion";
@@ -110,6 +110,15 @@ function Informe({ app, r, i, may, quien, onChange }: { app: string; r: AlDiaInf
       setBusy(false);
     }
   };
+  if (r.estado === "retenida") {
+    return (
+      <p className="al-dia-retenida small muted" aria-labelledby={`al-dia-${r.id}`}>
+        <span id={`al-dia-${r.id}`}>{r.titulo || t("Pull request #{n}", { n: r.pull })}</span> ·{" "}
+        {t("Held back (retention {n}): this version does not fix its reason.", { n: r.retencionId ?? "" })}
+        {r.porque && <> {r.porque}</>} <a href="#retenciones">{t("See the retentions")}</a>
+      </p>
+    );
+  }
   return (
     <article className={`al-dia-informe estado-${r.estado}`} style={{ animationDelay: `${i * 0.08}s` }} aria-labelledby={`al-dia-${r.id}`}>
       <header className="al-dia-informe-cabeza">
@@ -133,6 +142,7 @@ function Informe({ app, r, i, may, quien, onChange }: { app: string; r: AlDiaInf
       {r.estado === "sin_cambios" && (
         <p className="al-dia-sin"><DibujoAlDia id="sinCambios" />{t("No changes: the update needs nothing of the app. It can be merged as it is.")}</p>
       )}
+      {r.estado === "sin_cambios" && <Analisis app={app} r={r} may={may} onChange={onChange} />}
 
       {r.estado === "listo" && (
         <>
@@ -155,6 +165,7 @@ function Informe({ app, r, i, may, quien, onChange }: { app: string; r: AlDiaInf
             </div>
           </div>
           {r.resumen && <p className="al-dia-resumen">{r.resumen}</p>}
+          <Analisis app={app} r={r} may={may} onChange={onChange} />
           {(r.falla.length > 0 || r.cambia.length > 0) && (
             <details className="al-dia-detalle">
               <summary>{t("Why, and which files")}</summary>
@@ -189,6 +200,98 @@ function Informe({ app, r, i, may, quien, onChange }: { app: string; r: AlDiaInf
         <span className="al-dia-quien small muted">{t("Report by {model}", { model: r.model || r.provider })}{r.informeMicros > 0 ? ` · ${dollars(r.informeMicros)}` : ""}</span>
       )}
     </article>
+  );
+}
+
+const decisionName: Record<NonNullable<AlDiaInforme["decision"]>, string> = { tomarla: "Take it", esperar: "Wait", no_tomar: "Do not take it" };
+
+/** What the analysis adds (Renovate 4): the decision and its reason, whether it breaks the API, the lockfiles'
+ * difference and the advisories; with wait or do not take it, «Hold it back»; about something held whose reason this
+ * version fixes, «Lift the retention». */
+function Analisis({ app, r, may, onChange }: { app: string; r: AlDiaInforme; may: boolean; onChange: () => void }) {
+  const conexion = useConexion();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>();
+  const [hecha, setHecha] = useState<RetencionHecha>();
+  const paquetes = r.paquetes ?? [];
+  const avisos = r.avisos ?? [];
+  const retiene = (r.decision === "esperar" || r.decision === "no_tomar") && !!r.dependencia && !!r.permitidas && !r.retencionId;
+  const hacer = async (f: () => Promise<RetencionHecha>) => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      setHecha(await f());
+      onChange();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const retener = () => hacer(() => api.retener(app, {
+    dependencia: r.dependencia!, permitidas: r.permitidas!, retenida: r.retenida, decision: r.decision as "esperar" | "no_tomar",
+    razon: r.porque || r.resumen || r.titulo, evidencia: (r.falla ?? []).join("\n"), runId: r.runId, revisar: "aviso",
+  }));
+  const levantar = () => hacer(() => api.levantarRetencion(app, r.retencionId!, r.porque || t("This version fixes its reason")));
+  if (!r.decision && paquetes.length === 0 && avisos.length === 0 && !r.avisosNota) return null;
+  return (
+    <div className="al-dia-analisis">
+      {r.decision && (
+        <p className={`al-dia-decision decision-${r.decision}`}>
+          <strong>{t(decisionName[r.decision])}</strong>
+          {r.rompeApi && <span className="badge bad">{t("breaks the API")}</span>}
+          {r.porque && <span> {r.porque}</span>}
+        </p>
+      )}
+      {r.retencionId && r.corrige && (
+        <p className="small">{t("This version fixes the reason of retention {n}.", { n: r.retencionId })}</p>
+      )}
+      {(paquetes.length > 0 || avisos.length > 0 || r.avisosNota) && (
+        <details className="al-dia-detalle">
+          <summary>{t("Lockfile and advisories")}</summary>
+          {paquetes.length > 0 && (
+            <ul className="al-dia-paquetes">
+              {paquetes.map((c) => (
+                <li key={`${c.archivo} ${c.paquete}`} className={c.directa ? "directa" : ""}>
+                  <code>{c.paquete}</code> {c.antes ?? "—"} → {c.despues ?? "—"} <span className="small muted">{c.archivo}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {r.avisosNota ? <p className="small muted">{r.avisosNota}</p> : avisos.length === 0 ? (
+            <p className="small muted">{t("No security advisories on either version.")}</p>
+          ) : (
+            <ul className="al-dia-avisos">
+              {avisos.map((v) => (
+                <li key={`${v.de} ${v.paquete} ${v.id}`}>
+                  <span className={`badge ${v.de === "actual" ? "warn" : "bad"}`}>{v.de === "actual" ? t("version kept") : t("new version")}</span>{" "}
+                  <a href={`https://osv.dev/vulnerability/${encodeURIComponent(v.id)}`} target="_blank" rel="noreferrer">{v.id}</a>{" "}
+                  <code>{v.paquete} {v.version}</code>{v.severidad ? ` · ${v.severidad}` : ""}{v.resumen ? ` · ${v.resumen}` : ""}
+                </li>
+              ))}
+            </ul>
+          )}
+        </details>
+      )}
+      {may && !hecha && (retiene || (r.retencionId && r.corrige)) && (
+        <div className="al-dia-poner">
+          {retiene ? (
+            <>
+              <span className="small">{t("Renovate stops proposing {dep} beyond {versions}, with this reason, once you merge its branch.", { dep: r.dependencia!, versions: r.permitidas! })}</span>
+              <button type="button" {...apagado(conexion, busy)} onClick={retener}>{busy ? t("Holding back…") : t("Hold it back")}</button>
+            </>
+          ) : (
+            <button type="button" {...apagado(conexion, busy)} onClick={levantar}>{busy ? t("Lifting…") : t("Lift the retention")}</button>
+          )}
+        </div>
+      )}
+      {hecha && (
+        <p className="small" role="status">
+          {hecha.enlace ? <a href={hecha.enlace} target="_blank" rel="noreferrer">{t("Merge its branch: {branch}", { branch: hecha.levantadaAt ? hecha.ramaLevantar ?? "" : hecha.rama ?? "" })}</a> : hecha.nota}
+        </p>
+      )}
+      {error !== undefined && <ErrorBox error={error} />}
+    </div>
   );
 }
 

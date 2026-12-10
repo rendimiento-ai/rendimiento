@@ -26,6 +26,7 @@ Al arrancar, la plataforma revisa cada ajuste que apunta a algún lado. Una dire
 | Las fuentes de la web | — | nada que hacer: la web sirve sus propias fuentes, desde su imagen, siempre | — |
 | Archivo de registros | S3 (`LOG_ARCHIVE_ENDPOINT`) | apagado cuando la dirección está fuera | Garage en el clúster |
 | Telemetría y visitas | `TELEMETRY_ENDPOINT`, `UMAMI_URL`, `UMAMI_PUBLIC_URL` | cada uno se apaga cuando está fuera | un colector de OpenTelemetry y Umami en el clúster |
+| Avisos de seguridad (OSV) | `OSV_URL` | apagado: el informe de una actualización de dependencias dice que no se revisaron sus avisos | un espejo de OSV dentro |
 | Llaves de la página Entorno | Cloudflare, Resend, Anthropic, S3, Umami | **Cambiar su llave** no prueba ni guarda la llave de un servicio de fuera | — |
 
 ## Comprobarlo de verdad {#checking-it}

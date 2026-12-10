@@ -78,6 +78,9 @@ type Entrada struct {
 	// Archivo is the log archive's S3 endpoint (host:port), Telemetria the
 	// OpenTelemetry collector, Umami the visitor numbers' address.
 	Archivo, Telemetria, Umami string
+	// Avisos is where dependency updates' reports look up security
+	// advisories (OSV_URL; osv.dev when empty, off with "off").
+	Avisos string
 	// NadaExterno is the mode «nothing external» (NADA_EXTERNO=1): what
 	// would go outside is refused (main does not set it up, Guardia), and
 	// the list says so.
@@ -91,6 +94,7 @@ const (
 	anthropic  = "api.anthropic.com"
 	resend     = "api.resend.com"
 	cloudflare = "api.cloudflare.com"
+	osvAPI     = "https://api.osv.dev"
 )
 
 // Resolver looks a name up (net.DefaultResolver; tests use their own).
@@ -183,6 +187,14 @@ func Lista(ctx context.Context, e Entrada, r Resolver) []Dependencia {
 	add(Dependencia{ID: "versiones", Name: M("New versions"), Summary: M("which version of rendimiento is out, for Update"),
 		Host: hostDe(or(e.Versiones, githubAPI)), Variable: "GITHUB_API_URL", Libro: "environment/sin-nada-externo/",
 		Note: M("NADA_EXTERNO=1 turns it off, unless GITHUB_API_URL is a local mirror")})
+
+	avisos := Dependencia{ID: "avisos", Name: M("Security advisories (OSV)"), Summary: M("the advisories of the versions a dependency update changes, for its report"),
+		Host: hostDe(or(e.Avisos, osvAPI)), Variable: "OSV_URL", Libro: "guide/renovate/",
+		Note: M("NADA_EXTERNO=1 turns it off, unless OSV_URL is a local mirror")}
+	if e.Avisos == "off" {
+		avisos.Estado, avisos.Host = Apagado, ""
+	}
+	add(avisos)
 
 	// The web's fonts come from the image since encargo 111: nothing to
 	// set up, nothing goes out.

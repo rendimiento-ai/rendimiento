@@ -1,0 +1,1 @@
+- **Cola de integración:** la prueba de publicación en Git interno encola el despliegue del SHA aprobado y verifica que se recupere sin duplicarlo si Git confirma antes de PostgreSQL.

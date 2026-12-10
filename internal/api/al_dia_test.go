@@ -126,7 +126,15 @@ func TestAlDia(t *testing.T) {
 	if r, body := e.do(t, "PUT", "/api/ia/al-dia", `{"encendido": true, "quien": "local", "cuando": "toda", "sola": true, "topeMicros": 5000000}`, me, nil); r.StatusCode != 200 || !strings.Contains(body, `"quien":"local"`) {
 		t.Fatalf("the choices: %d %s", r.StatusCode, body)
 	}
-	modelo.text = `{"sin_cambios": false, "falla": [], "cambia": [{"archivo": "go.mod", "mas": 1, "menos": 1}], "riesgo": "bajo", "dificultad": 1, "resumen": "Un cambio de versión."}`
+	// Low risk is not enough: an update the report says to wait for does not
+	// start by itself (encargo 143).
+	modelo.text = `{"sin_cambios": false, "falla": [], "cambia": [{"archivo": "go.mod", "mas": 1, "menos": 1}], "riesgo": "bajo", "dificultad": 1, "resumen": "Un cambio de versión.", "decision": "esperar", "porque": "la 2.0.1 corrige un aviso"}`
+	ask(newRun("renovate/pgx-6.x"), 60, false)
+	escribir()
+	if enc, err := e.store.OpenEncargoOnBranch(ctx, app, "renovate/pgx-6.x"); err == nil {
+		t.Fatalf("an update to wait for started by itself: %+v", enc)
+	}
+	modelo.text = `{"sin_cambios": false, "falla": [], "cambia": [{"archivo": "go.mod", "mas": 1, "menos": 1}], "riesgo": "bajo", "dificultad": 1, "resumen": "Un cambio de versión.", "decision": "tomarla", "porque": "Solo sube la versión."}`
 	otra := newRun("renovate/chi-5.x")
 	ask(otra, 58, false)
 	escribir()
@@ -140,7 +148,7 @@ func TestAlDia(t *testing.T) {
 	ask(newRun("renovate/zod-3.x"), 59, false)
 	escribir()
 	_, body = e.do(t, "GET", "/api/apps/al-dia-app/al-dia", "", me, nil)
-	if err := json.Unmarshal([]byte(body), &v); err != nil || len(v.Informes) != 3 || v.Informes[0].Estado != store.AlDiaSinCambios {
+	if err := json.Unmarshal([]byte(body), &v); err != nil || len(v.Informes) != 4 || v.Informes[0].Estado != store.AlDiaSinCambios {
 		t.Fatalf("an update that needs nothing: %s", body)
 	}
 }
