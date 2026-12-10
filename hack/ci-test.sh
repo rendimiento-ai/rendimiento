@@ -9,14 +9,15 @@
 #
 # CI_PARTE splits it into steps that run at once, each on its own node with
 # its own Postgres (rendimiento.yaml): "api" and "plataforma" are those two
-# packages alone, the longest ones; "resto" is everything else, with the
-# checks (generate, vet) and the Windows app. Unset (make test-remote), it
-# runs all of it here.
+# packages alone, the longest ones; "escritorio" is the Windows app alone,
+# a step that runs only when escritorio/ changes; "resto" is everything
+# else, with the checks (generate, vet). Unset (make test-remote), it runs
+# all of it here.
 set -euo pipefail
 parte=${CI_PARTE:-}
 case "$parte" in
-  ""|resto|api|plataforma) ;;
-  *) echo "CI_PARTE must be resto, api or plataforma (or unset for all), got $parte"; exit 2 ;;
+  ""|resto|api|plataforma|escritorio) ;;
+  *) echo "CI_PARTE must be resto, api, plataforma or escritorio (or unset for all), got $parte"; exit 2 ;;
 esac
 
 CONTROLLER_GEN=${CONTROLLER_GEN:-v0.22.0}
@@ -61,7 +62,7 @@ if { [ -z "$parte" ] || [ "$parte" = resto ]; } && ! controller-gen --version 2>
   echo "   installing controller-gen $CONTROLLER_GEN (the cache is empty or old)"
   go install "sigs.k8s.io/controller-tools/cmd/controller-gen@$CONTROLLER_GEN"
 fi
-if [ ! -x "$TOOLS/setup-envtest" ]; then
+if [ "$parte" != escritorio ] && [ ! -x "$TOOLS/setup-envtest" ]; then
   echo "   installing setup-envtest $SETUP_ENVTEST"
   go install "sigs.k8s.io/controller-runtime/tools/setup-envtest@$SETUP_ENVTEST"
 fi
@@ -82,6 +83,10 @@ if [ -z "$parte" ] || [ "$parte" = resto ]; then
   section 'vet (compiles everything: the longest part with an empty cache)'
   go vet ./...
 fi
+out=$(mktemp -d)
+failed=()
+# The Windows app alone tests none of the platform's packages.
+if [ "$parte" != escritorio ]; then
 section test
 KUBEBUILDER_ASSETS=$(setup-envtest use "$ENVTEST_K8S" -p path --bin-dir "$(dirname "$TOOLS")/envtest")
 export KUBEBUILDER_ASSETS
@@ -129,13 +134,14 @@ if { [ -z "$parte" ] || [ "$parte" = resto ]; } && [ -n "$envtest" ]; then
   go test -v $envtest >"$out/envtest.log" 2>&1 || failed+=("$out/envtest.log")
 fi
 sleep 2 # the last packages' lines, before the summary
+fi
 
 # rendimiento for Windows (escritorio/) is a module of its own, so the
 # ./... above never see it. It goes after the tests, not beside them: a
 # compile next to the envtest makes its etcd time out. Its log joins the
 # tests', so the summary lists its packages and, when it fails, ends with
 # the step that stopped it.
-if [ -z "$parte" ] || [ "$parte" = resto ]; then
+if [ -z "$parte" ] || [ "$parte" = escritorio ]; then
   section 'escritorio (the Windows app: on Linux, then for windows/amd64)'
   (
     step() { echo "   $1" >&3; echo "== escritorio: $1"; }

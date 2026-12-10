@@ -16,7 +16,9 @@ test("two organizations: neither sees the other's", async ({ page, browser, base
   const apps = await page.request.get("/api/apps");
   expect(apps.ok()).toBeTruthy();
   const suyas = ((await apps.json()) as { name: string; repo: string }[]).filter((a) => a.name.endsWith(`-${idioma}`));
-  expect(suyas.length, "prueba's apps, made by nueva-app.spec.ts").toBeGreaterThan(3);
+  // In English nueva-app.spec.ts makes one of every example; in Spanish
+  // only the simple one, and the Forgejo one: two are enough to look for.
+  expect(suyas.length, "prueba's apps, made by nueva-app.spec.ts").toBeGreaterThan(1);
   expect((await page.request.post("/api/ruta", { data: nota("prueba") })).ok()).toBeTruthy();
   const ajeno = [...suyas.map((a) => a.name), nota("prueba").title, "solo la lee prueba"];
 

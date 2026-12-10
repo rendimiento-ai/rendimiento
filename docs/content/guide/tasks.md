@@ -53,8 +53,8 @@ The task's environment:
 
 | Situation | What happens |
 |---|---|
-| Push to the default branch | Runs, unless nothing under its `path` or `watch:` changed since the last release. |
-| Push to another branch, or a pull request | Runs only with `when: always`. The default, `when: deploy`, keeps secrets away from unmerged code. |
+| Push to the default branch | Runs, unless nothing under its `path` or `watch:` changed since the last release, or a branch's run already passed the very same files ([tested once](builds.md#only-what-changed-is-rebuilt)). |
+| Push to another branch, or a pull request | Runs only with `when: always`, and only when the branch changes something under its `path` or `watch:` against the default branch (once the app has a release). The default, `when: deploy`, keeps secrets away from unmerged code. |
 | **Run** button, or a change to `rendimiento.yaml` | Runs (anything uncertain means "run everything"). |
 | A service it waits for (`after:`) failed | Skipped. |
 | A service it waits for was reused (unchanged) | Runs without waiting. |

@@ -117,6 +117,8 @@ services:
 
 Todo se vuelve a construir cuando cambia `rendimiento.yaml`, en las ejecuciones manuales, para los servicios en la raíz del repositorio, o cuando la comparación no es segura. Una carpeta es la misma como sea que se escriba: `./api`, `api/` y `api` son todas `api`.
 
+**Las pruebas corren una vez para los mismos archivos.** Un envío a la rama principal cuyos archivos son exactamente los de la ejecución de una rama que pasó en los últimos 7 días (una rama al día que se integró, un candidato de integración) no vuelve a correr sus pruebas: sus pasos de prueba y las tareas que corre una rama aparecen como *omitidos*, con la ejecución que los pasó. Las construcciones, las tareas con `when: deploy` y el despliegue siguen como siempre. rendimiento pide a la forja las diferencias entre los dos commits en los dos sentidos, y no omite nada a menos que ambas estén vacías; una ejecución a mano lo corre todo.
+
 ## Cuánto tardan las construcciones {#how-long-builds-take}
 
 La primera construcción de un servicio es la más lenta: se descargan las imágenes base y las dependencias, y los paquetes nativos (las ruedas de Python, por ejemplo) pueden compilarse. Después, cada imagen se construye siempre en el mismo demonio de BuildKit y reutiliza su caché; un cambio solo de código suele tardar de unos segundos a un par de minutos. Varias aplicaciones construyendo a la vez usan nodos distintos. Un paso puede durar hasta 45 minutos (`STEP_TIMEOUT`), contados desde que arranca su comando: esperar un nodo con lugar y bajar sus imágenes tiene sus propios 45 minutos (`STEP_START_WAIT`), y como máximo corren 4 a la vez en todo el clúster (`MAX_PARALLEL_STEPS`).

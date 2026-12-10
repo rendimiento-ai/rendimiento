@@ -10,8 +10,15 @@ const ejemplos = readdirSync(new URL("../../internal/spec/ejemplos/", import.met
   .filter((f) => f.endsWith(".yaml"))
   .map((f) => f.replace(/\.yaml$/, ""));
 
+// In Spanish one example is walked: what differs by language is the text,
+// and every phrase is checked by npm run typecheck (check-i18n) and
+// TestCatalog; each example is walked in English, and tested by the Go
+// layers (each takes every example).
+const enEspanol = "sencilla";
+
 for (const ejemplo of ejemplos) {
   test(`New app: ${ejemplo}`, async ({ page, problemas }, info) => {
+    test.skip(info.project.name === "es" && ejemplo !== enEspanol, "walked in English; in Spanish only the simple one");
     // Each language makes its own app: names are unique.
     const nombre = `${ejemplo}-${info.project.name}`;
     await page.goto("/new");
