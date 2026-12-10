@@ -53,8 +53,8 @@ El entorno de la tarea:
 
 | Situación | Qué pasa |
 |---|---|
-| Envío a la rama principal | Se ejecuta, a menos que no haya cambiado nada en su `path` ni en `watch:` desde la última versión. |
-| Envío a otra rama, o una solicitud de incorporación | Solo se ejecuta con `when: always`. El valor predeterminado, `when: deploy`, mantiene los secretos lejos del código sin integrar. |
+| Envío a la rama principal | Se ejecuta, a menos que no haya cambiado nada en su `path` ni en `watch:` desde la última versión, o que la ejecución de una rama ya haya pasado exactamente los mismos archivos ([probado una vez](builds.md#only-what-changed-is-rebuilt)). |
+| Envío a otra rama, o una solicitud de incorporación | Solo se ejecuta con `when: always`, y solo cuando la rama cambia algo en su `path` o en `watch:` respecto a la rama principal (cuando la aplicación ya tiene una versión). El valor predeterminado, `when: deploy`, mantiene los secretos lejos del código sin integrar. |
 | Botón **Construir ahora**, o un cambio en `rendimiento.yaml` | Se ejecuta (ante la duda, "se ejecuta todo"). |
 | Falló un servicio al que espera (`after:`) | Se omite. |
 | Un servicio al que espera se reutilizó (no cambió) | Se ejecuta sin esperar. |

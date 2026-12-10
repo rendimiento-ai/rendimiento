@@ -1203,6 +1203,9 @@ var catalog = map[string]string{
 	"this branch updates dependencies, so it would be tested running on a short copy of itself before it is merged, and the app has no previews: it was not": "esta rama actualiza dependencias, así que se probaría corriendo en una copia corta de sí misma antes de integrarla, y la aplicación no tiene vistas previas: no se probó",
 	// Su copia arrancó y no pasó las revisiones de una versión.
 	"the copy came up, and its checks failed: %s": "la copia arrancó, y sus revisiones fallaron: %s",
+	// Probado una vez: la rama principal no repite las pruebas de los mismos archivos (platform/ya_probado.go).
+	"passed on run #%d (%s), with the same files as this commit": "pasó en la ejecución n.º %d (%s), con los mismos archivos que este commit",
+	"nothing under %s changed on this branch":                    "nada cambió en esta rama dentro de %s",
 
 	// GitOps 1/7, Espejo: el repositorio de configuración de una aplicación (gitops, platform/gitops.go, encargo 157).
 	"the configuration repository must be owner/name":                                                "el repositorio de configuración debe ser dueño/nombre",
