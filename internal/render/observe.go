@@ -30,9 +30,9 @@ type Telemetry struct {
 // its pattern finds them.
 func DefaultAgents() map[string]string {
 	return map[string]string{
-		"java":   "ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-java:2.32.0",
-		"node":   "ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-nodejs:0.78.0",
-		"python": "ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-python:0.67b1",
+		"java":   "ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-java:2.34.0",
+		"node":   "ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-nodejs:0.84.1",
+		"python": "ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-python:0.67b1-1",
 	}
 }
 
