@@ -50,7 +50,7 @@ rendimiento quiere ser el plano de control por el que los agentes entregan softw
 
 ### La procedencia firmada y la admisión (encargo 117) {#admission}
 
-**No están hechas.** El clúster corre cualquier imagen que tenga su registro, y el registro acepta imágenes sin credenciales ni firmas, en la red de la casa. El encargo 117 firma lo que construye la plataforma y hace que el clúster corra solo eso.
+**Hecho.** La plataforma firma cada imagen que construye, y otra vez las imágenes de cada versión, con su propia llave y su procedencia (aplicación, commit, rama, ejecución, encargo, agente, la política que la dejó salir). Un webhook que ella mantiene le manda primero cada pod del espacio de una aplicación: una imagen que no firmó ni liberó recibe un aviso (`ADMISION_IMAGENES=avisar`) o se rechaza (`rechazar`). Con la plataforma caída, los pods entran. El registro sigue aceptando imágenes sin credenciales, pero una imagen subida ahí sin firma no corre en el espacio de una aplicación ya en `rechazar`. [Procedencia firmada y admisión](../environment/procedencia.md) tiene los detalles y lo que no cubre.
 
 ### La bitácora encadenada (encargo 119) {#bitacora}
 
@@ -76,7 +76,7 @@ rendimiento quiere ser el plano de control por el que los agentes entregan softw
 - **El sandbox y los pasos de CI comparten el kernel del nodo** de forma predeterminada: un exploit del kernel llega al nodo.
 - **BuildKit corre con privilegios**, y escapar de él llega a su nodo.
 - **Una sola cuenta de servicio** maneja los espacios de nombres de todas las organizaciones: la frontera entre organizaciones es el código de la plataforma, no Kubernetes ([las organizaciones en el clúster](security.md#organizations-in-the-cluster)).
-- **El registro** acepta imágenes sin credenciales ni firmas (encargo 117).
+- **El registro** acepta imágenes sin credenciales; lo que corre en los espacios de las aplicaciones solo se revisa con la [admisión](../environment/procedencia.md) en `rechazar`, y solo mientras la plataforma responde.
 - **Un agente que todavía tiene las credenciales de git de su máquina** empuja por fuera de rendimiento: [git a través de rendimiento](../guide/agents.md#git) sirve cuando se las quitan.
 - **Los secretos en reposo** dependen del cifrado del almacén de datos del clúster (encargo 121).
 - **Lo que lee un agente le llega a su modelo**: el proveedor de IA que escogió una organización ve el código y los registros que leen sus agentes (encargo 120).

@@ -1532,6 +1532,32 @@ export interface Release {
   evidence?: boolean;
   /** What let it out, in an app with policies (encargo 116): each merge it carries, or that it came out another way. */
   policies?: ReleasePolicy[];
+  /** What the platform signed of its images, and the provenance each signature carries (encargo 117). */
+  provenance?: ReleaseSignature[];
+}
+/** Provenance the platform signs into an image (procedencia.Constancia): where it came from and what let it out. */
+export interface Provenance {
+  app: string;
+  commit: string;
+  branch?: string;
+  run: number;
+  release?: number;
+  encargos?: { id: number; title?: string; agent?: string }[];
+  policies?: string[];
+  outsidePolicies?: boolean;
+  approvedBy?: string[];
+  signed?: string;
+  service?: string;
+  reference?: string;
+}
+/** One signature of a release's image (store.FirmaImagen), or why it could not be made. */
+export interface ReleaseSignature {
+  id: number;
+  service?: string;
+  image: string;
+  provenance?: Provenance;
+  error?: string;
+  createdAt: string;
 }
 /** One merge a release carried and the policy that let it out (store.ReleasePolitica), or outside: no policy decided it. */
 export interface ReleasePolicy extends PolicyDecision {

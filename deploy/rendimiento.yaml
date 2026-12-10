@@ -93,6 +93,12 @@ data:
   # AI_LOCAL_MODEL: qwen3.5:4b
   # AI_PLATFORM_MODEL: claude-haiku-5-5
   AI_PLATFORM_CAP: "5"
+  # The cluster runs, in apps' namespaces, only what the platform built
+  # (signed with its key) or released (encargo 117): avisar lets other
+  # images run and notes them on the Environment page; rechazar refuses
+  # them; empty turns the webhook off. Start with avisar.
+  ADMISION_IMAGENES: avisar
+  # ADMISION_IMAGENES_CONFIABLES: registry.example.lan:5000/tools/,ghcr.io/example/
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -148,6 +154,7 @@ spec:
             - { name: http, containerPort: 8080 }
             - { name: metrics, containerPort: 9090 }
             - { name: stats, containerPort: 8081 }
+            - { name: admision, containerPort: 9443 }
           readinessProbe:
             httpGet: { path: /healthz, port: http }
             periodSeconds: 10
@@ -440,6 +447,9 @@ spec:
     - { name: http, port: 80, targetPort: http }
     # In-cluster only: the public stats (the Ingress routes only "http").
     - { name: stats, port: 8081, targetPort: stats }
+    # In-cluster only: the API server sends the pods of apps' namespaces
+    # here (encargo 117, ADMISION_IMAGENES).
+    - { name: admision, port: 443, targetPort: admision }
 ---
 apiVersion: v1
 kind: Service

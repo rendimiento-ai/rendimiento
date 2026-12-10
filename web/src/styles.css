@@ -4653,3 +4653,11 @@ button.grande{min-height:48px;padding:0 20px;font-size:16px}
 .proteccion-repo button.link { background: none; border: none; padding: 0; color: var(--link); cursor: pointer; font: inherit; }
 .proteccion-repo .row { gap: 12px; flex-wrap: wrap; padding: 4px 0; }
 .proteccion-repo strong.ok { color: var(--ok); }
+
+/* A release's signed provenance (encargo 117): encargo → commit → run → policy → release. */
+.procedencia summary { cursor: pointer; }
+.procedencia .cadena { display: flex; flex-wrap: wrap; gap: 4px 0; list-style: none; padding: 0; margin: 6px 0; }
+.timeline .procedencia .cadena li + li::before { content: "→"; margin: 0 6px; color: var(--muted); }
+.procedencia .imagenes { list-style: none; padding: 0; margin: 4px 0; }
+.procedencia .imagenes .mono { word-break: break-all; }
+.timeline .procedencia li { display: block; padding: 0; border-bottom: 0; }

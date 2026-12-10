@@ -201,6 +201,12 @@ type Config struct {
 	// Deployment with ROLE=all).
 	Namespace string
 	Services  []string
+	// Admision is the mode of the cluster's admission of images
+	// (ADMISION_IMAGENES, encargo 117: "", avisar or rechazar), and Avisos
+	// what it found neither signed nor released since a time (nil: the
+	// check does not read them).
+	Admision string
+	Avisos   func(ctx context.Context, since time.Time) ([]string, error)
 }
 
 // Forja is a GitLab or a Bitbucket workspace connected: its kind ("gitlab",
