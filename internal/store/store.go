@@ -901,6 +901,9 @@ type Release struct {
 	// Policies is what let it out, for an app with policies (encargo 116;
 	// filled in by the API, not scanned).
 	Policies []ReleasePolitica `json:"policies,omitempty"`
+	// Provenance is what the platform signed of its images, and what the
+	// signatures carry (encargo 117; filled in by the API, not scanned).
+	Provenance []FirmaImagen `json:"provenance,omitempty"`
 }
 
 // Release verification states.

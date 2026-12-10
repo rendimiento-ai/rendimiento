@@ -45,6 +45,14 @@ buildkit:
 # CI steps run here, isolated by a NetworkPolicy.
 buildNamespace: rendimiento-builds
 
+# The cluster runs, in apps' namespaces, only what the platform built
+# (signed with its key) or released (encargo 117): avisar lets other images
+# run and notes them on the Environment page, rechazar refuses them, ""
+# turns the webhook off. confiables: image prefixes it lets run as well.
+admision:
+  modo: avisar
+  confiables: []
+
 # The builds' mirrors (encargo 114; the book's «Mirrors for builds»): build
 # pods may reach this namespace, where the mirror addons install. Each
 # address goes to the platform as ESPEJO_NPM, ESPEJO_GO, ESPEJO_PIP and

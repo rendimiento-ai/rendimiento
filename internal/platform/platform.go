@@ -35,6 +35,7 @@ import (
 
 	"github.com/rendimiento-ai/rendimiento/internal/notify"
 	"github.com/rendimiento-ai/rendimiento/internal/pipeline"
+	"github.com/rendimiento-ai/rendimiento/internal/procedencia"
 	"github.com/rendimiento-ai/rendimiento/internal/render"
 	"github.com/rendimiento-ai/rendimiento/internal/spec"
 	"github.com/rendimiento-ai/rendimiento/internal/store"
@@ -72,8 +73,11 @@ type Platform struct {
 	Hub       *events.Hub
 	Config    Config
 	Log       *slog.Logger
-	caminos   caminosCache
-	abiertas  abiertasCache
+	// Firmas signs what the platform builds and releases (encargo 117);
+	// nil signs nothing.
+	Firmas   *procedencia.Firmante
+	caminos  caminosCache
+	abiertas abiertasCache
 	// branchPullsCache keeps what GitHub said of each app's pull requests,
 	// for the kinds of branch on the Runs tab.
 	branchPullsCache branchPullsCache
@@ -1066,6 +1070,9 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 			status, msg = store.RunFailed, first
 		}
 	}
+	if status == store.RunSucceeded {
+		p.firmarConstruidas(ctx, app, run, toRun, results) // what it built, signed (encargo 117)
+	}
 	if status == store.RunSucceeded && run.Deploy && len(sp.Services) == 0 && len(sp.Builds) == 0 {
 		msg = M("tested; there is nothing to deploy") // a library: its tasks are its checks
 	} else if status == store.RunSucceeded && run.Deploy {
@@ -1161,7 +1168,8 @@ func (p *Platform) release(ctx context.Context, app *store.App, run *store.Run, 
 	if err := p.Store.CreateRelease(ctx, rel); err != nil {
 		return nil, err
 	}
-	p.politicasDeVersion(ctx, app, run, sp, rel) // what let it out (encargo 116)
+	pols := p.politicasDeVersion(ctx, app, run, sp, rel) // what let it out (encargo 116)
+	p.firmarVersion(ctx, app, run, rel, pols)            // and its signed provenance (encargo 117)
 	if err := p.preDeploy(ctx, app, rel, first); err != nil {
 		return rel, err
 	}

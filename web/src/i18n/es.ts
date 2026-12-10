@@ -4481,4 +4481,12 @@ export const es: Record<string, string> = {
   "Add your yes": "Dar también su sí",
   "{n} more is missing.": "Falta {n} más.",
   "{n} more are missing.": "Faltan {n} más.",
+  // Procedencia firmada (encargo 117).
+  "signed": "firmada",
+  "{n} not signed": "{n} sin firmar",
+  "Provenance": "Procedencia",
+  "let out by {names}": "la dejó salir {names}",
+  "no policies": "sin políticas",
+  "not signed: {why}": "sin firmar: {why}",
+  "Check it yourself:": "Revíselo usted mismo:",
 };

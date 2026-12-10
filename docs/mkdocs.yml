@@ -73,6 +73,7 @@ plugins:
             How the platform is deployed: Cómo se despliega la plataforma
             Nothing external: Sin nada externo
             Mirrors for builds: Espejos para las construcciones
+            Signed provenance and admission: Procedencia firmada y admisión
             Architecture: Arquitectura
             Big picture: Panorama general
             Flows, step by step: Flujos, paso a paso
@@ -185,6 +186,7 @@ nav:
       - How the platform is deployed: environment/deploy.md
       - Nothing external: environment/sin-nada-externo.md
       - Mirrors for builds: environment/espejos.md
+      - Signed provenance and admission: environment/procedencia.md
   - Architecture:
       - architecture/index.md
       - Big picture: architecture/overview.md

@@ -22,6 +22,8 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
+	"github.com/rendimiento-ai/rendimiento/internal/procedencia"
+
 	. "github.com/rendimiento-ai/rendimiento/internal/i18n" //nolint:revive // M marks messages for people
 )
 
@@ -44,6 +46,7 @@ func (c *Checker) checks(s *snapshot) []checkFunc {
 		c.checkRegistry,
 		c.checkBuildNamespace,
 		c.checkBuildIsolation,
+		c.checkAdmision,
 		c.checkDNS,
 		c.checkNotifications,
 		c.checkLogArchive,
@@ -505,6 +508,59 @@ func (c *Checker) checkBuildIsolation(ctx context.Context) Check {
 		ch.Details = append(ch.Details, M("builds never run on: %s (BUILD_EXCLUDE_NODES)", strings.Join(c.Config.ExcludeNodes, ", ")))
 	}
 	ch.Details = append(ch.Details, M("policies only work on nodes whose network plugin enforces them; test with a probe pod after adding nodes"))
+	return ch
+}
+
+// checkAdmision: whether the cluster runs only what the platform built or
+// released in apps' namespaces (encargo 117), and what it found otherwise
+// in the last week.
+func (c *Checker) checkAdmision(ctx context.Context) Check {
+	ch := Check{ID: "admission", Name: M("Image admission"), Category: CatCluster}
+	modo := procedencia.ModoDe(c.Config.Admision)
+	if modo == procedencia.ModoApagado {
+		ch.Status, ch.Off = Warning, true
+		ch.Summary = M("off: anyone with access to the cluster can run any image in an app's namespace")
+		ch.Fix = M("set ADMISION_IMAGENES=avisar on the platform: images it did not build or release are warned about, then refused with rechazar")
+		return ch
+	}
+	on, err := procedencia.Activa(ctx, c.Kube, c.Config.Namespace, "rendimiento")
+	switch {
+	case err != nil:
+		ch.Status, ch.Summary = Error, M("cannot read the admission webhook: %s", err.Error())
+		return ch
+	case !on:
+		ch.Status, ch.Summary = Warning, M("ADMISION_IMAGENES=%s, but the cluster does not send pods to the platform", modo)
+		ch.Fix = M("the platform makes webhook %s when it starts: look at its log for why it could not", procedencia.Webhook)
+		return ch
+	}
+	var avisos []string
+	if c.Config.Avisos != nil {
+		if avisos, err = c.Config.Avisos(ctx, time.Now().Add(-7*24*time.Hour)); err != nil {
+			ch.Details = append(ch.Details, M("cannot read what it found: %s", err.Error()))
+		}
+	}
+	if modo == procedencia.ModoRechazar {
+		ch.Status, ch.Summary = OK, M("on: in apps' namespaces only images the platform signed or released run")
+		if len(avisos) > 0 {
+			ch.Details = append(ch.Details, M("refused or warned about in the last 7 days: %d", len(avisos)))
+		}
+	} else {
+		ch.Status, ch.Summary = OK, M("warning only: images the platform did not sign or release run, and are noted")
+		if len(avisos) == 0 {
+			ch.Fix = M("nothing unsigned in the last 7 days: set ADMISION_IMAGENES=rechazar to refuse them")
+		} else {
+			ch.Status = Warning
+			ch.Summary = M("warning only: %d images neither signed nor released in the last 7 days", len(avisos))
+			ch.Fix = M("give each one a release, or add it to ADMISION_IMAGENES_CONFIABLES, before refusing them")
+		}
+	}
+	for i, a := range avisos {
+		if i == 5 {
+			ch.Details = append(ch.Details, M("and %d more", len(avisos)-5))
+			break
+		}
+		ch.Details = append(ch.Details, a)
+	}
 	return ch
 }
 

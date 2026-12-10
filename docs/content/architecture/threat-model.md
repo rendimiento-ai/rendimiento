@@ -50,7 +50,7 @@ rendimiento wants to be the control plane agents deliver software through, and t
 
 ### Signed provenance and admission (encargo 117) {#admission}
 
-**Not built.** The cluster runs any image its registry holds; the registry takes images without credentials or signatures, on the home network. Encargo 117 signs what the platform builds and has the cluster run only that.
+**Built.** The platform signs every image it builds, and each release's images again, with its own key and their provenance (app, commit, branch, run, encargo, agent, the policy that let it out). A webhook it keeps sends each pod of an app's namespace to it first: an image it neither signed nor released is warned about (`ADMISION_IMAGENES=avisar`) or refused (`rechazar`). With the platform down, pods are let in. The registry still takes images without credentials, but an image pushed there unsigned does not run in an app's namespace once on `rechazar`. [Signed provenance and admission](../environment/procedencia.md) has the details and what it does not cover.
 
 ### The chained bitácora (encargo 119) {#bitacora}
 
@@ -76,7 +76,7 @@ rendimiento wants to be the control plane agents deliver software through, and t
 - **The sandbox and CI steps share the node's kernel** by default: a kernel exploit reaches the node.
 - **BuildKit is privileged**, and an escape from it reaches its node.
 - **One service account** manages every organization's namespaces: the boundary between organizations is the platform's code, not Kubernetes ([organizations in the cluster](security.md#organizations-in-the-cluster)).
-- **The registry** takes images without credentials or signatures (encargo 117).
+- **The registry** takes images without credentials; what runs in apps' namespaces is checked only once [admission](../environment/procedencia.md) is on `rechazar`, and only while the platform answers.
 - **An agent that still holds its machine's git credentials** pushes around rendimiento: [git through rendimiento](../guide/agents.md#git) works once they are taken away.
 - **Secrets at rest** depend on the cluster's datastore encryption (encargo 121).
 - **What an agent reads goes to its model**: the AI provider an organization chose sees the code and logs its agents read (encargo 120).

@@ -136,15 +136,15 @@ func (p *Platform) esAutor(ctx context.Context, app *store.App, who, opener stri
 // and what let each out. A release of an app with policies that carries
 // none came out another way: it is released, and a note in the app's
 // libreta says so.
-func (p *Platform) politicasDeVersion(ctx context.Context, app *store.App, run *store.Run, sp spec.Spec, rel *store.Release) {
+func (p *Platform) politicasDeVersion(ctx context.Context, app *store.App, run *store.Run, sp spec.Spec, rel *store.Release) []store.ReleasePolitica {
 	conPol := len(sp.Policies) > 0 || conPoliticas(app)
 	out, err := p.Store.PoliticasDeVersion(ctx, app.ID, rel.ID, rel.Number, run.CreatedAt, conPol)
 	if err != nil {
 		p.Log.Warn("policies: note what let the release out", "app", app.Name, "release", rel.Number, "err", err)
-		return
+		return nil
 	}
 	if len(out) != 1 || !out[0].Outside {
-		return
+		return out
 	}
 	body := fmt.Sprintf("La versión #%d de %s (commit %s) salió sin pasar por sus políticas: su commit llegó a %s por otro camino (se integró en la forja o se envió directo), así que ninguna regla de `policies` lo decidió. Se desplegó de todos modos, como se acordó en el encargo 116; quien lo integró es quien respondió por él.\n\nLas versiones: %s/apps/%s/releases",
 		rel.Number, app.Name, shortSHA(rel.SHA), app.DefaultBranch, p.Config.BaseURL, app.Name)
@@ -165,6 +165,7 @@ func (p *Platform) politicasDeVersion(ctx context.Context, app *store.App, run *
 			ActionURL: fmt.Sprintf("%s/apps/%s/releases", p.Config.BaseURL, app.Name), ActionLabel: M("See releases"),
 		})
 	}
+	return out
 }
 
 // integradaConPolitica writes down that rendimiento merged the run's

@@ -141,6 +141,15 @@ Se toman del Secret opcional `rendimiento-dns`. Sin token, la automatización de
 | `NOTIFY_EMAIL_FROM` | `rendimiento <alerts@example.com>` | | el remitente; debe estar en un dominio verificado en Resend |
 | `RESEND_API_KEY` | — | del Secret `rendimiento-notify` | la llave de la API de Resend |
 
+## Procedencia firmada y admisión {#signed-provenance-and-admission}
+
+| Variable | Predeterminado | Ejemplo | Significado |
+|---|---|---|---|
+| `ADMISION_IMAGENES` | *(vacío: apagada)* | `avisar` | qué hace el clúster, en el espacio de una aplicación, con una imagen que la plataforma no firmó ni liberó: `avisar` la deja correr y la anota, `rechazar` la rechaza ([admisión](../environment/procedencia.md)) |
+| `ADMISION_IMAGENES_CONFIABLES` | *(ninguno)* | `registry.example.lan:5000/tools/` | prefijos de imágenes que también pueden correr ahí, separados por comas |
+| `ADMISION_LISTEN` | `:9443` | | dónde responden las réplicas de la API al webhook del clúster |
+| `ADMISION_SERVICE` | `rendimiento` | | el Service del espacio de la plataforma al que apunta el webhook (su puerto 443) |
+
 ## Estadísticas públicas {#public-stats}
 
 | Variable | Predeterminado | Ejemplo | Significado |
