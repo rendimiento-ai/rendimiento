@@ -220,3 +220,7 @@ Days and hours are counted in `PUBLIC_STATS_TZ`.
 | `rendimiento-dns` | `CLOUDFLARE_API_TOKEN`, `DNS_TARGET` | you |
 | `rendimiento-notify` | `RESEND_API_KEY` | you |
 | `rendimiento-logs` | `LOG_ARCHIVE_ACCESS_KEY`, `LOG_ARCHIVE_SECRET_KEY` | you (a storage key limited to the bucket) |
+
+`INTERNAL_GIT_ORIGINS` is an optional JSON object mapping app IDs to read-only Git clone URLs reachable from the executor, for example `{"42":"https://git.example.lan/demo.git"}`. The runner uses these addresses only for internal publication runs, at the pinned commit and without forge credentials. The setting does not enable publication approval.
+
+`INTERNAL_GIT_REPOSITORIES` maps pilot app IDs to absolute bare repository paths accessible to the API service, for example `{"42":"/var/lib/rendimiento/git/demo.git"}`. Set both internal Git maps for the same app and point the read-only clone URL at the same repository. In manual merge mode, an app administrator can confirm publication from the passing candidate's source run. Restrict repository writes to the publishing service.

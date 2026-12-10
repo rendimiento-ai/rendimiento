@@ -43,6 +43,6 @@ or use it as the base of your own overlay. Whatever the mode missed then fails i
 
 ## Not covered yet {#not-covered}
 
-- **Builds**: base images from Docker Hub and quay, npm, Maven and Go's proxy are reached by the builds, not the platform. A registry cache and package mirrors are encargo 114.
+- **Builds** reach base images and packages themselves, not through the platform: [Mirrors for builds](espejos.md) keeps them at home (encargo 114).
 - **Backups'** destinations are encargo 123.
 - **This book** loads its fonts from Google: read it from your own copy if that matters.

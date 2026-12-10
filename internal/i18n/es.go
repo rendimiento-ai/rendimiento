@@ -5,6 +5,11 @@ package i18n
 // problems, statuses). Formal (usted); technical terms in Spanish.
 // Keys are the English formats; TestCatalog checks the two stay in step.
 var catalog = map[string]string{
+	"a candidate run is required": "se requiere una ejecución candidata",
+	"the integration candidate is no longer ready for publication": "el candidato de integración ya no está listo para publicarse",
+	"the internal Git publication could not be completed": "no se pudo completar la publicación en Git interno",
+	"the internal Git source is unavailable": "el origen de Git interno no está disponible",
+	"the internal Git publication spec is unavailable": "la configuración de la publicación en Git interno no está disponible",
 	"integration tests require a passing branch run in an app that merges manually on GitHub": "la prueba de integración requiere una ejecución aprobada en una rama de una aplicación que se integra manualmente en GitHub",
 	"this pull request already has an integration request for another commit": "esta solicitud de incorporación ya tiene una prueba de integración para otro commit",
 	"open a ready pull request from this exact commit into the default branch first": "primero abra una solicitud de incorporación lista para revisar desde este commit exacto hacia la rama principal",
@@ -1210,6 +1215,33 @@ var catalog = map[string]string{
 	// Probado una vez: la rama principal no repite las pruebas de los mismos archivos (platform/ya_probado.go).
 	"passed on run #%d (%s), with the same files as this commit": "pasó en la ejecución n.º %d (%s), con los mismos archivos que este commit",
 	"nothing under %s changed on this branch":                    "nada cambió en esta rama dentro de %s",
+	// Espejos para las construcciones (espejos, externos, addon; encargo 114).
+	"Image mirror (zot)": "Espejo de imágenes (zot)",
+	"Keeps the images builds and steps pull from Docker Hub, GitHub, Quay and Microsoft's registry: each is downloaded once, on demand.": "Guarda las imágenes que las construcciones y los pasos bajan de Docker Hub, GitHub, Quay y el registro de Microsoft: cada una se descarga una vez, cuando se pide.",
+	"Space for the images": "Espacio para las imágenes",
+	"After installing, point BuildKit (buildkitd.toml) and k3s on each node (registries.yaml) at it, and set ESPEJO_IMAGENES on the platform: the book's page «Mirrors for builds» has both files.": "Después de instalarlo, apunte a él BuildKit (buildkitd.toml) y k3s en cada nodo (registries.yaml), y configure ESPEJO_IMAGENES en la plataforma: la página «Espejos para las construcciones» del libro tiene los dos archivos.",
+	"npm mirror (Verdaccio)": "Espejo de npm (Verdaccio)",
+	"Keeps the npm packages builds install: npm, pnpm and yarn get them from home.": "Guarda los paquetes de npm que instalan las construcciones: npm, pnpm y yarn los toman de casa.",
+	"Space for the packages": "Espacio para los paquetes",
+	"Then set ESPEJO_NPM on the platform to http://espejo-npm-verdaccio.espejos.svc.cluster.local:4873/ (the address its Service shows).": "Luego configure ESPEJO_NPM en la plataforma como http://espejo-npm-verdaccio.espejos.svc.cluster.local:4873/ (la dirección que muestra su Service).",
+	"Go module mirror (Athens)": "Espejo de módulos de Go (Athens)",
+	"Keeps the Go modules builds download, and answers for their checksums too.": "Guarda los módulos de Go que bajan las construcciones, y responde también por sus sumas de verificación.",
+	"Space for the modules": "Espacio para los módulos",
+	"Then set ESPEJO_GO on the platform to http://espejo-go-athens-proxy.espejos.svc.cluster.local (the address its Service shows).": "Luego configure ESPEJO_GO en la plataforma como http://espejo-go-athens-proxy.espejos.svc.cluster.local (la dirección que muestra su Service).",
+	"Maven mirror (Reposilite)": "Espejo de Maven (Reposilite)",
+	"Keeps the Maven packages builds download.": "Guarda los paquetes de Maven que bajan las construcciones.",
+	"Reposilite proxies nothing until told to: in its dashboard, under Settings → Maven → releases, add https://repo.maven.apache.org/maven2 as a proxied host. Then set ESPEJO_MAVEN on the platform to http://espejo-maven-reposilite.espejos.svc.cluster.local:8080/releases.": "Reposilite no hace de espejo hasta que se lo indique: en su panel, en Settings → Maven → releases, agregue https://repo.maven.apache.org/maven2 como host de proxy. Luego configure ESPEJO_MAVEN en la plataforma como http://espejo-maven-reposilite.espejos.svc.cluster.local:8080/releases.",
+	"builds download from the public registry; a mirror at home also makes them faster": "las construcciones bajan del registro público; un espejo en casa además las hace más rápidas",
+	"Builds: npm packages": "Construcciones: paquetes de npm",
+	"what npm, pnpm and yarn install in tests, tasks and builds": "lo que npm, pnpm y yarn instalan en pruebas, tareas y construcciones",
+	"Builds: Go modules": "Construcciones: módulos de Go",
+	"what go downloads in tests, tasks and builds": "lo que go descarga en pruebas, tareas y construcciones",
+	"Builds: Python packages": "Construcciones: paquetes de Python",
+	"what pip and uv install in tests, tasks and builds": "lo que pip y uv instalan en pruebas, tareas y construcciones",
+	"Builds: Maven packages": "Construcciones: paquetes de Maven",
+	"what Maven downloads in tests, tasks and builds": "lo que Maven descarga en pruebas, tareas y construcciones",
+	"Builds: images from %s": "Construcciones: imágenes de %s",
+	"base images of builds, and the images steps run in": "las imágenes base de las construcciones, y las imágenes en que corren los pasos",
 
 	// GitOps 1/7, Espejo: el repositorio de configuración de una aplicación (gitops, platform/gitops.go, encargo 157).
 	"the configuration repository must be owner/name":                                                "el repositorio de configuración debe ser dueño/nombre",

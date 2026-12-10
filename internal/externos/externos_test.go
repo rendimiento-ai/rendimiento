@@ -6,6 +6,8 @@ import (
 	"net/netip"
 	"strings"
 	"testing"
+
+	"github.com/rendimiento-ai/rendimiento/internal/espejos"
 )
 
 // resolver answers from a table; a name not in it does not resolve.
@@ -228,5 +230,33 @@ func TestScriptYPod(t *testing.T) {
 	}
 	if v := s.Affinity.NodeAffinity.RequiredDuringSchedulingIgnoredDuringExecution.NodeSelectorTerms[0].MatchExpressions[0].Values; v[0] != "a" || v[1] != "b" {
 		t.Errorf("excluded nodes: %v", v)
+	}
+}
+
+// With the cluster's mirrors, what builds download is local; without, it
+// goes to the public registries, and the row says a mirror would help.
+func TestListaEspejos(t *testing.T) {
+	e := casa()
+	e.Espejos = espejos.Espejos{NPM: "http://verdaccio.espejos.svc:4873", Go: "https://athens.example.lan",
+		Imagenes: map[string]string{"docker.io": "zot.espejos.svc:5000"}}
+	m := porID(Lista(context.Background(), e, fuera()))
+	for _, id := range []string{"paquetes-npm", "paquetes-go", "imagenes-docker.io"} {
+		if d := m[id]; d.Estado != Local || d.Note != "" || d.Libro != "environment/espejos/" {
+			t.Errorf("%s with a mirror: %+v", id, d)
+		}
+	}
+	if d := m["paquetes-npm"]; d.Host != "verdaccio.espejos.svc" || d.Variable != "ESPEJO_NPM" {
+		t.Errorf("npm's mirror: %+v", d)
+	}
+	for _, id := range []string{"paquetes-pip", "paquetes-maven", "imagenes-ghcr.io"} {
+		if d := m[id]; d.Estado != Externo || d.Note == "" {
+			t.Errorf("%s without a mirror: %+v", id, d)
+		}
+	}
+	if d := m["imagenes-docker.io"]; d.Host != "zot.espejos.svc" {
+		t.Errorf("docker.io's mirror: %+v", d)
+	}
+	if d := porID(Lista(context.Background(), casa(), fuera()))["imagenes-docker.io"]; d.Host != "registry-1.docker.io" {
+		t.Errorf("docker.io without a mirror: %+v", d)
 	}
 }

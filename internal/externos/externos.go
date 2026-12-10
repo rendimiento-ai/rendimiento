@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/rendimiento-ai/rendimiento/internal/espejos"
 	. "github.com/rendimiento-ai/rendimiento/internal/i18n" //nolint:revive // M marks messages for people
 )
 
@@ -81,6 +82,9 @@ type Entrada struct {
 	// Avisos is where dependency updates' reports look up security
 	// advisories (OSV_URL; osv.dev when empty, off with "off").
 	Avisos string
+	// Espejos are the cluster's package and image mirrors (ESPEJO_*,
+	// encargo 114): builds use them instead of the public registries.
+	Espejos espejos.Espejos
 	// NadaExterno is the mode «nothing external» (NADA_EXTERNO=1): what
 	// would go outside is refused (main does not set it up, Guardia), and
 	// the list says so.
@@ -221,7 +225,41 @@ func Lista(ctx context.Context, e Entrada, r Resolver) []Dependencia {
 		umami.Estado = SinConfigurar
 	}
 	add(umami)
+
+	// What builds download (encargo 114): each kind of package and the base
+	// images, from the cluster's mirror when it has one, else from the
+	// public registry.
+	paquete := func(id, nombre, resumen, espejo, publico, variable string) {
+		d := Dependencia{ID: id, Name: nombre, Summary: resumen, Host: hostDe(or(espejo, publico)), Variable: variable, Libro: "environment/espejos/"}
+		if espejo == "" {
+			d.Note = M("builds download from the public registry; a mirror at home also makes them faster")
+		}
+		add(d)
+	}
+	paquete("paquetes-npm", M("Builds: npm packages"), M("what npm, pnpm and yarn install in tests, tasks and builds"), e.Espejos.NPM, npmPublico, "ESPEJO_NPM")
+	paquete("paquetes-go", M("Builds: Go modules"), M("what go downloads in tests, tasks and builds"), e.Espejos.Go, goPublico, "ESPEJO_GO")
+	paquete("paquetes-pip", M("Builds: Python packages"), M("what pip and uv install in tests, tasks and builds"), e.Espejos.PIP, pipPublico, "ESPEJO_PIP")
+	paquete("paquetes-maven", M("Builds: Maven packages"), M("what Maven downloads in tests, tasks and builds"), e.Espejos.Maven, mavenPublico, "ESPEJO_MAVEN")
+	for _, r := range []string{"docker.io", "ghcr.io", "quay.io", "mcr.microsoft.com"} {
+		paquete("imagenes-"+r, M("Builds: images from %s", r), M("base images of builds, and the images steps run in"), e.Espejos.Imagenes[r], registroPublico(r), "ESPEJO_IMAGENES")
+	}
 	return out
+}
+
+// The public registries builds use when there is no mirror.
+const (
+	npmPublico   = "https://registry.npmjs.org"
+	goPublico    = "https://proxy.golang.org"
+	pipPublico   = "https://pypi.org"
+	mavenPublico = "https://repo.maven.apache.org"
+)
+
+// registroPublico is the address a registry's images come from.
+func registroPublico(r string) string {
+	if r == "docker.io" {
+		return "registry-1.docker.io"
+	}
+	return r
 }
 
 // Clasificar says whether a host is local: an address in a private,

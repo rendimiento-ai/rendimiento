@@ -72,6 +72,7 @@ plugins:
             Your environment: Su entorno
             How the platform is deployed: Cómo se despliega la plataforma
             Nothing external: Sin nada externo
+            Mirrors for builds: Espejos para las construcciones
             Architecture: Arquitectura
             Big picture: Panorama general
             Flows, step by step: Flujos, paso a paso
@@ -184,6 +185,7 @@ nav:
       - environment/index.md
       - How the platform is deployed: environment/deploy.md
       - Nothing external: environment/sin-nada-externo.md
+      - Mirrors for builds: environment/espejos.md
   - Architecture:
       - architecture/index.md
       - Big picture: architecture/overview.md

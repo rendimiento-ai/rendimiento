@@ -41,6 +41,24 @@ data:
   ORG_QUOTA_MEMORY: {{ . | quote }}
   {{- end }}
   {{- end }}
+  # The builds' mirrors (encargo 114): every step gets them.
+  {{- with .Values.espejos }}
+  {{- with .npm }}
+  ESPEJO_NPM: {{ . | quote }}
+  {{- end }}
+  {{- with .go }}
+  ESPEJO_GO: {{ . | quote }}
+  {{- end }}
+  {{- with .pip }}
+  ESPEJO_PIP: {{ . | quote }}
+  {{- end }}
+  {{- with .maven }}
+  ESPEJO_MAVEN: {{ . | quote }}
+  {{- end }}
+  {{- with .imagenes }}
+  ESPEJO_IMAGENES: {{ include "rendimiento.espejosImagenes" $ | quote }}
+  {{- end }}
+  {{- end }}
   # Empty: no issuer, and apps are published over plain HTTP.
   CLUSTER_ISSUER: {{ .Values.ingress.clusterIssuer | quote }}
   {{- range $k, $v := .Values.config }}

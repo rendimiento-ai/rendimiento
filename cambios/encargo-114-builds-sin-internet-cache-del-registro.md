@@ -1,0 +1,4 @@
+- **Mirrors for builds:** with `ESPEJO_NPM`, `ESPEJO_GO`, `ESPEJO_PIP` and `ESPEJO_MAVEN` set, every test, task and build gets its tools' mirror by itself (npm, pnpm and yarn's registry, `GOPROXY`, pip's and uv's index, Maven's global settings; builds as build args). What a step sets itself wins. Always on, not only with `NADA_EXTERNO=1`.
+- **Mirror addons:** the catalog has zot (images of Docker Hub, ghcr.io, quay.io and mcr.microsoft.com, on demand), Verdaccio (npm), Athens (Go) and Reposilite (Maven), in the namespace `espejos`.
+- **Build pods may reach the namespace `espejos`:** `deploy/networkpolicy.yaml` changed (`make deploy`), and the chart's `espejos.namespace`.
+- **What leaves here** has a row per kind of package and per image registry: local with a mirror, external without. The chart's `espejos:` values set the platform's settings and the bundled BuildKit's mirrors.

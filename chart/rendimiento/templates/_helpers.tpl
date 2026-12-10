@@ -32,3 +32,14 @@ helm.sh/chart: {{ .Chart.Name }}-{{ .Chart.Version }}
 {{ randAlphaNum 32 | b64enc }}
 {{- end }}
 {{- end }}
+
+{{/*
+The image mirrors as ESPEJO_IMAGENES reads them: docker.io=host:port,...
+*/}}
+{{- define "rendimiento.espejosImagenes" -}}
+{{- $pares := list -}}
+{{- range $registro, $espejo := .Values.espejos.imagenes -}}
+{{- $pares = append $pares (printf "%s=%s" $registro $espejo) -}}
+{{- end -}}
+{{- join "," $pares -}}
+{{- end -}}
