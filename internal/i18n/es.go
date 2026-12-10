@@ -1205,4 +1205,5 @@ var catalog = map[string]string{
 	"the copy came up, and its checks failed: %s": "la copia arrancó, y sus revisiones fallaron: %s",
 	// Probado una vez: la rama principal no repite las pruebas de los mismos archivos (platform/ya_probado.go).
 	"passed on run #%d (%s), with the same files as this commit": "pasó en la ejecución n.º %d (%s), con los mismos archivos que este commit",
+	"nothing under %s changed on this branch":                    "nada cambió en esta rama dentro de %s",
 }

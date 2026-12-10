@@ -2,6 +2,7 @@ package platform
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	. "github.com/rendimiento-ai/rendimiento/internal/i18n" //nolint:revive // M marks messages for people
@@ -74,6 +75,38 @@ func probadoAntes(sp spec.Spec, steps []pipeline.Step, before *store.Run) map[st
 		if st.Kind == pipeline.KindTest || (st.Kind == pipeline.KindTask && !soloDespliegue[st.ID]) {
 			skip[st.ID] = why
 		}
+	}
+	return skip
+}
+
+// tareasSinTocar are the tasks a branch's run skips, with why: those whose
+// folder and watch paths the branch does not change against the default
+// branch, as a push to it skips those unchanged since the last release.
+// None when the branch changes rendimiento.yaml, its files are not all
+// known, or the app has no release yet (the default branch never passed
+// them).
+func (p *Platform) tareasSinTocar(ctx context.Context, app *store.App, run *store.Run, sp spec.Spec) map[string]string {
+	if run.Deploy || run.Event == store.IntegrationCandidateEvent {
+		return nil
+	}
+	if _, err := p.Store.LatestRelease(ctx, app.ID); err != nil {
+		return nil
+	}
+	files, complete, ok := p.branchFiles(ctx, app, run)
+	if !ok || !complete {
+		return nil
+	}
+	for _, f := range files {
+		if f == spec.FileName {
+			return nil
+		}
+	}
+	skip := map[string]string{}
+	for _, t := range sp.Tasks {
+		if t.Deploys() || t.When == spec.TaskOnDeploy || touched(files, t.Path, t.Watch) {
+			continue
+		}
+		skip[pipeline.TaskStepID(t.Name)] = M("nothing under %s changed on this branch", strings.Join(append([]string{t.Path}, t.Watch...), ", "))
 	}
 	return skip
 }

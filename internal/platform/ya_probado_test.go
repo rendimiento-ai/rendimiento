@@ -27,6 +27,11 @@ tasks:
     image: node:20
     command: npm run lint
     when: always
+  - name: movil
+    image: node:20
+    path: movil
+    command: npm test
+    when: always
   - name: avisa
     image: alpine:3
     command: echo hola
@@ -34,7 +39,7 @@ tasks:
 `
 	sha := func(c byte) string { return strings.Repeat(string(c), 40) }
 	tree := fstest.MapFS{"rendimiento.yaml": {Data: []byte(yaml)}}
-	for _, c := range "123" {
+	for _, c := range "1234" {
 		fake.files[sha(byte(c))] = tree
 	}
 	fake.files["main"] = tree
@@ -42,6 +47,7 @@ tasks:
 	fake.changed = map[string][]string{
 		sha('1') + "..." + sha('2'): {}, // the same files, either way
 		sha('2') + "..." + sha('1'): {},
+		"main..." + sha('4'):        {"docs/uso.md"},
 	}
 	fake.mu.Unlock()
 	sp, _ := spec.Parse([]byte(yaml))
@@ -69,7 +75,7 @@ tasks:
 	}
 
 	branch, ran := push("lista", '1')
-	if !strings.Contains(strings.Join(ran, ","), "ui:test") || !strings.Contains(strings.Join(ran, ","), "revisa:task") {
+	if got := strings.Join(ran, ","); !strings.Contains(got, "ui:test") || !strings.Contains(got, "revisa:task") || !strings.Contains(got, "movil:task") {
 		t.Fatalf("the branch ran %v", ran)
 	}
 	r, ran := push("main", '2')
@@ -81,7 +87,19 @@ tasks:
 			t.Fatalf("%s: %s %q", st.ID, st.Status, st.Message)
 		}
 	}
-	if _, ran = push("main", '3'); strings.Join(ran, ",") != "avisa:task,revisa:task,ui:build,ui:test" {
+	if _, ran = push("main", '3'); strings.Join(ran, ",") != "avisa:task,movil:task,revisa:task,ui:build,ui:test" {
 		t.Fatalf("other files ran %v", ran)
+	}
+
+	// A branch that does not touch movil/ skips its task; a task of the
+	// whole repository (revisa) runs.
+	docs, ran := push("solo-docs", '4')
+	if got := strings.Join(ran, ","); strings.Contains(got, "movil:task") || !strings.Contains(got, "revisa:task") {
+		t.Fatalf("a branch of docs ran %v", got)
+	}
+	for _, st := range docs.Steps {
+		if st.ID == "movil:task" && (st.Status != "skipped" || !strings.Contains(st.Message, "movil")) {
+			t.Fatalf("movil on a branch of docs: %s %q", st.Status, st.Message)
+		}
 	}
 }

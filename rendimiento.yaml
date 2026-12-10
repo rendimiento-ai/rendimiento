@@ -83,6 +83,17 @@ tasks:
     postgres: true
     cache: true
     resources: { cpu: "1", cpuLimit: "2", memory: 2Gi, memoryLimit: 4Gi }
+  # rendimiento for Windows (escritorio/, a module of its own): vet, tests
+  # and the windows/amd64 build. Only when escritorio/ changes (or the
+  # script): in platform:test it took 3.5 of its minutes on every push.
+  - name: escritorio
+    image: golang:1.27
+    path: escritorio
+    command: CI_PARTE=escritorio ../hack/ci-test.sh
+    when: always
+    watch: [hack/ci-test.sh]
+    cache: true
+    resources: { cpu: "1", cpuLimit: "2", memory: 1Gi, memoryLimit: 3Gi }
   # The UI in a browser (Playwright), on every push: the real API and the
   # built UI on an empty database, with a fake GitHub serving every example
   # of internal/spec/ejemplos, walked through "New app" and every page
