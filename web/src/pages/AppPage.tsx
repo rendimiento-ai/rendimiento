@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { addonsApi, api, appSecretNames, duration, isLibrary, session, subscribe, timeAgo, universeApi, type App, type AppAccess, type AutoEncargo, type BranchKind, type MemberRole, type ReleasePolicy, type ReleaseSignature, type ReleaseTask, type ReleaseTest, type Run } from "../api";
+import { addonsApi, api, appSecretNames, duration, isLibrary, session, subscribe, timeAgo, universeApi, type App, type AppAccess, type AutoEncargo, type BranchKind, type MemberRole, type Release, type ReleasePolicy, type ReleaseSignature, type ReleaseTask, type ReleaseTest, type Run } from "../api";
 import { memberRoleLabel } from "./Members";
 import { autoEncargoName } from "./IA";
 import { ErrorBox, PhaseBadge, ResourceTree, RunBadge, Switch, usePoll } from "../components/ui";
+import { Sello, selloDeVersion } from "../components/sello";
 import { fmtPct, ReliabilityTab } from "../components/reliability";
 import { VisitsTab } from "../components/visits";
 import { CaminosTab } from "../components/caminos-tab";
@@ -203,7 +204,7 @@ function Datos({ app }: { app: App }) {
       </div>
       <Link className="dato" to={`${base}/releases`}>
         <span>{t("Live")}</span>
-        <b>{app.status.release ? `#${app.status.release}` : "—"}</b>
+        <b>{app.status.release ? <>#{app.status.release}{live && <> <Sello {...selloDeVersion(live.provenance)} /></>}</> : "—"}</b>
         <small>{live ? `${live.verifyStatus && verifyBadge[live.verifyStatus] ? t(verifyBadge[live.verifyStatus][1]) : ""} · ${timeAgo(live.createdAt)}` : lib ? t("A library: nothing to deploy") : t("No release yet")}</small>
       </Link>
       <Link className="dato" to={`${base}/reliability`}>
@@ -602,6 +603,7 @@ function Releases({ name, current }: { name: string; current?: number }) {
                 {r.number === current && <span className="badge ok">{t("live")}</span>}
                 {r.rollbackOf && <span className="badge warn">{t("rollback to #{n}", { n: r.rollbackOf })}</span>}
                 <VerifyBadge r={r} />
+                <SelloBoton r={r} />
               </div>
               {(r.tasks?.length ?? 0) > 0 && (
                 <div className="stack" style={{ marginTop: 6 }}>
@@ -656,15 +658,26 @@ function PoliticasDeVersion({ app, policies }: { app: string; policies: ReleaseP
  * A release's signed provenance (encargo 117): the chain encargo → commit → run → image → release, as the platform
  * signed it into each image, or why an image could not be signed.
  */
+/** A release's seal beside its number: a click opens its provenance. */
+function SelloBoton({ r }: { r: Release }) {
+  const s = selloDeVersion(r.provenance);
+  if (s.estado === "sin") return <Sello {...s} />;
+  const abrir = () => {
+    const d = document.getElementById(`procedencia-${r.number}`) as HTMLDetailsElement | null;
+    if (d) {
+      d.open = !d.open;
+      if (d.open) d.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+  };
+  return <button type="button" className="sello-boton" onClick={abrir} aria-label={t("{state}: see its provenance", { state: s.texto })}><Sello {...s} /></button>;
+}
+
 function ProcedenciaDeVersion({ app, release, firmas }: { app: string; release: number; firmas: ReleaseSignature[] }) {
-  const fallidas = firmas.filter((f) => f.error);
   const p = firmas.find((f) => !f.error)?.provenance;
   return (
-    <details className="small procedencia">
+    <details className="small procedencia" id={`procedencia-${release}`}>
       <summary>
-        {fallidas.length === 0
-          ? <span className="badge ok">{t("signed")}</span>
-          : <span className="badge warn">{t("{n} not signed", { n: fallidas.length })}</span>}
+        <Sello {...selloDeVersion(firmas)} />
         {" "}{t("Provenance")}
       </summary>
       {p && (
