@@ -99,7 +99,9 @@ func TestDecide(t *testing.T) {
 
 func TestValidatePolicies(t *testing.T) {
 	base := func(p ...Policy) *Spec {
-		return &Spec{Services: []Service{{Name: "web", Port: 8080}}, Policies: p}
+		s := &Spec{Services: []Service{{Name: "web", Port: 8080}}, Policies: p}
+		s.Default() // as Parse does: a size, replicas
+		return s
 	}
 	for _, c := range []struct {
 		spec *Spec
