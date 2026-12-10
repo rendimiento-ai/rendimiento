@@ -180,6 +180,8 @@ func TestPlataformaTools(t *testing.T) {
 		{Name: "colaborador", Role: store.RoleCollaborator},
 		{Name: "lector", Role: store.RoleReader},
 		{Name: "solo-shop", Role: store.RoleCollaborator, Apps: []string{"shop"}},
+		// A key of a model outside, when blog's data does not leave (encargo 120).
+		{Name: "externa", Role: store.RoleReader, Modelo: store.ModeloExterno, Ocultas: []string{"blog"}},
 	} {
 		tok, h, err := NewToken()
 		if err != nil {
@@ -360,5 +362,22 @@ func TestPlataformaTools(t *testing.T) {
 	call(t, shop, "cargo_tomar", map[string]any{"proposito": "Anotar en blog"})
 	if _, msg := call(t, shop, "ruta_anotar", map[string]any{"tipo": "nota", "titulo": "x", "cuerpo": "y", "app": "blog"}); !strings.Contains(msg, "no tiene acceso") {
 		t.Fatalf("an entry about another app: %q", msg)
+	}
+
+	// A key of a model outside does not see an app whose data does not
+	// leave, and is told why.
+	ext := session("externa")
+	out, _ = call(t, ext, "apps_listar", map[string]any{})
+	if apps, ocultas := out["apps"].([]any), out["solo_local"].([]any); len(apps) != 1 || len(ocultas) != 1 || ocultas[0] != "blog" {
+		t.Fatalf("external key's apps = %v", out)
+	}
+	if _, msg := call(t, ext, "app_estado", map[string]any{"app": "blog"}); !strings.Contains(msg, "solo la ven agentes con modelo local") {
+		t.Fatalf("a local-only app: %q", msg)
+	}
+	if _, msg := call(t, ext, "ejecucion_leer", map[string]any{"id": 20}); !strings.Contains(msg, "solo la ven agentes con modelo local") {
+		t.Fatalf("a local-only app's run: %q", msg)
+	}
+	if _, msg := call(t, ext, "ejecucion_leer", map[string]any{"id": 10}); msg != "" {
+		t.Fatalf("an open app's run: %q", msg)
 	}
 }

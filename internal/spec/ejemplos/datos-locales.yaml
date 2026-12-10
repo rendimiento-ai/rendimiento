@@ -1,0 +1,8 @@
+# An app whose data does not leave (encargo 120): only agents with a local
+# model read its code, runs and logs.
+services:
+  - name: web
+    port: 8080
+    test: { image: "golang:1.24", command: "go test ./..." }
+ai:
+  soloLocal: true

@@ -284,3 +284,16 @@ Qué sale solo y qué espera a personas ([Políticas](builds.md#policies)). Se l
 | `people` | 1–3 | — | El sí de cuántas personas distintas espera, sin contar a quien hizo el cambio. |
 
 Dé `release: auto` o bien `people`. Una política sin `when` coincide con todo, así que va al final.
+
+## IA {#ai}
+
+Lo que la IA puede ver de la aplicación ([Aplicaciones cuyos datos no salen](ai.md#apps-whose-data-does-not-leave)). Se lee de la rama principal.
+
+| Campo | Tipo | Predeterminado | Qué significa |
+|---|---|---|---|
+| `ai.soloLocal` | booleano | `false` | Los datos de la aplicación no salen: solo los agentes con modelo local leen su código, sus ejecuciones y sus registros. Los Ajustes de la aplicación también pueden decirlo; basta con uno, y este no se deshace desde Ajustes. |
+
+```yaml
+ai:
+  soloLocal: true
+```

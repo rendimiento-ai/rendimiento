@@ -801,6 +801,40 @@ function AutoMergeSetting({ app }: { app: App }) {
   );
 }
 
+/**
+ * Whether the app's data leaves this installation to an AI outside it
+ * (encargo 120): when it does not, only agents with a local model read its
+ * code, runs and logs. Its rendimiento.yaml can say so too, and then this
+ * switch cannot undo it.
+ */
+function SoloLocalSetting({ app }: { app: App }) {
+  const [on, setOn] = useState(!!app.soloLocal);
+  const [busy, setBusy] = useState(false);
+  const admin = (app.role ?? session.role) === "admin";
+  const porYaml = !!app.spec.ai?.soloLocal;
+  return (
+    <div className="card stack" id="solo-local">
+      <div className="row" style={{ gap: 10 }}>
+      <Switch
+        checked={on || porYaml}
+        disabled={!admin || busy || porYaml}
+        onChange={(v: boolean) => {
+          setBusy(true);
+          api.setAppSoloLocal(app.name, v).then(() => { setBusy(false); setOn(v); }, (err: Error) => { setBusy(false); alert(err.message); });
+        }}
+        label={t("Its data does not leave: only agents with a local model read it")}
+      />
+      <strong>{t("Its data does not leave: only agents with a local model read it")}</strong>
+      </div>
+      <span className="small muted">
+        {porYaml
+          ? t("Its rendimiento.yaml says so (ai: soloLocal: true): change it there.")
+          : t("Agent keys of a model outside do not see it (not its runs, logs or code), the diagnostician answers with the local model, and the coding agent does not take its encargos. Without a local model, no AI reads it.")}
+      </span>
+    </div>
+  );
+}
+
 const roles: MemberRole[] = ["guest", "collaborator", "admin"];
 
 /**
@@ -906,6 +940,7 @@ function Settings({ name, app, secrets }: { name: string; app: App; secrets: str
       </div>
       <h2>{t("Merging")}</h2>
       <AutoMergeSetting app={app} />
+      <SoloLocalSetting app={app} />
       <h2>{t("Encargos")}</h2>
       <AutoEncargoSetting app={app} />
       {session.role === "admin" && <><h2>{t("Who enters")}</h2><WhoEnters name={name} /></>}

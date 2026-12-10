@@ -61,6 +61,9 @@ export interface Spec {
   tests?: AppTests;
   fixes?: Fix[];
   policies?: Policy[];
+  // What AI may see of the app (encargo 120): soloLocal, only agents with a
+  // local model read it.
+  ai?: { soloLocal?: boolean };
 }
 
 /** What lets a change out (spec.Policy, encargo 116): the first whose when matches decides. */
@@ -387,6 +390,9 @@ export interface App {
   name: string;
   autoEncargo: AutoEncargo | ""; // "" follows the organization
   autoMerge: boolean; // rendimiento merges its pull requests once their branch passes
+  // Its data does not leave: only agents with a local model read it (the
+  // app's setting; its rendimiento.yaml's ai.soloLocal is in spec.ai).
+  soloLocal?: boolean;
   mergeAny: boolean; // any open pull request, not only the runs a person approved in rendimiento
   repo: string;
   installationId: number;
@@ -884,6 +890,9 @@ export type AIProvider = "local" | "own" | "platform";
 export interface AISettings {
   orgId: number;
   provider: AIProvider;
+  // A provider of its own for some of the platform's agents, by agent
+  // ("agent: diagnostician"); one left out follows provider (encargo 120).
+  agentes?: Record<string, AIProvider>;
   kind?: "anthropic" | "openai";
   baseUrl?: string;
   model?: string;
@@ -1274,7 +1283,13 @@ export interface AgentKey {
   expiresAt: string;
   lastUsedAt?: string;
   revokedAt?: string;
+  // Whether the agent's model runs in this installation (interno) or
+  // outside it (externo): an external key does not see apps whose data
+  // does not leave (encargo 120).
+  modelo: AgentModelo;
 }
+
+export type AgentModelo = "interno" | "externo";
 
 export interface CreatedAgentKey {
   key: AgentKey;
@@ -2256,6 +2271,8 @@ export const api = {
   doEncargos: (ids: number[], notes?: Record<number, string>) => request<{ sent: number }>("POST", "/api/encargos/do", { ids, notes }),
   setAppAutoEncargo: (app: string, mode: AutoEncargo | "") => request<void>("PUT", `/api/apps/${app}/auto-encargo`, { mode }),
   setAppAutoMerge: (app: string, on: boolean, any: boolean) => request<void>("PUT", `/api/apps/${app}/auto-merge`, { on, any }),
+  setAppSoloLocal: (app: string, on: boolean) => request<void>("PUT", `/api/apps/${app}/solo-local`, { on }),
+  setIAAgentes: (agentes: Record<string, string>) => request<void>("PUT", "/api/ia/agentes", { agentes }),
   proteccion: (app: string) => request<ProteccionVista>("GET", `/api/apps/${app}/proteccion`),
   revisarProteccion: (app: string) => request<ProteccionVista>("POST", `/api/apps/${app}/proteccion`),
   reglaProteccionURL: (app: string) => `/api/apps/${app}/proteccion/regla`,
@@ -2268,7 +2285,8 @@ export const api = {
   comentar: (c: { cargoId?: number; encargoId?: number; body: string }) => request<Comentario>("POST", "/api/comentarios", c),
   respuestas: () => request<Comentario[]>("GET", "/api/comentarios/respuestas"),
   verRespuestas: (ids: number[]) => request<void>("POST", "/api/comentarios/vistos", { ids }),
-  createAgentKey: (k: { name: string; role: AgentRole; apps: string[]; days: number }) => request<CreatedAgentKey>("POST", "/api/agent-keys", k),
+  createAgentKey: (k: { name: string; role: AgentRole; apps: string[]; days: number; modelo: AgentModelo }) => request<CreatedAgentKey>("POST", "/api/agent-keys", k),
+  setAgentKeyModelo: (id: number, modelo: AgentModelo) => request<void>("PUT", `/api/agent-keys/${id}/modelo`, { modelo }),
   revokeAgentKey: (id: number) => request<void>("DELETE", `/api/agent-keys/${id}`),
   reliability: (app: string, range: ReliabilityRange) => request<Reliability>("GET", `/api/apps/${app}/reliability?range=${range}`),
   rollback: (app: string, release: number) => request<Release>("POST", `/api/apps/${app}/rollback`, { release }),
@@ -3585,6 +3603,12 @@ export interface ExternosVista {
   rechazadas?: number;
   puedeProbar: boolean;
   ultima?: PruebaExternos;
+  /** What leaves to an AI (encargo 120): each agent's provider, the apps whose data does not leave, and the agent keys. */
+  ia?: {
+    agentes: { agente: string; proveedor: AIProvider; propio: boolean }[];
+    soloLocal: string[];
+    llaves: { nombre: string; modelo: AgentModelo; apps: string[] }[];
+  };
 }
 
 /** «Probar»: a conversation holding a trampa, cut by the same check every call to a model goes through. */

@@ -142,6 +142,9 @@ type AppResumen struct {
 
 type appsOut struct {
 	Apps []AppResumen `json:"apps"`
+	// SoloLocal are the apps this key may not see because their data does
+	// not leave and its model is outside (encargo 120).
+	SoloLocal []string `json:"solo_local,omitempty" jsonschema:"aplicaciones que solo ven agentes con modelo local: esta llave es de un modelo externo"`
 }
 
 // Problema is a problem the platform recorded.
@@ -336,6 +339,9 @@ func (s *Server) appFor(ctx context.Context, k store.AgentKey, name string) (*st
 	if name == "" {
 		return nil, errors.New("falta el nombre de la aplicación")
 	}
+	if k.Oculta(name) {
+		return nil, errSoloLocal(name)
+	}
 	if !k.AllowsApp(name) {
 		return nil, fmt.Errorf("esta llave no tiene acceso a la aplicación %s", name)
 	}
@@ -347,6 +353,12 @@ func (s *Server) appFor(ctx context.Context, k store.AgentKey, name string) (*st
 		return nil, fmt.Errorf("no existe la aplicación %s", name)
 	}
 	return a, err
+}
+
+// errSoloLocal is what an external key is told of an app whose data does
+// not leave (encargo 120).
+func errSoloLocal(app string) error {
+	return fmt.Errorf("%s solo la ven agentes con modelo local: los datos de esta aplicación no salen, y esta llave es de un modelo externo. Si su modelo corre en esta instalación, pida que marquen su llave como «modelo interno» (Ruta → Llaves)", app)
 }
 
 // runFor finds a run of an app the key may use.
@@ -364,6 +376,9 @@ func (s *Server) runFor(ctx context.Context, k store.AgentKey, id int64) (*store
 	}
 	if a.OrgID != k.OrgID {
 		return nil, nil, fmt.Errorf("no existe la ejecución %d", id)
+	}
+	if k.Oculta(a.Name) {
+		return nil, nil, errSoloLocal(a.Name)
 	}
 	if !k.AllowsApp(a.Name) {
 		return nil, nil, fmt.Errorf("esta llave no tiene acceso a la aplicación de la ejecución %d", id)
@@ -400,6 +415,10 @@ func (s *Server) appsListar(ctx context.Context, k store.AgentKey, _ empty) (app
 	}
 	out := appsOut{Apps: []AppResumen{}}
 	for _, a := range apps {
+		if a.OrgID == k.OrgID && k.Oculta(a.Name) {
+			out.SoloLocal = append(out.SoloLocal, a.Name)
+			continue
+		}
 		if a.OrgID != k.OrgID || !k.AllowsApp(a.Name) {
 			continue
 		}

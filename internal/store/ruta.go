@@ -40,6 +40,30 @@ type AgentKey struct {
 	ExpiresAt  time.Time  `json:"expiresAt"`
 	LastUsedAt *time.Time `json:"lastUsedAt,omitempty"`
 	RevokedAt  *time.Time `json:"revokedAt,omitempty"`
+	// Modelo is whether the agent behind the key thinks with a model of
+	// this installation (ModeloInterno) or one outside it (ModeloExterno,
+	// the default, and every key made before encargo 120).
+	Modelo string `json:"modelo"`
+	// Ocultas are the apps an external key may not see: those whose data
+	// does not leave (store.App.DatosLocales). Filled when the key is read.
+	Ocultas []string `json:"-"`
+}
+
+// The model behind an agent key.
+const (
+	ModeloInterno = "interno"
+	ModeloExterno = "externo"
+)
+
+// Oculta reports whether the app's data does not leave and the key's
+// model is outside: the key may not see it.
+func (k AgentKey) Oculta(app string) bool {
+	for _, a := range k.Ocultas {
+		if strings.EqualFold(a, app) {
+			return true
+		}
+	}
+	return false
 }
 
 // What an agent key may do.
@@ -54,6 +78,9 @@ func (k AgentKey) Writes() bool { return k.Role == RoleCollaborator || k.Role ==
 
 // AllowsApp reports whether the key may see and act on an app.
 func (k AgentKey) AllowsApp(app string) bool {
+	if k.Oculta(app) {
+		return false
+	}
 	if len(k.Apps) == 0 {
 		return true
 	}
@@ -118,25 +145,57 @@ type AgentAction struct {
 
 // CreateAgentKey stores a new key by its token's hash.
 func (s *Store) CreateAgentKey(ctx context.Context, orgID int64, name, tokenHash, role string, apps []string, createdBy string, expires time.Time) (AgentKey, error) {
+	return s.CreateAgentKeyModelo(ctx, orgID, name, tokenHash, role, apps, createdBy, expires, ModeloExterno)
+}
+
+// CreateAgentKeyModelo stores a new key with the model behind it (interno
+// or externo; anything else is externo).
+func (s *Store) CreateAgentKeyModelo(ctx context.Context, orgID int64, name, tokenHash, role string, apps []string, createdBy string, expires time.Time, modelo string) (AgentKey, error) {
 	if apps == nil {
 		apps = []string{}
 	}
-	k := AgentKey{Name: name, Role: role, Apps: apps, OrgID: orgID, CreatedBy: createdBy, ExpiresAt: expires}
+	if modelo != ModeloInterno {
+		modelo = ModeloExterno
+	}
+	k := AgentKey{Name: name, Role: role, Apps: apps, OrgID: orgID, CreatedBy: createdBy, ExpiresAt: expires, Modelo: modelo}
 	k.CanWrite = k.Writes()
 	err := s.pool.QueryRow(ctx, `
-		INSERT INTO agent_keys (name, token_hash, can_write, role, apps, created_by, expires_at, org_id)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id, created_at`,
-		name, tokenHash, k.CanWrite, role, apps, createdBy, expires, orgID).Scan(&k.ID, &k.CreatedAt)
+		INSERT INTO agent_keys (name, token_hash, can_write, role, apps, created_by, expires_at, org_id, modelo)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id, created_at`,
+		name, tokenHash, k.CanWrite, role, apps, createdBy, expires, orgID, modelo).Scan(&k.ID, &k.CreatedAt)
 	return k, err
 }
 
-const agentKeyCols = `id, name, can_write, role, apps, org_id, created_by, created_at, expires_at, last_used_at, revoked_at`
+// SetAgentKeyModelo changes whether the model behind a key is internal.
+func (s *Store) SetAgentKeyModelo(ctx context.Context, orgID, id int64, modelo string) error {
+	if modelo != ModeloInterno {
+		modelo = ModeloExterno
+	}
+	tag, err := s.pool.Exec(ctx, `UPDATE agent_keys SET modelo = $3 WHERE id = $1 AND org_id = $2`, id, orgID, modelo)
+	if err == nil && tag.RowsAffected() == 0 {
+		err = ErrNotFound
+	}
+	return err
+}
+
+// conOcultas fills the apps an external key may not see.
+func (s *Store) conOcultas(ctx context.Context, k AgentKey, err error) (AgentKey, error) {
+	// The platform's own agents think through its AI gateway, which keeps
+	// an app whose data does not leave on the local model (ia.SoloLocal).
+	if err != nil || k.Modelo == ModeloInterno || k.CreatedBy == "rendimiento" {
+		return k, err
+	}
+	k.Ocultas, err = s.AppsSoloLocal(ctx, k.OrgID)
+	return k, err
+}
+
+const agentKeyCols = `id, name, can_write, role, apps, org_id, created_by, created_at, expires_at, last_used_at, revoked_at, modelo`
 
 // scanAgentKey reads an agent key row (never the key: only its hash is
 // stored).
 func scanAgentKey(row pgx.Row) (AgentKey, error) {
 	var k AgentKey
-	err := row.Scan(&k.ID, &k.Name, &k.CanWrite, &k.Role, &k.Apps, &k.OrgID, &k.CreatedBy, &k.CreatedAt, &k.ExpiresAt, &k.LastUsedAt, &k.RevokedAt)
+	err := row.Scan(&k.ID, &k.Name, &k.CanWrite, &k.Role, &k.Apps, &k.OrgID, &k.CreatedBy, &k.CreatedAt, &k.ExpiresAt, &k.LastUsedAt, &k.RevokedAt, &k.Modelo)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return k, ErrNotFound
 	}
@@ -158,12 +217,13 @@ func (s *Store) AgentKeyByHash(ctx context.Context, tokenHash string) (AgentKey,
 	if k.LastUsedAt == nil || time.Since(*k.LastUsedAt) > time.Minute {
 		_, _ = s.pool.Exec(ctx, `UPDATE agent_keys SET last_used_at = now() WHERE id = $1`, k.ID)
 	}
-	return k, nil
+	return s.conOcultas(ctx, k, nil)
 }
 
 // AgentKey returns one key.
 func (s *Store) AgentKey(ctx context.Context, id int64) (AgentKey, error) {
-	return scanAgentKey(s.pool.QueryRow(ctx, `SELECT `+agentKeyCols+` FROM agent_keys WHERE id = $1`, id))
+	k, err := scanAgentKey(s.pool.QueryRow(ctx, `SELECT `+agentKeyCols+` FROM agent_keys WHERE id = $1`, id))
+	return s.conOcultas(ctx, k, err)
 }
 
 // ListAgentKeys returns every key, newest first.

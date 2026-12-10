@@ -110,6 +110,16 @@ type App struct {
 	// Bitbucket app's with bitbucket.org/<workspace>, and its InstallationID
 	// is its connection's id.
 	Forja string `json:"forja"`
+	// SoloLocal is the app's setting that its data does not leave: only
+	// agents with a local model read it (encargo 120). Its rendimiento.yaml
+	// can say so too (ai.soloLocal); either is enough (DatosLocales).
+	SoloLocal bool `json:"soloLocal"`
+}
+
+// DatosLocales reports whether only agents with a local model may read the
+// app: its setting, or its rendimiento.yaml's ai.soloLocal.
+func (a *App) DatosLocales() bool {
+	return a != nil && (a.SoloLocal || (a.Spec.AI != nil && a.Spec.AI.SoloLocal))
 }
 
 // ForjaGitHub is the forja of every app that came before GitLab.
@@ -123,13 +133,13 @@ func (a *App) ForjaOf() string {
 	return a.Forja
 }
 
-const appCols = `id, name, repo, installation_id, default_branch, spec, created_at, org_id, auto_encargo, auto_merge, merge_any, forja`
+const appCols = `id, name, repo, installation_id, default_branch, spec, created_at, org_id, auto_encargo, auto_merge, merge_any, forja, solo_local`
 
 // scanApp reads an app row (with its spec, stored as JSON).
 func scanApp(row pgx.Row) (*App, error) {
 	var a App
 	var raw []byte
-	if err := row.Scan(&a.ID, &a.Name, &a.Repo, &a.InstallationID, &a.DefaultBranch, &raw, &a.CreatedAt, &a.OrgID, &a.AutoEncargo, &a.AutoMerge, &a.MergeAny, &a.Forja); err != nil {
+	if err := row.Scan(&a.ID, &a.Name, &a.Repo, &a.InstallationID, &a.DefaultBranch, &raw, &a.CreatedAt, &a.OrgID, &a.AutoEncargo, &a.AutoMerge, &a.MergeAny, &a.Forja, &a.SoloLocal); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrNotFound
 		}
@@ -1069,6 +1079,24 @@ func IsUniqueViolation(err error) bool {
 
 // Ping checks the database connection.
 func (s *Store) Ping(ctx context.Context) error { return s.pool.Ping(ctx) }
+
+// SetAppSoloLocal sets whether only agents with a local model may read the
+// app (encargo 120).
+func (s *Store) SetAppSoloLocal(ctx context.Context, appID int64, on bool) error {
+	_, err := s.pool.Exec(ctx, `UPDATE apps SET solo_local = $2 WHERE id = $1`, appID, on)
+	return err
+}
+
+// AppsSoloLocal are an organization's apps only agents with a local model
+// may read: by their setting, or by their rendimiento.yaml.
+func (s *Store) AppsSoloLocal(ctx context.Context, orgID int64) ([]string, error) {
+	rows, err := s.pool.Query(ctx, `SELECT name FROM apps WHERE org_id = $1
+		AND (solo_local OR COALESCE(spec->'ai'->>'soloLocal', '') = 'true') ORDER BY name`, orgID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
 
 // SetAppAutoMerge is whether rendimiento merges the app's pull requests
 // once their branch passes, and whether any open one (anyPull) or only

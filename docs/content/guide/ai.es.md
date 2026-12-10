@@ -22,6 +22,16 @@ Cada organización elige en su página **IA** (los administradores):
 
 El gasto se mide con los tokens que reporta cada proveedor y el precio de lista del modelo (`ia.DefaultPrices`; un modelo que no está en la lista cuenta como gratis, así que póngale precio antes de confiar en su tope). Los topes vuelven a cero el primero de cada mes (UTC).
 
+## Aplicaciones cuyos datos no salen {#apps-whose-data-does-not-leave}
+
+El código y los registros de algunas aplicaciones nunca deben llegar a un modelo fuera de esta instalación. Marque esa aplicación con **Sus datos no salen** en sus **Ajustes**, o con `ai: soloLocal: true` en su [`rendimiento.yaml`](spec.md#ai); basta con uno. Entonces:
+
+- **Las llaves de agente** dicen dónde corre su modelo: **de fuera** (Claude, ChatGPT, el modelo de otra empresa: lo predeterminado, y toda llave hecha antes de esto) o **interno** (un modelo que corre en esta instalación). Escójalo al crear la llave, o cámbielo en **Ruta → Llaves**. Una llave de un modelo de fuera no ve la aplicación: ni en `apps_listar` (que la nombra en `solo_local`, para que el agente sepa por qué), ni sus ejecuciones, registros, entradas, encargos o su código por git. Se le dice que la aplicación solo la ven agentes con modelo local.
+- **Los agentes de la plataforma** que la leen (el diagnosticador, *al día*) responden con el modelo local, sea cual sea el que escogió la organización o el agente. Sin modelo local (`AI_LOCAL_URL`) no corren para ella, y dicen por qué. El agente de código usa herramientas, que el modelo local no usa, así que no toma los encargos de la aplicación y lo dice.
+- **El modelo de cada agente:** en la página IA, el cajón de cada agente tiene **El modelo de este agente**: el de la organización, el modelo local, su llave o la de la plataforma. Cambia qué modelo piensa por ese agente, nunca para una aplicación cuyos datos no salen.
+
+**Entorno → Lo que sale de aquí** muestra, en **Lo que ve la IA**, el modelo de cada agente y cada llave de agente activa con las aplicaciones que ve.
+
 ## Escalar las fallas nuevas {#escalating-new-failures}
 
 Lo más barato es el modelo local más las fallas conocidas de la Ruta, que el diagnosticador lee primero. Para las fallas de las que la Ruta no sabe nada parecido, una organización puede escalar a un modelo más fuerte (su propia llave, o la de la plataforma dentro de su asignación), hasta cierto número de veces al mes (10 si no se cambia); está apagado mientras no se encienda. Lo que conteste el modelo más fuerte se vuelve una falla conocida sin confirmar, así que la próxima vez el modelo local la sabe. Vea [Agentes dentro de la plataforma](agents.md#agents-inside-the-platform).

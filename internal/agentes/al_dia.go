@@ -164,6 +164,9 @@ func (a *AlDia) Informar(ctx context.Context, r store.AlDia) error {
 	}
 	// What the analysis weighs besides the run: the advisories of the
 	// versions that move, the app's live retentions and what its copy showed.
+	if app.DatosLocales() {
+		ctx = ia.SoloLocal(ctx) // its data does not leave (encargo 120)
+	}
 	r.Avisos, r.AvisosNota = a.avisos(ctx, r.Paquetes)
 	holds, _ := a.Store.RetencionesDe(ctx, app.ID, false)
 	copia, _ := a.Store.RunDryCopy(ctx, run.ID)
