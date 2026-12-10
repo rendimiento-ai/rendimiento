@@ -60,6 +60,30 @@ export interface Spec {
   previews?: Previews;
   tests?: AppTests;
   fixes?: Fix[];
+  policies?: Policy[];
+}
+
+/** What lets a change out (spec.Policy, encargo 116): the first whose when matches decides. */
+export interface Policy {
+  name: string;
+  when?: PolicyWhen;
+  release?: "auto"; // it goes out by itself once its run passes
+  people?: number; // 1 to 3 different people, none of them its author
+}
+export interface PolicyWhen {
+  author?: "person" | "agent" | "renovate";
+  files?: string[]; // ** crosses folders; no slash: a name in any folder; ending in /: a folder
+  update?: "patch" | "minor" | "major"; // the largest jump a dependency update may take
+  copy?: "verified";
+  maxFiles?: number;
+}
+/** What the policies decided for a branch (spec.PolicyDecision), with who said yes. */
+export interface PolicyDecision {
+  policy?: string; // "" when none matched: one person
+  auto?: boolean;
+  people?: number;
+  held?: "spec" | "files"; // why a release auto asks one person
+  approvedBy?: string[];
 }
 
 /** One run of a declared fix (store.FixRun): who asked, how it ended, what it wrote. */
@@ -284,6 +308,8 @@ export interface Run {
   merge?: "merged" | "conflict" | "blocked" | "resolved";
   /** Who said in rendimiento that this commit is to be merged. */
   approvedBy?: string;
+  /** What the app's policies decided for this commit, and who said yes (encargo 116); none until they looked at it. */
+  policy?: PolicyDecision;
   /** What of a branch's change no step builds or tests ("mobile/"): it is not merged by itself. */
   untested?: string[];
   /** What a branch that changed only its checks ran en seco, against the published release. */
@@ -1503,6 +1529,14 @@ export interface Release {
   tests?: ReleaseTest[];
   /** What was seen when it failed verification is kept (ReleaseEvidence, api.releaseEvidence). */
   evidence?: boolean;
+  /** What let it out, in an app with policies (encargo 116): each merge it carries, or that it came out another way. */
+  policies?: ReleasePolicy[];
+}
+/** One merge a release carried and the policy that let it out (store.ReleasePolitica), or outside: no policy decided it. */
+export interface ReleasePolicy extends PolicyDecision {
+  runId?: number;
+  branch?: string;
+  outside?: boolean;
 }
 
 /**

@@ -1107,7 +1107,10 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 	}
 	p.finishCheck(ctx, app, run, checkID, status, msg)
 	p.publishRun(app, run.ID)
-	if status == store.RunSucceeded && !run.Deploy && !candidate && app.AutoMerge {
+	if status == store.RunSucceeded && !run.Deploy && !candidate && conPoliticas(app) && run.Branch != app.DefaultBranch {
+		p.politicaDe(ctx, app, run, nil) // what its policies say, for the run's page (encargo 116)
+	}
+	if status == store.RunSucceeded && !run.Deploy && !candidate && mergesItself(app) {
 		p.MergeReady(ctx, app) // after the check: GitHub may ask for it before merging
 	}
 	if !candidate && (status == store.RunSucceeded || status == store.RunFailed) {
@@ -1136,6 +1139,7 @@ func (p *Platform) release(ctx context.Context, app *store.App, run *store.Run, 
 	if err := p.Store.CreateRelease(ctx, rel); err != nil {
 		return nil, err
 	}
+	p.politicasDeVersion(ctx, app, run, sp, rel) // what let it out (encargo 116)
 	if err := p.preDeploy(ctx, app, rel, first); err != nil {
 		return rel, err
 	}

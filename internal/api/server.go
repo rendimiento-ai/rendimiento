@@ -2118,6 +2118,11 @@ func (s *Server) listReleases(w http.ResponseWriter, r *http.Request, _ string) 
 			rel.Evidence = kept[rel.ID]
 		}
 	}
+	if pols, err := s.Store.ReleasesPoliticas(r.Context(), ids); err == nil {
+		for _, rel := range rels {
+			rel.Policies = pols[rel.ID]
+		}
+	}
 	writeJSON(w, rels)
 }
 
@@ -2334,12 +2339,19 @@ func (s *Server) getRun(w http.ResponseWriter, r *http.Request, _ string) {
 	// The steps of this app that stumbled lately (failed, then passed on
 	// the same commit), for the run page to call them flaky.
 	stumbles, _ := s.Store.Stumbles(r.Context(), run.AppID)
+	// What the app's policies decided for its commit, with who said yes
+	// (encargo 116): none until they looked at it.
+	var pol *store.RunPolitica
+	if rp, ok, err := s.Store.PoliticaDeRun(r.Context(), run.ID); err == nil && ok {
+		pol = &rp
+	}
 	writeJSON(w, struct {
 		*store.Run
-		Stumbles   map[string]int `json:"stumbles,omitempty"`
-		FlakyAfter int            `json:"flakyAfter"`
-		MaxRetries int            `json:"maxRetries"`
-	}{run, stumbles, platform.FlakyAfter, platform.MaxRetries})
+		Stumbles   map[string]int     `json:"stumbles,omitempty"`
+		FlakyAfter int                `json:"flakyAfter"`
+		MaxRetries int                `json:"maxRetries"`
+		Policy     *store.RunPolitica `json:"policy,omitempty"`
+	}{run, stumbles, platform.FlakyAfter, platform.MaxRetries, pol})
 }
 
 // retryRun runs again what did not pass in a failed run (see

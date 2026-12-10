@@ -393,3 +393,67 @@ func Exacta(spec string) bool {
 	}
 	return numeros.MatchString(s)
 }
+
+// The jumps from one version to another (Salto).
+const (
+	SaltoParche = "patch"
+	SaltoMenor  = "minor"
+	SaltoMayor  = "major"
+)
+
+// Salto is how far a version goes from antes to despues: major, minor or
+// patch, as semver reads them. Below 1.0.0 a minor jump may break, so it
+// counts as major, and so does moving to a pre-release. "" when it is not
+// a jump forward between two known versions.
+func Salto(antes, despues string) string {
+	ra, _ := partes(antes)
+	rb, pre := partes(despues)
+	na, nb := numeros.FindAllString(ra, -1), numeros.FindAllString(rb, -1)
+	if len(na) == 0 || len(nb) == 0 || Comparar(antes, despues) >= 0 {
+		return ""
+	}
+	n := func(xs []string, i int) int {
+		if i >= len(xs) {
+			return 0
+		}
+		v, _ := strconv.Atoi(xs[i])
+		return v
+	}
+	switch {
+	case pre || n(na, 0) != n(nb, 0):
+		return SaltoMayor
+	case n(na, 1) != n(nb, 1):
+		if n(nb, 0) == 0 {
+			return SaltoMayor
+		}
+		return SaltoMenor
+	}
+	return SaltoParche
+}
+
+// SaltoDe is the largest jump of an update's changes: of the app's own
+// dependencies when it moves any, else of all. "" when one of them is not
+// a known jump forward (a dependency added, removed or lowered).
+func SaltoDe(cambios []Cambio) string {
+	propios := cambios[:0:0]
+	for _, c := range cambios {
+		if c.Directa {
+			propios = append(propios, c)
+		}
+	}
+	if len(propios) == 0 {
+		propios = cambios
+	}
+	rango := map[string]int{SaltoParche: 1, SaltoMenor: 2, SaltoMayor: 3}
+	out := ""
+	for _, c := range propios {
+		s := Salto(c.Antes, c.Despues)
+		if s == "" {
+			return ""
+		}
+		if rango[s] > rango[out] {
+			out = s
+		}
+	}
+	return out
+}

@@ -1,0 +1,8 @@
+# error: policies[0].when.author "robot" must be one of
+services:
+  - name: web
+policies:
+  - name: robots
+    when:
+      author: robot
+    people: 1

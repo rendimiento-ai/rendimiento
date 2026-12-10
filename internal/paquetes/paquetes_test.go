@@ -62,3 +62,35 @@ func TestComparar(t *testing.T) {
 		}
 	}
 }
+
+func TestSalto(t *testing.T) {
+	for _, c := range []struct{ antes, despues, want string }{
+		{"1.26.4", "1.26.5", SaltoParche},
+		{"==2.2.3", "==2.3.0", SaltoMenor},
+		{"^18.3.1", "^19.0.0", SaltoMayor},
+		{"0.110.0", "0.115.0", SaltoMayor}, // below 1.0.0 a minor jump may break
+		{"0.110.0", "0.110.2", SaltoParche},
+		{"v1.9.2", "v1.10.0", SaltoMenor},
+		{"2.2.3", "3.0.0rc1", SaltoMayor}, // a pre-release
+		{"1.2.3", "1.2.3", ""},
+		{"1.2.4", "1.2.3", ""}, // lowered
+		{"", "1.0.0", ""},      // added
+	} {
+		if got := Salto(c.antes, c.despues); got != c.want {
+			t.Errorf("Salto(%q, %q) = %q, want %q", c.antes, c.despues, got, c.want)
+		}
+	}
+	cambios := []Cambio{
+		{Paquete: "fastapi", Antes: "==1.2.3", Despues: "==1.2.4", Directa: true},
+		{Paquete: "starlette", Antes: "0.40.0", Despues: "0.41.0"}, // a dependency of a dependency
+	}
+	if got := SaltoDe(cambios); got != SaltoParche {
+		t.Errorf("the app's own jump: %q", got)
+	}
+	if got := SaltoDe(cambios[1:]); got != SaltoMayor {
+		t.Errorf("only a lockfile's: %q", got)
+	}
+	if got := SaltoDe(append(cambios, Cambio{Paquete: "nuevo", Despues: "1.0.0", Directa: true})); got != "" {
+		t.Errorf("one added: %q", got)
+	}
+}
