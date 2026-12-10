@@ -190,9 +190,13 @@ func runLocal(ctx context.Context, log *slog.Logger, problemLog *problems.Record
 	if err != nil || stepTimeout < time.Minute {
 		return fmt.Errorf("STEP_TIMEOUT must be a duration of at least 1m, got %q", os.Getenv("STEP_TIMEOUT"))
 	}
+	internalGitOrigins, err := platform.ParseInternalGitOrigins(os.Getenv("INTERNAL_GIT_ORIGINS"))
+	if err != nil {
+		return err
+	}
 	p := &platform.Platform{
 		Store: st, Forja: holder, Forjas: map[string]forja.Repos{gitlab.Name: gitlabForja, bitbucket.Name: bitbucketForja, forgejo.Name: forgejoForja}, Generator: generate.Templates{}, Hub: events.NewHub(), Log: log,
-		Config: platform.Config{Registry: registry, BaseURL: baseURL, Zone: os.Getenv("DNS_ZONE"), Railpack: os.Getenv("RAILPACK_IMAGE") != ""},
+		Config: platform.Config{InternalGitOrigins: internalGitOrigins, Registry: registry, BaseURL: baseURL, Zone: os.Getenv("DNS_ZONE"), Railpack: os.Getenv("RAILPACK_IMAGE") != ""},
 	}
 	// One computer has no network boundary, but the organizations' quota
 	// holds here too, from the environment or the Environment page.

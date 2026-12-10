@@ -1,0 +1,1 @@
+- **Cola de integración:** las publicaciones de Git interno fijan la configuración junto al SHA y el ejecutor lee del origen configurado para la aplicación, sin enviar credenciales de la forja.

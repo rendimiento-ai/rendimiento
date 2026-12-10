@@ -220,3 +220,5 @@ Los días y las horas se cuentan en `PUBLIC_STATS_TZ`.
 | `rendimiento-dns` | `CLOUDFLARE_API_TOKEN`, `DNS_TARGET` | usted |
 | `rendimiento-notify` | `RESEND_API_KEY` | usted |
 | `rendimiento-logs` | `LOG_ARCHIVE_ACCESS_KEY`, `LOG_ARCHIVE_SECRET_KEY` | usted (una llave de almacenamiento limitada a la cubeta) |
+
+`INTERNAL_GIT_ORIGINS` es un objeto JSON opcional que asocia identificadores de aplicaciones con direcciones de clonación de solo lectura accesibles al ejecutor, por ejemplo `{"42":"https://git.example.lan/demo.git"}`. El ejecutor usa estas direcciones para las publicaciones internas, en el commit fijado y sin credenciales de la forja. Este ajuste no habilita la aprobación de publicación.

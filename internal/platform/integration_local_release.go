@@ -46,7 +46,7 @@ func (p *Platform) publishLocalRelease(ctx context.Context, app *store.App, repo
 	if err := p.allowedInOrg(ctx, app.OrgID, app.ID, *sp); err != nil {
 		return nil, err
 	}
-	run := &store.Run{AppID: app.ID, SHA: candidate, Branch: app.DefaultBranch, Event: "integration-publication", Deploy: true}
+	run := &store.Run{AppID: app.ID, SHA: candidate, Branch: app.DefaultBranch, Event: store.IntegrationPublicationEvent, Deploy: true}
 	receipt := fmt.Sprintf("refs/rendimiento/publicaciones/%d", item.ID)
 	err = p.Store.PublishIntegration(ctx, item.ID, run, item.Base, item.Branch, item.Head, *sp, pipeline.Plan(app.Name, p.Config.Registry, *sp), func() error {
 		return publishLocalIntegration(ctx, repoDir, app.DefaultBranch, item.Branch, item.Base, item.Head, candidate, receipt)

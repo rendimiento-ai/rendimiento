@@ -220,3 +220,5 @@ Days and hours are counted in `PUBLIC_STATS_TZ`.
 | `rendimiento-dns` | `CLOUDFLARE_API_TOKEN`, `DNS_TARGET` | you |
 | `rendimiento-notify` | `RESEND_API_KEY` | you |
 | `rendimiento-logs` | `LOG_ARCHIVE_ACCESS_KEY`, `LOG_ARCHIVE_SECRET_KEY` | you (a storage key limited to the bucket) |
+
+`INTERNAL_GIT_ORIGINS` is an optional JSON object mapping app IDs to read-only Git clone URLs reachable from the executor, for example `{"42":"https://git.example.lan/demo.git"}`. The runner uses these addresses only for internal publication runs, at the pinned commit and without forge credentials. The setting does not enable publication approval.

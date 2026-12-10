@@ -10,6 +10,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/events"
 	"github.com/rendimiento-ai/rendimiento/internal/pgprueba"
 	"github.com/rendimiento-ai/rendimiento/internal/pipeline"
+	"github.com/rendimiento-ai/rendimiento/internal/spec"
 	"github.com/rendimiento-ai/rendimiento/internal/store"
 )
 
@@ -127,6 +128,13 @@ func TestPublishLocalIntegrationFromQueue(t *testing.T) {
 		stored, err := db.GetRun(ctx, deploy.ID)
 		if err != nil || stored.SHA != candidate || !stored.Deploy || len(stored.Steps) != 1 {
 			t.Fatalf("stored deploy = %+v, %v", stored, err)
+		}
+		if err := db.UpdateAppSpec(ctx, app.ID, spec.Spec{}); err != nil {
+			t.Fatal(err)
+		}
+		pinned, err := db.IntegrationPublicationSpec(ctx, deploy.ID)
+		if err != nil || len(pinned.Tasks) != 1 || pinned.Tasks[0].Name != "check" {
+			t.Fatalf("pinned spec = %+v, %v", pinned, err)
 		}
 	})
 

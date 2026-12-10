@@ -445,9 +445,13 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	if err != nil || startWait < time.Minute {
 		return fmt.Errorf("STEP_START_WAIT must be a duration of at least 1m, got %q", os.Getenv("STEP_START_WAIT"))
 	}
+	internalGitOrigins, err := platform.ParseInternalGitOrigins(os.Getenv("INTERNAL_GIT_ORIGINS"))
+	if err != nil {
+		return err
+	}
 	p := &platform.Platform{
 		Store: st, Kube: kube, Forja: holder, Forjas: map[string]forja.Repos{gitlab.Name: gitlabForja, bitbucket.Name: bitbucketForja, forgejo.Name: forgejoForja}, Generator: generate.Templates{}, Hub: events.NewHub(), Log: log,
-		Config: platform.Config{Registry: env("REGISTRY", "registry.example.lan:5000"), BaseURL: baseURL, Zone: os.Getenv("DNS_ZONE"), Railpack: os.Getenv("RAILPACK_IMAGE") != ""},
+		Config: platform.Config{InternalGitOrigins: internalGitOrigins, Registry: env("REGISTRY", "registry.example.lan:5000"), BaseURL: baseURL, Zone: os.Getenv("DNS_ZONE"), Railpack: os.Getenv("RAILPACK_IMAGE") != ""},
 	}
 	p.LiveQuota = liveQuota(settings)
 	// Live events (log lines, step changes, cancels) cross between processes

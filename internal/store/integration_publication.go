@@ -10,6 +10,8 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/spec"
 )
 
+const IntegrationPublicationEvent = "integration-publication"
+
 var ErrIntegrationNotPublishable = errors.New("integration candidate is not approved and current")
 
 // PublishIntegration locks the queue entry and writes its deploy and outcome
@@ -45,9 +47,25 @@ func (s *Store) PublishIntegration(ctx context.Context, id int64, run *Run, base
 		if err := createRun(ctx, tx, run, steps); err != nil {
 			return err
 		}
+		if _, err := tx.Exec(ctx, "UPDATE runs SET integration_spec = $2 WHERE id = $1", run.ID, raw); err != nil {
+			return err
+		}
 		if _, err := tx.Exec(ctx, "UPDATE integration_queue SET closed_at = now(), outcome = 'merged' WHERE id = $1", id); err != nil {
 			return err
 		}
 		return publish()
 	})
+}
+
+// IntegrationPublicationSpec reads the configuration pinned when this deploy was queued.
+func (s *Store) IntegrationPublicationSpec(ctx context.Context, runID int64) (spec.Spec, error) {
+	var raw []byte
+	var sp spec.Spec
+	err := s.pool.QueryRow(ctx, `SELECT integration_spec FROM runs WHERE id = $1 AND event = $2 AND deploy AND integration_spec IS NOT NULL`,
+		runID, IntegrationPublicationEvent).Scan(&raw)
+	if err != nil {
+		return sp, err
+	}
+	err = json.Unmarshal(raw, &sp)
+	return sp, err
 }
