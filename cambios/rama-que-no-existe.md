@@ -1,0 +1,1 @@
+- **Runs:** running a branch that is no longer in the repository (merged and deleted, say) now says the branch was not found, instead of saying that rendimiento.yaml is missing and the onboarding must be merged.

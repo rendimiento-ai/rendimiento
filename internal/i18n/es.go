@@ -646,6 +646,7 @@ var catalog = map[string]string{
 	"rendimiento.ai · sent by your CI/CD platform":                     "rendimiento.ai · enviado por su plataforma de integración y despliegue continuos",
 	"rendimiento.yaml at %s: %s":                                       "rendimiento.yaml en %s: %s",
 	"rendimiento.yaml is not on %s yet; merge the onboarding PR first": "rendimiento.yaml todavía no está en %s; primero integre la solicitud de incorporación",
+	"the branch %s was not found in the repository (merged and deleted, or never pushed): %s": "la rama %s no está en el repositorio (se integró y se borró, o nunca se envió): %s",
 	"rendimiento.yaml on %s has an error, so nothing was built or released; the app keeps running its current release. Fix the file and push again.": "rendimiento.yaml en %s tiene un error, así que no se construyó ni se publicó nada; la aplicación sigue ejecutando su versión actual. Corrija el archivo y envíelo de nuevo.",
 	"rendimiento.yaml rejected; the push was not built": "rendimiento.yaml rechazado; el envío no se construyó",
 	"rendimiento: test email":                           "rendimiento: correo de prueba",
