@@ -1,0 +1,76 @@
+# Mirrors for builds
+
+A build downloads a lot: base images from Docker Hub, GitHub, Quay or Microsoft's registry, and packages from npm, Go's proxy, PyPI or Maven Central. With mirrors in your cluster each of those is downloaded once and kept: builds are faster, and they work without the internet once the mirrors have what they need. It is encargo 114 (decision 269), the part of [Nothing external](sin-nada-externo.md) that builds reach.
+
+rendimiento uses the mirrors **always**, not only with `NADA_EXTERNO=1`. [What leaves here](deploy.md#what-leaves-here) has a row for each kind of package and each registry of images: local when it has a mirror, external (or refused) when builds still go to the public registry.
+
+## Installing the mirrors {#installing}
+
+Each mirror is an addon (**Addons**, category *mirrors*), installed in the namespace `espejos`, where build pods may connect ([below](#the-network)):
+
+| Addon | Keeps | Then set on the platform |
+|---|---|---|
+| **Image mirror (zot)** | images of Docker Hub, ghcr.io, quay.io and mcr.microsoft.com, each fetched the first time it is asked for | `ESPEJO_IMAGENES`, and BuildKit's and k3s's files ([images](#images)) |
+| **npm mirror (Verdaccio)** | npm packages, for npm, pnpm and yarn | `ESPEJO_NPM=http://espejo-npm-verdaccio.espejos.svc.cluster.local:4873/` |
+| **Go module mirror (Athens)** | Go modules, and answers for `sum.golang.org` | `ESPEJO_GO=http://espejo-go-athens-proxy.espejos.svc.cluster.local` |
+| **Maven mirror (Reposilite)** | Maven packages: in its dashboard, add `https://repo.maven.apache.org/maven2` as a proxied host of `releases` first | `ESPEJO_MAVEN=http://espejo-maven-reposilite.espejos.svc.cluster.local:8080/releases` |
+| PyPI: [devpi](https://devpi.net) of your own (there is no addon yet) | Python packages | `ESPEJO_PIP=http://devpi.espejos.svc.cluster.local:3141/root/pypi/+simple/` |
+
+The settings go in the platform's ConfigMap (`rendimiento`), or in the Helm chart's `espejos:` values, and take effect when the platform starts again. Use the address the addon's Service shows if you named it otherwise.
+
+## What each step gets {#what-steps-get}
+
+Every test, task and build gets the mirrors by itself; what a step sets in its own `env` (or `args`) wins.
+
+| Mirror | Tests and tasks (environment) | Builds (build args) |
+|---|---|---|
+| npm | `NPM_CONFIG_REGISTRY`, `YARN_NPM_REGISTRY_SERVER`, `YARN_REGISTRY` | the same |
+| Go | `GOPROXY` | the same |
+| PyPI | `PIP_INDEX_URL`, `UV_DEFAULT_INDEX` (and `PIP_TRUSTED_HOST` over http) | the same |
+| Maven | `MAVEN_ARGS=-gs …`: global settings whose one mirror stands for every repository (the project's own `settings.xml` still applies over them); needs Maven 3.9 or later | `RENDIMIENTO_MAVEN_MIRROR`, the address |
+
+A **Dockerfile** only sees a build arg it declares. To use the mirrors in its `RUN` lines:
+
+```dockerfile
+ARG NPM_CONFIG_REGISTRY
+ARG GOPROXY
+ARG PIP_INDEX_URL
+RUN npm ci          # reads NPM_CONFIG_REGISTRY from the environment
+```
+
+With Maven in a Dockerfile, write a `settings.xml` with a mirror to `$RENDIMIENTO_MAVEN_MIRROR` before `mvn`. A Railpack build gets them all, as its environment.
+
+## Images {#images}
+
+Images are pulled by BuildKit (a build's `FROM`) and by each node's k3s (the image a step runs in). Point both at the image mirror, and tell the platform for What leaves here:
+
+```toml
+# buildkitd.toml: each BuildKit daemon of the pool
+[registry."docker.io"]
+  mirrors = ["espejo-imagenes-zot.espejos.svc.cluster.local:5000"]
+[registry."ghcr.io"]
+  mirrors = ["espejo-imagenes-zot.espejos.svc.cluster.local:5000"]
+[registry."espejo-imagenes-zot.espejos.svc.cluster.local:5000"]
+  http = true
+```
+
+```yaml
+# /etc/rancher/k3s/registries.yaml, on every node (then restart k3s or k3s-agent)
+mirrors:
+  docker.io:
+    endpoint: ["http://espejo-imagenes-zot.espejos.svc.cluster.local:5000"]
+  ghcr.io:
+    endpoint: ["http://espejo-imagenes-zot.espejos.svc.cluster.local:5000"]
+```
+
+k3s resolves the name on the node itself, where cluster names may not resolve: use the Service's cluster IP, or expose zot on a LAN address, if a node cannot. Both fall back to the registry itself when the mirror does not answer (unless a NetworkPolicy closes the internet). `ESPEJO_IMAGENES=docker.io=espejo-imagenes-zot.espejos.svc.cluster.local:5000,ghcr.io=…` tells the platform; with the chart, `espejos.imagenes` sets it and the bundled BuildKit's `buildkitd.toml` both.
+
+zot looks for an image in Docker Hub first, then ghcr.io, quay.io and Microsoft's registry, and keeps the first it finds. A moving tag (`latest`, `node:22`) is checked again after a day.
+
+## The network {#the-network}
+
+Build pods may reach DNS, BuildKit, the public internet and, since encargo 114, the namespace `espejos` (the `isolate-builds` NetworkPolicy; the chart's `espejos.namespace`). Nothing else of the cluster or your network: a mirror elsewhere (a LAN address) needs its own egress rule. BuildKit's daemons reach the mirrors from their own namespace.
+
+## Checking it {#checking-it}
+
+With the mirrors full, close the builds' namespace to the internet (drop the `ipBlock` rule of `isolate-builds`, or use [`deploy/nada-externo`](sin-nada-externo.md#checking-it)) and run an app: it passes from home. **Test what gets out** on the Environment page shows the internet closed, and What leaves here shows each mirror local.

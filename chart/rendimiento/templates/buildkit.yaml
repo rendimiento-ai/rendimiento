@@ -38,9 +38,36 @@ spec:
             seccompProfile: { type: Unconfined }
           volumeMounts:
             - { name: cache, mountPath: /home/user/.local/share/buildkit }
+            {{- if .Values.espejos.imagenes }}
+            - { name: config, mountPath: /home/user/.config/buildkit }
+            {{- end }}
       volumes:
         - name: cache
           emptyDir: {}
+        {{- if .Values.espejos.imagenes }}
+        - name: config
+          configMap: { name: rendimiento-buildkitd }
+        {{- end }}
+{{- if .Values.espejos.imagenes }}
+---
+# The base images' mirrors (encargo 114): BuildKit pulls each registry's
+# images from its mirror, and from the registry itself when the mirror
+# does not answer.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rendimiento-buildkitd
+  labels:
+    {{- include "rendimiento.labels" . | nindent 4 }}
+data:
+  buildkitd.toml: |
+    {{- range $registro, $espejo := .Values.espejos.imagenes }}
+    [registry."{{ $registro }}"]
+      mirrors = [{{ $espejo | quote }}]
+    [registry.{{ $espejo | quote }}]
+      http = true
+    {{- end }}
+{{- end }}
 ---
 apiVersion: v1
 kind: Service

@@ -1,6 +1,7 @@
 # CI steps run code from the repos being built (tests, Dockerfile RUN lines).
 # Keep them away from everything else: they may reach DNS, the shared
-# BuildKit daemon and the public internet (git, package registries), but
+# BuildKit daemon, the builds' mirrors (namespace espejos) and the public
+# internet (git, package registries), but
 # not other apps, databases, the Kubernetes API or the home network. The
 # coding agent's sandboxes (pods labelled rendimiento.ai/sandbox) are left
 # to isolate-sandbox, below, which does not let them reach BuildKit either.
@@ -33,6 +34,11 @@ spec:
             matchLabels: { app: buildkitd }
       ports:
         - { protocol: TCP, port: 1234 }
+    # The builds' mirrors (encargo 114, environment/espejos in the book):
+    # what is installed in the namespace espejos, and nothing else there.
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: espejos }
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0

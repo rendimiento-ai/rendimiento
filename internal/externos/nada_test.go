@@ -137,7 +137,9 @@ func TestListaNadaExterno(t *testing.T) {
 	}
 	x := &Externos{Lista: func(ctx context.Context) []Dependencia { return Lista(ctx, e, fuera()) }, NadaExterno: true}
 	v := x.Ver(context.Background())
-	if v.Externas != 0 || v.Rechazadas != 9 || !v.NadaExterno {
+	// 9, and the builds' 8 (4 kinds of package, 4 registries of images)
+	// with no mirror.
+	if v.Externas != 0 || v.Rechazadas != 17 || !v.NadaExterno {
 		t.Errorf("view: %d external, %d refused, mode %v", v.Externas, v.Rechazadas, v.NadaExterno)
 	}
 	// A refused host is still tried by the test: it shows it does not get out.
