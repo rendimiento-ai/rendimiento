@@ -449,9 +449,13 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	if err != nil {
 		return err
 	}
+	internalGitRepositories, err := platform.ParseInternalGitRepositories(os.Getenv("INTERNAL_GIT_REPOSITORIES"))
+	if err != nil {
+		return err
+	}
 	p := &platform.Platform{
 		Store: st, Kube: kube, Forja: holder, Forjas: map[string]forja.Repos{gitlab.Name: gitlabForja, bitbucket.Name: bitbucketForja, forgejo.Name: forgejoForja}, Generator: generate.Templates{}, Hub: events.NewHub(), Log: log,
-		Config: platform.Config{InternalGitOrigins: internalGitOrigins, Registry: env("REGISTRY", "registry.example.lan:5000"), BaseURL: baseURL, Zone: os.Getenv("DNS_ZONE"), Railpack: os.Getenv("RAILPACK_IMAGE") != ""},
+		Config: platform.Config{InternalGitOrigins: internalGitOrigins, InternalGitRepositories: internalGitRepositories, Registry: env("REGISTRY", "registry.example.lan:5000"), BaseURL: baseURL, Zone: os.Getenv("DNS_ZONE"), Railpack: os.Getenv("RAILPACK_IMAGE") != ""},
 	}
 	p.LiveQuota = liveQuota(settings)
 	// Live events (log lines, step changes, cancels) cross between processes

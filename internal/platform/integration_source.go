@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/url"
+	"path/filepath"
 
 	"github.com/rendimiento-ai/rendimiento/internal/pipeline"
 	"github.com/rendimiento-ai/rendimiento/internal/store"
@@ -28,6 +29,23 @@ func ParseInternalGitOrigins(raw string) (map[int64]string, error) {
 		}
 	}
 	return origins, nil
+}
+
+// ParseInternalGitRepositories accepts only explicit, absolute server paths.
+func ParseInternalGitRepositories(raw string) (map[int64]string, error) {
+	if raw == "" {
+		return nil, nil
+	}
+	var repos map[int64]string
+	if err := json.Unmarshal([]byte(raw), &repos); err != nil {
+		return nil, errors.New("INTERNAL_GIT_REPOSITORIES must be an object of app IDs and bare Git paths")
+	}
+	for id, path := range repos {
+		if id <= 0 || !filepath.IsAbs(path) || filepath.Clean(path) != path || path == "/" {
+			return nil, errors.New("INTERNAL_GIT_REPOSITORIES needs positive app IDs and absolute bare Git paths")
+		}
+	}
+	return repos, nil
 }
 
 func (p *Platform) sourceForRun(ctx context.Context, app *store.App, run *store.Run) (pipeline.Source, context.Context, error) {

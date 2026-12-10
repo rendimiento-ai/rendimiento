@@ -46,6 +46,8 @@ import (
 type Config struct {
 	// InternalGitOrigins maps app IDs to read-only clone URLs for internal publications.
 	InternalGitOrigins map[int64]string
+	// InternalGitRepositories maps pilot app IDs to server-owned bare repositories.
+	InternalGitRepositories map[int64]string
 	Registry string // registry.example.lan:5000
 	BaseURL  string // public URL of the UI, for check-run links
 	Zone     string // default DNS zone for generated domains

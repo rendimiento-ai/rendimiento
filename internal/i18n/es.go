@@ -5,6 +5,9 @@ package i18n
 // problems, statuses). Formal (usted); technical terms in Spanish.
 // Keys are the English formats; TestCatalog checks the two stay in step.
 var catalog = map[string]string{
+	"a candidate run is required": "se requiere una ejecución candidata",
+	"the integration candidate is no longer ready for publication": "el candidato de integración ya no está listo para publicarse",
+	"the internal Git publication could not be completed": "no se pudo completar la publicación en Git interno",
 	"the internal Git source is unavailable": "el origen de Git interno no está disponible",
 	"the internal Git publication spec is unavailable": "la configuración de la publicación en Git interno no está disponible",
 	"integration tests require a passing branch run in an app that merges manually on GitHub": "la prueba de integración requiere una ejecución aprobada en una rama de una aplicación que se integra manualmente en GitHub",
