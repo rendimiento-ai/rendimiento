@@ -1,0 +1,1 @@
+- **Cola de integración:** una persona administradora puede publicar el candidato probado de una aplicación piloto configurada por el operador. La bitácora y la ejecución registran quién aprobó el despliegue.

@@ -44,6 +44,10 @@ import (
 
 // Config is the platform's cluster-level settings.
 type Config struct {
+	// InternalGitOrigins maps app IDs to read-only clone URLs for internal publications.
+	InternalGitOrigins map[int64]string
+	// InternalGitRepositories maps pilot app IDs to server-owned bare repositories.
+	InternalGitRepositories map[int64]string
 	Registry string // registry.example.lan:5000
 	BaseURL  string // public URL of the UI, for check-run links
 	Zone     string // default DNS zone for generated domains
@@ -918,12 +922,31 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 		p.mu.Unlock()
 	}()
 
-	checkID := p.startCheck(ctx, app, run)
+	internal := run.Event == store.IntegrationPublicationEvent
+	src, cloneCtx, err := p.sourceForRun(runCtx, app, run)
+	if err != nil {
+		log.Error("resolve publication source", "error", err)
+		_ = p.Store.FinishRun(ctx, run.ID, store.RunFailed, M("the internal Git source is unavailable"))
+		p.publishRun(app, run.ID)
+		return
+	}
+	var checkID int64
+	if !internal {
+		checkID = p.startCheck(ctx, app, run)
+	}
 	p.publishRun(app, run.ID)
 
 	candidate := run.Event == store.IntegrationCandidateEvent
 	sp := app.Spec
-	if !run.Deploy {
+	if internal {
+		sp, err = p.Store.IntegrationPublicationSpec(ctx, run.ID)
+		if err != nil {
+			log.Error("read internal publication spec", "error", err)
+			_ = p.Store.FinishRun(ctx, run.ID, store.RunFailed, M("the internal Git publication spec is unavailable"))
+			p.publishRun(app, run.ID)
+			return
+		}
+	} else if !run.Deploy {
 		// Branch/PR runs build the spec at their own commit.
 		raw, err := p.repos(app).FileAt(ctx, app.InstallationID, app.Repo, spec.FileName, run.SHA)
 		if err == nil {
@@ -1000,8 +1023,7 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 		}
 		toRun[i].DependsOn = deps
 	}
-	src := pipeline.Source{Repo: p.cloneURL(ctx, app), SHA: run.SHA, Branch: run.Branch, Deploy: run.Deploy, App: app.Name}
-	results, err := p.Runner.Run(withInstallation(runCtx, app), strconv.FormatInt(run.ID, 10), src, toRun)
+	results, err := p.Runner.Run(cloneCtx, strconv.FormatInt(run.ID, 10), src, toRun)
 	for id, r := range kept {
 		if results == nil {
 			results = map[string]pipeline.StepResult{}
@@ -1113,7 +1135,7 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 	if status == store.RunSucceeded && !run.Deploy && !candidate && mergesItself(app) {
 		p.MergeReady(ctx, app) // after the check: GitHub may ask for it before merging
 	}
-	if !candidate && (status == store.RunSucceeded || status == store.RunFailed) {
+	if !internal && !candidate && (status == store.RunSucceeded || status == store.RunFailed) {
 		go p.pedirAlDia(context.WithoutCancel(ctx), app, run, status == store.RunFailed) // a dependency update's report (decision 191)
 		go p.marcarFijadas(context.WithoutCancel(ctx), app, run)                         // pins without a retention (encargo 143)
 	}

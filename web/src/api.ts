@@ -288,6 +288,7 @@ export interface IntegrationStatus {
   id?: number;
   state?: "queued" | "testing" | "passed" | "failed" | "superseded" | "merged";
   candidateId?: number;
+  publishable?: boolean;
 }
 
 export interface Run {
@@ -2252,6 +2253,7 @@ export const api = {
   retryRun: (id: number) => request<Run>("POST", `/api/runs/${id}/retry`),
   approveMerge: (id: number) => request<Run>("POST", `/api/runs/${id}/merge`),
   integrationStatus: (id: number) => request<IntegrationStatus>("GET", `/api/runs/${id}/integration`),
+  approveInternalPublication: (id: number, candidateId: number) => request<Run>("POST", `/api/runs/${id}/integration/publish`, { candidateId }),
   requestIntegrationTest: (id: number) => request<IntegrationStatus>("POST", `/api/runs/${id}/integration`),
   /** The inbox «Para integrar»: what is ready in every app, in order (Ruta 272). */
   bandeja: () => request<Bandeja>("GET", "/api/bandeja"),

@@ -10,6 +10,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/events"
 	"github.com/rendimiento-ai/rendimiento/internal/pgprueba"
 	"github.com/rendimiento-ai/rendimiento/internal/pipeline"
+	"github.com/rendimiento-ai/rendimiento/internal/spec"
 	"github.com/rendimiento-ai/rendimiento/internal/store"
 )
 
@@ -106,8 +107,15 @@ func TestPublishLocalIntegrationFromQueue(t *testing.T) {
 	t.Run("approved publication recovers queued deployment", func(t *testing.T) {
 		git("", "update-ref", "refs/heads/main", base)
 		git("", "update-ref", "refs/heads/proposal", head)
-		p := &Platform{Store: db, Hub: events.NewHub()}
-		approval := localPublicationApproval{RequestID: id, Base: base, Head: head, Candidate: candidate}
+		p := &Platform{Store: db, Hub: events.NewHub(), Config: Config{
+			InternalGitOrigins:      map[int64]string{app.ID: "https://git.example.lan/demo.git"},
+			InternalGitRepositories: map[int64]string{app.ID: repo},
+		}}
+		source := &store.Run{AppID: app.ID, Branch: "proposal", SHA: head}
+		if _, err := p.ApproveInternalPublication(ctx, app, source, run.ID+1, "reviewer"); err == nil {
+			t.Fatal("approval for a different candidate was accepted")
+		}
+		approval := localPublicationApproval{RequestID: id, CandidateID: run.ID, Base: base, Head: head, Candidate: candidate}
 		if _, err := p.publishLocalRelease(ctx, app, repo, approval); err == nil {
 			t.Fatal("publication without a person was accepted")
 		}
@@ -117,7 +125,7 @@ func TestPublishLocalIntegrationFromQueue(t *testing.T) {
 		if err := publishLocalIntegration(ctx, repo, "main", "proposal", base, head, candidate, receipt); err != nil {
 			t.Fatal(err)
 		}
-		deploy, err := p.publishLocalRelease(ctx, app, repo, approval)
+		deploy, err := p.ApproveInternalPublication(ctx, app, source, run.ID, approval.By)
 		if err != nil || !deploy.Deploy || deploy.SHA != candidate || deploy.Branch != "main" {
 			t.Fatalf("deploy = %+v, %v", deploy, err)
 		}
@@ -125,8 +133,15 @@ func TestPublishLocalIntegrationFromQueue(t *testing.T) {
 			t.Fatal("publication queued a second deploy")
 		}
 		stored, err := db.GetRun(ctx, deploy.ID)
-		if err != nil || stored.SHA != candidate || !stored.Deploy || len(stored.Steps) != 1 {
+		if err != nil || stored.SHA != candidate || stored.ApprovedBy != "reviewer" || !stored.Deploy || len(stored.Steps) != 1 {
 			t.Fatalf("stored deploy = %+v, %v", stored, err)
+		}
+		if err := db.UpdateAppSpec(ctx, app.ID, spec.Spec{}); err != nil {
+			t.Fatal(err)
+		}
+		pinned, err := db.IntegrationPublicationSpec(ctx, deploy.ID)
+		if err != nil || len(pinned.Tasks) != 1 || pinned.Tasks[0].Name != "check" {
+			t.Fatalf("pinned spec = %+v, %v", pinned, err)
 		}
 	})
 
