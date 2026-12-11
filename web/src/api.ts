@@ -1211,6 +1211,27 @@ export interface Portada {
   latest: RutaEntry[];
 }
 
+/** Where an app keeps its configuration in git (api.GitOpsVista, encargo 157). In Espejo rendimiento writes each
+ *  version it deploys to the repository, as a record: what runs is still decided by rendimiento. */
+export type GitOpsMode = "apagado" | "espejo";
+export interface GitOpsVista {
+  mode: GitOpsMode;
+  /** owner/name on the app's forja, never the app's own repository. */
+  repo: string;
+  branch: string;
+  /** Where in the repository ("" is its root). */
+  folder: string;
+  /** The last version written, and the commit it made. */
+  lastRelease?: number;
+  lastCommit?: string;
+  /** Why the last write failed (the deploy never waits for it). */
+  lastError?: string;
+  lastAt?: string;
+  updatedBy?: string;
+  /** The version running now (0 before the first). */
+  live: number;
+}
+
 /** How an app's default branch is protected on its forja, at its last look (api.ProteccionVista, encargo 141). */
 export interface ProteccionVista {
   /**
@@ -2256,6 +2277,9 @@ export const api = {
   doEncargos: (ids: number[], notes?: Record<number, string>) => request<{ sent: number }>("POST", "/api/encargos/do", { ids, notes }),
   setAppAutoEncargo: (app: string, mode: AutoEncargo | "") => request<void>("PUT", `/api/apps/${app}/auto-encargo`, { mode }),
   setAppAutoMerge: (app: string, on: boolean, any: boolean) => request<void>("PUT", `/api/apps/${app}/auto-merge`, { on, any }),
+  gitops: (app: string) => request<GitOpsVista>("GET", `/api/apps/${app}/gitops`),
+  setGitOps: (app: string, g: { mode: GitOpsMode; repo: string; branch: string; folder: string }) => request<GitOpsVista>("PUT", `/api/apps/${app}/gitops`, g),
+  exportGitOps: (app: string) => request<GitOpsVista>("POST", `/api/apps/${app}/gitops/export`),
   proteccion: (app: string) => request<ProteccionVista>("GET", `/api/apps/${app}/proteccion`),
   revisarProteccion: (app: string) => request<ProteccionVista>("POST", `/api/apps/${app}/proteccion`),
   reglaProteccionURL: (app: string) => `/api/apps/${app}/proteccion/regla`,

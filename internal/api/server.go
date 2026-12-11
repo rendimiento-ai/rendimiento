@@ -597,6 +597,10 @@ func (s *Server) Handler() http.Handler {
 	auth(store.MemberCollaborator, "PUT /api/apps/{app}/addons/{addon}", s.putAppAddon)
 	auth(store.MemberAdmin, "PUT /api/apps/{app}/auto-encargo", s.putAppAutoEncargo)
 	auth(store.MemberAdmin, "PUT /api/apps/{app}/auto-merge", s.putAppAutoMerge)
+	// Where the app keeps its configuration in git (GitOps, encargo 157).
+	auth(store.MemberGuest, "GET /api/apps/{app}/gitops", s.getGitOps)
+	auth(store.MemberAdmin, "PUT /api/apps/{app}/gitops", s.putGitOps)
+	auth(store.MemberCollaborator, "POST /api/apps/{app}/gitops/export", s.exportGitOps)
 	// How the app's default branch is protected on its forja (encargo 141).
 	auth(store.MemberGuest, "GET /api/apps/{app}/proteccion", s.getProteccion)
 	auth(store.MemberCollaborator, "POST /api/apps/{app}/proteccion", s.revisarProteccion)
