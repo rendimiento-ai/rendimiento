@@ -1,4 +1,4 @@
-- **AI:** an app can be marked **Its data does not leave** (its Settings, or `ai: soloLocal: true` in its `rendimiento.yaml`). Agent keys of a model outside then do not see it, the diagnostician and *al día* use only the local model for it (or do not run, and say why), and the coding agent does not take its encargos.
+- **AI:** an app can be marked **Its data does not leave** (its Settings, or `ai: soloLocal: true` in its `rendimiento.yaml`). Agent keys of a model outside then do not see it, the diagnostician, *al día*, the estimator and conversations use only the local model for it (conversations outside do not read its entries) (or do not run, and say why), and the coding agent does not take its encargos.
 - **Agent keys** say where their model runs, **outside** or **internal** (Ruta → Keys). Every existing key is outside.
 - **AI page:** each agent can think with its own model (the organization's, local, your key or the platform's).
 - **Environment → What leaves here** shows what AI sees: each agent's model and each agent key's apps.
