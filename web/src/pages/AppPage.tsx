@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { addonsApi, api, appSecretNames, duration, isLibrary, session, subscribe, timeAgo, universeApi, type App, type AppAccess, type AutoEncargo, type BranchKind, type GitOpsMode, type GitOpsVista, type MemberRole, type Release, type ReleasePolicy, type ReleaseSignature, type ReleaseTask, type ReleaseTest, type Run } from "../api";
+import { addonsApi, api, appSecretNames, duration, isLibrary, session, subscribe, timeAgo, universeApi, type App, type AppAccess, type AutoEncargo, type BranchKind, type GitOpsMode, type GitOpsVista, type MemberRole, type PasoAmbiente, type Release, type ReleasePolicy, type ReleaseSignature, type ReleaseTask, type ReleaseTest, type Run } from "../api";
 import { memberRoleLabel } from "./Members";
 import { autoEncargoName } from "./IA";
 import { ErrorBox, PhaseBadge, ResourceTree, RunBadge, Switch, usePoll } from "../components/ui";
@@ -572,13 +572,85 @@ function Runs({ app }: { app: App }) {
 /**
  * The Releases tab: each release with its images, verification and deploy tasks, and rolling back to one.
  */
+const pasoEstado: Record<PasoAmbiente["estado"], string> = { hecho: "done", en_curso: "in progress", pendiente: "pending", fallo: "failed", saltado: "skipped" };
+
+const pasoMarca: Record<PasoAmbiente["estado"], [string, string]> = {
+  hecho: ["ok", "✓"], en_curso: ["warn", "↻"], pendiente: ["cola", "○"], fallo: ["bad", "✕"], saltado: ["salto", "–"],
+};
+
+/** What a step of a version on its way to an environment is called. */
+function nombrePaso(p: PasoAmbiente, ambiente: string): string {
+  switch (p.clave) {
+    case "paso": return p.nombre ?? "";
+    case "promover": return t("Promoted from {env}", { env: p.nombre ?? "" });
+    case "desplegar": return t("Deploy to {env}", { env: ambiente });
+    case "arrancar": return t("Start healthy");
+    case "verificar": return t("Verify");
+  }
+}
+
+/**
+ * The steps of the newest version on its way to an environment (or of the one that runs), as a list like a checklist:
+ * done, the one it is on, what is left, and what failed with why; «Complete» at the end. Once complete, the list folds
+ * into that one line, and opens with a click.
+ */
+function PasosAmbiente({ app, ambiente, pasos, completo, run, numero }: { app: App; ambiente: string; pasos: PasoAmbiente[]; completo: boolean; run?: number; numero?: number }) {
+  const [abierto, setAbierto] = useState(false);
+  const fallo = pasos.find((p) => p.estado === "fallo");
+  const enCurso = pasos.find((p) => p.estado === "en_curso");
+  const ver = run ? <Link to={`/apps/${app.name}/runs/${run}`}>{t("run #{n}", { n: run })}</Link> : null;
+  if (completo && !abierto) {
+    return (
+      <span className="small">
+        <span className="ramas-paso ok">✓ {numero ? t("#{n} complete", { n: numero }) : t("Complete")}</span>{" "}
+        <button type="button" className="pasos-ambiente-boton small" onClick={() => setAbierto(true)}>{tn(pasos.length, "see {n} step", "see {n} steps")}</button>
+      </span>
+    );
+  }
+  return (
+    <div className="stack small" style={{ gap: 2 }} aria-live="polite">
+      <span className="muted">
+        {fallo ? t("It stopped at a step:") : enCurso ? t("On its way:") : t("Steps:")}
+        {ver && <> {ver}</>}
+      </span>
+      <ul className="pasos-ambiente">
+        {pasos.map((p, i) => {
+          const [c, marca] = pasoMarca[p.estado];
+          return (
+            <li key={i} className={`pasos-ambiente-paso ${c}`} aria-label={`${nombrePaso(p, ambiente)}: ${t(pasoEstado[p.estado])}`}>
+              <span className="pasos-ambiente-marca">{marca}</span>
+              <span style={p.estado === "en_curso" ? { fontWeight: 600 } : undefined}>{nombrePaso(p, ambiente)}</span>
+              {p.detail && (p.estado === "fallo" || p.estado === "en_curso") && <span className="muted"> · {p.detail}</span>}
+            </li>
+          );
+        })}
+        {completo && (
+          <li className="pasos-ambiente-paso ok">
+            <span className="pasos-ambiente-marca">✓</span>
+            <strong>{t("Complete")}</strong>
+          </li>
+        )}
+      </ul>
+      {completo && <button type="button" className="pasos-ambiente-boton small" style={{ alignSelf: "start" }} onClick={() => setAbierto(false)}>{t("Fold the steps")}</button>}
+    </div>
+  );
+}
+
 /**
  * The app's environments (encargo 158): a card for each one before production, with the version it runs, its commit,
  * since when and its health, and the button that promotes it to the next; production last. A push to the default
  * branch deploys to the first; promoting carries that very version, by digest and with its number, to the next.
  */
 function Ambientes({ app }: { app: App }) {
-  const { data, error, reload } = usePoll(() => api.ambientes(app.name), [app.name], 10000);
+  // While a version is on its way somewhere, every 3 seconds, so its steps show as they go; otherwise every 10.
+  const [rapido, setRapido] = useState(false);
+  const { data, error, reload } = usePoll(() => api.ambientes(app.name), [app.name, rapido], rapido ? 3000 : 10000);
+  useEffect(() => {
+    if (!data) return;
+    const enCamino = data.antes.some((e) => (e.pasos?.length ?? 0) > 0 && !e.completo && !e.pasos!.some((p) => p.estado === "fallo"))
+      || (!!data.produccionPasos?.length && !data.produccionCompleta && !data.produccionPasos.some((p) => p.estado === "fallo"));
+    setRapido(enCamino);
+  }, [data]);
   const [busy, setBusy] = useState<string>();
   const conexion = useConexion();
   const admin = (app.role ?? session.role) === "admin";
@@ -607,6 +679,8 @@ function Ambientes({ app }: { app: App }) {
               <strong>{e.ambiente}</strong>
               {e.estado && <span className={`badge ${salud[e.estado] ?? ""}`}>{nombreSalud[e.estado] ?? e.estado}</span>}
             </div>
+            {e.url && <a className="small mono" href={e.url} target="_blank" rel="noreferrer">{e.url.replace(/^https:\/\//, "")}</a>}
+            {(e.pasos?.length ?? 0) > 0 && <PasosAmbiente app={app} ambiente={e.ambiente} pasos={e.pasos!} completo={e.completo} run={e.run} numero={e.numero} />}
             {e.version ? (
               <>
                 <span>{t("Release #{n}", { n: e.version.number })}{e.version.promovidaDe && <span className="small muted"> · {t("from {env}", { env: e.version.promovidaDe })}</span>}</span>
@@ -631,6 +705,8 @@ function Ambientes({ app }: { app: App }) {
             <strong>{t("produccion")}</strong>
             {prod && <VerifyBadge r={prod} />}
           </div>
+          {data?.produccionUrl && <a className="small mono" href={data.produccionUrl} target="_blank" rel="noreferrer">{data.produccionUrl.replace(/^https:\/\//, "")}</a>}
+          {prod && (data?.produccionPasos?.length ?? 0) > 0 && <PasosAmbiente app={app} ambiente={t("produccion")} pasos={data!.produccionPasos!} completo={data!.produccionCompleta} numero={prod.number} />}
           {prod ? (
             <>
               <span>{t("Release #{n}", { n: prod.number })}{prod.promovidaDe && <span className="small muted"> · {t("from {env}", { env: prod.promovidaDe })}</span>}</span>

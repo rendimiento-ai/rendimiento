@@ -197,6 +197,20 @@ type AmbienteOut struct {
 	// una persona, desde la página de la aplicación.
 	Siguiente  string `json:"siguiente"`
 	Promovible bool   `json:"promovible"`
+	// URL es la dirección del ambiente. Pasos son los de la versión más
+	// nueva en camino (o la que corre): los de su ejecución, desplegar y
+	// arrancar, cada uno hecho, en_curso, pendiente, fallo o saltado; Completo
+	// cuando ya corre sana.
+	URL      string    `json:"url,omitempty"`
+	Pasos    []PasoOut `json:"pasos,omitempty"`
+	Completo bool      `json:"completo"`
+}
+
+// PasoOut is a step of a version on its way to an environment.
+type PasoOut struct {
+	Paso    string `json:"paso"`
+	Estado  string `json:"estado"`
+	Detalle string `json:"detalle,omitempty"`
 }
 
 // Ambientador is what of the platform tells an app's environments before

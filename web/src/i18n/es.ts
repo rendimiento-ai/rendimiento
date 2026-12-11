@@ -4557,4 +4557,16 @@ export const es: Record<string, string> = {
   "its own choice": "escogido para él",
   "agent key": "llave de agente",
   "Al día": "Al día",
+  // The steps of a version on its way to an environment (the environment cards).
+  "Promoted from {env}": "Promovida desde {env}",
+  "Deploy to {env}": "Desplegar en {env}",
+  "Start healthy": "Arrancar sana",
+  "#{n} complete": "N.º {n} completa",
+  "Complete": "Completo",
+  "see {n} step": "ver {n} paso",
+  "see {n} steps": "ver {n} pasos",
+  "It stopped at a step:": "Se detuvo en un paso:",
+  "On its way:": "En camino:",
+  "Steps:": "Pasos:",
+  "Fold the steps": "Ocultar los pasos",
 };

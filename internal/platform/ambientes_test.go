@@ -71,6 +71,13 @@ func TestEnvironmentsAndPromotion(t *testing.T) {
 	if err != nil || len(states) != 1 || states[0].Version.Number != 1 || states[0].Next != spec.Production || !states[0].Promotable {
 		t.Fatalf("environments: %+v %v", states, err)
 	}
+	// Its card shows its address and the steps that brought #1 there: the
+	// run's own, deploying and starting.
+	if st := states[0]; st.URL != "https://escalones-pruebas.example.com" || st.Run == 0 || len(st.Pasos) < 3 ||
+		st.Pasos[len(st.Pasos)-2].Clave != PasoDesplegar || st.Pasos[len(st.Pasos)-2].Estado != PasoHecho ||
+		st.Pasos[len(st.Pasos)-1].Clave != PasoArrancar {
+		t.Fatalf("environment card: url %q run %d steps %+v", st.URL, st.Run, st.Pasos)
+	}
 
 	// 2. Promoting #1 makes production's #1, with pruebas' very image.
 	got, err := p.Promote(ctx, app, "pruebas", 1, "ana")

@@ -4671,3 +4671,14 @@ button.grande{min-height:48px;padding:0 20px;font-size:16px}
 .sello-boton:hover svg, .sello-boton:focus-visible svg { transform: rotate(-12deg) scale(1.15); }
 .sello-boton:focus-visible { outline: 2px solid var(--accent); }
 @media (prefers-reduced-motion: reduce) { .sello svg { transition: none; } }
+
+/* The steps of a version on its way to an environment (the environment cards). */
+.pasos-ambiente { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.pasos-ambiente-paso { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+.pasos-ambiente-paso > span:nth-child(2) { font-family: var(--mono); font-size: 12.5px; }
+.pasos-ambiente-marca { width: 1.1em; text-align: center; flex: none; }
+.pasos-ambiente-paso.ok .pasos-ambiente-marca { color: var(--ok); }
+.pasos-ambiente-paso.bad .pasos-ambiente-marca, .pasos-ambiente-paso.bad > span:nth-child(2) { color: var(--bad); }
+.pasos-ambiente-paso.warn .pasos-ambiente-marca { color: var(--warn); }
+.pasos-ambiente-paso.cola, .pasos-ambiente-paso.salto { color: var(--muted); }
+.pasos-ambiente-boton { background: none; border: none; padding: 0; color: var(--link); cursor: pointer; font: inherit; }

@@ -335,6 +335,44 @@ type EnvironmentState struct {
 	// Promotable: a version runs here that the next environment has not
 	// run, nor a newer one.
 	Promotable bool `json:"promotable"`
+	// URL is the environment's address (its first service with a domain;
+	// "" when none has one).
+	URL string `json:"url,omitempty"`
+	// Pasos are the steps of the newest version on its way here, or of the
+	// one that runs: the run's own steps, deploying and starting, so a
+	// person sees where it goes and what failed. Completo when it runs
+	// healthy.
+	Pasos    []Paso `json:"pasos,omitempty"`
+	Run      int64  `json:"run,omitempty"`
+	Numero   int64  `json:"numero,omitempty"`
+	Completo bool   `json:"completo"`
+}
+
+// Kinds of Paso.
+const (
+	PasoEjecucion = "paso"      // a step of the run (Nombre is its id)
+	PasoPromover  = "promover"  // promoted from Nombre
+	PasoDesplegar = "desplegar" // deployed to the environment
+	PasoArrancar  = "arrancar"  // its pods started healthy
+	PasoVerificar = "verificar" // production's verification
+)
+
+// States of a Paso.
+const (
+	PasoHecho     = "hecho"
+	PasoEnCurso   = "en_curso"
+	PasoPendiente = "pendiente"
+	PasoFallo     = "fallo"
+	PasoSaltado   = "saltado"
+)
+
+// Paso is one step of a version on its way to an environment.
+type Paso struct {
+	Clave  string `json:"clave"`
+	Nombre string `json:"nombre,omitempty"`
+	Estado string `json:"estado"`
+	// Detail says what failed, or how it goes.
+	Detail string `json:"detail,omitempty"`
 }
 
 // Environments are the app's environments before production as they run
@@ -353,8 +391,19 @@ func (p *Platform) Environments(ctx context.Context, app *store.App) ([]Environm
 		prodNumber = r.Number
 	}
 	out := make([]EnvironmentState, 0, len(before))
-	for _, e := range before {
+	var runs []*store.Run
+	if rs, err := p.Store.ListRuns(ctx, app.ID, 15); err == nil {
+		runs = rs
+	}
+	for i, e := range before {
 		st := EnvironmentState{Ambiente: e.Name, Next: app.Spec.NextEnvironment(e.Name), Version: latest[e.Name]}
+		envSpec := app.Spec
+		if st.Version != nil {
+			envSpec = st.Version.Spec
+		}
+		if env, ok := envSpec.EnvironmentNamed(e.Name); ok {
+			st.URL = SiteURL(spec.EnvironmentOf(envSpec, env))
+		}
 		if st.Version != nil {
 			sctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 			est, msg, err := p.Target().Estado(sctx, EnvironmentName(app.Name, e.Name), st.Version.Number)
@@ -374,9 +423,161 @@ func (p *Platform) Environments(ctx context.Context, app *store.App) ([]Environm
 			}
 			st.Promotable = st.Version.Number > nextNumber
 		}
+		if i == 0 {
+			p.pasosPrimero(ctx, &st, runs)
+		} else {
+			pasosVersion(&st)
+		}
 		out = append(out, st)
 	}
 	return out, nil
+}
+
+// SiteURL is the address of a spec's first service with a domain.
+func SiteURL(sp spec.Spec) string {
+	for _, svc := range sp.Services {
+		if svc.Domain != "" {
+			return "https://" + svc.Domain
+		}
+	}
+	return ""
+}
+
+// pasosPrimero fills the steps of the first environment, where a push
+// deploys: the newest run that deploys, while it has not made the version
+// that runs (it goes on, or failed), else the version that runs.
+func (p *Platform) pasosPrimero(ctx context.Context, st *EnvironmentState, runs []*store.Run) {
+	v := st.Version
+	for _, r := range runs {
+		if !r.Deploy {
+			continue
+		}
+		if v != nil && v.RunID != nil && r.ID <= *v.RunID {
+			break // the version that runs is as new as any run
+		}
+		if r.Status == store.RunSucceeded {
+			continue // it deployed nothing here (nothing to deploy)
+		}
+		full, err := p.Store.GetRun(ctx, r.ID)
+		if err != nil {
+			break
+		}
+		st.Run, st.Pasos = full.ID, pasosDeEjecucion(full)
+		dep := Paso{Clave: PasoDesplegar, Estado: PasoPendiente}
+		arr := Paso{Clave: PasoArrancar, Estado: PasoPendiente}
+		switch full.Status {
+		case store.RunFailed, store.RunCancelled:
+			dep.Estado, arr.Estado = PasoSaltado, PasoSaltado
+			if strings.HasPrefix(full.Message, "deploy to ") {
+				dep.Estado, dep.Detail = PasoFallo, full.Message
+			}
+		case store.RunRunning:
+			if todosHechos(st.Pasos) {
+				dep.Estado = PasoEnCurso
+			}
+		}
+		st.Pasos = append(st.Pasos, dep, arr)
+		return
+	}
+	if v == nil {
+		return
+	}
+	if v.PromovidaDe == "" && v.RunID != nil {
+		if full, err := p.Store.GetRun(ctx, *v.RunID); err == nil {
+			st.Run, st.Pasos = full.ID, pasosDeEjecucion(full)
+		}
+	}
+	pasosVersion(st)
+}
+
+// pasosVersion adds the steps of the version that runs: promoted (when it
+// was), deployed and started, and whether it is complete.
+func pasosVersion(st *EnvironmentState) {
+	v := st.Version
+	if v == nil {
+		return
+	}
+	st.Numero = v.Number
+	if v.PromovidaDe != "" {
+		st.Pasos = append(st.Pasos, Paso{Clave: PasoPromover, Nombre: v.PromovidaDe, Estado: PasoHecho})
+	}
+	st.Pasos = append(st.Pasos, Paso{Clave: PasoDesplegar, Estado: PasoHecho})
+	arr := Paso{Clave: PasoArrancar}
+	switch st.Estado {
+	case "sana", "reemplazada":
+		arr.Estado = PasoHecho
+	case "fallida":
+		arr.Estado, arr.Detail = PasoFallo, st.Mensaje
+	default:
+		arr.Estado, arr.Detail = PasoEnCurso, st.Mensaje
+	}
+	st.Pasos = append(st.Pasos, arr)
+	st.Completo = arr.Estado == PasoHecho
+}
+
+// pasosDeEjecucion are a run's steps as Pasos: one that is left pending in
+// a run that ended was skipped.
+func pasosDeEjecucion(r *store.Run) []Paso {
+	ended := r.Status != store.RunRunning && r.Status != store.RunQueued
+	out := make([]Paso, 0, len(r.Steps))
+	for _, s := range r.Steps {
+		ps := Paso{Clave: PasoEjecucion, Nombre: s.ID}
+		switch s.Status {
+		case "succeeded", "reused":
+			ps.Estado = PasoHecho
+		case "running":
+			ps.Estado = PasoEnCurso
+		case "failed":
+			ps.Estado, ps.Detail = PasoFallo, s.Message
+		case "skipped":
+			ps.Estado = PasoSaltado
+		default:
+			ps.Estado = PasoPendiente
+			if ended {
+				ps.Estado = PasoSaltado
+			}
+		}
+		out = append(out, ps)
+	}
+	return out
+}
+
+func todosHechos(ps []Paso) bool {
+	for _, x := range ps {
+		if x.Estado == PasoPendiente || x.Estado == PasoEnCurso {
+			return false
+		}
+	}
+	return true
+}
+
+// PasosProduccion are the steps of production's newest release: promoted
+// (when it was), deployed (its pre-deploy tasks and the apply) and
+// verified, and whether it is complete.
+func PasosProduccion(rel *store.Release) ([]Paso, bool) {
+	if rel == nil {
+		return nil, false
+	}
+	var out []Paso
+	if rel.PromovidaDe != "" {
+		out = append(out, Paso{Clave: PasoPromover, Nombre: rel.PromovidaDe, Estado: PasoHecho})
+	}
+	dep := Paso{Clave: PasoDesplegar, Estado: PasoHecho}
+	ver := Paso{Clave: PasoVerificar}
+	switch rel.VerifyStatus {
+	case "":
+		dep.Estado, ver.Estado = PasoEnCurso, PasoPendiente
+	case store.VerifyBlocked:
+		dep.Estado, dep.Detail, ver.Estado = PasoFallo, rel.VerifyMessage, PasoSaltado
+	case store.VerifyRunning:
+		ver.Estado = PasoEnCurso
+	case store.VerifyPassed, store.VerifySkipped, store.VerifySuperseded:
+		ver.Estado = PasoHecho
+	default:
+		ver.Estado, ver.Detail = PasoFallo, rel.VerifyMessage
+	}
+	out = append(out, dep, ver)
+	return out, ver.Estado == PasoHecho
 }
 
 // mirrorEnvironment writes a version that reached an environment before
