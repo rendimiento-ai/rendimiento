@@ -172,6 +172,25 @@ type estadoOut struct {
 	// esperar o no tomar, con su porqué (encargo 143). Léalas antes de
 	// revertir o fijar una versión.
 	Retenciones []RetencionOut `json:"retenciones,omitempty"`
+	// GitOps: dónde guarda su configuración en git y cómo fue la última
+	// escritura (encargo 157). Sin él, la aplicación no la guarda.
+	GitOps *GitOpsOut `json:"gitops,omitempty"`
+}
+
+// GitOpsOut is where an app keeps its configuration in git, as agents see it.
+type GitOpsOut struct {
+	// Modo: espejo (rendimiento escribe cada versión que despliega; lo que
+	// corre lo decide rendimiento, no el repositorio).
+	Modo    string `json:"modo"`
+	Repo    string `json:"repo"`
+	Rama    string `json:"rama"`
+	Carpeta string `json:"carpeta,omitempty"`
+	// UltimaVersion es la última versión escrita, y UltimoCommit el último
+	// commit que hizo.
+	UltimaVersion *int64     `json:"ultima_version,omitempty"`
+	UltimoCommit  string     `json:"ultimo_commit,omitempty"`
+	Error         string     `json:"error,omitempty"`
+	Cuando        *time.Time `json:"cuando,omitempty"`
 }
 
 // ProteccionOut is how the forja protects an app's default branch, as
@@ -288,7 +307,7 @@ func short(sha string) string {
 // limited to some apps sees and acts on those only.
 func (s *Server) addPlataformaTools(srv herramientas, write bool) {
 	addTool(s, srv, &mcp.Tool{Name: "apps_listar", Description: "Las aplicaciones que despliega la plataforma, con su última ejecución y su versión en producción."}, s.appsListar)
-	addTool(s, srv, &mcp.Tool{Name: "app_estado", Description: "El estado de una aplicación: sus servicios, sus últimas ejecuciones y versiones (con su verificación y, de una que no la superó, lo que se vio al fallar: el estado de sus pods, los avisos y sus últimas líneas), los problemas abiertos, su libreta (lo que se pidió para ella y si ya se hizo: lo abierto, y lo hecho o descartado esta semana), cómo protege la forja su rama principal (qué le falta a la regla) y las dependencias que retiene, con su porqué."}, s.appEstado)
+	addTool(s, srv, &mcp.Tool{Name: "app_estado", Description: "El estado de una aplicación: sus servicios, sus últimas ejecuciones y versiones (con su verificación y, de una que no la superó, lo que se vio al fallar: el estado de sus pods, los avisos y sus últimas líneas), los problemas abiertos, su libreta (lo que se pidió para ella y si ya se hizo: lo abierto, y lo hecho o descartado esta semana), cómo protege la forja su rama principal (qué le falta a la regla), si guarda su configuración en git (GitOps: el repositorio y la última versión escrita) y las dependencias que retiene, con su porqué."}, s.appEstado)
 	addTool(s, srv, &mcp.Tool{Name: "mesa_leer", Description: "La mesa de trabajo de una aplicación: cada rama con su solicitud de integración, su última ejecución y sus encargos, y a quién le toca (usted: una persona; trabajando; sobra: se puede cerrar; hoy: entró hoy). Léala antes de abrir una rama nueva: si ya hay una para lo mismo, siga en esa."}, s.mesaLeer)
 	addTool(s, srv, &mcp.Tool{Name: "ejecucion_leer", Description: "Una ejecución de CI con sus pasos y el estado de cada uno, y las versiones que la rama fija sin una retención que diga por qué. Para ver por qué falló un paso, use paso_registro."}, s.ejecucionLeer)
 	addTool(s, srv, &mcp.Tool{Name: "paso_registro", Description: "El final del registro de un paso de una ejecución (200 líneas si no se piden más)."}, s.pasoRegistro)
@@ -499,6 +518,14 @@ func (s *Server) appEstado(ctx context.Context, k store.AgentKey, in appIn) (est
 	}); ok {
 		if p, err := pr.Proteccion(ctx, a.ID); err == nil {
 			out.Proteccion = proteccionOut(p)
+		}
+	}
+	if gp, ok := s.Plataforma.(interface {
+		AppGitOps(ctx context.Context, appID int64) (*store.AppGitOps, error)
+	}); ok {
+		if g, err := gp.AppGitOps(ctx, a.ID); err == nil && g.Mode != store.GitOpsApagado {
+			out.GitOps = &GitOpsOut{Modo: g.Mode, Repo: g.Repo, Rama: g.Branch, Carpeta: g.Folder,
+				UltimaVersion: g.LastRelease, UltimoCommit: g.LastCommit, Error: g.LastError, Cuando: g.LastAt}
 		}
 	}
 	out.Retenciones = s.retencionesDe(ctx, a)

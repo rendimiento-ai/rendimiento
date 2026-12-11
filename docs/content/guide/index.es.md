@@ -15,3 +15,4 @@ Cómo usar las funciones de rendimiento, un capítulo por área:
 - **[Bibliotecas](observa.md)**: rendimiento para Node, Python y Java: los momentos del negocio, eventos y banderas en las trazas.
 - **[Complementos](addons.md)**: instalar y adoptar programas del clúster desde paquetes de Helm y desde git.
 - **[Renovate](renovate.md)**: actualizaciones de dependencias.
+- **[Configuración en git](gitops.md)**: cada versión escrita en un repositorio propio (GitOps, modo Espejo).

@@ -499,6 +499,7 @@ func (p *Platform) setVerification(app *store.App, rel *store.Release, status, m
 	if status == store.VerifyPassed || status == store.VerifySkipped {
 		p.noteReleased(context.Background(), app, rel) // the libreta: what this release carried
 	}
+	p.mirrorRelease(app, rel) // GitOps Espejo: its configuration repository records what runs now
 	p.Hub.Publish(appTopic(app.Name), events.Event{Type: "release", Data: rel})
 }
 
