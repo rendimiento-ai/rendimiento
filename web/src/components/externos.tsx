@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { envApi, timeAgo, type EstadoExterno } from "../api";
+import { envApi, timeAgo, type EstadoExterno, type ExternosVista } from "../api";
 import { ErrorBox, usePoll } from "./ui";
 import { lang, t, tn } from "../i18n";
 
@@ -80,6 +80,7 @@ export function Externos() {
         <button className="primary" disabled={busy || !v.puedeProbar} onClick={probar}>{busy ? t("Testing…") : t("Test what gets out")}</button>
         {!v.puedeProbar && <span className="small muted">{t("The test needs the cluster.")}</span>}
       </div>
+      {v.ia && <LoQueVeLaIA ia={v.ia} />}
       {v.ultima && (
         <div className="stack-sm" role="status">
           <p className="small" style={{ margin: 0 }}>
@@ -100,5 +101,58 @@ export function Externos() {
         </div>
       )}
     </section>
+  );
+}
+
+/** The agents' names, as the AI page calls them. */
+const nombreAgente: Record<string, string> = {
+  "agent: diagnostician": "The diagnostician", "agent: coder": "The coding agent", "agent: estimator": "The estimator",
+  "agent: al día": "Al día", "agent: conversation": "Conversations", "agent: summary": "The day's summary",
+};
+
+/**
+ * What leaves to an AI (encargo 120): the model each agent thinks with, and
+ * which agent keys see which apps. Local stays here; the rest goes outside.
+ */
+function LoQueVeLaIA({ ia }: { ia: NonNullable<ExternosVista["ia"]> }) {
+  const privadas = new Set(ia.soloLocal);
+  const ven = (apps: string[], modelo: string) => {
+    if (modelo === "interno") return apps.length ? apps.join(", ") : t("every app");
+    if (apps.length) {
+      const si = apps.filter((a) => !privadas.has(a));
+      return si.length ? si.join(", ") : t("none");
+    }
+    return privadas.size ? t("every app but {apps}", { apps: ia.soloLocal.join(", ") }) : t("every app");
+  };
+  return (
+    <div className="stack-sm">
+      <h3 style={{ margin: 0 }}>{t("What AI sees")}</h3>
+      <p className="small muted" style={{ margin: 0 }}>
+        {privadas.size
+          ? t("These apps' data does not leave: only the local model reads them. {apps}", { apps: ia.soloLocal.join(", ") })
+          : t("No app is marked «its data does not leave» (its Settings, or ai.soloLocal in its rendimiento.yaml).")}
+      </p>
+      <div className="table-wrap">
+        <table className="externos-tabla small">
+          <thead><tr><th>{t("Who")}</th><th>{t("Model")}</th><th>{t("Sees")}</th></tr></thead>
+          <tbody>
+            {ia.agentes.map((a) => (
+              <tr key={a.agente}>
+                <td><strong>{t(nombreAgente[a.agente] ?? a.agente)}</strong>{a.propio && <span className="muted"> · {t("its own choice")}</span>}</td>
+                <td><span className={`badge ${a.proveedor === "local" ? "ok" : "warn"}`}>{a.proveedor === "local" ? t("local") : t("outside")}</span></td>
+                <td>{a.proveedor === "local" ? t("every app") : ven([], "externo")}</td>
+              </tr>
+            ))}
+            {ia.llaves.map((k) => (
+              <tr key={"llave-" + k.nombre}>
+                <td><strong>{k.nombre}</strong> <span className="muted">· {t("agent key")}</span></td>
+                <td><span className={`badge ${k.modelo === "interno" ? "ok" : "warn"}`}>{k.modelo === "interno" ? t("internal") : t("outside")}</span></td>
+                <td>{ven(k.apps, k.modelo)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
   );
 }

@@ -108,11 +108,13 @@ All routes are registered in `Server.Handler` (`internal/api/server.go`). The UI
 | GET | `/api/ruta/activity` | agents' cargos and their latest tool calls |
 | GET | `/api/ruta/portada` | the Ruta's front page for you: delivered encargos to review, entries tagged `por-decidir`, to-dos tagged `para-usted` or with your login, unconfirmed known failures, comments nobody answered, encargos nobody has, the counts of the day (`?hoy=`: when your day began) and the latest entries |
 | GET | `/api/agent-keys` | agent keys (never the tokens) |
-| POST | `/api/agent-keys` | create an agent key (`name`, `role`: `reader` or `collaborator`, `apps`: empty for all, `days`); the token is in this answer only |
+| POST | `/api/agent-keys` | create an agent key (`name`, `role`: `reader` or `collaborator`, `apps`: empty for all, `days`, `modelo`: `interno` when its model runs in this installation, else `externo`); the token is in this answer only |
+| PUT | `/api/agent-keys/{id}/modelo` | whether a key's model is `interno` or `externo`: an external one does not see [apps whose data does not leave](../guide/ai.md#apps-whose-data-does-not-leave) |
 | DELETE | `/api/agent-keys/{id}` | revoke an agent key |
 | GET | `/api/orgs` | the organizations the person belongs to, with their role |
 | POST | `/api/orgs` | create an organization (`slug`, `name`); the platform's operators only; the creator is its first administrator |
 | POST | `/api/orgs/{id}/switch` | work in another of the person's organizations |
+| PUT | `/api/ia/agentes` | the model each of the platform's agents uses (`agentes`: by agent, `local`, `own` or `platform`; one left out follows the organization's); administrators |
 | GET | `/api/ia` | the organization's AI: provider, model, cap, the end of its own key, this month's spending, the latest calls |
 | PUT | `/api/ia` | change it (`provider`: `local`, `own`, `platform`; `kind`, `baseUrl`, `model`, `capDollars`, `key`, `removeKey`, `autoDiagnose`, `escalateTo`: `own`, `platform` or empty, `escalateLimit`, `encargoAutoDollars`: the most an encargo may be estimated to cost for the platform's AI to take it, `codeAgent`: `off`, `asked` or `auto`, `autoEncargo`: `off`, `branches` or `all`); administrators |
 | POST | `/api/ia/test` | ask the organization's model one question (`prompt`), measured; collaborators |
@@ -147,6 +149,7 @@ All routes are registered in `Server.Handler` (`internal/api/server.go`). The UI
 | POST | `/api/comentarios` | comment on a cargo (`cargoId`) or an encargo (`encargoId`) without sending it back (`body`); collaborators |
 | GET | `/api/comentarios/respuestas` | agents' answers to your comments you have not seen yet (the bell) |
 | POST | `/api/comentarios/vistos` | mark answers to your comments as seen (`ids`) |
+| PUT | `/api/apps/{app}/solo-local` | whether the app's data does not leave (`on`): only agents with a local model read it; its `rendimiento.yaml` can say so too; administrators |
 | PUT | `/api/apps/{app}/auto-encargo` | when an encargo opens by itself for the app's explained failures (`mode`: `off`, `branches`, `all`, or empty to follow the organization); administrators |
 | POST | `/api/encargos/do` | send pending encargos to the coding agent (`ids`); it must be on |
 | POST | `/api/encargos/{id}/estimate` | rate an encargo again (the estimator does it within 30 seconds) |

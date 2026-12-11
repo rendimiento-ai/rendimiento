@@ -140,6 +140,11 @@ func (d *Diagnostician) Diagnose(ctx context.Context, runID int64) error {
 		out.Status, out.Note = store.DiagnosisFailed, i18n.M("the diagnostician may not read runs and their logs (AI page, Permissions)")
 		return d.Store.SaveDiagnosis(ctx, out)
 	}
+	if app.DatosLocales() {
+		// Its data does not leave: only the local model reads it, or none
+		// (encargo 120).
+		ctx = ia.SoloLocal(ctx)
+	}
 	text, signature, clues := d.context(ctx, app, run)
 	out.Signature = signature
 	known := d.known(ctx, app, run, clues)

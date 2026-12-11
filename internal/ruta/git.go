@@ -77,6 +77,10 @@ func (s *Server) serveGit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	app, err := s.Plataforma.GetApp(r.Context(), name)
+	if err == nil && app.OrgID == k.OrgID && k.Oculta(app.Name) {
+		http.Error(w, "rendimiento: "+app.Name+" is only seen by agents with a local model, and this key is of a model outside (encargo 120)", http.StatusForbidden)
+		return
+	}
 	if err != nil || app.OrgID != k.OrgID || !k.AllowsApp(app.Name) {
 		http.Error(w, "rendimiento: this key has no app "+name, http.StatusNotFound)
 		return

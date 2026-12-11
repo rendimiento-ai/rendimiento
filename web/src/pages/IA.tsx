@@ -114,8 +114,48 @@ export function IA() {
   );
 }
 
+/** The gateway's name of each agent of the drawers, for the model it uses (encargo 120). */
+const fuenteDe: Record<string, string> = {
+  coder: "agent: coder", diagnostician: "agent: diagnostician", estimator: "agent: estimator",
+  "al-dia": "agent: al día", platica: "agent: conversation", vigia: "agent: lookout",
+};
+
+/** Which model this agent thinks with: the organization's, or one of its own (encargo 120). */
+function ModeloDelAgente({ id, v, onSaved }: { id: string; v: IAView; onSaved: () => void }) {
+  const fuente = fuenteDe[id];
+  const [busy, setBusy] = useState(false);
+  if (!fuente) return null;
+  const actual = v.settings.agentes?.[fuente] ?? "";
+  const admin = session.role === "admin";
+  return (
+    <label className="field" style={{ maxWidth: 420 }}><span>{t("This agent's model")}</span>
+      <select value={actual} disabled={!admin || busy} onChange={(e) => {
+        const agentes = { ...(v.settings.agentes ?? {}) } as Record<string, string>;
+        if (e.target.value) agentes[fuente] = e.target.value; else delete agentes[fuente];
+        setBusy(true);
+        api.setIAAgentes(agentes).then(() => { setBusy(false); onSaved(); }, (err: Error) => { setBusy(false); alert(err.message); });
+      }}>
+        <option value="">{t("The organization's ({provider})", { provider: t(v.settings.provider === "local" ? "local" : v.settings.provider === "own" ? "your key" : "the platform's") })}</option>
+        <option value="local">{t("The local model: nothing leaves this installation")}</option>
+        <option value="own">{t("Your organization's key")}</option>
+        <option value="platform">{t("The platform's key")}</option>
+      </select>
+      <span className="small muted">{t("Apps whose data does not leave always use the local model, whatever is chosen here.")}</span>
+    </label>
+  );
+}
+
 /** What an agent's drawer holds besides its permissions: its own choices, where it has them. */
 function CajonDe({ id, v, onSaved }: { id: string; v: IAView; onSaved: () => void }) {
+  return (
+    <>
+      <ModeloDelAgente id={id} v={v} onSaved={onSaved} />
+      <CajonPropio id={id} v={v} onSaved={onSaved} />
+    </>
+  );
+}
+
+function CajonPropio({ id, v, onSaved }: { id: string; v: IAView; onSaved: () => void }) {
   switch (id) {
     case "coder": return <Settings v={v} onSaved={onSaved} parte="codigo" />;
     case "diagnostician": return <Settings v={v} onSaved={onSaved} parte="diagnostico" />;

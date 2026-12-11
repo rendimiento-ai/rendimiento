@@ -204,6 +204,9 @@ var camposEN = map[string]string{
 	"avisar, esperar, recomendar o no-hacerlo (recomendar si se omite)":                    "avisar (warn), esperar (wait), recomendar (recommend) or no-hacerlo (don't do it); recomendar if omitted",
 	"de qué salió: ejecucion, version, diagnostico o agente (agente si se omite)":          "what it came from: ejecucion (a run), version (a release), diagnostico or agente; agente if omitted",
 	"el número de la ejecución, o app#versión, de donde salió":                             "the run's number, or app#release, it came from",
+
+	// What AI may see each app (encargo 120).
+	"aplicaciones que solo ven agentes con modelo local: esta llave es de un modelo externo": "apps only agents with a local model see: this key is of a model outside",
 }
 
 // schemaFor is the input schema the MCP SDK would infer for In (nil when

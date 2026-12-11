@@ -281,7 +281,7 @@ func (s *Server) turnoPlatica(org, platicaID, entryID int64, lang string) {
 		return
 	}
 	defer func() { _ = s.Store.SoltarTurnoPlatica(context.Background(), platicaID) }()
-	pl := &agentes.Platicador{Store: s.Store, Model: s.IA, Lang: lang}
+	pl := &agentes.Platicador{Store: s.Store, Model: s.IA, Lang: lang, SoloLocal: s.Store.AppsSoloLocal}
 	for range 3 {
 		p, err := s.Store.PlaticaPorID(ctx, platicaID)
 		if err != nil {
@@ -488,7 +488,7 @@ func (s *Server) proponerPlatica(w http.ResponseWriter, r *http.Request, login s
 	}
 	cctx, cancel := context.WithTimeout(ctx, 100*time.Second)
 	defer cancel()
-	prop, err := (&agentes.Platicador{Store: s.Store, Model: s.IA, Lang: idiomaDe(r)}).Proponer(cctx, e, p, msgs, elegida, apps)
+	prop, err := (&agentes.Platicador{Store: s.Store, Model: s.IA, Lang: idiomaDe(r), SoloLocal: s.Store.AppsSoloLocal}).Proponer(cctx, e, p, msgs, elegida, apps)
 	if prop.Res.CostMicros > 0 {
 		_ = s.Store.GastoPlatica(context.WithoutCancel(ctx), p.ID, prop.Res.CostMicros)
 	}

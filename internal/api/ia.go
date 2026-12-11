@@ -576,6 +576,58 @@ func (s *Server) putAppAutoMerge(w http.ResponseWriter, r *http.Request, login s
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// putAppSoloLocal is whether the app's data does not leave: only agents
+// with a local model read it (encargo 120). Its rendimiento.yaml can say
+// so too (ai.soloLocal), and then this setting cannot undo it.
+func (s *Server) putAppSoloLocal(w http.ResponseWriter, r *http.Request, login string) {
+	a := s.app(w, r)
+	if a == nil {
+		return
+	}
+	var in struct {
+		On bool `json:"on"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	if err := s.Store.SetAppSoloLocal(r.Context(), a.ID, in.On); err != nil {
+		httpError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	s.Log.Info("app solo local set", "app", a.Name, "on", in.On, "by", login)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// putIAAgentes gives some of the platform's agents their own provider
+// (local, own or platform; "" follows the organization's; encargo 120).
+func (s *Server) putIAAgentes(w http.ResponseWriter, r *http.Request, login string) {
+	var in struct {
+		Agentes map[string]string `json:"agentes"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	out := map[string]string{}
+	for agente, p := range in.Agentes {
+		switch {
+		case !strings.HasPrefix(agente, "agent: ") || len(agente) > 80:
+			httpError(w, http.StatusBadRequest, "no such agent: "+agente)
+			return
+		case p == "":
+		case p == store.AILocal || p == store.AIOwn || p == store.AIPlatform:
+			out[agente] = p
+		default:
+			httpError(w, http.StatusBadRequest, "an agent's provider must be local, own or platform")
+			return
+		}
+	}
+	if err := s.Store.SetAIAgentes(r.Context(), orgOf(r), out, login); err != nil {
+		httpError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 // LocalProbe is what an Ollama said when asked before connecting it.
 type LocalProbe struct {
 	Models   []string `json:"models"`

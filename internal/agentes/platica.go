@@ -40,6 +40,31 @@ type Platicador struct {
 	Paginas []docs.Pagina
 	// Lang is the language it answers in: es (Mexican Spanish, usted) or en.
 	Lang string
+	// SoloLocal are the organization's apps whose data does not leave
+	// (store.AppsSoloLocal; nil: none): a conversation about one answers
+	// with the local model only, and the others do not read their entries
+	// (encargo 120).
+	SoloLocal func(ctx context.Context, orgID int64) ([]string, error)
+}
+
+// privadas are the organization's apps whose data does not leave, and ctx
+// marked local only when the entry is about one of them.
+func (p *Platicador) privadas(ctx context.Context, e store.RutaEntry) (context.Context, map[string]bool, error) {
+	out := map[string]bool{}
+	if p.SoloLocal == nil {
+		return ctx, out, nil
+	}
+	apps, err := p.SoloLocal(ctx, e.OrgID)
+	if err != nil {
+		return ctx, nil, err
+	}
+	for _, a := range apps {
+		out[strings.ToLower(a)] = true
+	}
+	if e.App != "" && out[strings.ToLower(e.App)] {
+		ctx = ia.SoloLocal(ctx)
+	}
+	return ctx, out, nil
 }
 
 // Respuesta is the AI's answer to a conversation: its text, the idea as it
@@ -107,6 +132,10 @@ func (p *Platicador) Contexto(ctx context.Context, e store.RutaEntry) (relaciona
 		words = append([]string{strings.ToLower(e.App)}, words...)
 	}
 	seen := map[int64]bool{e.ID: true}
+	ctx, privadas, err := p.privadas(ctx, e)
+	if err != nil {
+		return nil, nil, err
+	}
 	for _, w := range words {
 		found, err := p.Store.SearchRuta(ctx, e.OrgID, "", w, 5)
 		if err != nil {
@@ -115,6 +144,9 @@ func (p *Platicador) Contexto(ctx context.Context, e store.RutaEntry) (relaciona
 		for _, r := range found {
 			if seen[r.ID] || r.Kind == store.KindVivido {
 				continue
+			}
+			if r.App != "" && privadas[strings.ToLower(r.App)] && !ia.EsSoloLocal(ctx) {
+				continue // its data does not leave, and this conversation's model is outside
 			}
 			seen[r.ID] = true
 			if relacionadas = append(relacionadas, r); len(relacionadas) == 5 {
@@ -243,6 +275,9 @@ func (p *Platicador) Responder(ctx context.Context, e store.RutaEntry, pl store.
 	if err != nil {
 		return Respuesta{}, err
 	}
+	if ctx, _, err = p.privadas(ctx, e); err != nil {
+		return Respuesta{}, err
+	}
 	res, err := p.Model.CompleteVia(ctx, e.OrgID, PlaticaSource, provider, ia.Request{System: p.sistemaRespuesta(), MaxTokens: 1500,
 		Messages: []ia.Message{{Role: "user", Content: p.documento(e, relacionadas, paginas, pl.Idea, msgs)}}})
 	out := Respuesta{Res: res, Leido: leidos(e, relacionadas, paginas)}
@@ -316,6 +351,10 @@ Answer only with JSON: {"decidido": "...", "encargos": [{"titulo": "...", "app":
 // conversation decided, checked: apps only of apps, difficulties within 1
 // to 10, and each waiting only for earlier ones.
 func (p *Platicador) Proponer(ctx context.Context, e store.RutaEntry, pl store.Platica, msgs []store.PlaticaMensaje, provider string, apps []string) (Propuesta, error) {
+	ctx, _, err := p.privadas(ctx, e)
+	if err != nil {
+		return Propuesta{Encargos: []PropuestaEncargo{}}, err
+	}
 	res, err := p.Model.CompleteVia(ctx, e.OrgID, PlaticaSource, provider, ia.Request{System: p.sistemaPropuesta(apps), MaxTokens: 2500,
 		Messages: []ia.Message{{Role: "user", Content: p.documento(e, nil, nil, pl.Idea, msgs)}}})
 	out := Propuesta{Res: res, Encargos: []PropuestaEncargo{}}
