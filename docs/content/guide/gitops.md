@@ -2,7 +2,7 @@
 
 An app can keep its configuration in a git repository of its own. In **Espejo** mode rendimiento writes there each version it leaves running: what the app ran with, which version and images, and where. What runs is still decided by rendimiento; the repository is the record anyone can read, compare and restore from.
 
-This is the first of seven steps. Environments and promotion, the mode where git decides, and Renovate in the configuration repository come later.
+This is the first of seven steps; [environments and promotion](ambientes.md) is the second. The mode where git decides and Renovate in the configuration repository come later.
 
 ## Turning it on {#turning-it-on}
 
@@ -25,6 +25,8 @@ base/rendimiento.yaml               the app as it was deployed
 ambientes/produccion/version.yaml   which version runs there
 ambientes/produccion/destino.yaml   where it runs
 ```
+
+An app with [environments](ambientes.md) before production gets a folder for each, `ambientes/pruebas/`, with the same two files.
 
 Espejo writes `README.md` only when the repository has none: a README your team writes stays as it is.
 
@@ -50,4 +52,4 @@ The deploy never waits for git and never fails because of it. If a write fails (
 
 ## What it does not do yet {#what-it-does-not-do-yet}
 
-A change made in the repository is not applied: in Espejo, rendimiento decides what runs. The mode where git decides, environments other than production with promotion between them, and the advice on what runs that is not in git come in the next steps.
+A change made in the repository is not applied: in Espejo, rendimiento decides what runs. The mode where git decides, promotion as a pull request in the repository, and the advice on what runs that is not in git come in the next steps.

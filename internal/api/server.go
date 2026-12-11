@@ -662,6 +662,8 @@ func (s *Server) Handler() http.Handler {
 	auth(store.MemberGuest, "GET /api/apps/{app}/releases/{number}/tasks/{task}/log", s.releaseTaskLog)
 	auth(store.MemberGuest, "GET /api/apps/{app}/releases/{number}/evidence", s.releaseEvidence)
 	auth(store.MemberAdmin, "POST /api/apps/{app}/rollback", s.rollback)
+	auth(store.MemberGuest, "GET /api/apps/{app}/ambientes", s.getAmbientes)
+	auth(store.MemberAdmin, "POST /api/apps/{app}/ambientes/{ambiente}/promover", s.promover)
 	auth(store.MemberGuest, "GET /api/apps/{app}/resources", s.resources)
 	auth(store.MemberAdmin, "GET /api/apps/{app}/secrets/{secret}", s.getSecret)
 	auth(store.MemberAdmin, "PUT /api/apps/{app}/secrets/{secret}", s.putSecret)
@@ -2207,9 +2209,10 @@ func (s *Server) resources(w http.ResponseWriter, r *http.Request, _ string) {
 
 // secretTarget is the app and the secret named in the URL, when the name
 // is declared in rendimiento.yaml, or is the preview variant (X-preview)
-// of one declared there (it writes the error otherwise, and returns nil).
-// preview says it is a preview variant: the app's copies read it, the app
-// does not.
+// of one declared there, or an environment's variant (X-pruebas for its
+// environment pruebas, encargo 158); it writes the error otherwise, and
+// returns nil. preview says it is a variant: the app's copies or an
+// environment read it, the app does not.
 func (s *Server) secretTarget(w http.ResponseWriter, r *http.Request) (a *store.App, name string, preview bool) {
 	a = s.app(w, r)
 	if a == nil {
@@ -2223,7 +2226,12 @@ func (s *Server) secretTarget(w http.ResponseWriter, r *http.Request) (a *store.
 	if base, ok := render.IsPreviewSecret(name); ok && slices.Contains(names, base) {
 		return a, name, true
 	}
-	httpError(w, http.StatusBadRequest, fmt.Sprintf("secret %q is not used by any service, job, task or test in rendimiento.yaml (secrets, secretEnv or secretFiles), nor the preview variant of one", name))
+	for _, e := range a.Spec.Before() {
+		if base, ok := strings.CutSuffix(name, "-"+e.Name); ok && slices.Contains(names, base) {
+			return a, name, true
+		}
+	}
+	httpError(w, http.StatusBadRequest, fmt.Sprintf("secret %q is not used by any service, job, task or test in rendimiento.yaml (secrets, secretEnv or secretFiles), nor the preview or environment variant of one", name))
 	return nil, "", false
 }
 

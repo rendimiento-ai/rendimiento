@@ -18,6 +18,10 @@ const (
 	// number), so a sweep finds and deletes the copies whose pull request
 	// is closed or gone.
 	LabelPreview = "rendimiento.ai/preview"
+	// LabelAmbiente marks the App object and namespace of an environment
+	// before production (its name, e.g. pruebas; encargo 158). It is not a
+	// copy: the sweep of copies leaves it alone.
+	LabelAmbiente = "rendimiento.ai/ambiente"
 	// PlatformOrg is the address of the platform's own organization (the
 	// one store's migration 0018 makes, store.DefaultOrg).
 	PlatformOrg = "principal"

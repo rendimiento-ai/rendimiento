@@ -120,6 +120,9 @@ type Input struct {
 	// Preview is the pull request this app is a copy of (0: none): its
 	// namespace is labeled with it.
 	Preview int
+	// Ambiente is the environment before production this App object runs
+	// ("": none): its namespace is labeled with it.
+	Ambiente string
 	// Org is the address of the app's organization: its namespace is
 	// labeled with it, and with Options.OrgNetwork on its NetworkPolicy
 	// lets that organization in ("": neither).
@@ -163,6 +166,9 @@ func Render(in Input, opt Options) (*Objects, error) {
 	}}
 	if in.Preview > 0 {
 		out.Namespace.Labels[LabelPreview] = strconv.Itoa(in.Preview)
+	}
+	if in.Ambiente != "" {
+		out.Namespace.Labels[LabelAmbiente] = in.Ambiente
 	}
 	if in.Org != "" {
 		out.Namespace.Labels[LabelOrg] = in.Org

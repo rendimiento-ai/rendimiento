@@ -106,6 +106,9 @@ type Platform struct {
 	// Copias is where pull requests' copies run (nil: the cluster, through
 	// Kube; none without it).
 	Copias Copias
+	// Ambientes is where the environments before production run (nil:
+	// beside the copies, or in the cluster through Kube; encargo 158).
+	Ambientes Ambientes
 	// PreviewEvery is how often copies are swept and caught up (0: every
 	// 10 minutes).
 	PreviewEvery time.Duration
@@ -476,6 +479,9 @@ func (p *Platform) nameInOrg(ctx context.Context, orgID int64, name string) (str
 // DeleteApp removes the app from its destination (in Kubernetes, the
 // namespace and DNS go with the App object) and the app's records.
 func (p *Platform) DeleteApp(ctx context.Context, app *store.App) error {
+	if err := p.deleteEnvironments(ctx, app); err != nil {
+		return err
+	}
 	if err := p.Target().Quitar(ctx, app.Name); err != nil {
 		return err
 	}
@@ -1075,6 +1081,15 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 	}
 	if status == store.RunSucceeded && run.Deploy && len(sp.Services) == 0 && len(sp.Builds) == 0 {
 		msg = M("tested; there is nothing to deploy") // a library: its tasks are its checks
+	} else if status == store.RunSucceeded && run.Deploy && sp.FirstEnvironment() != "" {
+		// Environments before production (encargo 158): the push goes to
+		// the first; production gets it when a person promotes it.
+		v, err := p.deployToEnvironment(ctx, app, run, sp, runImages(sp, append(toRun, keptSteps...), results, reuse))
+		if err != nil {
+			status, msg = store.RunFailed, M("deploy to %s failed: %s", sp.FirstEnvironment(), err.Error())
+		} else {
+			msg = M("deployed #%d to %s", v.Number, v.Ambiente)
+		}
 	} else if status == store.RunSucceeded && run.Deploy {
 		rel, err := p.release(ctx, app, run, sp, append(toRun, keptSteps...), results, reuse)
 		var blocked errPreDeploy
@@ -1089,6 +1104,9 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 		default:
 			msg = M("released #%d", rel.Number)
 			p.startVerification(ctx, app, rel)
+		}
+		if err == nil {
+			p.pruneEnvironments(ctx, app, sp) // environments it no longer declares (encargo 158)
 		}
 	}
 	var branchChanged []string

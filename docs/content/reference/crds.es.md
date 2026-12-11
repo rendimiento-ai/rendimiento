@@ -25,6 +25,7 @@ Un `App` por cada repositorio incorporado. La **plataforma** lo escribe (a parti
 | `spec.release` | el número de versión al que pertenecen estas imágenes |
 | `spec.suspend` | dejar de conciliar (los cambios a mano se dejan en paz) |
 | `spec.adopt` | permitir tomar el control de objetos existentes con nombres que coinciden |
+| `spec.ambiente` | el [ambiente](../guide/ambientes.md) que corre este objeto (`pruebas`), en la copia llamada `<app>-<ambiente>`; vacío en producción |
 | `status.phase` | `WaitingForBuild`, `Progressing`, `Healthy`, `Degraded`, `Suspended`, `Error` |
 | `status.message` | el porqué, en una línea |
 | `status.release` | la versión que de verdad se aplicó |

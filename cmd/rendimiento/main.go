@@ -1283,6 +1283,27 @@ func (m plataformaMCP) LevantarRetencion(ctx context.Context, app *store.App, id
 // plataformaMCP holds what the agents do with retentions.
 var _ ruta.Retenedor = plataformaMCP{}
 
+// AmbientesDe is the app's environments before production, for app_estado
+// (encargo 158).
+func (m plataformaMCP) AmbientesDe(ctx context.Context, a *store.App) ([]ruta.AmbienteOut, error) {
+	envs, err := m.p.Environments(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ruta.AmbienteOut, 0, len(envs))
+	for _, e := range envs {
+		o := ruta.AmbienteOut{Nombre: e.Ambiente, Estado: e.Estado, Mensaje: e.Mensaje, Siguiente: e.Next, Promovible: e.Promotable}
+		if v := e.Version; v != nil {
+			at := v.CreatedAt
+			o.Numero, o.Commit, o.Desde = v.Number, v.SHA, &at
+		}
+		out = append(out, o)
+	}
+	return out, nil
+}
+
+var _ ruta.Ambientador = plataformaMCP{}
+
 // WaitRun wakes on the run's live events (from whichever process runs it)
 // and checks the database every 20 seconds too, in case an event is lost.
 func (m plataformaMCP) WaitRun(ctx context.Context, id int64) (*store.Run, error) {

@@ -201,3 +201,33 @@ func TestMirrorKeepsTheirReadme(t *testing.T) {
 		t.Errorf("no README written where there was none: %q", r.files["apps/shop/README.md"])
 	}
 }
+
+// A version reaching an environment before production writes only that
+// environment's two files (base stays production's), and a promoted one
+// says where it came from (encargo 158).
+func TestEnvironmentFiles(t *testing.T) {
+	v := &store.EnvironmentVersion{Ambiente: "pruebas", Number: 78, SHA: "abc1234def", Images: map[string]string{"web": "r/web@sha256:1"},
+		CreatedAt: time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)}
+	files, err := EnvironmentFiles("tienda", v, Destino{Tipo: "kubernetes", Namespace: "tienda-pruebas"}, "tienda")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) != 2 || !strings.Contains(string(files["tienda/ambientes/pruebas/version.yaml"]), "numero: 78") ||
+		!strings.Contains(string(files["tienda/ambientes/pruebas/destino.yaml"]), "namespace: tienda-pruebas") {
+		t.Fatalf("files: %v", files)
+	}
+	if m := EnvironmentMessage("tienda", v); m != "tienda #78 en pruebas (abc1234)" {
+		t.Fatalf("message %q", m)
+	}
+	rel := &store.Release{Number: 78, SHA: "abc1234def", PromovidaDe: "pruebas", Images: v.Images}
+	prod, err := Files("tienda", rel, Destino{Tipo: "kubernetes", Namespace: "tienda"}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(prod["ambientes/produccion/version.yaml"]), "promovidaDe: pruebas") {
+		t.Fatalf("production's version.yaml: %s", prod["ambientes/produccion/version.yaml"])
+	}
+	if m := Message("tienda", rel); m != "tienda: #78 promovida de pruebas a produccion (abc1234)" {
+		t.Fatalf("message %q", m)
+	}
+}

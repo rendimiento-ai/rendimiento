@@ -25,6 +25,7 @@ One `App` per onboarded repository. The **platform** writes it (from `rendimient
 | `spec.release` | the release number these images belong to |
 | `spec.suspend` | stop reconciling (manual changes are left alone) |
 | `spec.adopt` | allow taking over existing objects with matching names |
+| `spec.ambiente` | the [environment](../guide/ambientes.md) this object runs (`pruebas`), on the copy named `<app>-<environment>`; empty for production |
 | `status.phase` | `WaitingForBuild`, `Progressing`, `Healthy`, `Degraded`, `Suspended`, `Error` |
 | `status.message` | why, in one line |
 | `status.release` | the release actually applied |

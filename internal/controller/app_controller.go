@@ -157,7 +157,7 @@ func (r *AppReconciler) sync(ctx context.Context, app *v1alpha1.App, st *v1alpha
 	if err != nil {
 		return ctrl.Result{}, err
 	}
-	in := render.Input{App: app.Name, Org: orgOf(app), Preview: app.Spec.Preview, Selectors: map[string]map[string]string{}, SecretsVersion: secretsVersion}
+	in := render.Input{App: app.Name, Org: orgOf(app), Preview: app.Spec.Preview, Ambiente: app.Spec.Ambiente, Selectors: map[string]map[string]string{}, SecretsVersion: secretsVersion}
 	in.Spec.Services = app.Spec.Services
 	in.Spec.Jobs = app.Spec.Jobs
 	in.Spec.Postgres, in.Spec.Redis = app.Spec.Postgres, app.Spec.Redis

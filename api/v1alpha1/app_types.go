@@ -27,6 +27,12 @@ type AppSpec struct {
 	// Preview is the pull request a copy shows, or 0.
 	// +kubebuilder:validation:Minimum=0
 	Preview int `json:"preview,omitempty"`
+	// Ambiente is the environment before production this App object runs
+	// (<app>-<ambiente>, e.g. tienda-pruebas), or "" (encargo 158). Like a
+	// copy it reads the app's variant of each secret, X-<ambiente>, never
+	// production's.
+	// +kubebuilder:validation:Pattern=`^([a-z]([a-z0-9-]{0,18}[a-z0-9])?)?$`
+	Ambiente string `json:"ambiente,omitempty"`
 	// Images maps service name to an image reference, ideally pinned by digest.
 	// Empty until the first successful build.
 	Images map[string]string `json:"images,omitempty"`

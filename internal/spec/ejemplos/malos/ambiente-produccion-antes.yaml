@@ -1,0 +1,8 @@
+# error: environments[0]: produccion is always the last environment
+services:
+  - name: web
+    port: 3000
+    domain: tienda.example.com
+environments:
+  - produccion
+  - pruebas

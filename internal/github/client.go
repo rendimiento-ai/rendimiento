@@ -747,7 +747,10 @@ func emptyRepo(err error) bool {
 // commitFirst writes files in a repository with no commits yet (a
 // configuration repository created empty, say). Only the contents API
 // writes there: its first file makes the first commit and branch; the
-// rest go on top of it in a second commit.
+// rest go on top of it in a second commit. Right after the first commit
+// GitHub may still answer «empty» for a moment: the second waits for it,
+// on that very commit, rather than starting over (which made three
+// commits, the second with one file alone, on hello-rendimiento-espejo).
 func (c *Client) commitFirst(ctx context.Context, repo, branch, message string, files map[string][]byte) (string, error) {
 	paths := make([]string, 0, len(files))
 	for p := range files {
@@ -779,8 +782,25 @@ func (c *Client) commitFirst(ctx context.Context, repo, branch, message string, 
 	if len(rest) == 0 {
 		return out.Commit.SHA, nil
 	}
-	return c.commitOn(ctx, repo, branch, "", "", message, rest, nil)
+	for attempt := 1; ; attempt++ {
+		sha, err := c.commitOn(ctx, repo, branch, out.Commit.SHA, "", message, rest, nil)
+		if err == nil || !emptyRepo(err) || attempt == firstCommitTries {
+			return sha, err
+		}
+		select {
+		case <-ctx.Done():
+			return "", ctx.Err()
+		case <-time.After(firstCommitWait * time.Duration(attempt)):
+		}
+	}
 }
+
+// How long commitFirst waits for GitHub to see its first commit: tries,
+// and the wait before the next (longer each time).
+var (
+	firstCommitTries = 6
+	firstCommitWait  = 500 * time.Millisecond
+)
 
 // modes are the modes of the files in commit sha's tree, by path
 // ("100755" for an executable); empty when GitHub does not say, and

@@ -895,7 +895,10 @@ type Release struct {
 	Images     map[string]string `json:"images"`
 	Spec       spec.Spec         `json:"spec"`
 	RollbackOf *int64            `json:"rollbackOf,omitempty"`
-	CreatedAt  time.Time         `json:"createdAt"`
+	// PromovidaDe is the environment it was promoted from ("" when it was
+	// deployed straight to production or is a rollback; encargo 158).
+	PromovidaDe string    `json:"promovidaDe,omitempty"`
+	CreatedAt   time.Time `json:"createdAt"`
 	// Verification of the release once live (see Verify* constants).
 	VerifyStatus  string     `json:"verifyStatus,omitempty"`
 	VerifyMessage string     `json:"verifyMessage,omitempty"`
@@ -968,20 +971,22 @@ func (s *Store) CreateRelease(ctx context.Context, r *Release) error {
 		if _, err := tx.Exec(ctx, `SELECT 1 FROM apps WHERE id = $1 FOR UPDATE`, r.AppID); err != nil {
 			return err
 		}
+		// Numbers are shared with the environments before production
+		// (encargo 158): a new release takes the next after both.
 		return tx.QueryRow(ctx, `INSERT INTO releases (app_id, number, run_id, sha, images, spec, rollback_of)
-			VALUES ($1, (SELECT COALESCE(MAX(number), 0) + 1 FROM releases WHERE app_id = $1), $2, $3, $4, $5, $6)
+			VALUES ($1, `+nextNumber+`, $2, $3, $4, $5, $6)
 			RETURNING id, number, created_at`,
 			r.AppID, r.RunID, r.SHA, images, sp, r.RollbackOf).Scan(&r.ID, &r.Number, &r.CreatedAt)
 	})
 }
 
-const releaseCols = `id, app_id, number, run_id, sha, images, spec, rollback_of, created_at, verify_status, verify_message, verified_at`
+const releaseCols = `id, app_id, number, run_id, sha, images, spec, rollback_of, promovida_de, created_at, verify_status, verify_message, verified_at`
 
 // scanRelease reads a release row (images and spec are JSON).
 func scanRelease(row pgx.Row) (*Release, error) {
 	var r Release
 	var images, sp []byte
-	err := row.Scan(&r.ID, &r.AppID, &r.Number, &r.RunID, &r.SHA, &images, &sp, &r.RollbackOf, &r.CreatedAt,
+	err := row.Scan(&r.ID, &r.AppID, &r.Number, &r.RunID, &r.SHA, &images, &sp, &r.RollbackOf, &r.PromovidaDe, &r.CreatedAt,
 		&r.VerifyStatus, &r.VerifyMessage, &r.VerifiedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound

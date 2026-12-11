@@ -40,12 +40,23 @@ type previewSource struct {
 	secret *corev1.Secret // X-preview in the app's namespace, nil when there is none
 }
 
-// copyOf is the app a copy copies ("" when app is not a copy).
+// copyOf is the app a copy copies ("" when app is not a copy). An
+// environment before production (<app>-pruebas, encargo 158) counts as one:
+// it reads its secrets the same way, from its own variant.
 func copyOf(app *v1alpha1.App) string {
-	if app.Spec.Preview == 0 {
+	if app.Spec.Preview == 0 && app.Spec.Ambiente == "" {
 		return ""
 	}
 	return app.Labels[render.LabelPreviewOf]
+}
+
+// variantOf is the name of the app's variant of secret name that the copy
+// reads: X-preview for a copy, X-<ambiente> for an environment.
+func variantOf(app *v1alpha1.App, name string) string {
+	if app.Spec.Ambiente != "" {
+		return render.EnvironmentSecret(name, app.Spec.Ambiente)
+	}
+	return render.PreviewSecret(name)
 }
 
 // copySecretNames are the secrets a copy reads: its services' (on its App
@@ -89,7 +100,7 @@ func (r *AppReconciler) previewSources(ctx context.Context, app *v1alpha1.App) (
 	out := make([]previewSource, 0, len(names))
 	for _, n := range names {
 		var sec corev1.Secret
-		err := r.Get(ctx, client.ObjectKey{Namespace: of, Name: render.PreviewSecret(n)}, &sec)
+		err := r.Get(ctx, client.ObjectKey{Namespace: of, Name: variantOf(app, n)}, &sec)
 		switch {
 		case apierrors.IsNotFound(err):
 			out = append(out, previewSource{name: n})
@@ -203,7 +214,8 @@ func sameData(a, b map[string][]byte) bool {
 // copy of the app whose namespace holds it. A secret that is not a preview
 // variant reconciles nothing.
 func (r *AppReconciler) copiesReading(ctx context.Context, o client.Object) []reconcile.Request {
-	if _, ok := render.IsPreviewSecret(o.GetName()); !ok {
+	_, preview := render.IsPreviewSecret(o.GetName())
+	if !preview && !strings.Contains(o.GetName(), "-") {
 		return nil
 	}
 	var list v1alpha1.AppList
@@ -213,7 +225,9 @@ func (r *AppReconciler) copiesReading(ctx context.Context, o client.Object) []re
 	}
 	var out []reconcile.Request
 	for _, a := range list.Items {
-		if a.Spec.Preview > 0 {
+		// A copy reads X-preview; an environment, X-<its name> (encargo 158).
+		env := a.Spec.Ambiente != "" && strings.HasSuffix(o.GetName(), "-"+a.Spec.Ambiente)
+		if (preview && a.Spec.Preview > 0) || env {
 			out = append(out, reconcile.Request{NamespacedName: client.ObjectKey{Name: a.Name}})
 		}
 	}

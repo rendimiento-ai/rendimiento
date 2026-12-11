@@ -479,3 +479,55 @@ func TestCommitFilesInAnEmptyRepository(t *testing.T) {
 		t.Error("emptyRepo")
 	}
 }
+
+// Right after the first commit GitHub may still say the repository is
+// empty: the rest waits for that commit instead of starting over, so the
+// repository gets two commits, not three (hello-rendimiento-espejo, encargo
+// 158).
+func TestCommitFilesWaitsForTheFirstCommit(t *testing.T) {
+	firstCommitWait = time.Millisecond
+	t.Cleanup(func() { firstCommitWait = 500 * time.Millisecond })
+	var puts, trees int
+	lag := 2 // answers of «empty» after the first commit
+	made := false
+	a, _ := newApp(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		enc := json.NewEncoder(w)
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/access_tokens"):
+			enc.Encode(map[string]any{"token": "ghs_x", "expires_at": time.Now().Add(time.Hour)})
+		case r.URL.Path == "/repos/o/config/commits/main" && (!made || lag > 0):
+			if made {
+				lag--
+			}
+			w.WriteHeader(http.StatusConflict)
+			enc.Encode(map[string]string{"message": "Git Repository is empty."})
+		case r.URL.Path == "/repos/o/config/commits/main":
+			enc.Encode(map[string]string{"sha": "first-sha"})
+		case r.Method == http.MethodPut && strings.HasPrefix(r.URL.Path, "/repos/o/config/contents/"):
+			puts++
+			made = true
+			enc.Encode(map[string]any{"commit": map[string]string{"sha": "first-sha"}})
+		case r.URL.Path == "/repos/o/config/git/commits/first-sha":
+			enc.Encode(map[string]any{"tree": map[string]string{"sha": "first-tree"}})
+		case r.URL.Path == "/repos/o/config/git/trees/first-sha":
+			enc.Encode(map[string]any{"tree": []map[string]string{}})
+		case r.Method == http.MethodPost && r.URL.Path == "/repos/o/config/git/trees":
+			trees++
+			enc.Encode(map[string]string{"sha": "new-tree"})
+		case r.Method == http.MethodPost:
+			enc.Encode(map[string]string{"sha": "second-sha"})
+		case r.Method == http.MethodPatch:
+			enc.Encode(map[string]string{})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	files := map[string][]byte{"README.md": []byte("# shop"), "base/rendimiento.yaml": []byte("a: 1"), "ambientes/produccion/destino.yaml": []byte("tipo: local")}
+	sha, err := a.Client(7).CommitFiles(context.Background(), "o/config", "main", "shop #1", files, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if puts != 1 || trees != 1 || sha != "second-sha" || lag != 0 {
+		t.Fatalf("%d first commits, %d trees, commit %q, %d «empty» left", puts, trees, sha, lag)
+	}
+}

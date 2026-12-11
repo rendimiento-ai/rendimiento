@@ -113,7 +113,10 @@ func (l *Local) Aplicar(ctx context.Context, app string, rel *store.Release) err
 type despliegue struct {
 	secretosDe string
 	copia      bool
-	etiquetas  map[string]string
+	// ambiente: an environment before production (encargo 158) reads its
+	// variant of each secret, X-<ambiente>, as a copy reads X-preview.
+	ambiente  string
+	etiquetas map[string]string
 }
 
 func (l *Local) poner(app string, e estadoLocal) {
@@ -167,7 +170,7 @@ func (l *Local) desplegar(ctx context.Context, app string, rel *store.Release, d
 		if image == "" {
 			image = svc.Image
 		}
-		env, err := l.entorno(ctx, d.secretosDe, d.copia, svc, needs)
+		env, err := l.entorno(ctx, d.secretosDe, d.variante(), svc, needs)
 		if err != nil {
 			fail("%s: %v", svc.Name, err)
 			l.quitar(ctx, nuevos)
@@ -518,16 +521,26 @@ func (l *Local) clave(ctx context.Context, app, need string) (string, error) {
 	return pw, l.Caja.Guardar(ctx, nombre, []byte(pw))
 }
 
+// variante turns the name of a secret into the one this deployment reads:
+// itself for production, X-preview for a copy, X-<ambiente> for an
+// environment before production.
+func (d despliegue) variante() func(string) string {
+	switch {
+	case d.ambiente != "":
+		return func(n string) string { return render.EnvironmentSecret(n, d.ambiente) }
+	case d.copia:
+		return render.PreviewSecret
+	}
+	return func(n string) string { return n }
+}
+
 // entorno is a service's environment: PORT, its env, its needs' addresses
-// and the values of the secrets it names (for a copy, their preview
-// variants: X-preview for X).
-func (l *Local) entorno(ctx context.Context, app string, copia bool, svc spec.Service, needs map[string]string) (map[string]string, error) {
+// and the values of the secrets it names, by the names variante gives (for
+// a copy, their preview variants: X-preview for X).
+func (l *Local) entorno(ctx context.Context, app string, variante func(string) string, svc spec.Service, needs map[string]string) (map[string]string, error) {
 	env := map[string]string{}
 	secreto := func(name string) (map[string]string, error) {
-		if copia {
-			return l.secreto(ctx, app, render.PreviewSecret(name))
-		}
-		return l.secreto(ctx, app, name)
+		return l.secreto(ctx, app, variante(name))
 	}
 	for _, name := range svc.Secrets {
 		vals, err := secreto(name)
@@ -646,7 +659,7 @@ func (l *Local) Tarea(ctx context.Context, a *store.App, rel *store.Release, t s
 				if err != nil {
 					return done(store.TaskFailed, err.Error(), "")
 				}
-				if env, err = l.entorno(ctx, a.Name, false, svc, needs); err != nil {
+				if env, err = l.entorno(ctx, a.Name, despliegue{}.variante(), svc, needs); err != nil {
 					return done(store.TaskFailed, err.Error(), "")
 				}
 				image = rel.Images[svc.Name]

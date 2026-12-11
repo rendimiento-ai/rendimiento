@@ -28,6 +28,10 @@ const (
 	AnnotationSecretsVersion = "rendimiento.ai/preview-secrets"
 )
 
+// EnvironmentSecret is the name of an environment's variant of secret
+// name: X-pruebas for pruebas (encargo 158), as X-preview is a copy's.
+func EnvironmentSecret(name, ambiente string) string { return name + "-" + ambiente }
+
 // PreviewSecret is the name of the preview variant of secret name.
 func PreviewSecret(name string) string { return name + PreviewSecretSuffix }
 

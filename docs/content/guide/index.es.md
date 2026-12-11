@@ -16,3 +16,4 @@ Cómo usar las funciones de rendimiento, un capítulo por área:
 - **[Complementos](addons.md)**: instalar y adoptar programas del clúster desde paquetes de Helm y desde git.
 - **[Renovate](renovate.md)**: actualizaciones de dependencias.
 - **[Configuración en git](gitops.md)**: cada versión escrita en un repositorio propio (GitOps, modo Espejo).
+- **[Ambientes y promoción](ambientes.md)**: pruebas antes de producción, y promover la misma versión de uno al siguiente.
