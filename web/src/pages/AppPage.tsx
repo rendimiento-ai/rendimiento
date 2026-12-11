@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { addonsApi, api, appSecretNames, duration, isLibrary, session, subscribe, timeAgo, universeApi, type App, type AppAccess, type AutoEncargo, type BranchKind, type MemberRole, type Release, type ReleasePolicy, type ReleaseSignature, type ReleaseTask, type ReleaseTest, type Run } from "../api";
+import { addonsApi, api, appSecretNames, duration, isLibrary, session, subscribe, timeAgo, universeApi, type App, type AppAccess, type AutoEncargo, type BranchKind, type GitOpsMode, type GitOpsVista, type MemberRole, type Release, type ReleasePolicy, type ReleaseSignature, type ReleaseTask, type ReleaseTest, type Run } from "../api";
 import { memberRoleLabel } from "./Members";
 import { autoEncargoName } from "./IA";
 import { ErrorBox, PhaseBadge, ResourceTree, RunBadge, Switch, usePoll } from "../components/ui";
@@ -13,7 +13,7 @@ import { LibretaTab } from "../components/libreta";
 import { tecnicoPrimero, Vistazo } from "../components/vistazo";
 import { MesaTab } from "../components/mesa";
 import { LoUltimo, Rama, VerifyBadge, verifyBadge } from "../components/lo-ultimo";
-import { forjaOf, repoURL } from "../forja";
+import { branchURL, forjaOf, repoURL } from "../forja";
 import { anotar, type Accion } from "../uso";
 import { AppProblems } from "./Problems";
 import { Falla, NoExiste } from "../components/falla";
@@ -814,6 +814,112 @@ function AutoMergeSetting({ app }: { app: App }) {
   );
 }
 
+/**
+ * «Configuration in git» (GitOps, encargo 157). In Espejo rendimiento writes each version it deploys to a repository of
+ * its own: what it ran with, which version and images, and where. What runs is still decided here; the repository is the
+ * record. Where it stands is always shown, with no click: the repository, the last version written and any failure.
+ */
+function GitOpsSetting({ app }: { app: App }) {
+  const [view, setView] = useState<GitOpsVista>();
+  const [form, setForm] = useState({ mode: "apagado" as GitOpsMode, repo: "", branch: "main", folder: "" });
+  const [err, setErr] = useState<unknown>();
+  const [busy, setBusy] = useState(false);
+  const role = app.role ?? session.role;
+  const admin = role === "admin";
+  const writer = admin || role === "collaborator";
+  const take = (v: GitOpsVista) => { setView(v); setForm({ mode: v.mode, repo: v.repo, branch: v.branch, folder: v.folder }); };
+  useEffect(() => { api.gitops(app.name).then(take, setErr); }, [app.name]);
+  const act = (p: Promise<GitOpsVista>) => {
+    setBusy(true);
+    setErr(undefined);
+    p.then((v) => { take(v); setBusy(false); }, (e) => { setErr(e); setBusy(false); });
+  };
+  if (!view) return err ? <ErrorBox error={err} /> : <EsqBloques alturas={[96]} />;
+  const changed = form.mode !== view.mode || form.repo.trim() !== view.repo || (form.branch.trim() || "main") !== view.branch || form.folder.trim().replace(/^\/+|\/+$/g, "") !== view.folder;
+  const on = view.mode === "espejo" && view.repo !== "";
+  const behind = on && view.live > 0 && view.lastRelease !== view.live;
+  const where = { forja: app.forja, repo: view.repo };
+  return (
+    <div className="card stack" id="gitops">
+      {on ? (
+        <div className="stack" style={{ gap: 4 }}>
+          <div className="row between" style={{ gap: 8, flexWrap: "wrap" }}>
+            <span><strong>{t("Espejo")}</strong> · <a href={branchURL(where, view.branch)} target="_blank" rel="noreferrer"><code>{view.repo}</code></a> · <code>{view.branch}</code>{view.folder && <> · <code>{view.folder}/</code></>}</span>
+            {view.lastRelease
+              ? <span className="badge ok">{t("Release #{n} written", { n: view.lastRelease })}{view.lastCommit && <> · <code>{view.lastCommit.slice(0, 7)}</code></>}</span>
+              : <span className="badge warn">{t("Nothing written yet")}</span>}
+          </div>
+          <span className="small muted">
+            {t("Running now: release #{n}.", { n: view.live || "—" })}{" "}
+            {view.lastAt && t("Last write {when}.", { when: timeAgo(view.lastAt) })}{" "}
+            {behind && t("The repository does not have it yet: write it now.")}
+          </span>
+          {view.lastError && <div className="alert">{t("The last write to git failed: {msg}. The deploy was not affected.", { msg: view.lastError })}</div>}
+        </div>
+      ) : (
+        <span className="small muted">{t("This app keeps no configuration in git. rendimiento decides what runs, as always.")}</span>
+      )}
+      <ErrorBox error={err} />
+      <div className="row" style={{ gap: 12, flexWrap: "wrap", alignItems: "flex-end" }}>
+        <label className="field" style={{ minWidth: 200 }}><span>{t("Mode")}</span>
+          <select id="gitops-mode" value={form.mode} disabled={!admin || busy} onChange={(e) => setForm({ ...form, mode: e.target.value as GitOpsMode })}>
+            <option value="apagado">{t("Off")}</option>
+            <option value="espejo">{t("Espejo: write each version to git")}</option>
+          </select>
+        </label>
+        <label className="field" style={{ minWidth: 240, flex: 1 }}><span>{t("Configuration repository")}</span>
+          <input value={form.repo} disabled={!admin || busy} placeholder={t("team/configuration")} onChange={(e) => setForm({ ...form, repo: e.target.value })} />
+        </label>
+        <label className="field" style={{ width: 140 }}><span>{t("Branch")}</span>
+          <input value={form.branch} disabled={!admin || busy} placeholder="main" onChange={(e) => setForm({ ...form, branch: e.target.value })} />
+        </label>
+        <label className="field" style={{ width: 180 }}><span>{t("Folder (optional)")}</span>
+          <input value={form.folder} disabled={!admin || busy} placeholder={app.name} onChange={(e) => setForm({ ...form, folder: e.target.value })} />
+        </label>
+      </div>
+      <div className="row" style={{ gap: 8 }}>
+        {admin && <button className="primary" disabled={busy || !changed} onClick={() => act(api.setGitOps(app.name, form))}>{t("Save")}</button>}
+        {writer && on && <button disabled={busy || changed || !view.live} onClick={() => act(api.exportGitOps(app.name))}>{t("Write to git now")}</button>}
+      </div>
+      <span className="small muted">{t("A repository of its own, not the app's: writing there does not start a run. Each version that is left running writes base/rendimiento.yaml, ambientes/produccion/version.yaml (number, commit and images by digest) and ambientes/produccion/destino.yaml, only the files that changed. Secrets are never written, only their names. A change made in the repository is not applied: rendimiento still decides what runs.")}</span>
+    </div>
+  );
+}
+
+/**
+ * Whether the app's data leaves this installation to an AI outside it
+ * (encargo 120): when it does not, only agents with a local model read its
+ * code, runs and logs. Its rendimiento.yaml can say so too, and then this
+ * switch cannot undo it.
+ */
+function SoloLocalSetting({ app }: { app: App }) {
+  const [on, setOn] = useState(!!app.soloLocal);
+  const [busy, setBusy] = useState(false);
+  const admin = (app.role ?? session.role) === "admin";
+  const porYaml = !!app.spec.ai?.soloLocal;
+  return (
+    <div className="card stack" id="solo-local">
+      <div className="row" style={{ gap: 10 }}>
+      <Switch
+        checked={on || porYaml}
+        disabled={!admin || busy || porYaml}
+        onChange={(v: boolean) => {
+          setBusy(true);
+          api.setAppSoloLocal(app.name, v).then(() => { setBusy(false); setOn(v); }, (err: Error) => { setBusy(false); alert(err.message); });
+        }}
+        label={t("Its data does not leave: only agents with a local model read it")}
+      />
+      <strong>{t("Its data does not leave: only agents with a local model read it")}</strong>
+      </div>
+      <span className="small muted">
+        {porYaml
+          ? t("Its rendimiento.yaml says so (ai: soloLocal: true): change it there.")
+          : t("Agent keys of a model outside do not see it (not its runs, logs or code), the diagnostician answers with the local model, and the coding agent does not take its encargos. Without a local model, no AI reads it.")}
+      </span>
+    </div>
+  );
+}
+
 const roles: MemberRole[] = ["guest", "collaborator", "admin"];
 
 /**
@@ -919,8 +1025,11 @@ function Settings({ name, app, secrets }: { name: string; app: App; secrets: str
       </div>
       <h2>{t("Merging")}</h2>
       <AutoMergeSetting app={app} />
+      <SoloLocalSetting app={app} />
       <h2>{t("Encargos")}</h2>
       <AutoEncargoSetting app={app} />
+      <h2>{t("Configuration in git")}</h2>
+      <GitOpsSetting app={app} />
       {session.role === "admin" && <><h2>{t("Who enters")}</h2><WhoEnters name={name} /></>}
       <h2>{t("Secrets")}</h2>
       {secrets.length === 0 && <p className="muted">{t("This app declares no secrets. Add names under")} <code>secrets:</code> {t("in rendimiento.yaml.")}</p>}

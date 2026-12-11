@@ -15,3 +15,4 @@ How to use rendimiento's features, one chapter per area:
 - **[Libraries](observa.md)**: rendimiento for Node, Python and Java: the business moments, events and flags on the traces.
 - **[Add-ons](addons.md)**: installing and adopting cluster software from Helm charts and git.
 - **[Renovate](renovate.md)**: dependency updates.
+- **[Configuration in git](gitops.md)**: each version written to a repository of its own (GitOps, Espejo mode).

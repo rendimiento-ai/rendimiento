@@ -74,6 +74,9 @@ type Spec struct {
 	// are read from the default branch, never from the branch being merged
 	// (see politicas.go).
 	Policies []Policy `json:"policies,omitempty"`
+	// AI is what AI may see of the app (encargo 120): with soloLocal, only
+	// agents with a local model read it.
+	AI *AI `json:"ai,omitempty"`
 }
 
 // Fix is one declared fix: a known recipe (npm, go, …) that brings its own
@@ -887,6 +890,16 @@ func tidyPath(p string) string {
 		return p
 	}
 	return path.Clean(p)
+}
+
+// AI is what AI may see of the app.
+type AI struct {
+	// SoloLocal: the app's data does not leave. Only agents whose model is
+	// local (the platform's AI_LOCAL_URL, an agent key marked internal)
+	// read its code, logs and runs; the others are told it is not theirs to
+	// see, and the platform's agents that would read it use the local model
+	// or do not run.
+	SoloLocal bool `json:"soloLocal,omitempty"`
 }
 
 // tidyPaths is tidyPath for each of a list of watch paths.

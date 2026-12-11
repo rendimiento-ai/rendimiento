@@ -459,6 +459,11 @@ func (j *job) work(ctx context.Context) error {
 	if err != nil || app.OrgID != j.e.OrgID {
 		return fmt.Errorf("no app %q", j.e.App)
 	}
+	if app.DatosLocales() {
+		// The coding agent thinks with a model outside, which uses tools;
+		// this app's data does not leave (encargo 120).
+		return errors.New(j.say("%s solo la ven agentes con modelo local, y el agente de código usa un modelo de fuera: tómelo con una llave de modelo interno", "%s is only seen by agents with a local model, and the coding agent uses a model outside: take it with a key marked internal", app.Name))
+	}
 	j.app = app
 	j.start = time.Now()
 	if st, ok := c.asks(); ok {

@@ -56,7 +56,7 @@ var toolsEN = map[string]string{
 	"mercado_abrir":   "Opens a new stall: creates its public repository and publishes the page at its address. Needs an open cargo and that the person asked for it (pedido_por_la_persona). Photos are added later from the UI.",
 
 	"apps_listar":        "The apps the platform deploys, with their last run and their release in production.",
-	"app_estado":         "An app's state: its services, its last runs and releases (with their verification and, for one that failed it, what was seen when it failed: its pods' state, the warnings and their last lines), its open problems, its libreta (what was asked for it and whether it is done: what is open, and what was done or set aside this week), how its forja protects its default branch (what the rule misses) and the dependencies it holds back, with their reason.",
+	"app_estado":         "An app's state: its services, its last runs and releases (with their verification and, for one that failed it, what was seen when it failed: its pods' state, the warnings and their last lines), its open problems, its libreta (what was asked for it and whether it is done: what is open, and what was done or set aside this week), how its forja protects its default branch (what the rule misses), whether it keeps its configuration in git (GitOps: the repository and the last version written) and the dependencies it holds back, with their reason.",
 	"mesa_leer":          "An app's work board: each branch with its pull request, its last run and its encargos, and who it waits for (usted: a person; trabajando: working; sobra: can be closed; hoy: merged today). Read it before opening a new branch: if there is one for the same thing already, keep to it.",
 	"externos_leer":      "What leaves this installation: each thing the platform talks to (the forja, the AI, email, DNS, the signs of life, the archive...), where it goes and whether it is local, external, off or not set up, with the setting that changes it; and the last test from a pod of which destinations really answered. Main organization only.",
 	"ejecucion_leer":     "A CI run with its steps and each one's state, and the versions the branch pins with no retention that says why. To see why a step failed, use paso_registro.",
@@ -204,6 +204,9 @@ var camposEN = map[string]string{
 	"avisar, esperar, recomendar o no-hacerlo (recomendar si se omite)":                    "avisar (warn), esperar (wait), recomendar (recommend) or no-hacerlo (don't do it); recomendar if omitted",
 	"de qué salió: ejecucion, version, diagnostico o agente (agente si se omite)":          "what it came from: ejecucion (a run), version (a release), diagnostico or agente; agente if omitted",
 	"el número de la ejecución, o app#versión, de donde salió":                             "the run's number, or app#release, it came from",
+
+	// What AI may see each app (encargo 120).
+	"aplicaciones que solo ven agentes con modelo local: esta llave es de un modelo externo": "apps only agents with a local model see: this key is of a model outside",
 }
 
 // schemaFor is the input schema the MCP SDK would infer for In (nil when

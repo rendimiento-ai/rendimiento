@@ -284,3 +284,16 @@ What goes out by itself and what waits for people ([Policies](builds.md#policies
 | `people` | 1–3 | — | How many different people's yes it waits for, its author's not counting. |
 
 Give either `release: auto` or `people`. A policy without `when` matches everything, so it goes last.
+
+## AI {#ai}
+
+What AI may see of the app ([Apps whose data does not leave](ai.md#apps-whose-data-does-not-leave)). Read from the default branch.
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `ai.soloLocal` | bool | `false` | The app's data does not leave: only agents with a local model read its code, runs and logs. The app's Settings can say so too; either is enough, and this one cannot be undone from Settings. |
+
+```yaml
+ai:
+  soloLocal: true
+```

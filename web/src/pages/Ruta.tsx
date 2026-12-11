@@ -3,7 +3,7 @@
 // key made on the Keys tab; lo vivido (what people lived) only people write.
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { api, session, timeAgo, type AgentKey, type AgentRole, type CreatedAgentKey, type EstadoPendiente, type RutaEntry, type RutaInput, type RutaKind } from "../api";
+import { api, session, timeAgo, type AgentKey, type AgentModelo, type AgentRole, type CreatedAgentKey, type EstadoPendiente, type RutaEntry, type RutaInput, type RutaKind } from "../api";
 import { Encargos } from "../components/encargos";
 import { Agente, useCola } from "../components/cola";
 import { ParaUsted } from "../components/portada";
@@ -459,6 +459,7 @@ function NewKey({ onCreated }: { onCreated: (k: CreatedAgentKey) => void }) {
   const [apps, setApps] = useState<string[]>([]);
   const { data: allApps } = usePoll(api.apps, [], 0);
   const [days, setDays] = useState(30);
+  const [modelo, setModelo] = useState<AgentModelo>("externo");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>();
   return (
@@ -484,11 +485,18 @@ function NewKey({ onCreated }: { onCreated: (k: CreatedAgentKey) => void }) {
           </select>
           <span className="small muted">{apps.length ? tn(apps.length, "only {n} app", "only {n} apps") : t("none chosen: every app")}</span>
         </label>
+        <label className="field"><span>{t("Its model")}</span>
+          <select value={modelo} onChange={(e) => setModelo(e.target.value as AgentModelo)}>
+            <option value="externo">{t("Outside: Claude, ChatGPT or another company's model")}</option>
+            <option value="interno">{t("Internal: a model running in this installation")}</option>
+          </select>
+          <span className="small muted">{t("A key of a model outside does not see apps whose data does not leave.")}</span>
+        </label>
       </div>
       <ErrorBox error={err} />
       <div><button className="primary" disabled={busy || !name.trim()} onClick={() => {
         setBusy(true); setErr(undefined);
-        api.createAgentKey({ name: name.trim(), role, apps, days }).then((k) => { setBusy(false); setName(""); onCreated(k); }, (e) => { setBusy(false); setErr(e); });
+        api.createAgentKey({ name: name.trim(), role, apps, days, modelo }).then((k) => { setBusy(false); setName(""); onCreated(k); }, (e) => { setBusy(false); setErr(e); });
       }}>{t("Create key")}</button></div>
     </div>
   );
@@ -563,12 +571,21 @@ function Keys() {
       {created ? <Connect k={created} onClose={() => setCreated(undefined)} /> : <NewKey onCreated={(k) => { setCreated(k); reload(); }} />}
       <ErrorBox error={error} />
       <table className="ruta-actions small" style={{ marginTop: 16 }}>
-        <thead><tr><th>{t("Name")}</th><th>{t("Access")}</th><th>{t("State")}</th><th>{t("Expires")}</th><th>{t("Last used")}</th><th /></tr></thead>
+        <thead><tr><th>{t("Name")}</th><th>{t("Access")}</th><th>{t("Model")}</th><th>{t("State")}</th><th>{t("Expires")}</th><th>{t("Last used")}</th><th /></tr></thead>
         <tbody>
           {data?.map((k) => (
             <tr key={k.id} className={k.revokedAt ? "muted" : ""}>
               <td>{k.name}</td>
               <td>{access(k)}</td>
+              <td>
+                {k.revokedAt ? (k.modelo === "interno" ? t("internal") : t("outside")) : (
+                  <select className="small" aria-label={t("Model of {name}", { name: k.name })} value={k.modelo ?? "externo"}
+                    onChange={(e) => api.setAgentKeyModelo(k.id, e.target.value as AgentModelo).then(reload, (er) => alert(er.message))}>
+                    <option value="externo">{t("outside")}</option>
+                    <option value="interno">{t("internal")}</option>
+                  </select>
+                )}
+              </td>
               <td>{state(k)}</td>
               <td>{new Date(k.expiresAt).toLocaleDateString()}</td>
               <td>{k.lastUsedAt ? timeAgo(k.lastUsedAt) : t("never")}</td>

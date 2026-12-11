@@ -109,11 +109,13 @@ Todas las rutas se registran en `Server.Handler` (`internal/api/server.go`). La 
 | GET | `/api/ruta/activity` | los cargos de los agentes y sus últimas llamadas a herramientas |
 | GET | `/api/ruta/portada` | la portada de la Ruta para usted: encargos entregados por revisar, entradas con la etiqueta `por-decidir`, pendientes con `para-usted` o con su usuario, fallas conocidas sin confirmar, comentarios que nadie respondió, encargos que nadie tiene, las cuentas del día (`?hoy=`: cuándo empezó su día) y las últimas entradas |
 | GET | `/api/agent-keys` | las llaves de agente (nunca los tokens) |
-| POST | `/api/agent-keys` | crea una llave de agente (`name`, `role`: `reader` o `collaborator`, `apps`: vacío para todas, `days`); el token solo viene en esta respuesta |
+| POST | `/api/agent-keys` | crea una llave de agente (`name`, `role`: `reader` o `collaborator`, `apps`: vacío para todas, `days`, `modelo`: `interno` cuando su modelo corre en esta instalación, si no `externo`); el token solo viene en esta respuesta |
+| PUT | `/api/agent-keys/{id}/modelo` | si el modelo de una llave es `interno` o `externo`: una externa no ve las [aplicaciones cuyos datos no salen](../guide/ai.md#apps-whose-data-does-not-leave) |
 | DELETE | `/api/agent-keys/{id}` | revoca una llave de agente |
 | GET | `/api/orgs` | las organizaciones a las que pertenece la persona, con su función |
 | POST | `/api/orgs` | crea una organización (`slug`, `name`); solo los operadores de la plataforma; quien la crea es su primer administrador |
 | POST | `/api/orgs/{id}/switch` | trabajar en otra de las organizaciones de la persona |
+| PUT | `/api/ia/agentes` | el modelo que usa cada agente de la plataforma (`agentes`: por agente, `local`, `own` o `platform`; uno que no se nombra sigue al de la organización); administradores |
 | GET | `/api/ia` | la IA de la organización: proveedor, modelo, tope, el final de su propia llave, el gasto del mes y las últimas llamadas |
 | PUT | `/api/ia` | cambiarla (`provider`: `local`, `own`, `platform`; `kind`, `baseUrl`, `model`, `capDollars`, `key`, `removeKey`, `autoDiagnose`, `escalateTo`: `own`, `platform` o vacío, `escalateLimit`, `encargoAutoDollars`: hasta cuánto puede costar, según la estimación, un encargo para que lo tome la IA de la plataforma, `codeAgent`: `off`, `asked` o `auto`, `autoEncargo`: `off`, `branches` o `all`); administradores |
 | POST | `/api/ia/test` | hacerle una pregunta al modelo de la organización (`prompt`), medida; colaboradores |
@@ -148,6 +150,7 @@ Todas las rutas se registran en `Server.Handler` (`internal/api/server.go`). La 
 | POST | `/api/comentarios` | comentar un cargo (`cargoId`) o un encargo (`encargoId`) sin devolverlo (`body`); colaboradores |
 | GET | `/api/comentarios/respuestas` | las respuestas de los agentes a sus comentarios que usted no ha visto (la campana) |
 | POST | `/api/comentarios/vistos` | marcar como vistas respuestas a sus comentarios (`ids`) |
+| PUT | `/api/apps/{app}/solo-local` | si los datos de la aplicación no salen (`on`): solo los leen agentes con modelo local; su `rendimiento.yaml` también puede decirlo; administradores |
 | PUT | `/api/apps/{app}/auto-encargo` | cuándo se abre solo un encargo por las fallas explicadas de la aplicación (`mode`: `off`, `branches`, `all`, o vacío para seguir a la organización); administradores |
 | POST | `/api/encargos/do` | mandar encargos pendientes al agente de código (`ids`); debe estar encendido |
 | POST | `/api/encargos/{id}/estimate` | volver a calificar un encargo (el estimador lo hace en unos 30 segundos) |

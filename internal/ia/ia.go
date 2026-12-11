@@ -49,6 +49,25 @@ type Response struct {
 	Note string `json:"note,omitempty"`
 }
 
+// ErrSoloLocal is a call about an app whose data does not leave, with no
+// local model to answer it (encargo 120): it is not sent anywhere else.
+var ErrSoloLocal = errors.New("this app's data does not leave and there is no local model: AI_LOCAL_URL is not set up")
+
+type soloLocalKey struct{}
+
+// SoloLocal marks a call about an app whose data does not leave: only the
+// local model answers it, whatever the organization or the agent chose,
+// and with no local model it is not made (ErrSoloLocal).
+func SoloLocal(ctx context.Context) context.Context {
+	return context.WithValue(ctx, soloLocalKey{}, true)
+}
+
+// EsSoloLocal reports whether a call was marked SoloLocal.
+func EsSoloLocal(ctx context.Context) bool {
+	v, _ := ctx.Value(soloLocalKey{}).(bool)
+	return v
+}
+
 // ErrNoModel is a call with nowhere to go: the chosen provider cannot be
 // used and there is no local model.
 var ErrNoModel = errors.New("no model is available: the local model is not set up and the chosen provider cannot be used")
@@ -320,6 +339,14 @@ func (g *Gateway) complete(ctx context.Context, orgID int64, source, provider st
 	}
 	if provider != "" {
 		set.Provider = provider
+	} else if p := set.Agentes[source]; p == store.AILocal || p == store.AIOwn || p == store.AIPlatform {
+		set.Provider = p // the provider chosen for this agent (encargo 120)
+	}
+	if EsSoloLocal(ctx) {
+		if url, _ := g.LocalNow(); url == "" {
+			return Response{}, ErrSoloLocal
+		}
+		set.Provider = store.AILocal
 	}
 	t, note, err := g.choose(ctx, set)
 	if err != nil {

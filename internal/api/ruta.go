@@ -236,6 +236,10 @@ type NewAgentKey struct {
 	CanWrite bool     `json:"canWrite"`
 	Apps     []string `json:"apps"` // empty: every app
 	Days     int      `json:"days"` // 1 to 90
+	// Modelo is whether the agent's model runs in this installation
+	// (interno) or outside it (externo, the default): an external key does
+	// not see the apps whose data does not leave (encargo 120).
+	Modelo string `json:"modelo"`
 }
 
 // CreatedAgentKey is the answer: the token appears here once and never again.
@@ -299,13 +303,47 @@ func (s *Server) createAgentKey(w http.ResponseWriter, r *http.Request, login st
 		httpError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	k, err := s.Store.CreateAgentKey(r.Context(), orgOf(r), in.Name, hash, in.Role, apps, login, time.Now().Add(time.Duration(in.Days)*24*time.Hour))
+	if in.Modelo != store.ModeloInterno && in.Modelo != store.ModeloExterno && in.Modelo != "" {
+		httpError(w, http.StatusBadRequest, "modelo must be interno or externo")
+		return
+	}
+	k, err := s.Store.CreateAgentKeyModelo(r.Context(), orgOf(r), in.Name, hash, in.Role, apps, login, time.Now().Add(time.Duration(in.Days)*24*time.Hour), in.Modelo)
 	if err != nil {
 		httpError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	s.Log.Info("agent key created", "id", k.ID, "name", k.Name, "role", k.Role, "apps", k.Apps, "by", login)
+	s.Log.Info("agent key created", "id", k.ID, "name", k.Name, "role", k.Role, "apps", k.Apps, "modelo", k.Modelo, "by", login)
 	writeJSONStatus(w, http.StatusCreated, CreatedAgentKey{Key: k, Token: token, Endpoint: strings.TrimRight(s.BaseURL, "/") + "/mcp"})
+}
+
+// putAgentKeyModelo says whether a key's model runs in this installation
+// (interno) or outside it (externo): an external key does not see the apps
+// whose data does not leave (encargo 120).
+func (s *Server) putAgentKeyModelo(w http.ResponseWriter, r *http.Request, login string) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		httpError(w, http.StatusBadRequest, "bad key id")
+		return
+	}
+	var in struct {
+		Modelo string `json:"modelo"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	if in.Modelo != store.ModeloInterno && in.Modelo != store.ModeloExterno {
+		httpError(w, http.StatusBadRequest, "modelo must be interno or externo")
+		return
+	}
+	if err := s.Store.SetAgentKeyModelo(r.Context(), orgOf(r), id, in.Modelo); errors.Is(err, store.ErrNotFound) {
+		httpError(w, http.StatusNotFound, "no such key")
+		return
+	} else if err != nil {
+		httpError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	s.Log.Info("agent key model set", "id", id, "modelo", in.Modelo, "by", login)
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // revokeAgentKey stops a key from working.

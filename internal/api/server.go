@@ -420,6 +420,7 @@ func (s *Server) Handler() http.Handler {
 	auth(store.MemberGuest, "GET /api/members", s.listMembers)
 	auth(store.MemberGuest, "GET /api/ia", s.iaView)
 	auth(store.MemberAdmin, "PUT /api/ia", s.putIA)
+	auth(store.MemberAdmin, "PUT /api/ia/agentes", s.putIAAgentes)
 	auth(store.MemberCollaborator, "POST /api/ia/test", s.testIA)
 	auth(store.MemberGuest, "GET /api/ia/cuentas", s.iaCuentas)
 	plat(store.MemberAdmin, "GET /api/ia/orgs", s.iaOrgs)
@@ -580,6 +581,7 @@ func (s *Server) Handler() http.Handler {
 	auth(store.MemberAdmin, "GET /api/agent-keys", s.listAgentKeys)
 	auth(store.MemberAdmin, "POST /api/agent-keys", s.createAgentKey)
 	auth(store.MemberAdmin, "DELETE /api/agent-keys/{id}", s.revokeAgentKey)
+	auth(store.MemberAdmin, "PUT /api/agent-keys/{id}/modelo", s.putAgentKeyModelo)
 	plat(store.MemberGuest, "GET /api/addon-catalog", s.addonCatalog)
 	plat(store.MemberGuest, "GET /api/installed", s.listInstalled)
 	plat(store.MemberGuest, "GET /api/installed/{name}", s.getInstalled)
@@ -597,6 +599,11 @@ func (s *Server) Handler() http.Handler {
 	auth(store.MemberCollaborator, "PUT /api/apps/{app}/addons/{addon}", s.putAppAddon)
 	auth(store.MemberAdmin, "PUT /api/apps/{app}/auto-encargo", s.putAppAutoEncargo)
 	auth(store.MemberAdmin, "PUT /api/apps/{app}/auto-merge", s.putAppAutoMerge)
+	// Where the app keeps its configuration in git (GitOps, encargo 157).
+	auth(store.MemberGuest, "GET /api/apps/{app}/gitops", s.getGitOps)
+	auth(store.MemberAdmin, "PUT /api/apps/{app}/gitops", s.putGitOps)
+	auth(store.MemberCollaborator, "POST /api/apps/{app}/gitops/export", s.exportGitOps)
+	auth(store.MemberAdmin, "PUT /api/apps/{app}/solo-local", s.putAppSoloLocal)
 	// How the app's default branch is protected on its forja (encargo 141).
 	auth(store.MemberGuest, "GET /api/apps/{app}/proteccion", s.getProteccion)
 	auth(store.MemberCollaborator, "POST /api/apps/{app}/proteccion", s.revisarProteccion)

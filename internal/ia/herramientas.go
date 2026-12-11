@@ -96,9 +96,17 @@ func (g *Gateway) CompleteTools(ctx context.Context, orgID int64, source string,
 	case req.MaxTokens > 16000:
 		req.MaxTokens = 16000
 	}
+	// The local model does not use tools: an app whose data does not leave
+	// gets no agent that needs them (encargo 120).
+	if EsSoloLocal(ctx) {
+		return ToolResponse{}, fmt.Errorf("%w (an agent with tools needs a model outside: %w)", ErrSoloLocal, ErrNoToolModel)
+	}
 	set, err := g.Store.AISettingsOf(ctx, orgID)
 	if err != nil {
 		return ToolResponse{}, err
+	}
+	if p := set.Agentes[source]; p == store.AILocal || p == store.AIOwn || p == store.AIPlatform {
+		set.Provider = p // the provider chosen for this agent (encargo 120)
 	}
 	t, note, err := g.choose(ctx, set)
 	if err != nil {

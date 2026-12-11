@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -19,6 +20,10 @@ const (
 type AISettings struct {
 	OrgID    int64  `json:"orgId"`
 	Provider string `json:"provider"`
+	// Agentes gives some of the platform's agents another provider than
+	// the organization's (encargo 120): by agent (its source, "agent:
+	// diagnostician"), local, own or platform.
+	Agentes map[string]string `json:"agentes"`
 	// Kind is anthropic or openai (with provider own); BaseURL is an
 	// OpenAI-compatible API's address.
 	Kind    string `json:"kind,omitempty"`
@@ -79,9 +84,9 @@ type AIUsage struct {
 // none yet: the local model, a $1 cap, no allowance).
 func (s *Store) AISettingsOf(ctx context.Context, orgID int64) (AISettings, error) {
 	a := AISettings{OrgID: orgID}
-	err := s.pool.QueryRow(ctx, `SELECT provider, kind, base_url, model, cap_micros, allowance_micros, auto_diagnose, escalate_to, escalate_limit, encargo_auto_micros, code_agent, code_concurrency, code_run, auto_encargo, estimate_learn, updated_by, updated_at
+	err := s.pool.QueryRow(ctx, `SELECT provider, kind, base_url, model, cap_micros, allowance_micros, auto_diagnose, escalate_to, escalate_limit, encargo_auto_micros, code_agent, code_concurrency, code_run, auto_encargo, estimate_learn, updated_by, updated_at, agentes
 		FROM ai_settings WHERE org_id = $1`, orgID).Scan(&a.Provider, &a.Kind, &a.BaseURL, &a.Model, &a.CapMicros, &a.AllowanceMicros, &a.AutoDiagnose,
-		&a.EscalateTo, &a.EscalateLimit, &a.EncargoAutoMicros, &a.CodeAgent, &a.CodeConcurrency, &a.CodeRun, &a.AutoEncargo, &a.EstimateLearn, &a.UpdatedBy, &a.UpdatedAt)
+		&a.EscalateTo, &a.EscalateLimit, &a.EncargoAutoMicros, &a.CodeAgent, &a.CodeConcurrency, &a.CodeRun, &a.AutoEncargo, &a.EstimateLearn, &a.UpdatedBy, &a.UpdatedAt, &a.Agentes)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return AISettings{OrgID: orgID, Provider: AILocal, CapMicros: 1_000_000, AutoDiagnose: true, EscalateLimit: 10, EncargoAutoMicros: DefaultEncargoAuto, CodeAgent: CodeAgentOff, CodeConcurrency: 1, CodeRun: true, AutoEncargo: AutoEncargoOff, EstimateLearn: true}, nil
 	}
@@ -95,6 +100,21 @@ func (s *Store) SaveAISettings(ctx context.Context, a AISettings, by string) err
 		VALUES ($1, $2, $3, $4, $5, $6, $7, now())
 		ON CONFLICT (org_id) DO UPDATE SET provider = $2, kind = $3, base_url = $4, model = $5, cap_micros = $6, updated_by = $7, updated_at = now()`,
 		a.OrgID, a.Provider, a.Kind, a.BaseURL, a.Model, a.CapMicros, by)
+	return err
+}
+
+// SetAIAgentes gives some of the platform's agents their own provider
+// (local, own or platform; an agent left out follows the organization's).
+func (s *Store) SetAIAgentes(ctx context.Context, orgID int64, agentes map[string]string, by string) error {
+	if agentes == nil {
+		agentes = map[string]string{}
+	}
+	b, err := json.Marshal(agentes)
+	if err != nil {
+		return err
+	}
+	_, err = s.pool.Exec(ctx, `INSERT INTO ai_settings (org_id, agentes, updated_by, updated_at) VALUES ($1, $2, $3, now())
+		ON CONFLICT (org_id) DO UPDATE SET agentes = $2, updated_by = $3, updated_at = now()`, orgID, string(b), by)
 	return err
 }
 

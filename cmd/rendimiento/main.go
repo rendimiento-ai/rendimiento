@@ -985,7 +985,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 		// runs again a run the cluster failed.
 		coder.Plataforma, coder.PlatformApp, coder.RetryRun = st, os.Getenv("SELF_APP"), p.RetryRun
 		coder.Infra = platform.AgentInfra{P: p} // infra_read, copies, effects (each by its permission)
-		est := &agentes.Estimator{Store: st, Model: srv.IA, Lang: env("NOTIFY_LANG", "en"), Log: log.With("component", "agents")}
+		est := &agentes.Estimator{Store: st, Model: srv.IA, Lang: env("NOTIFY_LANG", "en"), Log: log.With("component", "agents"), SoloLocal: st.AppsSoloLocal}
 		// Each dependency update's report, and the encargo that puts the app up to date (decision 191).
 		alDia := &agentes.AlDia{Store: st, Model: srv.IA, Diag: diag, Est: est, OSV: avisosOSV(ctx, nada), Lang: env("NOTIFY_LANG", "en"),
 			Log: log.With("component", "agents")}

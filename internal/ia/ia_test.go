@@ -224,3 +224,38 @@ func TestAnthropicAsksAgainAfterThinkingOnly(t *testing.T) {
 		t.Fatalf("second call's output_config = %v, want effort low", bodies[1]["output_config"])
 	}
 }
+
+// A call about an app whose data does not leave (encargo 120) goes to the
+// local model whatever the organization or the agent chose, and with no
+// local model it is not made; an agent's own provider wins over the
+// organization's.
+func TestSoloLocal(t *testing.T) {
+	fails := false
+	srv := fakeModels(t, &fails)
+	st := &memStore{settings: map[int64]store.AISettings{
+		2: {OrgID: 2, Provider: store.AIOwn, Kind: "anthropic", CapMicros: 1_000_000,
+			Agentes: map[string]string{"agent: local": store.AILocal}},
+	}}
+	g := &Gateway{Store: st, Keys: keys{2: "sk-de-la-org-2"}, LocalURL: srv.URL, AnthropicURL: srv.URL}
+	req := Request{Messages: []Message{{Role: "user", Content: "¿por qué falló?"}}}
+	if res, err := g.Complete(context.Background(), 2, "prueba", req); err != nil || res.Provider != store.AIOwn {
+		t.Fatalf("the organization's key: %+v %v", res, err)
+	}
+	if res, err := g.Complete(context.Background(), 2, "agent: local", req); err != nil || res.Provider != store.AILocal {
+		t.Fatalf("the agent's own provider: %+v %v", res, err)
+	}
+	privada := SoloLocal(context.Background())
+	if res, err := g.Complete(privada, 2, "prueba", req); err != nil || res.Provider != store.AILocal {
+		t.Fatalf("local only: %+v %v", res, err)
+	}
+	if res, err := g.CompleteVia(privada, 2, "prueba", store.AIOwn, req); err != nil || res.Provider != store.AILocal {
+		t.Fatalf("local only, even escalated: %+v %v", res, err)
+	}
+	g.LocalURL = ""
+	if _, err := g.Complete(privada, 2, "prueba", req); !errors.Is(err, ErrSoloLocal) {
+		t.Fatalf("local only without a local model: %v", err)
+	}
+	if _, err := g.CompleteTools(privada, 2, "prueba", ToolRequest{Turns: []Turn{UserText("hola")}}); !errors.Is(err, ErrSoloLocal) {
+		t.Fatalf("tools, local only without a local model: %v", err)
+	}
+}

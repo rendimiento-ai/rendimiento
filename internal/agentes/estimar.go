@@ -52,6 +52,10 @@ type Estimator struct {
 	// Lang is the language of its reasons: es (Mexican Spanish) or en.
 	Lang string
 	Log  *slog.Logger
+	// SoloLocal are the organization's apps whose data does not leave
+	// (store.AppsSoloLocal; nil: none): their encargos are estimated by the
+	// local model only (encargo 120).
+	SoloLocal func(ctx context.Context, orgID int64) ([]string, error)
 }
 
 // Run estimates new encargos every 30 seconds until ctx ends.
@@ -94,6 +98,17 @@ func (e *Estimator) Estimate(ctx context.Context, enc store.Encargo) error {
 	set, err := e.Store.AISettingsOf(ctx, enc.OrgID)
 	if err != nil {
 		return err
+	}
+	if enc.App != "" && e.SoloLocal != nil {
+		privadas, err := e.SoloLocal(ctx, enc.OrgID)
+		if err != nil {
+			return err
+		}
+		for _, a := range privadas {
+			if strings.EqualFold(a, enc.App) {
+				ctx = ia.SoloLocal(ctx)
+			}
+		}
 	}
 	text := "Title: " + enc.Title + "\n"
 	if enc.App != "" {

@@ -22,6 +22,16 @@ Each organization chooses, on its **AI** page (administrators):
 
 Spending is measured from the tokens each provider reports and the model's list price (`ia.DefaultPrices`; a model not listed counts as free, so give it a price before relying on its cap). Caps reset on the first of each month (UTC).
 
+## Apps whose data does not leave {#apps-whose-data-does-not-leave}
+
+Some apps' code and logs should never reach a model outside this installation. Mark such an app **Its data does not leave** in its **Settings**, or with `ai: soloLocal: true` in its [`rendimiento.yaml`](spec.md#ai); either is enough. Then:
+
+- **Agent keys** say where their model runs: **outside** (Claude, ChatGPT, another company's model: the default, and every key made before this) or **internal** (a model running in this installation). Choose it when making the key, or change it on **Ruta → Keys**. A key of a model outside does not see the app: not in `apps_listar` (which names it under `solo_local`, so the agent knows why), not its runs, logs, entries, encargos or its code through git. It is told the app is seen only by agents with a local model.
+- **The platform's agents** that read it (the diagnostician, *al día*, the estimator, conversations about its entries) answer with the local model, whatever the organization or the agent chose. Without a local model (`AI_LOCAL_URL`) they do not run for it, and say why. The coding agent uses tools, which the local model does not, so it does not take the app's encargos and says so.
+- **Each agent's model:** on the AI page, each agent's drawer has **This agent's model**: the organization's, the local model, your key or the platform's. It changes which model thinks for that agent, never for an app whose data does not leave.
+
+**Environment → What leaves here** shows, under **What AI sees**, each agent's model and each active agent key with the apps it sees.
+
 ## Escalating new failures {#escalating-new-failures}
 
 The cheapest setup is the local model plus the Ruta's known failures, which the diagnostician reads first. For failures the Ruta knows nothing like, an organization may escalate to a stronger model (its own key, or the platform's within its allowance), at most a number of times a month (10 by default); it is off unless turned on. What the stronger model answers becomes an unconfirmed known failure, so the next time the local model knows it. See [Agents inside the platform](agents.md#agents-inside-the-platform).

@@ -342,7 +342,7 @@ func runLocal(ctx context.Context, log *slog.Logger, problemLog *problems.Record
 		coder.AlEntregar = p.PullsForDelivery
 		coder.Plataforma, coder.RetryRun = st, p.RetryRun
 		coder.Infra = platform.AgentInfra{P: p} // infra_read, copies, effects (each by its permission)
-		est := &agentes.Estimator{Store: st, Model: srv.IA, Lang: lang, Log: log.With("component", "agents")}
+		est := &agentes.Estimator{Store: st, Model: srv.IA, Lang: lang, Log: log.With("component", "agents"), SoloLocal: st.AppsSoloLocal}
 		go est.Run(ctx)
 		go coder.Run(ctx)
 		// Each dependency update's report (decision 191).
