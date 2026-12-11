@@ -423,3 +423,59 @@ func TestFileAtLargeFileFromItsBlob(t *testing.T) {
 		t.Fatalf("missing file: %v", err)
 	}
 }
+
+// A repository with no commits (a configuration repository created empty)
+// takes its first file through the contents API, which makes the branch;
+// the rest go on top of it.
+func TestCommitFilesInAnEmptyRepository(t *testing.T) {
+	var put string
+	var trees int
+	made := false
+	a, _ := newApp(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		enc := json.NewEncoder(w)
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/access_tokens"):
+			enc.Encode(map[string]any{"token": "ghs_x", "expires_at": time.Now().Add(time.Hour)})
+		case r.URL.Path == "/repos/o/config/commits/main" && !made:
+			w.WriteHeader(http.StatusConflict)
+			enc.Encode(map[string]string{"message": "Git Repository is empty."})
+		case r.URL.Path == "/repos/o/config/commits/main":
+			enc.Encode(map[string]string{"sha": "first-sha"})
+		case r.Method == http.MethodPut && strings.HasPrefix(r.URL.Path, "/repos/o/config/contents/"):
+			var body map[string]string
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			put = strings.TrimPrefix(r.URL.Path, "/repos/o/config/contents/") + "@" + body["branch"]
+			made = true
+			enc.Encode(map[string]any{"commit": map[string]string{"sha": "first-sha"}})
+		case r.URL.Path == "/repos/o/config/git/commits/first-sha":
+			enc.Encode(map[string]any{"tree": map[string]string{"sha": "first-tree"}})
+		case r.URL.Path == "/repos/o/config/git/trees/first-sha":
+			enc.Encode(map[string]any{"tree": []map[string]string{}})
+		case r.Method == http.MethodPost && r.URL.Path == "/repos/o/config/git/trees":
+			trees++
+			enc.Encode(map[string]string{"sha": "new-tree"})
+		case r.Method == http.MethodPost:
+			enc.Encode(map[string]string{"sha": "second-sha"})
+		case r.Method == http.MethodPatch:
+			enc.Encode(map[string]string{})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	files := map[string][]byte{"README.md": []byte("# shop"), "base/rendimiento.yaml": []byte("a: 1"), "ambientes/produccion/version.yaml": []byte("numero: 1")}
+	sha, err := a.Client(7).CommitFiles(context.Background(), "o/config", "main", "shop #1", files, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if put != "README.md@main" {
+		t.Errorf("first file: %q, want README.md on main", put)
+	}
+	if trees != 1 || sha != "second-sha" {
+		t.Errorf("the rest: %d trees, commit %q", trees, sha)
+	}
+
+	// A branch that moved (409 for another reason) is still an error.
+	if !emptyRepo(&APIError{Status: 409, Body: `{"message":"Git Repository is empty."}`}) || emptyRepo(&APIError{Status: 409, Body: "conflict"}) || emptyRepo(&APIError{Status: 404}) {
+		t.Error("emptyRepo")
+	}
+}

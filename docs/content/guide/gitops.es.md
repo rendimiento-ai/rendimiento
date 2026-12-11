@@ -13,7 +13,7 @@ En **Ajustes → Configuración en git** de la aplicación (personas administrad
 3. La **rama** es `main` si no pone otra. La **carpeta** es opcional: las aplicaciones que comparten un repositorio toman cada una una carpeta (`shop/`).
 4. **Guardar**, y luego **Escribir en git ahora** para escribir la versión que corre hoy. Desde entonces cada versión nueva se escribe sola.
 
-La instalación que lee el código de la aplicación debe poder escribir en el repositorio de configuración (en GitHub, agréguelo a la instalación de la aplicación de rendimiento).
+El repositorio puede estar vacío: la primera escritura hace su primer commit y su rama. Debe estar en la misma cuenta u organización que el código de la aplicación, porque la instalación que lee el código es la que escribe ahí (en GitHub, agregue el repositorio a la instalación de la aplicación de rendimiento).
 
 ## Lo que escribe {#what-it-writes}
 
@@ -25,6 +25,8 @@ base/rendimiento.yaml               la aplicación tal como se desplegó
 ambientes/produccion/version.yaml   qué versión corre ahí
 ambientes/produccion/destino.yaml   dónde corre
 ```
+
+Espejo escribe `README.md` solo si el repositorio no tiene uno: el README que escriba su equipo se queda como está.
 
 `version.yaml` tiene el número, el commit, las imágenes por digest, cuándo se hizo, cómo le fue en su verificación y, si es un regreso, a qué versión regresó:
 

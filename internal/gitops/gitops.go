@@ -31,6 +31,10 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/store"
 )
 
+// Readme is the file that says what the repository is. Espejo writes it
+// only when the repository has none, so one a person wrote stays.
+const Readme = "README.md"
+
 // Ambiente is the only environment an app has for now.
 const Ambiente = "produccion"
 
@@ -84,7 +88,7 @@ func Files(app string, rel *store.Release, destino Destino, folder string) (map[
 	}
 	head := "# Escrito por rendimiento (modo Espejo). Lo que corre lo decide rendimiento;\n# este archivo es su registro. Los cambios aquí no se aplican.\n"
 	files := map[string][]byte{
-		"README.md":             []byte(readme(app)),
+		Readme:                  []byte(readme(app)),
 		"base/rendimiento.yaml": append([]byte(head), spec...),
 		"ambientes/" + Ambiente + "/version.yaml": append([]byte(head), ver...),
 		"ambientes/" + Ambiente + "/destino.yaml": append([]byte(head), dest...),
@@ -173,6 +177,8 @@ type Repo interface {
 
 // Mirror writes the files that differ from what the branch has, in one
 // commit, and returns its SHA ("" when every file was already the same).
+// A README the branch already has is left as it is. An empty repository
+// is fine: the forja makes its first commit.
 func Mirror(ctx context.Context, r Repo, installation int64, repo, branch, message string, files map[string][]byte) (string, error) {
 	changed := map[string][]byte{}
 	paths := make([]string, 0, len(files))
@@ -187,6 +193,10 @@ func Mirror(ctx context.Context, r Repo, installation int64, repo, branch, messa
 		case err != nil:
 			return "", fmt.Errorf("read %s: %w", p, err)
 		case string(have) == string(files[p]):
+			continue
+		case path.Base(p) == Readme:
+			// A README the repository already has is the team's: Espejo
+			// writes its own only where there is none.
 			continue
 		}
 		changed[p] = files[p]

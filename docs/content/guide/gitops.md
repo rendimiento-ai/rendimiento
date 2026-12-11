@@ -13,7 +13,7 @@ On the app's **Settings → Configuration in git** (administrators):
 3. The **branch** is `main` unless you give another. The **folder** is optional: apps that share one repository each take a folder (`shop/`).
 4. **Save**, then **Write to git now** to write the version running today. From then on each new version writes itself.
 
-The installation that reads the app's code must be able to write to the configuration repository (on GitHub, add it to the rendimiento app's installation).
+The repository can be empty: the first write makes its first commit and its branch. It must be on the same account or organization as the app's code, because the installation that reads the code is the one that writes there (on GitHub, add the repository to the rendimiento app's installation).
 
 ## What it writes {#what-it-writes}
 
@@ -25,6 +25,8 @@ base/rendimiento.yaml               the app as it was deployed
 ambientes/produccion/version.yaml   which version runs there
 ambientes/produccion/destino.yaml   where it runs
 ```
+
+Espejo writes `README.md` only when the repository has none: a README your team writes stays as it is.
 
 `version.yaml` holds the number, the commit, the images by digest, when it was made, how its verification went and, for a rollback, which version it returned to:
 
