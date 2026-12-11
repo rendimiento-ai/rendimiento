@@ -1288,4 +1288,13 @@ var catalog = map[string]string{
 	"Espejo needs a configuration repository":                                                        "Espejo necesita un repositorio de configuración",
 	"the app has no version running yet":                                                             "la aplicación todavía no tiene una versión corriendo",
 	"the app keeps no configuration repository: choose Espejo and a repository first":                "la aplicación no tiene repositorio de configuración: primero elija Espejo y un repositorio",
+
+	// Secrets encrypted at rest (encargo 121).
+	"Secrets encrypted at rest": "Secretos cifrados en reposo",
+	"on: k3s encrypts Secrets in its datastore": "prendido: k3s cifra los Secrets en su almacén de datos",
+	"off: k3s keeps Secrets unencrypted in its datastore, and in its backups": "apagado: k3s guarda los Secrets sin cifrar en su almacén de datos, y en sus respaldos",
+	"servers without it: %s": "servidores sin él: %s",
+	"on each server: add secrets-encryption: true to /etc/rancher/k3s/config.yaml, restart k3s, then run k3s secrets-encrypt reencrypt so the Secrets already there are encrypted too": "en cada servidor: agregue secrets-encryption: true a /etc/rancher/k3s/config.yaml, reinicie k3s y luego corra k3s secrets-encrypt reencrypt para que también se cifren los Secrets que ya están",
+	"cannot tell: this is not k3s, or its servers are not visible": "no se puede saber: no es k3s, o sus servidores no se ven",
+	"check your distribution's encryption at rest for Secrets (an EncryptionConfiguration on the API server)": "revise el cifrado en reposo de Secrets de su distribución (una EncryptionConfiguration en el servidor de la API)",
 }

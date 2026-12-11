@@ -42,6 +42,7 @@ func (c *Checker) checks(s *snapshot) []checkFunc {
 		func(ctx context.Context) Check { return c.checkCertManager(ctx, s) },
 		c.checkIssuer,
 		func(context.Context) Check { return checkCertificates(s) },
+		func(context.Context) Check { return checkCifrado(s) },
 		c.checkStorage,
 		c.checkBackups,
 		func(ctx context.Context) Check { return c.checkBuildkit(ctx, s) },
@@ -166,6 +167,27 @@ func checkNodes(s *snapshot) Check {
 		ch.Details = append(ch.Details, M("mixed CPU architectures: images must be built for each (rendimiento builds for the build node's arch)"))
 	}
 	ch.Details = append(ch.Details, aRatos...)
+	return ch
+}
+
+// checkCifrado: whether the cluster keeps Secrets (the apps' and the
+// platform's) encrypted at rest (encargo 121). Turning it on is the
+// person's: it changes the cluster's servers.
+func checkCifrado(s *snapshot) Check {
+	ch := Check{ID: "secrets-encryption", Name: M("Secrets encrypted at rest"), Category: CatCluster}
+	switch s.cifrado {
+	case CifradoPrendido:
+		ch.Status, ch.Summary = OK, M("on: k3s encrypts Secrets in its datastore")
+	case CifradoApagado:
+		ch.Status = Warning
+		ch.Summary = M("off: k3s keeps Secrets unencrypted in its datastore, and in its backups")
+		ch.Details = []string{M("servers without it: %s", strings.Join(s.sinCifrar, ", "))}
+		ch.Fix = M("on each server: add secrets-encryption: true to /etc/rancher/k3s/config.yaml, restart k3s, then run k3s secrets-encrypt reencrypt so the Secrets already there are encrypted too")
+	default:
+		ch.Status, ch.Off = Warning, true
+		ch.Summary = M("cannot tell: this is not k3s, or its servers are not visible")
+		ch.Fix = M("check your distribution's encryption at rest for Secrets (an EncryptionConfiguration on the API server)")
+	}
 	return ch
 }
 

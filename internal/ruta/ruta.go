@@ -516,7 +516,7 @@ func addTool[In, Out any](s *Server, srv herramientas, t *mcp.Tool, h func(conte
 		if err != nil {
 			return nil, zero, err
 		}
-		return nil, out, nil
+		return nil, tacharSalida(out), nil
 	})
 }
 

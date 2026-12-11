@@ -27,7 +27,11 @@ type snapshot struct {
 	deployments  []appsv1.Deployment
 	services     []corev1.Service
 	metrics      bool
-	err          error
+	// cifrado is whether Secrets are encrypted at rest (CifradoSecretos),
+	// and sinCifrar the server nodes that do not.
+	cifrado   string
+	sinCifrar []string
+	err       error
 }
 
 // Distribution identifies the Kubernetes flavor from the server version and
@@ -114,6 +118,7 @@ func (c *Checker) snapshot(ctx context.Context) *snapshot {
 		first = &nodes.Items[0]
 	}
 	s.cluster.Distribution, s.cluster.Name = Distribution(s.cluster.Version, first)
+	s.cifrado, s.sinCifrar = CifradoSecretos(nodes.Items)
 	s.cluster.Pods, s.cluster.Namespaces = len(pods.Items), len(nss.Items)
 	s.deployments = deps.Items
 	s.services = svcs.Items

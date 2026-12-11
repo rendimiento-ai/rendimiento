@@ -1,0 +1,2 @@
+- **Environment:** a new check, **Secrets encrypted at rest**, says whether k3s encrypts Secrets in its datastore, and how to turn it on (the book: Security → Encrypting Secrets at rest).
+- **Agents:** every MCP tool's answer now strikes out lines that look like a credential, wherever they are (logs, events, run messages, problems). The credential check also catches `DB_PASSWORD=…`, `STRIPE_SECRET_KEY=…`, `"access_token": "…"` and bearer tokens, so the Ruta refuses those too.

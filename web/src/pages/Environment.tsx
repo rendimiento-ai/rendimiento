@@ -291,6 +291,7 @@ const dibujoDe: Record<string, [Dibujo, string]> = {
   "build-namespace": ["casa", "var(--teja)"], "build-isolation": ["escudo", "var(--grana)"], dns: ["nube", "var(--cempasuchil)"],
   notifications: ["sobre", "var(--rosa)"], "log-archive": ["archivo", "#6B5444"], analytics: ["grafica", "var(--rosa)"],
   ai: ["chispa", "#7B2F8E"], github: ["codigo", "#2B1B12"], database: ["base", "var(--anil)"],
+  "secrets-encryption": ["candado", "var(--grana)"],
 };
 
 /**
