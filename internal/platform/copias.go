@@ -171,7 +171,7 @@ func (k kubeCopias) put(ctx context.Context, name string, a *store.App, org stri
 			cr.Annotations[k] = v
 		}
 		cr.Spec = v1alpha1.AppSpec{Repo: a.Repo, Services: copy.Services, Postgres: copy.Postgres, Redis: copy.Redis,
-			Observe: copy.Observe, Images: images, Release: run.ID, Preview: preview}
+			Security: copy.Security, Observe: copy.Observe, Images: images, Release: run.ID, Preview: preview}
 		if creating {
 			err = k.kube.Create(ctx, &cr)
 		} else {

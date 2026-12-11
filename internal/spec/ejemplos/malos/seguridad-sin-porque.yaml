@@ -1,0 +1,7 @@
+# error: security.headers["X-Frame-Options"].why: say why it changes
+services:
+  - name: web
+    port: 8080
+security:
+  headers:
+    X-Frame-Options: { off: true }

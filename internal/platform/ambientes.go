@@ -97,7 +97,7 @@ func (k kubeAmbientes) Put(ctx context.Context, a *store.App, org, ambiente stri
 		// Git manda's marks stay as they are (marcarGit sets them).
 		git, regresar := cr.Spec.Git, cr.Spec.Regresar
 		cr.Spec = v1alpha1.AppSpec{Repo: a.Repo, Services: envSpec.Services, Jobs: envSpec.Jobs, Postgres: envSpec.Postgres, Redis: envSpec.Redis,
-			Observe: envSpec.Observe, Images: v.Images, Release: v.Number, Ambiente: ambiente, Git: git, Regresar: regresar}
+			Security: envSpec.Security, Observe: envSpec.Observe, Images: v.Images, Release: v.Number, Ambiente: ambiente, Git: git, Regresar: regresar}
 		if creating {
 			err = k.kube.Create(ctx, &cr)
 		} else {

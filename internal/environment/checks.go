@@ -39,6 +39,7 @@ func (c *Checker) checks(s *snapshot) []checkFunc {
 		func(context.Context) Check { return checkNodes(s) },
 		func(context.Context) Check { return checkMetrics(s) },
 		func(ctx context.Context) Check { return c.checkIngress(ctx, s) },
+		func(context.Context) Check { return c.checkEncabezados() },
 		func(ctx context.Context) Check { return c.checkCertManager(ctx, s) },
 		c.checkIssuer,
 		func(context.Context) Check { return checkCertificates(s) },
@@ -862,4 +863,27 @@ func (c *Checker) otherForjas(ctx context.Context) []Forja {
 		return nil
 	}
 	return c.Forjas(ctx)
+}
+
+// HeadersAllowed is what ingress-nginx's global-allowed-response-headers must
+// list for the apps' security headers to go through (encargo 166).
+const HeadersAllowed = "Strict-Transport-Security,X-Content-Type-Options,X-Frame-Options,Referrer-Policy,Permissions-Policy,Content-Security-Policy"
+
+// checkEncabezados: whether the apps' ingresses carry the security headers.
+// The limit of requests per IP needs nothing; the headers need the ingress
+// controller to let them through, which is the person's to change.
+func (c *Checker) checkEncabezados() Check {
+	ch := Check{ID: "security-headers", Name: M("Security headers of the apps"), Category: CatCluster}
+	switch {
+	case c.Config.Encabezados:
+		ch.Status, ch.Summary = OK, M("every app with an address gets them, and a limit of requests per IP")
+	case c.Config.IngressClass == "nginx":
+		ch.Status = Warning
+		ch.Summary = M("off: the apps get only the limit of requests per IP")
+		ch.Fix = M("in ingress-nginx's ConfigMap set global-allowed-response-headers: %s; then set ENCABEZADOS_INGRESS=1 in rendimiento's ConfigMap and restart it", HeadersAllowed)
+	default:
+		ch.Status, ch.Off = Warning, true
+		ch.Summary = M("only ingress-nginx is supported for now: with %s the apps get no security headers from the platform", c.Config.IngressClass)
+	}
+	return ch
 }

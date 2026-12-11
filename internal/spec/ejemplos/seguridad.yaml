@@ -1,0 +1,13 @@
+# An app that changes the security the platform puts in front of it
+# (encargo 166): its own frame rule, no base CSP (it sends a full one),
+# and a higher limit of requests. Each change says why.
+services:
+  - name: web
+    port: 8080
+    domain: tienda.example.com
+    test: { image: "node:22", command: "npm test" }
+security:
+  headers:
+    X-Frame-Options: { value: DENY, why: "nadie la muestra dentro de otra página" }
+    Content-Security-Policy: { off: true, why: "manda su propia CSP completa desde su código" }
+  rateLimit: { rps: 200, why: "una API con muchos clientes detrás de una sola IP" }

@@ -298,3 +298,22 @@ What AI may see of the app ([Apps whose data does not leave](ai.md#apps-whose-da
 ai:
   soloLocal: true
 ```
+
+## Security {#security}
+
+Every app with an address gets, without asking, security headers on each response and a limit of requests per visitor's IP ([Security headers of the apps](../architecture/security.md#security-headers-of-the-apps)). `security` changes or removes each one; every change says why, and stays written in the repository like a hold.
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `security.headers.<name>` | `{value, why}` or `{off: true, why}` | — | The app's own value of a header the platform adds, or off: the platform does not add it. Only `Strict-Transport-Security`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` and `Content-Security-Policy`. |
+| `security.rateLimit` | `{rps, why}` or `{off: true, why}` | 50 a second | Requests a second from one IP, with bursts of up to five times as many. A service's own `ingress.annotations` `nginx.ingress.kubernetes.io/limit-rps` still wins. |
+
+```yaml
+security:
+  headers:
+    X-Frame-Options: { value: DENY, why: "nobody shows it inside another page" }
+    Content-Security-Policy: { off: true, why: "it sends its own full CSP" }
+  rateLimit: { rps: 200, why: "an API with many clients behind one IP" }
+```
+
+In the cluster the ingress replaces a header the app sends itself: to keep its own, an app writes it here (a value, or off). On one computer, rendimiento's own proxy keeps what the app sends and adds only what is missing, unless a value is written here.

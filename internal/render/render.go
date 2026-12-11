@@ -56,7 +56,23 @@ type Options struct {
 	// OrgNetwork is the network boundary between organizations (off: no
 	// NetworkPolicy is rendered).
 	OrgNetwork OrgNetwork
+	// Encabezados: the ingress controller lets the security headers through
+	// (ENCABEZADOS_INGRESS=1, once ingress-nginx's global-allowed-response-headers
+	// lists them; encargo 166). Then each app's ingresses point to a
+	// ConfigMap of its headers. Off, they get only the limit of requests.
+	Encabezados bool
 }
+
+// ConfigMapEncabezados is the ConfigMap of an app's security headers, in its
+// namespace, that its ingresses point to (custom-headers).
+const ConfigMapEncabezados = "rendimiento-encabezados"
+
+// AnnotationCustomHeaders and AnnotationLimitRPS are the ingress-nginx
+// annotations of the security headers and the limit of requests per IP.
+const (
+	AnnotationCustomHeaders = "nginx.ingress.kubernetes.io/custom-headers"
+	AnnotationLimitRPS      = "nginx.ingress.kubernetes.io/limit-rps"
+)
 
 // LocalHost reports whether a host is a name every computer resolves to
 // itself: nothing to put in DNS, and no certificate to ask for.
@@ -145,8 +161,10 @@ type Objects struct {
 	Deployments []*appsv1.Deployment
 	Services    []*corev1.Service
 	Ingresses   []*networkingv1.Ingress
-	Volumes     []*corev1.PersistentVolumeClaim
-	CronJobs    []*batchv1.CronJob
+	// ConfigMaps hold the security headers the ingresses point to.
+	ConfigMaps []*corev1.ConfigMap
+	Volumes    []*corev1.PersistentVolumeClaim
+	CronJobs   []*batchv1.CronJob
 	// NetworkPolicies keep the namespace to the app's organization
 	// (Options.OrgNetwork). They are not in List: the controller applies
 	// them only to namespaces it owns, and removes them when turned off.
@@ -220,7 +238,9 @@ func Render(in Input, opt Options) (*Objects, error) {
 			lan = append(lan, lanPeer{name: svc.Name + "-lan", selector: sel, port: svc.Port})
 		}
 		if svc.HasIngress() {
-			out.Ingresses = append(out.Ingresses, ingress(meta(svc.IngressName()), svc, opt))
+			ing := ingress(meta(svc.IngressName()), svc, opt)
+			seguridad(ing, svc, ns, &in.Spec, opt)
+			out.Ingresses = append(out.Ingresses, ing)
 		}
 		if svc.Volume != nil && svc.Volume.ExistingClaim == "" {
 			pvc, err := volume(meta(svc.ClaimName()), svc, opt)
@@ -236,6 +256,9 @@ func Render(in Input, opt Options) (*Objects, error) {
 			return nil, fmt.Errorf("job %s has no released image", j.Name)
 		}
 		out.CronJobs = append(out.CronJobs, cronJob(ns, in.App, j, image))
+	}
+	if cm := encabezados(ns, in.App, &in.Spec, opt); cm != nil && len(out.Ingresses) > 0 {
+		out.ConfigMaps = append(out.ConfigMaps, cm)
 	}
 	out.NetworkPolicies = networkPolicies(ns, in.App, in.Org, lan, opt.OrgNetwork)
 	return out, nil
@@ -710,6 +733,9 @@ func (o *Objects) List() []metav1.Object {
 	}
 	for _, s := range o.Services {
 		out = append(out, s)
+	}
+	for _, c := range o.ConfigMaps {
+		out = append(out, c)
 	}
 	for _, i := range o.Ingresses {
 		out = append(out, i)

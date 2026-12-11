@@ -217,6 +217,9 @@ type Config struct {
 	// Resolver looks its host up (net.DefaultResolver when nil).
 	NadaExterno bool
 	Resolver    externos.Resolver
+	// Encabezados: the apps' ingresses carry their security headers
+	// (ENCABEZADOS_INGRESS=1, encargo 166).
+	Encabezados bool
 }
 
 // Forja is a GitLab or a Bitbucket workspace connected: its kind ("gitlab",

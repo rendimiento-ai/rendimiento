@@ -763,6 +763,10 @@ func (s *Server) guard(next http.Handler) http.Handler {
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("Referrer-Policy", "same-origin")
+		// The same base as every app gets (encargo 166), stricter where the
+		// platform can be: nobody frames it.
+		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()")
+		h.Set("Content-Security-Policy", "frame-ancestors 'none'; object-src 'none'; base-uri 'self'")
 		if r.Method != http.MethodGet && r.Method != http.MethodHead && r.URL.Path != "/api/webhooks/github" {
 			if o := r.Header.Get("Origin"); o != "" && !sameOrigin(o, r) {
 				http.Error(w, "cross-origin request refused", http.StatusForbidden)
