@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { addonsApi, api, appSecretNames, duration, isLibrary, session, subscribe, timeAgo, universeApi, type App, type AppAccess, type AutoEncargo, type BranchKind, type GitOpsMode, type GitOpsVista, type MemberRole, type ReleasePolicy, type ReleaseTask, type ReleaseTest, type Run } from "../api";
+import { addonsApi, api, appSecretNames, duration, isLibrary, session, subscribe, timeAgo, universeApi, type App, type AppAccess, type AutoEncargo, type BranchKind, type GitOpsMode, type GitOpsVista, type MemberRole, type Release, type ReleasePolicy, type ReleaseSignature, type ReleaseTask, type ReleaseTest, type Run } from "../api";
 import { memberRoleLabel } from "./Members";
 import { autoEncargoName } from "./IA";
 import { ErrorBox, PhaseBadge, ResourceTree, RunBadge, Switch, usePoll } from "../components/ui";
+import { Sello, selloDeVersion } from "../components/sello";
 import { fmtPct, ReliabilityTab } from "../components/reliability";
 import { VisitsTab } from "../components/visits";
 import { CaminosTab } from "../components/caminos-tab";
@@ -203,7 +204,7 @@ function Datos({ app }: { app: App }) {
       </div>
       <Link className="dato" to={`${base}/releases`}>
         <span>{t("Live")}</span>
-        <b>{app.status.release ? `#${app.status.release}` : "—"}</b>
+        <b>{app.status.release ? <>#{app.status.release}{live && <> <Sello {...selloDeVersion(live.provenance)} /></>}</> : "—"}</b>
         <small>{live ? `${live.verifyStatus && verifyBadge[live.verifyStatus] ? t(verifyBadge[live.verifyStatus][1]) : ""} · ${timeAgo(live.createdAt)}` : lib ? t("A library: nothing to deploy") : t("No release yet")}</small>
       </Link>
       <Link className="dato" to={`${base}/reliability`}>
@@ -602,6 +603,7 @@ function Releases({ name, current }: { name: string; current?: number }) {
                 {r.number === current && <span className="badge ok">{t("live")}</span>}
                 {r.rollbackOf && <span className="badge warn">{t("rollback to #{n}", { n: r.rollbackOf })}</span>}
                 <VerifyBadge r={r} />
+                <SelloBoton r={r} />
               </div>
               {(r.tasks?.length ?? 0) > 0 && (
                 <div className="stack" style={{ marginTop: 6 }}>
@@ -614,6 +616,7 @@ function Releases({ name, current }: { name: string; current?: number }) {
               )}
               {r.evidence && <EvidenciaFallo app={name} release={r.number} />}
               {(r.policies?.length ?? 0) > 0 && <PoliticasDeVersion app={name} policies={r.policies!} />}
+              {(r.provenance?.length ?? 0) > 0 && <ProcedenciaDeVersion app={name} release={r.number} firmas={r.provenance!} />}
               <div className="small muted">
                 <span className="mono">{r.sha.slice(0, 7)}</span> · {timeAgo(r.createdAt)}
                 {r.runId && <> · <Link to={`/apps/${name}/runs/${r.runId}`}>{t("run #{n}", { n: r.runId })}</Link></>}
@@ -648,6 +651,67 @@ function PoliticasDeVersion({ app, policies }: { app: string; policies: ReleaseP
         </li>
       ))}
     </ul>
+  );
+}
+
+/**
+ * A release's signed provenance (encargo 117): the chain encargo → commit → run → image → release, as the platform
+ * signed it into each image, or why an image could not be signed.
+ */
+/** A release's seal beside its number: a click opens its provenance. */
+function SelloBoton({ r }: { r: Release }) {
+  const s = selloDeVersion(r.provenance);
+  if (s.estado === "sin") return <Sello {...s} />;
+  const abrir = () => {
+    const d = document.getElementById(`procedencia-${r.number}`) as HTMLDetailsElement | null;
+    if (d) {
+      d.open = !d.open;
+      if (d.open) d.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+  };
+  return <button type="button" className="sello-boton" onClick={abrir} aria-label={t("{state}: see its provenance", { state: s.texto })}><Sello {...s} /></button>;
+}
+
+function ProcedenciaDeVersion({ app, release, firmas }: { app: string; release: number; firmas: ReleaseSignature[] }) {
+  const p = firmas.find((f) => !f.error)?.provenance;
+  return (
+    <details className="small procedencia" id={`procedencia-${release}`}>
+      <summary>
+        <Sello {...selloDeVersion(firmas)} />
+        {" "}{t("Provenance")}
+      </summary>
+      {p && (
+        <ol className="cadena">
+          {(p.encargos ?? []).map((e) => (
+            <li key={e.id}>
+              <Link to={`/ruta?tab=encargos#encargo-${e.id}`}>{t("encargo {n}", { n: e.id })}</Link>
+              {e.title && <> · {e.title}</>}
+              {e.agent && <span className="muted"> · {t("by {who}", { who: e.agent })}</span>}
+            </li>
+          ))}
+          <li><span className="mono">{p.commit.slice(0, 7)}</span>{p.branch && <span className="muted"> · {p.branch}</span>}</li>
+          <li><Link to={`/apps/${app}/runs/${p.run}`}>{t("run #{n}", { n: p.run })}</Link></li>
+          <li>
+            {p.outsidePolicies
+              ? t("outside its policies")
+              : (p.policies ?? []).length > 0
+              ? t("let out by {names}", { names: p.policies!.map((n) => `«${n}»`).join(", ") })
+              : t("no policies")}
+            {(p.approvedBy ?? []).length > 0 && <span className="muted"> · {t("approved by {who}", { who: p.approvedBy!.join(", ") })}</span>}
+          </li>
+          <li>{t("Release #{n}", { n: release })}</li>
+        </ol>
+      )}
+      <ul className="imagenes">
+        {firmas.map((f) => (
+          <li key={f.id}>
+            {f.service && <strong>{f.service}</strong>} <span className="mono">{f.image}</span>
+            {f.error && <div style={{ color: "var(--bad)" }}>{t("not signed: {why}", { why: f.error })}</div>}
+          </li>
+        ))}
+      </ul>
+      <div className="muted">{t("Check it yourself:")} <code>cosign verify --key {`${location.origin}/api/firma/cosign.pub`} --insecure-ignore-tlog {"<"}{t("image")}{">"}</code></div>
+    </details>
   );
 }
 

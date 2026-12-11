@@ -4653,3 +4653,21 @@ button.grande{min-height:48px;padding:0 20px;font-size:16px}
 .proteccion-repo button.link { background: none; border: none; padding: 0; color: var(--link); cursor: pointer; font: inherit; }
 .proteccion-repo .row { gap: 12px; flex-wrap: wrap; padding: 4px 0; }
 .proteccion-repo strong.ok { color: var(--ok); }
+
+/* A release's signed provenance (encargo 117): encargo → commit → run → policy → release. */
+.procedencia summary { cursor: pointer; }
+.procedencia .cadena { display: flex; flex-wrap: wrap; gap: 4px 0; list-style: none; padding: 0; margin: 6px 0; }
+.timeline .procedencia .cadena li + li::before { content: "→"; margin: 0 6px; color: var(--muted); }
+.procedencia .imagenes { list-style: none; padding: 0; margin: 4px 0; }
+.procedencia .imagenes .mono { word-break: break-all; }
+.timeline .procedencia li { display: block; padding: 0; border-bottom: 0; }
+
+/* The seal of what the platform signed or anchored (encargos 117 and 119). */
+.sello { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; font-size: 0.85em; vertical-align: middle; }
+.sello svg { flex: none; transition: transform .25s cubic-bezier(.3,1.6,.5,1); }
+.sello.grande { font-size: 1em; gap: 6px; }
+.sello-verde svg { filter: drop-shadow(0 1px 2px rgba(47, 107, 44, .35)); }
+.sello-boton { background: none; border: 0; padding: 2px 4px; margin: -2px 0; border-radius: 999px; cursor: pointer; font: inherit; }
+.sello-boton:hover svg, .sello-boton:focus-visible svg { transform: rotate(-12deg) scale(1.15); }
+.sello-boton:focus-visible { outline: 2px solid var(--accent); }
+@media (prefers-reduced-motion: reduce) { .sello svg { transition: none; } }

@@ -50,13 +50,13 @@ rendimiento wants to be the control plane agents deliver software through, and t
 
 ### Signed provenance and admission (encargo 117) {#admission}
 
-**Not built.** The cluster runs any image its registry holds; the registry takes images without credentials or signatures, on the home network. Encargo 117 signs what the platform builds and has the cluster run only that.
+**Built.** The platform signs every image it builds, and each release's images again, with its own key and their provenance (app, commit, branch, run, encargo, agent, the policy that let it out). A webhook it keeps sends each pod of an app's namespace to it first: an image it neither signed nor released is warned about (`ADMISION_IMAGENES=avisar`) or refused (`rechazar`). With the platform down, pods are let in. The registry still takes images without credentials, but an image pushed there unsigned does not run in an app's namespace once on `rechazar`. [Signed provenance and admission](../environment/procedencia.md) has the details and what it does not cover.
 
 ### The chained bitácora (encargo 119) {#bitacora}
 
-**Built in part.** Every change by people and every tool call by agents is a row, and each row carries the hash of the one before it, per organization: a row changed or removed breaks the chain, and `GET /api/bitacora/verificar` says where ([how](security.md#the-bitacora)).
+**Built.** Every change by people and every tool call by agents is a row, and each row carries the hash of the one before it, per organization: a row changed or removed breaks the chain. Every hour the platform signs the chain's tip with its own key and keeps it in the log archive, outside the database, so rewriting the whole chain or removing its last rows shows too. The Bitácora page, the Environment page and `bitacora_verificar` say where it broke ([how](security.md#the-bitacora)).
 
-**Does not.** Whoever can write the database can rewrite the whole chain consistently: nothing outside it anchors it yet. Encargo 119 signs it every day and keeps the signature outside the database. Some automatic actions of the platform itself (a rollback after a failed verification, Renovate) are not in it yet.
+**Does not.** The actions of the last hour, until their tip is signed. Whoever has the cluster can read the signing key and sign a rewritten chain: copy `bitacora/` from the bucket where they cannot write. Without the log archive nothing is signed. Some automatic actions of the platform itself (a rollback after a failed verification, Renovate) are not in it yet.
 
 ### Nothing external (encargos 110 and 111) {#nothing-external}
 
@@ -76,12 +76,12 @@ rendimiento wants to be the control plane agents deliver software through, and t
 - **The sandbox and CI steps share the node's kernel** by default: a kernel exploit reaches the node.
 - **BuildKit is privileged**, and an escape from it reaches its node.
 - **One service account** manages every organization's namespaces: the boundary between organizations is the platform's code, not Kubernetes ([organizations in the cluster](security.md#organizations-in-the-cluster)).
-- **The registry** takes images without credentials or signatures (encargo 117).
+- **The registry** takes images without credentials; what runs in apps' namespaces is checked only once [admission](../environment/procedencia.md) is on `rechazar`, and only while the platform answers.
 - **An agent that still holds its machine's git credentials** pushes around rendimiento: [git through rendimiento](../guide/agents.md#git) works once they are taken away.
 - **Secrets at rest** depend on the cluster's datastore encryption (encargo 121).
 - **What an agent reads goes to its model**: the AI provider an organization chose sees the code and logs its agents read (encargo 120).
 - **Backups stay in the cluster** (encargo 123).
-- **The bitácora is not anchored outside the database** (encargo 119).
+- **The bitácora's last hour** is not yet signed outside the database, and whoever has the cluster holds the key that signs it.
 
 The list of [known gaps](security.md#known-gaps) has the rest, in order.
 

@@ -141,6 +141,15 @@ Taken from the optional Secret `rendimiento-dns`. Without a token, DNS automatio
 | `NOTIFY_EMAIL_FROM` | `rendimiento <alerts@example.com>` | | the sender; must be on a Resend-verified domain |
 | `RESEND_API_KEY` | — | from Secret `rendimiento-notify` | the Resend API key |
 
+## Signed provenance and admission
+
+| Variable | Default | Example | Meaning |
+|---|---|---|---|
+| `ADMISION_IMAGENES` | *(empty: off)* | `avisar` | what the cluster does with an image, in an app's namespace, the platform neither signed nor released: `avisar` lets it run and notes it, `rechazar` refuses it ([admission](../environment/procedencia.md)) |
+| `ADMISION_IMAGENES_CONFIABLES` | *(none)* | `registry.example.lan:5000/tools/` | image prefixes that may run there as well, comma-separated |
+| `ADMISION_LISTEN` | `:9443` | | where the API replicas answer the cluster's webhook |
+| `ADMISION_SERVICE` | `rendimiento` | | the Service of the platform's namespace the webhook points at (its port 443) |
+
 ## Public stats
 
 | Variable | Default | Example | Meaning |

@@ -59,6 +59,11 @@ data:
   ESPEJO_IMAGENES: {{ include "rendimiento.espejosImagenes" $ | quote }}
   {{- end }}
   {{- end }}
+  # Images the cluster runs in apps' namespaces (encargo 117).
+  ADMISION_IMAGENES: {{ .Values.admision.modo | default "" | quote }}
+  {{- with .Values.admision.confiables }}
+  ADMISION_IMAGENES_CONFIABLES: {{ join "," . | quote }}
+  {{- end }}
   # Empty: no issuer, and apps are published over plain HTTP.
   CLUSTER_ISSUER: {{ .Values.ingress.clusterIssuer | quote }}
   {{- range $k, $v := .Values.config }}

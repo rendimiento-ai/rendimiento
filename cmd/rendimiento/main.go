@@ -37,6 +37,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/agentes"
 	"github.com/rendimiento-ai/rendimiento/internal/ajustes"
 	"github.com/rendimiento-ai/rendimiento/internal/analytics"
+	"github.com/rendimiento-ai/rendimiento/internal/ancla"
 	"github.com/rendimiento-ai/rendimiento/internal/api"
 	"github.com/rendimiento-ai/rendimiento/internal/arreglos"
 	"github.com/rendimiento-ai/rendimiento/internal/bandeja"
@@ -528,6 +529,8 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	// The cluster's package mirrors (ESPEJO_*, encargo 114): every step gets them.
 	mirrors := espejos.DeEntorno(os.Getenv)
 	p.Runner.Espejos = mirrors
+	// What the platform builds and releases is signed (encargo 117).
+	p.Firmas = firmasDe(ctx, log, kube, ns, executor.InsecureRegistry)
 	// A free slot goes first to a deploy's step, then to the step with the
 	// most work behind it, from how long the app's steps took before.
 	p.Runner.Duraciones = st
@@ -627,6 +630,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	rutaSrv.Lecciones = st
 	// externos_leer: srv.Externos is set further down, before anyone calls.
 	rutaSrv.Externos = func(ctx context.Context) externos.Vista { return srv.Externos.Ver(ctx) }
+	rutaSrv.Bitacora = func(ctx context.Context, org int64) (ancla.Estado, error) { return srv.Anclas.Comprobar(ctx, st, org) }
 	// The platform's tools for agents: apps, runs, logs, kept requests, CI.
 	rutaSrv.Plataforma = plataformaMCP{Store: st, p: p, srv: srv}
 	// Each key's permissions (Ruta 184), and what infra_leer, copias_leer
@@ -868,6 +872,11 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 		}
 		logArchive = &logarchive.Archive{Objects: logBucket, Store: st, Log: log.With("component", "logarchive"), RetentionDays: days}
 		srv.Logs = logArchive
+		// The bitácora's tips, signed with the images' key and kept in the
+		// same bucket, outside the database (encargo 119).
+		if p.Firmas != nil {
+			srv.Anclas = &ancla.Anclador{Store: st, Objects: logBucket, Llave: p.Firmas.Llave, Log: log.With("component", "bitacora")}
+		}
 		srv.Environment.Config.LogArchive = func(ctx context.Context) (bool, string) {
 			if ok, err := logBucket.Client.BucketExists(ctx, logBucket.Bucket); err != nil || !ok {
 				if err == nil {
@@ -901,6 +910,28 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	p.Clientset = clientset
 	srv.Environment.Config.Namespace = ns
 	srv.Environment.Config.Services = splitList(env("SERVICES", ""))
+	srv.Environment.Config.Admision = os.Getenv("ADMISION_IMAGENES")
+	srv.Environment.Config.Bitacora = func(ctx context.Context) (map[int64]ancla.Estado, error) {
+		orgs, err := st.OrgsConBitacora(ctx)
+		if err != nil {
+			return nil, err
+		}
+		out := make(map[int64]ancla.Estado, len(orgs))
+		for _, org := range orgs {
+			if out[org], err = srv.Anclas.Comprobar(ctx, st, org); err != nil {
+				return nil, err
+			}
+		}
+		return out, nil
+	}
+	srv.Environment.Config.Avisos = func(ctx context.Context, since time.Time) ([]string, error) {
+		avisos, err := st.AvisosAdmision(ctx, since, 50)
+		out := make([]string, 0, len(avisos))
+		for _, a := range avisos {
+			out = append(out, i18n.M("%s, in namespace %s (%s): %s", a.Imagen, a.Namespace, a.Objeto, a.Motivo))
+		}
+		return out, err
+	}
 	if srv.Update != nil {
 		srv.Update.Also = slices.DeleteFunc(slices.Clone(srv.Environment.Config.Services), func(d string) bool { return d == srv.Update.Deployment })
 	}
@@ -1042,7 +1073,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 				go srv.RestoreDrills.Run(ctx)
 			}
 			go srv.Senales.Run(ctx)
-			go srv.Infra.Run(ctx) // the infrastructure agent's hourly look
+			go srv.Infra.Run(ctx)    // the infrastructure agent's hourly look
 			go p.ProteccionLoop(ctx) // each app's default branch, once a day (encargo 141)
 			// The answers to the comments its people wrote to the team (decision 145),
 			// asked of rendimiento.ai: not in the mode «nothing external».
@@ -1062,6 +1093,9 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 				go cleaner.Run(ctx)
 			}
 			p.ResumeVerifications(ctx)
+			if srv.Anclas != nil {
+				go srv.Anclas.Run(ctx)
+			}
 			if logArchive != nil {
 				go func() {
 					if err := logBucket.EnsureRetention(ctx, logArchive.RetentionDays); err != nil {
@@ -1097,6 +1131,22 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 		<-ctx.Done()
 		errc <- nil
 	}()
+	// The cluster's admission of images (encargo 117): the API replicas
+	// answer for the pods of apps' namespaces.
+	var admSrv *http.Server
+	if runs("api") {
+		confiables := splitList(os.Getenv("ADMISION_IMAGENES_CONFIABLES"))
+		for _, img := range renderOpts.Telemetry.Agents {
+			confiables = append(confiables, img)
+		}
+		if admSrv = admisionDe(ctx, log, kube, ns, p, st, confiables); admSrv != nil {
+			go func() {
+				if err := admSrv.ListenAndServeTLS("", ""); !errors.Is(err, http.ErrServerClosed) {
+					log.Warn("the admission webhook stopped", "err", err)
+				}
+			}()
+		}
+	}
 	var statsSrv *http.Server
 	if statsAddr != "" && runs("api") {
 		statsSrv = &http.Server{Addr: statsAddr, Handler: srv.StatsHandler(), ReadHeaderTimeout: 10 * time.Second}
@@ -1126,6 +1176,9 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	defer cancel()
 	if statsSrv != nil {
 		_ = statsSrv.Shutdown(shutdown)
+	}
+	if admSrv != nil {
+		_ = admSrv.Shutdown(shutdown)
 	}
 	return httpSrv.Shutdown(shutdown)
 }

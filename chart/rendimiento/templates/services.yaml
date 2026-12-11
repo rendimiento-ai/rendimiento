@@ -59,6 +59,7 @@ spec:
             - { name: metrics, containerPort: 9090 }
             {{- if eq $s.role "api" }}
             - { name: stats, containerPort: 8081 }
+            - { name: admision, containerPort: 9443 }
             {{- end }}
             {{- end }}
           readinessProbe:
@@ -91,6 +92,8 @@ spec:
     - { name: http, port: 80, targetPort: http }
     # In-cluster only: the public stats (the Ingress routes only "http").
     - { name: stats, port: 8081, targetPort: stats }
+    # In-cluster only: the API server sends apps' pods here (encargo 117).
+    - { name: admision, port: 443, targetPort: admision }
 ---
 apiVersion: v1
 kind: Service

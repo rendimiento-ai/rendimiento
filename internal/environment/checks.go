@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"fmt"
+	"maps"
 	"net"
 	"net/http"
 	"net/url"
@@ -21,6 +22,9 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+
+	"github.com/rendimiento-ai/rendimiento/internal/ancla"
+	"github.com/rendimiento-ai/rendimiento/internal/procedencia"
 
 	. "github.com/rendimiento-ai/rendimiento/internal/i18n" //nolint:revive // M marks messages for people
 )
@@ -44,6 +48,8 @@ func (c *Checker) checks(s *snapshot) []checkFunc {
 		c.checkRegistry,
 		c.checkBuildNamespace,
 		c.checkBuildIsolation,
+		c.checkAdmision,
+		c.checkBitacora,
 		c.checkDNS,
 		c.checkNotifications,
 		c.checkLogArchive,
@@ -505,6 +511,118 @@ func (c *Checker) checkBuildIsolation(ctx context.Context) Check {
 		ch.Details = append(ch.Details, M("builds never run on: %s (BUILD_EXCLUDE_NODES)", strings.Join(c.Config.ExcludeNodes, ", ")))
 	}
 	ch.Details = append(ch.Details, M("policies only work on nodes whose network plugin enforces them; test with a probe pod after adding nodes"))
+	return ch
+}
+
+// checkBitacora: whether each organization's bitácora holds, as a chain
+// and against the tip the platform signed outside the database (encargo 119).
+func (c *Checker) checkBitacora(ctx context.Context) Check {
+	ch := Check{ID: "bitacora", Name: M("Bitácora"), Category: CatCluster}
+	if c.Config.Bitacora == nil {
+		ch.Status, ch.Off, ch.Summary = Warning, true, M("not checked")
+		return ch
+	}
+	estados, err := c.Config.Bitacora(ctx)
+	if err != nil {
+		ch.Status, ch.Summary = Error, M("cannot check the bitácora: %s", err.Error())
+		return ch
+	}
+	orgs := slices.Sorted(maps.Keys(estados))
+	var filas int64
+	var rotas, sin, apagada, errores int
+	for _, org := range orgs {
+		e := estados[org]
+		filas += e.Revisados
+		switch {
+		case e.RotaEn != 0:
+			rotas++
+			ch.Details = append(ch.Details, M("organization %d: the chain is broken at row #%d", org, e.RotaEn))
+		case e.AnclaEstado == ancla.AnclaFalta:
+			rotas++
+			ch.Details = append(ch.Details, M("organization %d: row #%d, signed on %s, is no longer in the database", org, e.Ancla.ID, e.Ancla.Cuando.Format(time.RFC3339)))
+		case e.AnclaEstado == ancla.AnclaOtra:
+			rotas++
+			ch.Details = append(ch.Details, M("organization %d: row #%d is not the one signed on %s: the chain was rewritten", org, e.Ancla.ID, e.Ancla.Cuando.Format(time.RFC3339)))
+		case e.AnclaEstado == ancla.AnclaFirma:
+			rotas++
+			ch.Details = append(ch.Details, M("organization %d: its signed tip does not carry the platform's signature", org))
+		case e.AnclaEstado == ancla.AnclaError:
+			errores++
+			ch.Details = append(ch.Details, M("organization %d: cannot read its signed tip: %s", org, e.Error))
+		case e.AnclaEstado == ancla.AnclaSin:
+			sin++
+		case e.AnclaEstado == ancla.AnclaApagada:
+			apagada++
+		}
+	}
+	switch {
+	case rotas > 0:
+		ch.Status, ch.Summary = Error, M("changed in the database: %d of %d chains do not hold", rotas, len(orgs))
+		ch.Fix = M("someone with access to the database changed or removed rows: compare with the signed tips in the archive (bitacora/), and with the database's backups")
+	case errores > 0:
+		ch.Status, ch.Summary = Warning, M("the chains hold (%d actions), but their signed tips cannot be read", filas)
+	case apagada > 0:
+		ch.Status, ch.Off = Warning, true
+		ch.Summary = M("the chains hold (%d actions), but nothing outside the database anchors them", filas)
+		ch.Fix = M("set LOG_ARCHIVE_ENDPOINT: the platform then signs each chain's tip every hour and keeps it in the archive")
+	case sin > 0:
+		ch.Status, ch.Summary = OK, M("the chains hold (%d actions); their first signed tip comes within the hour", filas)
+	default:
+		ch.Status, ch.Summary = OK, M("%d actions in %d chains hold, and match the tips signed outside the database", filas, len(orgs))
+	}
+	return ch
+}
+
+// checkAdmision: whether the cluster runs only what the platform built or
+// released in apps' namespaces (encargo 117), and what it found otherwise
+// in the last week.
+func (c *Checker) checkAdmision(ctx context.Context) Check {
+	ch := Check{ID: "admission", Name: M("Image admission"), Category: CatCluster}
+	modo := procedencia.ModoDe(c.Config.Admision)
+	if modo == procedencia.ModoApagado {
+		ch.Status, ch.Off = Warning, true
+		ch.Summary = M("off: anyone with access to the cluster can run any image in an app's namespace")
+		ch.Fix = M("set ADMISION_IMAGENES=avisar on the platform: images it did not build or release are warned about, then refused with rechazar")
+		return ch
+	}
+	on, err := procedencia.Activa(ctx, c.Kube, c.Config.Namespace, "rendimiento")
+	switch {
+	case err != nil:
+		ch.Status, ch.Summary = Error, M("cannot read the admission webhook: %s", err.Error())
+		return ch
+	case !on:
+		ch.Status, ch.Summary = Warning, M("ADMISION_IMAGENES=%s, but the cluster does not send pods to the platform", modo)
+		ch.Fix = M("the platform makes webhook %s when it starts: look at its log for why it could not", procedencia.Webhook)
+		return ch
+	}
+	var avisos []string
+	if c.Config.Avisos != nil {
+		if avisos, err = c.Config.Avisos(ctx, time.Now().Add(-7*24*time.Hour)); err != nil {
+			ch.Details = append(ch.Details, M("cannot read what it found: %s", err.Error()))
+		}
+	}
+	if modo == procedencia.ModoRechazar {
+		ch.Status, ch.Summary = OK, M("on: in apps' namespaces only images the platform signed or released run")
+		if len(avisos) > 0 {
+			ch.Details = append(ch.Details, M("refused or warned about in the last 7 days: %d", len(avisos)))
+		}
+	} else {
+		ch.Status, ch.Summary = OK, M("warning only: images the platform did not sign or release run, and are noted")
+		if len(avisos) == 0 {
+			ch.Fix = M("nothing unsigned in the last 7 days: set ADMISION_IMAGENES=rechazar to refuse them")
+		} else {
+			ch.Status = Warning
+			ch.Summary = M("warning only: %d images neither signed nor released in the last 7 days", len(avisos))
+			ch.Fix = M("give each one a release, or add it to ADMISION_IMAGENES_CONFIABLES, before refusing them")
+		}
+	}
+	for i, a := range avisos {
+		if i == 5 {
+			ch.Details = append(ch.Details, M("and %d more", len(avisos)-5))
+			break
+		}
+		ch.Details = append(ch.Details, a)
+	}
 	return ch
 }
 

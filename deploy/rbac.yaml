@@ -89,6 +89,15 @@ rules:
   - apiGroups: [apps]
     resources: [statefulsets, daemonsets, replicasets]
     verbs: [get, list]
+  # The cluster's admission of images (encargo 117, ADMISION_IMAGENES):
+  # the platform keeps its one webhook configuration, and no other.
+  - apiGroups: [admissionregistration.k8s.io]
+    resources: [validatingwebhookconfigurations]
+    verbs: [create]
+  - apiGroups: [admissionregistration.k8s.io]
+    resources: [validatingwebhookconfigurations]
+    resourceNames: [rendimiento-imagenes]
+    verbs: [get, update, delete]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding

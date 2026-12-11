@@ -33,6 +33,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/agentes"
 	"github.com/rendimiento-ai/rendimiento/internal/ajustes"
 	"github.com/rendimiento-ai/rendimiento/internal/analytics"
+	"github.com/rendimiento-ai/rendimiento/internal/ancla"
 	"github.com/rendimiento-ai/rendimiento/internal/bitbucket"
 	"github.com/rendimiento-ai/rendimiento/internal/catalog"
 	"github.com/rendimiento-ai/rendimiento/internal/destino"
@@ -54,6 +55,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/notify"
 	"github.com/rendimiento-ai/rendimiento/internal/platform"
 	"github.com/rendimiento-ai/rendimiento/internal/probados"
+	"github.com/rendimiento-ai/rendimiento/internal/procedencia"
 	"github.com/rendimiento-ai/rendimiento/internal/render"
 	"github.com/rendimiento-ai/rendimiento/internal/renovate"
 	"github.com/rendimiento-ai/rendimiento/internal/restoredrill"
@@ -127,6 +129,9 @@ type Server struct {
 	// PublicActivity serves GET /api/public/activity without login: the
 	// welcome page's "right now" (app names, what is happening, when).
 	PublicActivity bool
+	// Anclas holds each organization's bitácora against its signed tip in
+	// the archive (encargo 119; nil: only the chain is checked).
+	Anclas *ancla.Anclador
 	// Logs reads step logs archived to object storage (nil when off).
 	Logs         *logarchive.Archive
 	public       publicCache
@@ -258,6 +263,21 @@ const sessionCookie = "rendimiento_session"
 // session-protected /api routes and the embedded UI.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
+	// The public half of the key the platform signs images with (encargo
+	// 117), for `cosign verify --key`: public, like any public key.
+	mux.HandleFunc("GET /api/firma/cosign.pub", func(w http.ResponseWriter, r *http.Request) {
+		if s.Platform == nil || s.Platform.Firmas == nil {
+			http.Error(w, "this platform signs no images", http.StatusNotFound)
+			return
+		}
+		pub, err := procedencia.PublicaPEM(&s.Platform.Firmas.Llave.PublicKey)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "application/x-pem-file")
+		_, _ = w.Write(pub)
+	})
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		// The window of rendimiento for Windows follows the version inside
 		// it; only this computer is told, not the internet.
@@ -2126,6 +2146,11 @@ func (s *Server) listReleases(w http.ResponseWriter, r *http.Request, _ string) 
 	if pols, err := s.Store.ReleasesPoliticas(r.Context(), ids); err == nil {
 		for _, rel := range rels {
 			rel.Policies = pols[rel.ID]
+		}
+	}
+	if firmas, err := s.Store.FirmasDeVersiones(r.Context(), ids); err == nil {
+		for _, rel := range rels {
+			rel.Provenance = firmas[rel.ID]
 		}
 	}
 	writeJSON(w, rels)

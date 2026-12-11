@@ -13,6 +13,7 @@ import (
 	"k8s.io/client-go/discovery"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
+	"github.com/rendimiento-ai/rendimiento/internal/ancla"
 	"github.com/rendimiento-ai/rendimiento/internal/dns"
 	"github.com/rendimiento-ai/rendimiento/internal/fresco"
 	gh "github.com/rendimiento-ai/rendimiento/internal/github"
@@ -201,6 +202,15 @@ type Config struct {
 	// Deployment with ROLE=all).
 	Namespace string
 	Services  []string
+	// Admision is the mode of the cluster's admission of images
+	// (ADMISION_IMAGENES, encargo 117: "", avisar or rechazar), and Avisos
+	// what it found neither signed nor released since a time (nil: the
+	// check does not read them).
+	Admision string
+	Avisos   func(ctx context.Context, since time.Time) ([]string, error)
+	// Bitacora checks each organization's bitácora: its chain, and against
+	// its tip signed outside the database (encargo 119; nil: no check).
+	Bitacora func(ctx context.Context) (map[int64]ancla.Estado, error)
 }
 
 // Forja is a GitLab or a Bitbucket workspace connected: its kind ("gitlab",
