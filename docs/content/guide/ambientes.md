@@ -46,6 +46,8 @@ Deploy tasks, the app's own browser tests and the verification after deploying r
 
 The app's **Releases** tab shows a card for each environment: the version it runs, its commit, since when and its health, and **Promote #78 to produccion** (administrators) when the next environment does not have it yet. Production's card shows its release.
 
+Each card also shows the environment's address, and the steps of the newest version on its way there, as a list that fills in as it goes: the run's own steps (building, testing), deploying to the environment and starting healthy; for production, deploying and its verification. The step it is on is marked, a step that failed says why and links to its run, and the list ends with **Complete**. Once complete, it folds into that one line. While a version is on its way, the cards refresh every 3 seconds.
+
 Promoting to production makes a release like any other: its pre-deploy tasks, its verification, its automatic rollback, and what its policies let out. It is refused when production already ran that number or a newer one (a [rollback](apps.md#rollback) made after it takes a newer number): going back is a rollback, not a promotion.
 
 From the API: `POST /api/apps/{app}/ambientes/{ambiente}/promover` with `{"number": 78}`; `GET /api/apps/{app}/ambientes` lists them. Agents read each environment's version in `app_estado`; promoting is a person's.
