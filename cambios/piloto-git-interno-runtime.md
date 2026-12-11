@@ -1,0 +1,1 @@
+- **Git interno:** la imagen de la plataforma incluye Git para publicar el commit aprobado en un repositorio bare.
