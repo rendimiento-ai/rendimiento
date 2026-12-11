@@ -25,8 +25,9 @@ ARG TARGETOS TARGETARCH
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w -X main.version=${VERSION:-${GIT_SHA:-dev}}" -o /out/rendimiento ./cmd/rendimiento
 
-FROM gcr.io/distroless/static-debian12:nonroot
+# The internal publisher executes Git to update the approved refs atomically.
+FROM alpine/git:2.47.2
 COPY --from=build /out/rendimiento /rendimiento
-USER nonroot:nonroot
+USER 65532:65532
 EXPOSE 8080 9090
 ENTRYPOINT ["/rendimiento"]
