@@ -1294,7 +1294,17 @@ func (m plataformaMCP) AmbientesDe(ctx context.Context, a *store.App) ([]ruta.Am
 	}
 	out := make([]ruta.AmbienteOut, 0, len(envs))
 	for _, e := range envs {
-		o := ruta.AmbienteOut{Nombre: e.Ambiente, Estado: e.Estado, Mensaje: e.Mensaje, Siguiente: e.Next, Promovible: e.Promotable}
+		o := ruta.AmbienteOut{Nombre: e.Ambiente, Estado: e.Estado, Mensaje: e.Mensaje, Siguiente: e.Next, Promovible: e.Promotable, URL: e.URL, Completo: e.Completo}
+		for _, ps := range e.Pasos {
+			nombre := ps.Clave
+			switch {
+			case ps.Clave == platform.PasoEjecucion:
+				nombre = ps.Nombre
+			case ps.Clave == platform.PasoPromover:
+				nombre = "promover desde " + ps.Nombre
+			}
+			o.Pasos = append(o.Pasos, ruta.PasoOut{Paso: nombre, Estado: ps.Estado, Detalle: ps.Detail})
+		}
 		if v := e.Version; v != nil {
 			at := v.CreatedAt
 			o.Numero, o.Commit, o.Desde = v.Number, v.SHA, &at

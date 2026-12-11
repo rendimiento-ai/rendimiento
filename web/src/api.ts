@@ -1252,12 +1252,32 @@ export interface EnvironmentState {
   next: string;
   /** A version runs here that the next environment has not run, nor a newer one. */
   promotable: boolean;
+  /** The environment's address. */
+  url?: string;
+  /** The steps of the newest version on its way here (or of the one that runs), from run (its run) to starting. */
+  pasos?: PasoAmbiente[];
+  run?: number;
+  numero?: number;
+  /** It runs healthy: every step is done. */
+  completo: boolean;
+}
+
+/** A step of a version on its way to an environment (platform.Paso). */
+export interface PasoAmbiente {
+  /** paso: a step of the run (nombre is its id); promover: promoted from nombre; desplegar; arrancar; verificar (production). */
+  clave: "paso" | "promover" | "desplegar" | "arrancar" | "verificar";
+  nombre?: string;
+  estado: "hecho" | "en_curso" | "pendiente" | "fallo" | "saltado";
+  detail?: string;
 }
 
 /** An app's environments (api.AmbientesVista): the ones before production, and production's release. */
 export interface AmbientesVista {
   antes: EnvironmentState[];
   produccion?: Release;
+  produccionPasos?: PasoAmbiente[];
+  produccionCompleta: boolean;
+  produccionUrl?: string;
 }
 
 /** Where an app keeps its configuration in git (api.GitOpsVista, encargo 157). In Espejo rendimiento writes each

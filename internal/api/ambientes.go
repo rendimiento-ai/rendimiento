@@ -15,6 +15,11 @@ import (
 type AmbientesVista struct {
 	Antes      []platform.EnvironmentState `json:"antes"`
 	Produccion *store.Release              `json:"produccion,omitempty"`
+	// ProduccionPasos are the steps of production's newest release, and
+	// ProduccionCompleta whether it is done (verified, or not checked).
+	ProduccionPasos    []platform.Paso `json:"produccionPasos,omitempty"`
+	ProduccionCompleta bool            `json:"produccionCompleta"`
+	ProduccionURL      string          `json:"produccionUrl,omitempty"`
 }
 
 // getAmbientes is the app's environments before production, and
@@ -35,6 +40,8 @@ func (s *Server) getAmbientes(w http.ResponseWriter, r *http.Request, _ string) 
 	}
 	if rel, err := s.Store.LatestRelease(r.Context(), a.ID); err == nil {
 		v.Produccion = rel
+		v.ProduccionPasos, v.ProduccionCompleta = platform.PasosProduccion(rel)
+		v.ProduccionURL = platform.SiteURL(rel.Spec)
 	}
 	writeJSON(w, v)
 }

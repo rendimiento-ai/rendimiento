@@ -46,6 +46,8 @@ Las tareas de despliegue, las pruebas de navegador de la aplicación y la verifi
 
 La pestaña **Versiones** de la aplicación muestra una tarjeta por ambiente: la versión que corre, su commit, desde cuándo y su salud, y **Promover n.º 78 a produccion** (administradores) cuando el siguiente ambiente aún no la tiene. La tarjeta de producción muestra su versión.
 
+Cada tarjeta muestra también la dirección del ambiente y los pasos de la versión más nueva en camino, como una lista que se va llenando: los pasos de su ejecución (construir, probar), desplegar en el ambiente y arrancar sana; en producción, desplegar y su verificación. Se marca el paso en el que va, un paso que falló dice por qué y lleva a su ejecución, y la lista termina en **Completo**. Ya completa, se reduce a esa línea. Mientras una versión va en camino, las tarjetas se refrescan cada 3 segundos.
+
 Promover a producción hace una versión como cualquier otra: sus tareas previas al despliegue, su verificación, su reversión automática y lo que dejan salir sus políticas. Se rechaza si producción ya corrió ese número u otro más nuevo (una [reversión](apps.md#rollback) hecha después toma un número más nuevo): volver atrás es una reversión, no una promoción.
 
 Desde la API: `POST /api/apps/{app}/ambientes/{ambiente}/promover` con `{"number": 78}`; `GET /api/apps/{app}/ambientes` los enumera. Los agentes leen la versión de cada ambiente en `app_estado`; promover lo hace una persona.

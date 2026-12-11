@@ -4581,4 +4581,16 @@ export const es: Record<string, string> = {
   "Changed by hand: {n} field differs from git": "Cambiado a mano: {n} campo es distinto de git",
   "Changed by hand: {n} fields differ from git": "Cambiado a mano: {n} campos son distintos de git",
   "{n} to update": "{n} por actualizar",
+  // The steps of a version on its way to an environment (the environment cards).
+  "Promoted from {env}": "Promovida desde {env}",
+  "Deploy to {env}": "Desplegar en {env}",
+  "Start healthy": "Arrancar sana",
+  "#{n} complete": "N.º {n} completa",
+  "Complete": "Completo",
+  "see {n} step": "ver {n} paso",
+  "see {n} steps": "ver {n} pasos",
+  "It stopped at a step:": "Se detuvo en un paso:",
+  "On its way:": "En camino:",
+  "Steps:": "Pasos:",
+  "Fold the steps": "Ocultar los pasos",
 };
