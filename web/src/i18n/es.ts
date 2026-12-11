@@ -4497,4 +4497,11 @@ export const es: Record<string, string> = {
   "Row #{id} is not the one signed on {fecha}: the chain was rewritten.": "El renglón n.º {id} no es el que se firmó el {fecha}: la cadena se rehízo.",
   "Its signed tip cannot be read: {error}": "No se puede leer su punta firmada: {error}",
   "The chain does not match its signed tip.": "La cadena no coincide con su punta firmada.",
+  "not signed": "sin firma",
+  "Built before the platform signed its images, or with signing off.": "Se construyó antes de que la plataforma firmara sus imágenes, o con la firma apagada.",
+  "Some of its images could not be signed: open its provenance to see why.": "Algunas de sus imágenes no se pudieron firmar: abra su procedencia para ver por qué.",
+  "Every image of this release carries the platform's signature and where it came from.": "Cada imagen de esta versión lleva la firma de la plataforma y de dónde vino.",
+  "{state}: see its provenance": "{state}: ver su procedencia",
+  "broken": "rota",
+  "intact and anchored": "intacta y anclada",
 };

@@ -20,7 +20,7 @@ cosign verify --key https://rendimiento.example.com/api/firma/cosign.pub \
   --insecure-ignore-tlog registry.example.lan:5000/web@sha256:…
 ```
 
-`--insecure-ignore-tlog`, porque la plataforma no escribe un registro de transparencia. Cada versión, en la pestaña **Versiones** de la aplicación, muestra la cadena que firmó la plataforma: encargo → commit → ejecución → política → versión, y las imágenes que no pudo firmar, con el porqué. Una imagen construida antes del encargo 117 no tiene firma: su siguiente construcción la firma.
+`--insecure-ignore-tlog`, porque la plataforma no escribe un registro de transparencia. Un sello junto a cada versión lo dice de un vistazo: verde cuando cada imagen lleva la firma de la plataforma, naranja cuando alguna no se pudo firmar, gris cuando no tiene firma (se construyó antes de que se firmara). El mismo sello está en la página de la aplicación, junto a la versión en vivo, y en la página Bitácora para la cadena de acciones. Un clic en el sello de una versión abre su procedencia: cada versión, en la pestaña **Versiones** de la aplicación, muestra la cadena que firmó la plataforma: encargo → commit → ejecución → política → versión, y las imágenes que no pudo firmar, con el porqué. Una imagen construida antes del encargo 117 no tiene firma: su siguiente construcción la firma.
 
 ## La admisión {#the-admission}
 

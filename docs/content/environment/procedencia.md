@@ -20,7 +20,7 @@ cosign verify --key https://rendimiento.example.com/api/firma/cosign.pub \
   --insecure-ignore-tlog registry.example.lan:5000/web@sha256:…
 ```
 
-`--insecure-ignore-tlog` because the platform writes no transparency log. Each release on the app's **Releases** tab shows the chain the platform signed, encargo → commit → run → policy → release, and any image it could not sign, with why. An image built before encargo 117 has no signature: its next build signs it.
+`--insecure-ignore-tlog` because the platform writes no transparency log. A seal beside each release says it at a glance: green when every image carries the platform's signature, orange when some could not be signed, grey when it has none (built before signing). The same seal is on the app's page beside the live release, and on the Bitácora page for the chain of actions. A click on a release's seal opens its provenance: each release on the app's **Releases** tab shows the chain the platform signed, encargo → commit → run → policy → release, and any image it could not sign, with why. An image built before encargo 117 has no signature: its next build signs it.
 
 ## The admission {#the-admission}
 
