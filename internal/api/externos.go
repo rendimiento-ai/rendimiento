@@ -9,7 +9,6 @@ import (
 
 	"github.com/rendimiento-ai/rendimiento/internal/agentes"
 	"github.com/rendimiento-ai/rendimiento/internal/externos"
-	"github.com/rendimiento-ai/rendimiento/internal/store"
 )
 
 // VistaExternos is «What leaves here» with what AI sees (encargo 120).
