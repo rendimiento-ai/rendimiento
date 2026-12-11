@@ -1,0 +1,1 @@
+- **Signed provenance:** a release's signature now names the encargo of the branch it merged also when the app has no policies or the merge was done on the forja: it is taken from the branch's run that tested the same files.

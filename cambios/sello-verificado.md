@@ -1,0 +1,1 @@
+- **Seal:** a seal beside each release (and beside the live one on the app's page) says whether its images carry the platform's signature: green, orange when some are not signed, grey when none. A click opens its provenance. The Bitácora page shows the same seal for its chain: intact and anchored, or broken.
