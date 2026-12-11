@@ -1,0 +1,1 @@
+- **Espejo with an empty configuration repository:** the configuration repository can now be created empty; on GitHub, Espejo's first write makes its first commit and its branch. Espejo writes `README.md` only when the repository has none, so a README the team wrote stays. The book now says the repository must be on the same account or organization as the app's code.

@@ -176,3 +176,28 @@ func TestClean(t *testing.T) {
 		t.Errorf("forja address: %q %v", repo, err)
 	}
 }
+
+// A README the repository has is the team's: Espejo keeps it, and writes
+// its own only where there is none.
+func TestMirrorKeepsTheirReadme(t *testing.T) {
+	ctx := context.Background()
+	files, _ := Files("shop", release(), Destino{Tipo: "local"}, "apps/shop")
+	r := &fakeRepo{files: map[string]string{"apps/shop/README.md": "# Nuestra configuración\n"}}
+	if _, err := Mirror(ctx, r, 1, "team/config", "main", "m", files); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := r.commits[0]["apps/shop/README.md"]; ok || r.files["apps/shop/README.md"] != "# Nuestra configuración\n" {
+		t.Errorf("their README was replaced: %q", r.files["apps/shop/README.md"])
+	}
+	if len(r.commits[0]) != 3 {
+		t.Errorf("committed %d files, want the other 3", len(r.commits[0]))
+	}
+
+	r = &fakeRepo{files: map[string]string{}}
+	if _, err := Mirror(ctx, r, 1, "team/config", "main", "m", files); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(r.files["apps/shop/README.md"], "modo Espejo") {
+		t.Errorf("no README written where there was none: %q", r.files["apps/shop/README.md"])
+	}
+}

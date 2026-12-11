@@ -6,6 +6,7 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -650,6 +651,9 @@ func (c *Client) CommitMerge(ctx context.Context, repo, branch, head, other, mes
 func (c *Client) commitOn(ctx context.Context, repo, branch, want, other, message string, files map[string][]byte, remove []string) (string, error) {
 	head, err := c.BranchSHA(ctx, repo, branch)
 	if err != nil {
+		if want == "" && other == "" && len(files) > 0 && emptyRepo(err) {
+			return c.commitFirst(ctx, repo, branch, message, files)
+		}
 		return "", err
 	}
 	if want != "" && head != want {
@@ -730,6 +734,52 @@ func (c *Client) commitOn(ctx context.Context, repo, branch, want, other, messag
 		return "", err
 	}
 	return commit.SHA, nil
+}
+
+// emptyRepo reports whether err is GitHub saying that the repository has
+// no commits yet (409 «Git Repository is empty»): its git data API then
+// writes nothing.
+func emptyRepo(err error) bool {
+	var e *APIError
+	return errors.As(err, &e) && e.Status == http.StatusConflict && strings.Contains(strings.ToLower(e.Body), "empty")
+}
+
+// commitFirst writes files in a repository with no commits yet (a
+// configuration repository created empty, say). Only the contents API
+// writes there: its first file makes the first commit and branch; the
+// rest go on top of it in a second commit.
+func (c *Client) commitFirst(ctx context.Context, repo, branch, message string, files map[string][]byte) (string, error) {
+	paths := make([]string, 0, len(files))
+	for p := range files {
+		paths = append(paths, p)
+	}
+	sort.Strings(paths)
+	first := paths[0]
+	for _, p := range paths {
+		if p == "README.md" {
+			first = p
+		}
+	}
+	var out struct {
+		Commit struct {
+			SHA string `json:"sha"`
+		} `json:"commit"`
+	}
+	if err := c.do(ctx, http.MethodPut, "/repos/"+repo+"/contents/"+first, map[string]string{
+		"message": message, "content": base64.StdEncoding.EncodeToString(files[first]), "branch": branch,
+	}, &out); err != nil {
+		return "", err
+	}
+	rest := make(map[string][]byte, len(files)-1)
+	for p, b := range files {
+		if p != first {
+			rest[p] = b
+		}
+	}
+	if len(rest) == 0 {
+		return out.Commit.SHA, nil
+	}
+	return c.commitOn(ctx, repo, branch, "", "", message, rest, nil)
 }
 
 // modes are the modes of the files in commit sha's tree, by path
