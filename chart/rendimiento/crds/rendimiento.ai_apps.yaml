@@ -63,6 +63,14 @@ spec:
                   old ones; traffic switches only when they are ready, then the old
                   workloads serving the app's domains are removed.
                 type: boolean
+              ambiente:
+                description: |-
+                  Ambiente is the environment before production this App object runs
+                  (<app>-<ambiente>, e.g. tienda-pruebas), or "" (encargo 158). Like a
+                  copy it reads the app's variant of each secret, X-<ambiente>, never
+                  production's.
+                pattern: ^([a-z]([a-z0-9-]{0,18}[a-z0-9])?)?$
+                type: string
               images:
                 additionalProperties:
                   type: string

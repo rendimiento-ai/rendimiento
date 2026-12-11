@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"regexp"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -210,6 +211,9 @@ func (l *Liberadas) De(ctx context.Context, ns string) (map[string]bool, error) 
 	app := n.Labels[render.LabelApp]
 	if _, copia := n.Labels[render.LabelPreview]; copia || copiaDe.MatchString(app) {
 		app = copiaDe.ReplaceAllString(app, "") // a copy runs what its app released, and its branch's signed images
+	}
+	if amb := n.Labels[render.LabelAmbiente]; amb != "" {
+		app = strings.TrimSuffix(app, "-"+amb) // an environment runs what its app's environments got (encargo 158)
 	}
 	imgs := map[string]bool{}
 	if app != "" {

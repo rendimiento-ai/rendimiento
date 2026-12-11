@@ -171,6 +171,7 @@ export function AppPage() {
       {tab === "caminos" && <CaminosTab name={name} app={app} />}
       {tab === "abiertas" && <AbiertasTab app={app} />}
       {tab === "libreta" && <LibretaTab app={app} />}
+      {tab === "releases" && (app.spec.environments?.length ?? 0) > 0 && <Ambientes app={app} />}
       {tab === "releases" && <Releases name={name} current={app.status.release} />}
       {tab === "reliability" && <ReliabilityTab app={app} />}
       {tab === "visits" && <VisitsTab app={app} />}
@@ -571,6 +572,79 @@ function Runs({ app }: { app: App }) {
 /**
  * The Releases tab: each release with its images, verification and deploy tasks, and rolling back to one.
  */
+/**
+ * The app's environments (encargo 158): a card for each one before production, with the version it runs, its commit,
+ * since when and its health, and the button that promotes it to the next; production last. A push to the default
+ * branch deploys to the first; promoting carries that very version, by digest and with its number, to the next.
+ */
+function Ambientes({ app }: { app: App }) {
+  const { data, error, reload } = usePoll(() => api.ambientes(app.name), [app.name], 10000);
+  const [busy, setBusy] = useState<string>();
+  const conexion = useConexion();
+  const admin = (app.role ?? session.role) === "admin";
+  const promover = async (amb: string, n: number, next: string) => {
+    if (!confirm(t("Promote #{n} from {from} to {to}? It runs there with the same images, without building again.", { n, from: amb, to: next }))) return;
+    setBusy(amb);
+    try {
+      await api.promover(app.name, amb, n);
+      reload();
+    } catch (e) {
+      alert((e as Error).message);
+    } finally {
+      setBusy(undefined);
+    }
+  };
+  const salud: Record<string, string> = { sana: "ok", fallida: "bad", pendiente: "warn", reemplazada: "warn" };
+  const nombreSalud: Record<string, string> = { sana: t("healthy"), fallida: t("failed"), pendiente: t("starting"), reemplazada: t("replaced") };
+  const prod = data?.produccion;
+  return (
+    <div className="stack" style={{ marginBottom: 16 }}>
+      <ErrorBox error={error} />
+      <div className="row" style={{ gap: 12, flexWrap: "wrap", alignItems: "stretch" }}>
+        {data?.antes.map((e) => (
+          <div key={e.ambiente} className="card stack" style={{ flex: "1 1 240px", gap: 6 }}>
+            <div className="row between" style={{ gap: 8 }}>
+              <strong>{e.ambiente}</strong>
+              {e.estado && <span className={`badge ${salud[e.estado] ?? ""}`}>{nombreSalud[e.estado] ?? e.estado}</span>}
+            </div>
+            {e.version ? (
+              <>
+                <span>{t("Release #{n}", { n: e.version.number })}{e.version.promovidaDe && <span className="small muted"> · {t("from {env}", { env: e.version.promovidaDe })}</span>}</span>
+                <span className="small muted">
+                  <span className="mono">{e.version.sha.slice(0, 7)}</span> · {timeAgo(e.version.createdAt)}
+                  {e.version.runId && <> · <Link to={`/apps/${app.name}/runs/${e.version.runId}`}>{t("run #{n}", { n: e.version.runId })}</Link></>}
+                </span>
+                {e.mensaje && e.estado !== "sana" && <span className="small muted">{e.mensaje}</span>}
+                {admin && e.promotable && (
+                  <button className="primary" {...apagado(conexion, busy !== undefined)} onClick={() => promover(e.ambiente, e.version!.number, e.next)}>
+                    {busy === e.ambiente ? t("Promoting…") : t("Promote #{n} to {env}", { n: e.version.number, env: e.next })}
+                  </button>
+                )}
+              </>
+            ) : (
+              <span className="small muted">{t("Nothing yet: the next push to the default branch deploys here.")}</span>
+            )}
+          </div>
+        ))}
+        <div className="card stack" style={{ flex: "1 1 240px", gap: 6 }}>
+          <div className="row between" style={{ gap: 8 }}>
+            <strong>{t("produccion")}</strong>
+            {prod && <VerifyBadge r={prod} />}
+          </div>
+          {prod ? (
+            <>
+              <span>{t("Release #{n}", { n: prod.number })}{prod.promovidaDe && <span className="small muted"> · {t("from {env}", { env: prod.promovidaDe })}</span>}</span>
+              <span className="small muted"><span className="mono">{prod.sha.slice(0, 7)}</span> · {timeAgo(prod.createdAt)}</span>
+            </>
+          ) : (
+            <span className="small muted">{t("Nothing yet: production gets a version when one is promoted.")}</span>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function Releases({ name, current }: { name: string; current?: number }) {
   const { data: rels, error, reload } = usePoll(() => api.releases(name), [name], 10000);
   const [busy, setBusy] = useState<number>();
@@ -602,6 +676,7 @@ function Releases({ name, current }: { name: string; current?: number }) {
                 <strong>{t("Release #{n}", { n: r.number })}</strong>
                 {r.number === current && <span className="badge ok">{t("live")}</span>}
                 {r.rollbackOf && <span className="badge warn">{t("rollback to #{n}", { n: r.rollbackOf })}</span>}
+                {r.promovidaDe && <span className="badge">{t("from {env}", { env: r.promovidaDe })}</span>}
                 <VerifyBadge r={r} />
                 <SelloBoton r={r} />
               </div>

@@ -59,6 +59,12 @@ type Spec struct {
 	// pr-<number>.<domain>, for a person (and an agent) to try before
 	// merging. Off unless set.
 	Previews *Previews `json:"previews,omitempty"`
+	// Environments are where a version goes before production, in order
+	// (encargo 158, see ambientes.go): a push to the default branch deploys
+	// to the first, and promoting takes the same images to the next.
+	// Production is last and always there; without them a push deploys to
+	// production.
+	Environments []Environment `json:"environments,omitempty"`
 	// Tests are the app's own browser tests, run against each release once
 	// it is live, judged test by test (see Tests).
 	Tests *Tests `json:"tests,omitempty"`
@@ -1164,6 +1170,7 @@ func (s *Spec) Validate() error {
 	errs = append(errs, s.validateNeeds(seen)...)
 	errs = append(errs, s.validateRoutes()...)
 	errs = append(errs, s.Previews.validate(s)...)
+	errs = append(errs, s.validateEnvironments()...)
 	errs = append(errs, s.Tests.validate(s)...)
 	errs = append(errs, s.validateJobs(seen)...)
 	errs = append(errs, s.validateBuilds()...)

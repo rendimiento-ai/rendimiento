@@ -175,6 +175,34 @@ type estadoOut struct {
 	// GitOps: dónde guarda su configuración en git y cómo fue la última
 	// escritura (encargo 157). Sin él, la aplicación no la guarda.
 	GitOps *GitOpsOut `json:"gitops,omitempty"`
+	// Ambientes: los ambientes antes de producción, en orden (encargo 158),
+	// con la versión que corre en cada uno. Producción es Versiones. Sin
+	// él, cada envío va directo a producción.
+	Ambientes []AmbienteOut `json:"ambientes,omitempty"`
+}
+
+// AmbienteOut is an environment before production, as agents see it.
+type AmbienteOut struct {
+	Nombre string `json:"nombre"`
+	// Numero es la versión que corre ahí (0: ninguna todavía), del commit
+	// Commit, desde Desde.
+	Numero int64      `json:"numero,omitempty"`
+	Commit string     `json:"commit,omitempty"`
+	Desde  *time.Time `json:"desde,omitempty"`
+	// Estado: pendiente, sana, fallida o reemplazada, con Mensaje.
+	Estado  string `json:"estado,omitempty"`
+	Mensaje string `json:"mensaje,omitempty"`
+	// Siguiente es a dónde la lleva promover (produccion al final), y
+	// Promovible dice que el siguiente aún no la tiene. Promover lo hace
+	// una persona, desde la página de la aplicación.
+	Siguiente  string `json:"siguiente"`
+	Promovible bool   `json:"promovible"`
+}
+
+// Ambientador is what of the platform tells an app's environments before
+// production (encargo 158).
+type Ambientador interface {
+	AmbientesDe(ctx context.Context, app *store.App) ([]AmbienteOut, error)
 }
 
 // GitOpsOut is where an app keeps its configuration in git, as agents see it.
@@ -307,7 +335,7 @@ func short(sha string) string {
 // limited to some apps sees and acts on those only.
 func (s *Server) addPlataformaTools(srv herramientas, write bool) {
 	addTool(s, srv, &mcp.Tool{Name: "apps_listar", Description: "Las aplicaciones que despliega la plataforma, con su última ejecución y su versión en producción."}, s.appsListar)
-	addTool(s, srv, &mcp.Tool{Name: "app_estado", Description: "El estado de una aplicación: sus servicios, sus últimas ejecuciones y versiones (con su verificación y, de una que no la superó, lo que se vio al fallar: el estado de sus pods, los avisos y sus últimas líneas), los problemas abiertos, su libreta (lo que se pidió para ella y si ya se hizo: lo abierto, y lo hecho o descartado esta semana), cómo protege la forja su rama principal (qué le falta a la regla), si guarda su configuración en git (GitOps: el repositorio y la última versión escrita) y las dependencias que retiene, con su porqué."}, s.appEstado)
+	addTool(s, srv, &mcp.Tool{Name: "app_estado", Description: "El estado de una aplicación: sus servicios, sus últimas ejecuciones y versiones (con su verificación y, de una que no la superó, lo que se vio al fallar: el estado de sus pods, los avisos y sus últimas líneas), los problemas abiertos, su libreta (lo que se pidió para ella y si ya se hizo: lo abierto, y lo hecho o descartado esta semana), cómo protege la forja su rama principal (qué le falta a la regla), si guarda su configuración en git (GitOps: el repositorio y la última versión escrita), sus ambientes antes de producción con la versión que corre en cada uno, y las dependencias que retiene, con su porqué."}, s.appEstado)
 	addTool(s, srv, &mcp.Tool{Name: "mesa_leer", Description: "La mesa de trabajo de una aplicación: cada rama con su solicitud de integración, su última ejecución y sus encargos, y a quién le toca (usted: una persona; trabajando; sobra: se puede cerrar; hoy: entró hoy). Léala antes de abrir una rama nueva: si ya hay una para lo mismo, siga en esa."}, s.mesaLeer)
 	addTool(s, srv, &mcp.Tool{Name: "ejecucion_leer", Description: "Una ejecución de CI con sus pasos y el estado de cada uno, y las versiones que la rama fija sin una retención que diga por qué. Para ver por qué falló un paso, use paso_registro."}, s.ejecucionLeer)
 	addTool(s, srv, &mcp.Tool{Name: "paso_registro", Description: "El final del registro de un paso de una ejecución (200 líneas si no se piden más)."}, s.pasoRegistro)
@@ -529,6 +557,13 @@ func (s *Server) appEstado(ctx context.Context, k store.AgentKey, in appIn) (est
 		}
 	}
 	out.Retenciones = s.retencionesDe(ctx, a)
+	if am, ok := s.Plataforma.(Ambientador); ok && len(a.Spec.Before()) > 0 {
+		if envs, err := am.AmbientesDe(ctx, a); err == nil {
+			out.Ambientes = envs
+		} else {
+			s.Log.Warn("app_estado: environments", "app", a.Name, "err", err)
+		}
+	}
 	return out, nil
 }
 

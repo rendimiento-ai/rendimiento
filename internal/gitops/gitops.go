@@ -10,8 +10,11 @@
 //	base/rendimiento.yaml            the app as it was deployed (its spec)
 //	ambientes/produccion/version.yaml  which version runs there
 //	ambientes/produccion/destino.yaml  where it runs
+//	ambientes/pruebas/...             each environment before production
+//	                                  (encargo 158), the same two files
 //
-// Later encargos add environments, promotion and the mode where git decides.
+// Promoting a version from one environment to the next is copying its
+// version.yaml. Later encargos add the mode where git decides.
 package gitops
 
 import (
@@ -35,7 +38,8 @@ import (
 // only when the repository has none, so one a person wrote stays.
 const Readme = "README.md"
 
-// Ambiente is the only environment an app has for now.
+// Ambiente is production's folder; an app's environments before it
+// (encargo 158) each have one by its name.
 const Ambiente = "produccion"
 
 // Version is ambientes/<ambiente>/version.yaml: which version runs in an
@@ -54,6 +58,8 @@ type Version struct {
 	// RegresoA is the version this one rolled back to, when it is a
 	// rollback.
 	RegresoA *int64 `json:"regresoA,omitempty"`
+	// PromovidaDe is the environment it was promoted from (encargo 158).
+	PromovidaDe string `json:"promovidaDe,omitempty"`
 }
 
 // Destino is ambientes/<ambiente>/destino.yaml: where the environment runs.
@@ -75,10 +81,39 @@ func Files(app string, rel *store.Release, destino Destino, folder string) (map[
 	if imgs == nil {
 		imgs = map[string]string{}
 	}
-	ver, err := yaml.Marshal(Version{
+	files, err := environmentFiles(Ambiente, Version{
 		App: app, Numero: rel.Number, Commit: rel.SHA, Imagenes: imgs,
-		Desplegada: rel.CreatedAt.UTC(), Verificacion: rel.VerifyStatus, RegresoA: rel.RollbackOf,
-	})
+		Desplegada: rel.CreatedAt.UTC(), Verificacion: rel.VerifyStatus, RegresoA: rel.RollbackOf, PromovidaDe: rel.PromovidaDe,
+	}, destino)
+	if err != nil {
+		return nil, err
+	}
+	files[Readme] = []byte(readme(app))
+	files["base/rendimiento.yaml"] = append([]byte(head), spec...)
+	return inFolder(files, folder), nil
+}
+
+// EnvironmentFiles are the files a version writes when it reaches an
+// environment before production (encargo 158): that environment's
+// version.yaml and destino.yaml. base/rendimiento.yaml stays production's.
+func EnvironmentFiles(app string, v *store.EnvironmentVersion, destino Destino, folder string) (map[string][]byte, error) {
+	imgs := v.Images
+	if imgs == nil {
+		imgs = map[string]string{}
+	}
+	files, err := environmentFiles(v.Ambiente, Version{
+		App: app, Numero: v.Number, Commit: v.SHA, Imagenes: imgs, Desplegada: v.CreatedAt.UTC(), PromovidaDe: v.PromovidaDe,
+	}, destino)
+	if err != nil {
+		return nil, err
+	}
+	return inFolder(files, folder), nil
+}
+
+const head = "# Escrito por rendimiento (modo Espejo). Lo que corre lo decide rendimiento;\n# este archivo es su registro. Los cambios aquí no se aplican.\n"
+
+func environmentFiles(ambiente string, v Version, destino Destino) (map[string][]byte, error) {
+	ver, err := yaml.Marshal(v)
 	if err != nil {
 		return nil, fmt.Errorf("version: %w", err)
 	}
@@ -86,21 +121,21 @@ func Files(app string, rel *store.Release, destino Destino, folder string) (map[
 	if err != nil {
 		return nil, fmt.Errorf("destino: %w", err)
 	}
-	head := "# Escrito por rendimiento (modo Espejo). Lo que corre lo decide rendimiento;\n# este archivo es su registro. Los cambios aquí no se aplican.\n"
-	files := map[string][]byte{
-		Readme:                  []byte(readme(app)),
-		"base/rendimiento.yaml": append([]byte(head), spec...),
-		"ambientes/" + Ambiente + "/version.yaml": append([]byte(head), ver...),
-		"ambientes/" + Ambiente + "/destino.yaml": append([]byte(head), dest...),
-	}
+	return map[string][]byte{
+		"ambientes/" + ambiente + "/version.yaml": append([]byte(head), ver...),
+		"ambientes/" + ambiente + "/destino.yaml": append([]byte(head), dest...),
+	}, nil
+}
+
+func inFolder(files map[string][]byte, folder string) map[string][]byte {
 	if folder == "" {
-		return files, nil
+		return files
 	}
 	out := make(map[string][]byte, len(files))
 	for p, b := range files {
 		out[path.Join(folder, p)] = b
 	}
-	return out, nil
+	return out
 }
 
 func readme(app string) string {
@@ -108,7 +143,8 @@ func readme(app string) string {
 		"La configuración de " + app + ", escrita por rendimiento en modo Espejo con cada versión que despliega.\n\n" +
 		"- `base/rendimiento.yaml`: la aplicación tal como se desplegó.\n" +
 		"- `ambientes/" + Ambiente + "/version.yaml`: qué versión corre ahí (número, commit e imágenes por digest).\n" +
-		"- `ambientes/" + Ambiente + "/destino.yaml`: dónde corre.\n\n" +
+		"- `ambientes/" + Ambiente + "/destino.yaml`: dónde corre.\n" +
+		"- `ambientes/<otro>/`: lo mismo para cada ambiente antes de producción (pruebas, por ejemplo). Promover una versión es copiar su `version.yaml` al siguiente.\n\n" +
 		"En modo Espejo lo que corre lo decide rendimiento: un cambio aquí no se aplica. Sirve para ver el historial, comparar versiones y saber qué restaurar.\n"
 }
 
@@ -213,11 +249,23 @@ func Mirror(ctx context.Context, r Repo, installation int64, repo, branch, messa
 
 // Message is the commit message of a version.
 func Message(app string, rel *store.Release) string {
-	sha := rel.SHA
+	return message(app, rel.Number, Ambiente, rel.SHA, rel.PromovidaDe)
+}
+
+// EnvironmentMessage is the commit message of a version reaching an
+// environment before production.
+func EnvironmentMessage(app string, v *store.EnvironmentVersion) string {
+	return message(app, v.Number, v.Ambiente, v.SHA, v.PromovidaDe)
+}
+
+func message(app string, number int64, ambiente, sha, from string) string {
 	if len(sha) > 7 {
 		sha = sha[:7]
 	}
-	m := fmt.Sprintf("%s #%d en %s", app, rel.Number, Ambiente)
+	m := fmt.Sprintf("%s #%d en %s", app, number, ambiente)
+	if from != "" {
+		m = fmt.Sprintf("%s: #%d promovida de %s a %s", app, number, from, ambiente)
+	}
 	if sha != "" {
 		m += " (" + sha + ")"
 	}

@@ -63,7 +63,7 @@ func (l *Local) Copiar(ctx context.Context, app string, numero int, rel *store.R
 	if comentario != 0 {
 		et[etComentario] = strconv.FormatInt(comentario, 10)
 	}
-	return l.copiar(ctx, NombreCopia(app, numero), app, rel, et)
+	return l.copiar(ctx, NombreCopia(app, numero), rel, despliegue{secretosDe: app, copia: true, etiquetas: et})
 }
 
 // CopiarSeco starts the short copy of app for run's checks en seco, as a
@@ -71,10 +71,52 @@ func (l *Local) Copiar(ctx context.Context, app string, numero int, rel *store.R
 func (l *Local) CopiarSeco(ctx context.Context, app string, run int64, rel *store.Release) error {
 	et := map[string]string{etCopiaDe: app, etCopia: fmt.Sprintf("seco-%d", run), etSeco: strconv.FormatInt(run, 10),
 		etEmpujada: time.Now().UTC().Format(time.RFC3339)}
-	return l.copiar(ctx, NombreCopiaSeco(app, run), app, rel, et)
+	return l.copiar(ctx, NombreCopiaSeco(app, run), rel, despliegue{secretosDe: app, copia: true, etiquetas: et})
 }
 
-func (l *Local) copiar(ctx context.Context, nombre, app string, rel *store.Release, et map[string]string) error {
+// etAmbiente marks the containers of an environment before production
+// (encargo 158): its name. They also carry etCopiaDe, the app.
+const etAmbiente = "rendimiento.ai/ambiente"
+
+// NombreAmbiente is the name of app's environment before production.
+func NombreAmbiente(app, ambiente string) string { return app + "-" + ambiente }
+
+// DesplegarAmbiente starts rel (the environment's spec, spec.EnvironmentOf)
+// in app's environment before production, as a copy starts: its own
+// containers, network and data, reading X-<ambiente> for each secret X,
+// at <app>-<ambiente>.localhost. Its state is Estado's, by that name.
+func (l *Local) DesplegarAmbiente(ctx context.Context, app, ambiente string, rel *store.Release) error {
+	et := map[string]string{etCopiaDe: app, etAmbiente: ambiente}
+	return l.copiar(ctx, NombreAmbiente(app, ambiente), rel, despliegue{secretosDe: app, ambiente: ambiente, etiquetas: et})
+}
+
+// Ambientes are the names of app's environments running here.
+func (l *Local) Ambientes(ctx context.Context, app string) ([]string, error) {
+	names, err := l.Motor.Nombres(ctx, etCopiaDe+"="+app)
+	if err != nil {
+		return nil, err
+	}
+	seen := map[string]bool{}
+	var out []string
+	for _, n := range names {
+		info, err := l.Motor.Inspeccionar(ctx, n)
+		if err != nil {
+			continue
+		}
+		if a := info.Etiquetas[etAmbiente]; a != "" && !seen[a] {
+			seen[a] = true
+			out = append(out, a)
+		}
+	}
+	return out, nil
+}
+
+// QuitarAmbiente removes app's environment: its containers, data and network.
+func (l *Local) QuitarAmbiente(ctx context.Context, app, ambiente string) error {
+	return l.Quitar(ctx, NombreAmbiente(app, ambiente))
+}
+
+func (l *Local) copiar(ctx context.Context, nombre string, rel *store.Release, d despliegue) error {
 	sp := rel.Spec
 	sp.Services = append([]spec.Service(nil), sp.Services...)
 	for i := range sp.Services {
@@ -88,7 +130,7 @@ func (l *Local) copiar(ctx context.Context, nombre, app string, rel *store.Relea
 		}
 	}
 	l.poner(nombre, estadoLocal{version: rel.Number, estado: Pendiente, mensaje: "starting"})
-	go l.desplegar(context.WithoutCancel(ctx), nombre, &copia, despliegue{secretosDe: app, copia: true, etiquetas: et})
+	go l.desplegar(context.WithoutCancel(ctx), nombre, &copia, d)
 	return nil
 }
 

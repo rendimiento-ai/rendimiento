@@ -58,6 +58,8 @@ export interface Spec {
   tasks?: Task[];
   builds?: unknown[];
   previews?: Previews;
+  /** Environments before production, in order, production last (spec.Environment, encargo 158). */
+  environments?: Environment[];
   tests?: AppTests;
   fixes?: Fix[];
   policies?: Policy[];
@@ -1220,6 +1222,44 @@ export interface Portada {
   latest: RutaEntry[];
 }
 
+/** An environment of the app's rendimiento.yaml (spec.Environment, encargo 158): its settings over production's. */
+export interface Environment {
+  name: string;
+  domain?: string;
+  replicas?: number;
+  size?: string;
+}
+
+/** A version an environment before production got (store.EnvironmentVersion). Its number is shared with releases. */
+export interface EnvironmentVersion {
+  ambiente: string;
+  number: number;
+  runId?: number;
+  sha: string;
+  images: Record<string, string>;
+  promovidaDe?: string;
+  createdBy?: string;
+  createdAt: string;
+}
+
+/** An environment before production as it runs now (platform.EnvironmentState). */
+export interface EnvironmentState {
+  ambiente: string;
+  version?: EnvironmentVersion;
+  estado?: "pendiente" | "sana" | "fallida" | "reemplazada";
+  mensaje?: string;
+  /** Where a promotion takes it ("produccion" from the last). */
+  next: string;
+  /** A version runs here that the next environment has not run, nor a newer one. */
+  promotable: boolean;
+}
+
+/** An app's environments (api.AmbientesVista): the ones before production, and production's release. */
+export interface AmbientesVista {
+  antes: EnvironmentState[];
+  produccion?: Release;
+}
+
 /** Where an app keeps its configuration in git (api.GitOpsVista, encargo 157). In Espejo rendimiento writes each
  *  version it deploys to the repository, as a record: what runs is still decided by rendimiento. */
 export type GitOpsMode = "apagado" | "espejo";
@@ -1565,6 +1605,8 @@ export interface Release {
   sha: string;
   images: Record<string, string>;
   rollbackOf?: number;
+  /** The environment it was promoted from (encargo 158). */
+  promovidaDe?: string;
   createdAt: string;
   verifyStatus?: VerifyStatus;
   verifyMessage?: string;
@@ -2314,6 +2356,9 @@ export const api = {
   revokeAgentKey: (id: number) => request<void>("DELETE", `/api/agent-keys/${id}`),
   reliability: (app: string, range: ReliabilityRange) => request<Reliability>("GET", `/api/apps/${app}/reliability?range=${range}`),
   rollback: (app: string, release: number) => request<Release>("POST", `/api/apps/${app}/rollback`, { release }),
+  ambientes: (app: string) => request<AmbientesVista>("GET", `/api/apps/${app}/ambientes`),
+  promover: (app: string, ambiente: string, number: number) =>
+    request<{ ambiente: string; number: number }>("POST", `/api/apps/${app}/ambientes/${ambiente}/promover`, { number }),
   resources: (app: string) => request<ResourceNode>("GET", `/api/apps/${app}/resources`),
   secretKeys: (app: string, secret: string) =>
     request<{ keys: string[] }>("GET", `/api/apps/${app}/secrets/${secret}`),

@@ -2,7 +2,7 @@
 
 Una aplicación puede guardar su configuración en un repositorio de git propio. En modo **Espejo** rendimiento escribe ahí cada versión que deja corriendo: con qué corrió la aplicación, qué versión e imágenes, y dónde. Lo que corre lo sigue decidiendo rendimiento; el repositorio es el registro que cualquiera puede leer, comparar y usar para restaurar.
 
-Este es el primero de siete pasos. Los ambientes y la promoción, el modo en que git decide y Renovate en el repositorio de configuración vienen después.
+Este es el primero de siete pasos; [ambientes y promoción](ambientes.md) es el segundo. El modo en que git decide y Renovate en el repositorio de configuración vienen después.
 
 ## Encenderlo {#turning-it-on}
 
@@ -25,6 +25,8 @@ base/rendimiento.yaml               la aplicación tal como se desplegó
 ambientes/produccion/version.yaml   qué versión corre ahí
 ambientes/produccion/destino.yaml   dónde corre
 ```
+
+Una aplicación con [ambientes](ambientes.md) antes de producción tiene una carpeta para cada uno, `ambientes/pruebas/`, con los mismos dos archivos.
 
 Espejo escribe `README.md` solo si el repositorio no tiene uno: el README que escriba su equipo se queda como está.
 
@@ -50,4 +52,4 @@ El despliegue nunca espera a git ni falla por él. Si una escritura falla (el re
 
 ## Lo que todavía no hace {#what-it-does-not-do-yet}
 
-Un cambio hecho en el repositorio no se aplica: en Espejo, rendimiento decide lo que corre. El modo en que git decide, otros ambientes además de producción con promoción entre ellos, y el consejo sobre lo que corre y no está en git vienen en los siguientes pasos.
+Un cambio hecho en el repositorio no se aplica: en Espejo, rendimiento decide lo que corre. El modo en que git decide, la promoción como solicitud en el repositorio, y el consejo sobre lo que corre y no está en git vienen en los siguientes pasos.

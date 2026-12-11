@@ -1,0 +1,7 @@
+# error: environments[0].name "pr-3" is how a copy is named
+services:
+  - name: web
+    port: 3000
+    domain: tienda.example.com
+environments:
+  - pr-3

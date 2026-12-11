@@ -67,10 +67,16 @@ func (s *Store) FirmasDeVersiones(ctx context.Context, ids []int64) (map[int64][
 
 // ImagenesLiberadas are the images the latest releases of an app carry:
 // what it built (by digest), its ready-made images, and its spec, from
-// which the caller works out the rest (its databases', say).
+// which the caller works out the rest (its databases', say). The versions
+// its environments before production got count too (encargo 158): they
+// run there before production has them.
 func (s *Store) ImagenesLiberadas(ctx context.Context, app string, limit int) ([]map[string]string, []spec.Spec, error) {
-	rows, err := s.pool.Query(ctx, `SELECT r.images, r.spec FROM releases r JOIN apps a ON a.id = r.app_id
-		WHERE a.name = $1 ORDER BY r.id DESC LIMIT $2`, app, limit)
+	rows, err := s.pool.Query(ctx, `SELECT images, spec FROM (
+		(SELECT r.images, r.spec, r.created_at FROM releases r JOIN apps a ON a.id = r.app_id
+			WHERE a.name = $1 ORDER BY r.id DESC LIMIT $2)
+		UNION ALL
+		(SELECT v.images, v.spec, v.created_at FROM ambiente_versiones v JOIN apps a ON a.id = v.app_id
+			WHERE a.name = $1 ORDER BY v.id DESC LIMIT $2)) x ORDER BY created_at DESC`, app, limit)
 	if err != nil {
 		return nil, nil, err
 	}

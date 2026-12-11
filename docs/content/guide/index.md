@@ -16,3 +16,4 @@ How to use rendimiento's features, one chapter per area:
 - **[Add-ons](addons.md)**: installing and adopting cluster software from Helm charts and git.
 - **[Renovate](renovate.md)**: dependency updates.
 - **[Configuration in git](gitops.md)**: each version written to a repository of its own (GitOps, Espejo mode).
+- **[Environments and promotion](ambientes.md)**: pruebas before production, and promoting the same version from one to the next.

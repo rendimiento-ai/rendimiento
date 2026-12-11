@@ -1,0 +1,17 @@
+# An app with a test environment before production (encargo 158): a push to
+# the default branch deploys to pruebas, at tienda-pruebas.example.com in
+# its own namespace, and promoting takes the same images to production.
+services:
+  - name: web
+    port: 3000
+    domain: tienda.example.com
+    secrets: [pagos]
+    needs: [postgres]
+    test: { image: "node:20", command: "npm ci && npm test" }
+environments:
+  - pruebas
+  - name: ensayo
+    domain: ensayo.tienda.example.com
+    replicas: 2
+    size: small
+  - produccion

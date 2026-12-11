@@ -1,0 +1,7 @@
+# error: unknown field "replica"
+services:
+  - name: web
+    port: 3000
+environments:
+  - name: pruebas
+    replica: 2

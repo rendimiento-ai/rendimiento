@@ -20,6 +20,7 @@ const acciones: Record<string, string> = {
   "POST /api/apps": "Created an app",
   "DELETE /api/apps/{app}": "Removed an app",
   "POST /api/apps/{app}/rollback": "Rolled back",
+  "POST /api/apps/{app}/ambientes/{ambiente}/promover": "Promoted a version",
   "POST /api/apps/{app}/runs": "Started a run",
   "POST /api/apps/{app}/disconnect": "Disconnected an app",
   "PUT /api/apps/{app}/secrets/{secret}": "Changed a secret",

@@ -159,6 +159,46 @@ func TestCopySecretsFromPreviewVariants(t *testing.T) {
 		t.Fatal("the short copy got production's correo")
 	}
 
+	// An environment before production (encargo 158) reads its own
+	// variant, X-pruebas, never X-preview nor production's, and an edit to
+	// it reaches the environment.
+	secret("pagos-pruebas", corev1.SecretTypeOpaque, map[string]string{"STRIPE_KEY": "de-pruebas"})
+	pruebas := &v1alpha1.App{
+		ObjectMeta: metav1.ObjectMeta{Name: "llavero-pruebas",
+			Labels:      map[string]string{render.LabelPreviewOf: app, render.LabelAmbiente: "pruebas"},
+			Annotations: map[string]string{render.AnnotationCopySecrets: "certificados,correo,pagos"}},
+		Spec: v1alpha1.AppSpec{Repo: "p0dxD/llavero", Services: services, Images: map[string]string{"web": "reg/llavero-web@sha256:1"},
+			Release: 2, Ambiente: "pruebas"},
+	}
+	if err := c.Create(ctx, pruebas); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "pruebas' pagos", func() bool {
+		s, ok := get("llavero-pruebas", "pagos")
+		return ok && string(s.Data["STRIPE_KEY"]) == "de-pruebas"
+	})
+	for _, name := range []string{"certificados", "correo"} {
+		if _, has := get("llavero-pruebas", name); has {
+			t.Fatalf("pruebas got %s, which has no pruebas variant", name)
+		}
+	}
+	var pns corev1.Namespace
+	if err := c.Get(ctx, client.ObjectKey{Name: "llavero-pruebas"}, &pns); err != nil || pns.Labels[render.LabelAmbiente] != "pruebas" || pns.Labels[render.LabelPreview] != "" {
+		t.Fatalf("pruebas' namespace: %v %v", pns.Labels, err)
+	}
+	var envEdit corev1.Secret
+	if err := c.Get(ctx, client.ObjectKey{Namespace: app, Name: "pagos-pruebas"}, &envEdit); err != nil {
+		t.Fatal(err)
+	}
+	envEdit.Data["STRIPE_KEY"] = []byte("otra-de-pruebas")
+	if err := c.Update(ctx, &envEdit); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the edit in pruebas", func() bool {
+		s, ok := get("llavero-pruebas", "pagos")
+		return ok && string(s.Data["STRIPE_KEY"]) == "otra-de-pruebas"
+	})
+
 	// The app itself (not a copy) is never given a preview variant.
 	if err := c.Create(ctx, &v1alpha1.App{ObjectMeta: metav1.ObjectMeta{Name: "llavero-solo"},
 		Spec: v1alpha1.AppSpec{Services: services, Images: map[string]string{"web": "reg/llavero-web@sha256:1"}}}); err != nil {
