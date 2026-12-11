@@ -25,6 +25,7 @@ Al arrancar, la plataforma revisa cada ajuste que apunta a algún lado. Una dire
 | Versiones nuevas | la API de GitHub (`GITHUB_API_URL`) | apagada, salvo que `GITHUB_API_URL` sea un espejo de dentro; en una computadora, actualizarse sola queda apagado salvo que `RELEASES_URL` también esté dentro | un espejo de dentro |
 | Las fuentes de la web | — | nada que hacer: la web sirve sus propias fuentes, desde su imagen, siempre | — |
 | Archivo de registros | S3 (`LOG_ARCHIVE_ENDPOINT`) | apagado cuando la dirección está fuera | Garage en el clúster |
+| Respaldos de los volúmenes | el destino de respaldos de Longhorn (su URL, y la dirección en su Secret de credenciales) | la plataforma no cambia Longhorn: **A dónde van los respaldos**, en la página Entorno, sale en error mientras un destino esté fuera | Garage en el clúster, o un NAS de su red ([A dónde van los respaldos](../guide/reliability.md#where-the-backups-go)) |
 | Telemetría y visitas | `TELEMETRY_ENDPOINT`, `UMAMI_URL`, `UMAMI_PUBLIC_URL` | cada uno se apaga cuando está fuera | un colector de OpenTelemetry y Umami en el clúster |
 | Avisos de seguridad (OSV) | `OSV_URL` | apagado: el informe de una actualización de dependencias dice que no se revisaron sus avisos | un espejo de OSV dentro |
 | Llaves de la página Entorno | Cloudflare, Resend, Anthropic, S3, Umami | **Cambiar su llave** no prueba ni guarda la llave de un servicio de fuera | — |
@@ -44,5 +45,4 @@ o úselo como base de su propia capa. Lo que el modo haya dejado pasar falla en 
 ## Lo que todavía no cubre {#not-covered}
 
 - **Las construcciones** alcanzan por sí mismas las imágenes base y los paquetes, no a través de la plataforma: [Espejos para las construcciones](espejos.md) los guarda en casa (encargo 114).
-- **Los destinos de los respaldos** son el encargo 123.
 - **Este libro** carga sus fuentes de Google: léalo desde su propia copia si eso importa.

@@ -45,6 +45,7 @@ func (c *Checker) checks(s *snapshot) []checkFunc {
 		func(context.Context) Check { return checkCifrado(s) },
 		c.checkStorage,
 		c.checkBackups,
+		c.checkDestinoRespaldos,
 		func(ctx context.Context) Check { return c.checkBuildkit(ctx, s) },
 		c.checkRegistry,
 		c.checkBuildNamespace,

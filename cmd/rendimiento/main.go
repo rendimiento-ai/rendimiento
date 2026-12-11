@@ -911,6 +911,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	srv.Environment.Config.Namespace = ns
 	srv.Environment.Config.Services = splitList(env("SERVICES", ""))
 	srv.Environment.Config.Admision = os.Getenv("ADMISION_IMAGENES")
+	srv.Environment.Config.NadaExterno = nada.Activa()
 	srv.Environment.Config.Bitacora = func(ctx context.Context) (map[int64]ancla.Estado, error) {
 		orgs, err := st.OrgsConBitacora(ctx)
 		if err != nil {
