@@ -65,6 +65,8 @@ ambientes/produccion/destino.yaml
 
 Promover escribe el `version.yaml` del siguiente ambiente con el mismo número y las mismas imágenes, y `promovidaDe: pruebas`. `base/rendimiento.yaml` sigue siendo el de producción.
 
+En [Git manda](gitops.md#git-manda) funciona al revés: copiar `ambientes/pruebas/version.yaml` a `ambientes/produccion/` y fusionarlo promueve esa versión, y promover desde aquí primero la escribe en git. Cada tarjeta muestra lo que se cambió a mano en ese ambiente, con **Regresar a lo de git** y **Guardar en git**.
+
 ## Lo que aún no hace {#what-it-does-not-do-yet}
 
-Los ajustes por ambiente viven en `rendimiento.yaml`, todavía no en `ambientes/<x>/ajustes.yaml` ni en archivos compartidos de `variantes/` en el repositorio de configuración. Promover lo hace rendimiento; con el modo en que git decide (el siguiente paso), abrirá una solicitud en el repositorio de configuración que copia `version.yaml` de un ambiente al siguiente, para que una persona la integre.
+Los ajustes por ambiente viven en `rendimiento.yaml`, todavía no en `ambientes/<x>/ajustes.yaml` ni en archivos compartidos de `variantes/` en el repositorio de configuración. Promover desde aquí escribe directo en el repositorio de configuración; un paso posterior lo abrirá como una solicitud que copia `version.yaml` de un ambiente al siguiente, para que una persona la integre.

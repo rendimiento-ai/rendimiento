@@ -26,11 +26,15 @@ One `App` per onboarded repository. The **platform** writes it (from `rendimient
 | `spec.suspend` | stop reconciling (manual changes are left alone) |
 | `spec.adopt` | allow taking over existing objects with matching names |
 | `spec.ambiente` | the [environment](../guide/ambientes.md) this object runs (`pruebas`), on the copy named `<app>-<environment>`; empty for production |
+| `spec.git` | the app is in [Git manda](../guide/gitops.md#git-manda): applied without taking over fields someone changed by hand, which are reported in `status.desvio` |
+| `spec.regresar` | bump (a timestamp) to put back what git says over fields changed by hand (the **Go back to git** button) |
 | `status.phase` | `WaitingForBuild`, `Progressing`, `Healthy`, `Degraded`, `Suspended`, `Error` |
 | `status.message` | why, in one line |
 | `status.release` | the release actually applied |
 | `status.services[]` | replicas, ready replicas, image, URL, LAN URL (`lanURL`), certificate and DNS readiness per service |
 | `status.conditions` | standard Kubernetes conditions |
+| `status.desvio[]` | in Git manda, the fields changed by hand: `objeto` (Kind/name), `campo` (a path), `gestor` (who changed it), `git` and `corre` (the value in git and the one that runs) |
+| `status.regresado` | the last `spec.regresar` that was done |
 
 `kubectl get app` shows **Phase**, **Release**, **Repo** and **Age**.
 

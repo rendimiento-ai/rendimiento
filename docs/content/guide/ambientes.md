@@ -65,6 +65,8 @@ ambientes/produccion/destino.yaml
 
 Promoting writes the next environment's `version.yaml` with the same number and images, and `promovidaDe: pruebas`. `base/rendimiento.yaml` stays production's.
 
+In [Git manda](gitops.md#git-manda) it works the other way: copying `ambientes/pruebas/version.yaml` to `ambientes/produccion/` and merging it promotes that version, and promoting from here first commits it to git. Each card shows what was changed by hand in that environment, with **Go back to git** and **Save to git**.
+
 ## What it does not do yet {#what-it-does-not-do-yet}
 
-Settings per environment live in `rendimiento.yaml`, not yet in `ambientes/<x>/ajustes.yaml` and shared `variantes/` files in the configuration repository. Promotion is made by rendimiento; with the mode where git decides (the next step), it will open a pull request in the configuration repository that copies `version.yaml` from one environment to the next, for a person to merge.
+Settings per environment live in `rendimiento.yaml`, not yet in `ambientes/<x>/ajustes.yaml` and shared `variantes/` files in the configuration repository. Promoting from here commits straight to the configuration repository; a later step will open it as a pull request that copies `version.yaml` from one environment to the next, for a person to merge.

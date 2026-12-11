@@ -45,6 +45,16 @@ type AppSpec struct {
 	// old ones; traffic switches only when they are ready, then the old
 	// workloads serving the app's domains are removed.
 	Adopt bool `json:"adopt,omitempty"`
+	// Git says the app is in Git manda mode (encargo 159): what runs is
+	// decided in its configuration repository, so a field someone changed by
+	// hand (replicas with kubectl, say) is not put back silently. It is left
+	// as it is and reported in status.desvio, until a person chooses to go
+	// back to git (Regresar) or to keep it in git.
+	Git bool `json:"git,omitempty"`
+	// Regresar asks to put back what git says: when it differs from
+	// status.regresado, the next reconcile takes back every field changed by
+	// hand, then sets status.regresado to it.
+	Regresar string `json:"regresar,omitempty"`
 }
 
 // Phase summarizes an app's state: WaitingForBuild, Progressing, Healthy, Degraded, Suspended or
@@ -84,6 +94,26 @@ type AppStatus struct {
 	Release            int64              `json:"release,omitempty"`
 	Services           []ServiceStatus    `json:"services,omitempty"`
 	Conditions         []metav1.Condition `json:"conditions,omitempty"`
+	// Desvio are the fields that differ from what rendimiento applies,
+	// because someone changed them by hand, in Git manda mode (spec.git).
+	Desvio []Desvio `json:"desvio,omitempty"`
+	// Regresado is the last spec.regresar that was done.
+	Regresado string `json:"regresado,omitempty"`
+}
+
+// Desvio is a field of an object the App manages that someone changed by
+// hand, in Git manda mode: what git says and what runs.
+type Desvio struct {
+	// Objeto is the object, as Kind/name (Deployment/web).
+	Objeto string `json:"objeto"`
+	// Campo is the field, as a path (.spec.replicas).
+	Campo string `json:"campo"`
+	// Gestor is who changed it (kubectl, a field manager).
+	Gestor string `json:"gestor,omitempty"`
+	// Git and Corre are its value in git and the one that runs ("" when it
+	// cannot be read simply).
+	Git   string `json:"git,omitempty"`
+	Corre string `json:"corre,omitempty"`
 }
 
 // App is one application managed by rendimiento. It is cluster-scoped

@@ -201,3 +201,22 @@ func marshalVersion(images map[string]string, sp spec.Spec) ([]byte, []byte, err
 	}
 	return i, b, nil
 }
+
+// SetEnvironmentVersionSpec changes the spec of a version that runs in an
+// environment before production, keeping its number and images: a change
+// of settings made in the configuration repository (Git manda, encargo
+// 159). Production makes a new release instead.
+func (s *Store) SetEnvironmentVersionSpec(ctx context.Context, id int64, sp spec.Spec) error {
+	_, data, err := marshalVersion(nil, sp)
+	if err != nil {
+		return err
+	}
+	tag, err := s.pool.Exec(ctx, `UPDATE ambiente_versiones SET spec = $2 WHERE id = $1`, id, data)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { addonsApi, api, appSecretNames, duration, isLibrary, session, subscribe, timeAgo, universeApi, type App, type AppAccess, type AutoEncargo, type BranchKind, type GitOpsMode, type GitOpsVista, type MemberRole, type PasoAmbiente, type Release, type ReleasePolicy, type ReleaseSignature, type ReleaseTask, type ReleaseTest, type Run } from "../api";
+import { addonsApi, api, appSecretNames, duration, isLibrary, session, subscribe, timeAgo, universeApi, type App, type AppAccess, type AutoEncargo, type BranchKind, type DesvioCampo, type GitOpsMode, type GitOpsVista, type MemberRole, type PasoAmbiente, type PlanGit, type Release, type ReleasePolicy, type ReleaseSignature, type ReleaseTask, type ReleaseTest, type Run } from "../api";
 import { memberRoleLabel } from "./Members";
 import { autoEncargoName } from "./IA";
 import { ErrorBox, PhaseBadge, ResourceTree, RunBadge, Switch, usePoll } from "../components/ui";
@@ -651,6 +651,8 @@ function Ambientes({ app }: { app: App }) {
       || (!!data.produccionPasos?.length && !data.produccionCompleta && !data.produccionPasos.some((p) => p.estado === "fallo"));
     setRapido(enCamino);
   }, [data]);
+  const { data: git, reload: reloadGit } = usePoll(() => api.gitops(app.name), [app.name], 10000);
+  const desvio: Record<string, DesvioCampo[]> = git?.mode === "git" ? git.desvio ?? {} : {};
   const [busy, setBusy] = useState<string>();
   const conexion = useConexion();
   const admin = (app.role ?? session.role) === "admin";
@@ -698,6 +700,7 @@ function Ambientes({ app }: { app: App }) {
             ) : (
               <span className="small muted">{t("Nothing yet: the next push to the default branch deploys here.")}</span>
             )}
+            {desvio[e.ambiente] && <DesvioAmbiente app={app} ambiente={e.ambiente} campos={desvio[e.ambiente]} done={reloadGit} />}
           </div>
         ))}
         <div className="card stack" style={{ flex: "1 1 240px", gap: 6 }}>
@@ -715,8 +718,110 @@ function Ambientes({ app }: { app: App }) {
           ) : (
             <span className="small muted">{t("Nothing yet: production gets a version when one is promoted.")}</span>
           )}
+          {desvio.produccion && <DesvioAmbiente app={app} ambiente="produccion" campos={desvio.produccion} done={reloadGit} />}
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * What someone changed by hand in an environment, in Git manda (encargo 159): each field with its value in git and the
+ * one that runs, and the two ways out. Nothing is overwritten without a click: «Go back to git» puts back what git says,
+ * «Save to git» opens a pull request in the configuration repository with what runs now.
+ */
+function DesvioAmbiente({ app, ambiente, campos, done }: { app: App; ambiente: string; campos: DesvioCampo[]; done: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<unknown>();
+  const [pr, setPr] = useState<string>();
+  const conexion = useConexion();
+  const admin = (app.role ?? session.role) === "admin";
+  const regresar = async () => {
+    if (!confirm(t("Go back to what git says in {env}? What was changed by hand there is undone.", { env: ambiente }))) return;
+    setBusy(true);
+    setErr(undefined);
+    try {
+      await api.regresarDesvio(app.name, ambiente);
+      done();
+    } catch (e) {
+      setErr(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const guardar = async () => {
+    setBusy(true);
+    setErr(undefined);
+    try {
+      setPr((await api.guardarDesvio(app.name, ambiente)).url);
+    } catch (e) {
+      setErr(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="alert stack" style={{ gap: 4 }}>
+      <strong>{tn(campos.length, "Changed by hand: {n} field differs from git", "Changed by hand: {n} fields differ from git")}</strong>
+      <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
+        {campos.map((c) => (
+          <li key={c.objeto + c.campo}>
+            <code>{c.objeto}</code> <code>{c.campo}</code>
+            {(c.git || c.corre) && <>: {t("git says {git}, it runs {corre}", { git: c.git || "—", corre: c.corre || "—" })}</>}
+            {c.gestor && <span className="muted"> · {t("by {who}", { who: c.gestor })}</span>}
+          </li>
+        ))}
+      </ul>
+      <ErrorBox error={err} />
+      {pr && <span className="small">{t("Pull request opened:")} <a href={pr} target="_blank" rel="noreferrer">{pr}</a></span>}
+      {admin && (
+        <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+          <button {...apagado(conexion, busy)} onClick={regresar}>{t("Go back to git")}</button>
+          <button {...apagado(conexion, busy || pr !== undefined)} onClick={guardar}>{t("Save to git")}</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * What git would change, in Git manda: each environment where git names another version or other settings, the changes
+ * that cannot be made and why, and the files that cannot be used. «0 to update» means git and what runs are the same.
+ */
+function PlanGitCaja({ plan }: { plan: PlanGit }) {
+  const tipo: Record<string, string> = { promover: t("promote"), regresar: t("roll back"), ajustes: t("settings") };
+  const invalidos = Object.entries(plan.invalidos ?? {});
+  const cambios = plan.cambios ?? [];
+  return (
+    <div className="stack" style={{ gap: 4 }}>
+      <span>
+        <strong>{tn(plan.porActualizar, "{n} to update", "{n} to update")}</strong>
+        {plan.commit && <span className="small muted"> · <code>{plan.commit.slice(0, 7)}</code></span>}
+        {plan.porActualizar === 0 && cambios.length === 0 && invalidos.length === 0 && <span className="small muted"> · {t("git and what runs are the same.")}</span>}
+      </span>
+      {cambios.length > 0 && (
+        <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
+          {cambios.map((c) => (
+            <li key={c.ambiente + (c.tipo ?? "")} style={c.error ? { color: "var(--bad)" } : undefined}>
+              <strong>{c.ambiente}</strong>
+              {c.tipo && <> · {tipo[c.tipo] ?? c.tipo}</>}
+              {c.tipo === "ajustes"
+                ? <> · {t("release #{n}", { n: c.corre })}</>
+                : <> · {c.corre ? `#${c.corre}` : "—"} → #{c.git}</>}
+              {c.de && <span className="muted"> · {t("from {env}", { env: c.de })}</span>}
+              {c.error && <>: {c.error}</>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {invalidos.length > 0 && (
+        <div className="small" style={{ color: "var(--bad)" }}>
+          {t("Files that cannot be used, and are left out:")}
+          <ul style={{ margin: 0, paddingLeft: 18 }}>
+            {invalidos.map(([f, why]) => <li key={f}><code>{f}</code>: {why}</li>)}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }
@@ -966,46 +1071,67 @@ function AutoMergeSetting({ app }: { app: App }) {
 }
 
 /**
- * «Configuration in git» (GitOps, encargo 157). In Espejo rendimiento writes each version it deploys to a repository of
- * its own: what it ran with, which version and images, and where. What runs is still decided here; the repository is the
- * record. Where it stands is always shown, with no click: the repository, the last version written and any failure.
+ * «Configuration in git» (GitOps, encargos 157 and 159). In Espejo rendimiento writes each version it deploys to a
+ * repository of its own: what it ran with, which version and images, and where; what runs is still decided here. In Git
+ * manda the repository decides: what is merged on its branch is what runs, read on each push and every few minutes.
+ * Switching to Git manda shows first what it would change. Where it stands is always shown, with no click.
  */
 function GitOpsSetting({ app }: { app: App }) {
   const [view, setView] = useState<GitOpsVista>();
   const [form, setForm] = useState({ mode: "apagado" as GitOpsMode, repo: "", branch: "main", folder: "" });
   const [err, setErr] = useState<unknown>();
   const [busy, setBusy] = useState(false);
+  const [plan, setPlan] = useState<{ key: string; plan: PlanGit }>();
   const role = app.role ?? session.role;
   const admin = role === "admin";
   const writer = admin || role === "collaborator";
   const take = (v: GitOpsVista) => { setView(v); setForm({ mode: v.mode, repo: v.repo, branch: v.branch, folder: v.folder }); };
   useEffect(() => { api.gitops(app.name).then(take, setErr); }, [app.name]);
-  const act = (p: Promise<GitOpsVista>) => {
+  const run = <T,>(p: Promise<T>, then: (v: T) => void) => {
     setBusy(true);
     setErr(undefined);
-    p.then((v) => { take(v); setBusy(false); }, (e) => { setErr(e); setBusy(false); });
+    p.then((v) => { then(v); setBusy(false); }, (e) => { setErr(e); setBusy(false); });
   };
+  const act = (p: Promise<GitOpsVista>) => run(p, (v) => { take(v); setPlan(undefined); });
   if (!view) return err ? <ErrorBox error={err} /> : <EsqBloques alturas={[96]} />;
-  const changed = form.mode !== view.mode || form.repo.trim() !== view.repo || (form.branch.trim() || "main") !== view.branch || form.folder.trim().replace(/^\/+|\/+$/g, "") !== view.folder;
-  const on = view.mode === "espejo" && view.repo !== "";
-  const behind = on && view.live > 0 && view.lastRelease !== view.live;
+  const clean = { repo: form.repo.trim(), branch: form.branch.trim() || "main", folder: form.folder.trim().replace(/^\/+|\/+$/g, "") };
+  const changed = form.mode !== view.mode || clean.repo !== view.repo || clean.branch !== view.branch || clean.folder !== view.folder;
+  const key = `${clean.repo}|${clean.branch}|${clean.folder}`;
+  // Switching to Git manda, or to another repository in it, asks for the preview first.
+  const needsPreview = changed && form.mode === "git" && clean.repo !== "";
+  const previewed = plan?.key === key;
+  const on = view.mode !== "apagado" && view.repo !== "";
+  const manda = on && view.mode === "git";
+  const behind = on && !manda && view.live > 0 && view.lastRelease !== view.live;
   const where = { forja: app.forja, repo: view.repo };
+  const preview = () => run(api.vistaPreviaGit(app.name, needsPreview ? clean : undefined), (pl) => setPlan({ key: needsPreview ? key : "saved", plan: pl }));
+  const sync = () => run(api.sincronizarGit(app.name), (pl) => { setPlan({ key: "saved", plan: pl }); api.gitops(app.name).then(take, setErr); });
   return (
     <div className="card stack" id="gitops">
       {on ? (
         <div className="stack" style={{ gap: 4 }}>
           <div className="row between" style={{ gap: 8, flexWrap: "wrap" }}>
-            <span><strong>{t("Espejo")}</strong> · <a href={branchURL(where, view.branch)} target="_blank" rel="noreferrer"><code>{view.repo}</code></a> · <code>{view.branch}</code>{view.folder && <> · <code>{view.folder}/</code></>}</span>
-            {view.lastRelease
-              ? <span className="badge ok">{t("Release #{n} written", { n: view.lastRelease })}{view.lastCommit && <> · <code>{view.lastCommit.slice(0, 7)}</code></>}</span>
-              : <span className="badge warn">{t("Nothing written yet")}</span>}
+            <span><strong>{manda ? t("Git manda") : t("Espejo")}</strong> · <a href={branchURL(where, view.branch)} target="_blank" rel="noreferrer"><code>{view.repo}</code></a> · <code>{view.branch}</code>{view.folder && <> · <code>{view.folder}/</code></>}</span>
+            {manda
+              ? (view.syncCommit
+                ? <span className={`badge ${view.syncError ? "warn" : "ok"}`}>{t("Applied from git")} · <code>{view.syncCommit.slice(0, 7)}</code></span>
+                : <span className="badge warn">{t("Not read yet")}</span>)
+              : (view.lastRelease
+                ? <span className="badge ok">{t("Release #{n} written", { n: view.lastRelease })}{view.lastCommit && <> · <code>{view.lastCommit.slice(0, 7)}</code></>}</span>
+                : <span className="badge warn">{t("Nothing written yet")}</span>)}
           </div>
           <span className="small muted">
             {t("Running now: release #{n}.", { n: view.live || "—" })}{" "}
-            {view.lastAt && t("Last write {when}.", { when: timeAgo(view.lastAt) })}{" "}
+            {manda
+              ? view.syncAt && t("Last read {when}.", { when: timeAgo(view.syncAt) })
+              : view.lastAt && t("Last write {when}.", { when: timeAgo(view.lastAt) })}{" "}
             {behind && t("The repository does not have it yet: write it now.")}
           </span>
-          {view.lastError && <div className="alert">{t("The last write to git failed: {msg}. The deploy was not affected.", { msg: view.lastError })}</div>}
+          {manda && view.syncError && <div className="alert">{t("The last read of git had problems, and what they touch was left as it runs: {msg}", { msg: view.syncError })}</div>}
+          {!manda && view.lastError && <div className="alert">{t("The last write to git failed: {msg}. The deploy was not affected.", { msg: view.lastError })}</div>}
+          {manda && view.desvio && Object.keys(view.desvio).length > 0 && (
+            <div className="alert">{t("Something was changed by hand in {envs}: see its card in Environments.", { envs: Object.keys(view.desvio).join(", ") })}</div>
+          )}
         </div>
       ) : (
         <span className="small muted">{t("This app keeps no configuration in git. rendimiento decides what runs, as always.")}</span>
@@ -1016,6 +1142,7 @@ function GitOpsSetting({ app }: { app: App }) {
           <select id="gitops-mode" value={form.mode} disabled={!admin || busy} onChange={(e) => setForm({ ...form, mode: e.target.value as GitOpsMode })}>
             <option value="apagado">{t("Off")}</option>
             <option value="espejo">{t("Espejo: write each version to git")}</option>
+            <option value="git">{t("Git manda: what is merged in git is what runs")}</option>
           </select>
         </label>
         <label className="field" style={{ minWidth: 240, flex: 1 }}><span>{t("Configuration repository")}</span>
@@ -1028,11 +1155,17 @@ function GitOpsSetting({ app }: { app: App }) {
           <input value={form.folder} disabled={!admin || busy} placeholder={app.name} onChange={(e) => setForm({ ...form, folder: e.target.value })} />
         </label>
       </div>
-      <div className="row" style={{ gap: 8 }}>
-        {admin && <button className="primary" disabled={busy || !changed} onClick={() => act(api.setGitOps(app.name, form))}>{t("Save")}</button>}
-        {writer && on && <button disabled={busy || changed || !view.live} onClick={() => act(api.exportGitOps(app.name))}>{t("Write to git now")}</button>}
+      {plan && (plan.key === "saved" ? !changed : plan.key === key) && <PlanGitCaja plan={plan.plan} />}
+      <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+        {admin && needsPreview && !previewed && <button className="primary" disabled={busy} onClick={preview}>{t("See what it would change")}</button>}
+        {admin && (!needsPreview || previewed) && <button className="primary" disabled={busy || !changed} onClick={() => act(api.setGitOps(app.name, form))}>{t("Save")}</button>}
+        {writer && on && !manda && <button disabled={busy || changed || !view.live} onClick={() => act(api.exportGitOps(app.name))}>{t("Write to git now")}</button>}
+        {writer && manda && !changed && <button disabled={busy} onClick={preview}>{t("See what it would change")}</button>}
+        {writer && manda && !changed && <button disabled={busy} onClick={sync}>{t("Sync now")}</button>}
       </div>
-      <span className="small muted">{t("A repository of its own, not the app's: writing there does not start a run. Each version that is left running writes base/rendimiento.yaml, ambientes/produccion/version.yaml (number, commit and images by digest) and ambientes/produccion/destino.yaml, only the files that changed. Secrets are never written, only their names. A change made in the repository is not applied: rendimiento still decides what runs.")}</span>
+      {form.mode === "git"
+        ? <span className="small muted">{t("A repository of its own, not the app's. What is merged on its branch is what runs: ambientes/<environment>/version.yaml says which version runs there, and base/rendimiento.yaml its settings. rendimiento reads it on each push and every few minutes; a file that cannot be used is reported and left out. Changing a version here first commits it to git. Something changed by hand in the cluster is never overwritten silently: its environment shows it, to go back to git or save it to git.")}</span>
+        : <span className="small muted">{t("A repository of its own, not the app's: writing there does not start a run. Each version that is left running writes base/rendimiento.yaml, ambientes/produccion/version.yaml (number, commit and images by digest) and ambientes/produccion/destino.yaml, only the files that changed. Secrets are never written, only their names. A change made in the repository is not applied: rendimiento still decides what runs.")}</span>}
     </div>
   );
 }

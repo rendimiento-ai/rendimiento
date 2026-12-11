@@ -1087,6 +1087,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 			}
 			go renovateRunner.Loop(ctx)
 			go addonSyncer.Loop(ctx)
+			go p.GitMandaLoop(ctx) // apps whose configuration repository decides what runs (encargo 159)
 			if prober != nil {
 				go prober.Run(ctx)
 			}
@@ -1314,6 +1315,20 @@ func (m plataformaMCP) AmbientesDe(ctx context.Context, a *store.App) ([]ruta.Am
 }
 
 var _ ruta.Ambientador = plataformaMCP{}
+
+// DesviosDe is what someone changed by hand in each of the app's
+// environments, in Git manda mode, for app_estado (encargo 159).
+func (m plataformaMCP) DesviosDe(ctx context.Context, a *store.App) map[string][]ruta.DesvioOut {
+	out := map[string][]ruta.DesvioOut{}
+	for amb, list := range m.p.Desvios(ctx, a) {
+		for _, d := range list {
+			out[amb] = append(out[amb], ruta.DesvioOut{Objeto: d.Objeto, Campo: d.Campo, Quien: d.Gestor, Git: d.Git, Corre: d.Corre})
+		}
+	}
+	return out
+}
+
+var _ ruta.Desviador = plataformaMCP{}
 
 // WaitRun wakes on the run's live events (from whichever process runs it)
 // and checks the database every 20 seconds too, in case an event is lost.

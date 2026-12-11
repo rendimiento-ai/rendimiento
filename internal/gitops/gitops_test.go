@@ -151,6 +151,9 @@ func TestClean(t *testing.T) {
 	if err != nil || mode != "espejo" || repo != "team/config" || branch != "main" || folder != "apps/shop" {
 		t.Fatalf("clean: %q %q %q %q %v", mode, repo, branch, folder, err)
 	}
+	if mode, _, _, _, err := Clean("team/shop", "git", "team/config", "", ""); err != nil || mode != "git" {
+		t.Errorf("git: %q %v", mode, err)
+	}
 	if _, _, _, _, err := Clean("team/shop", "apagado", "", "", ""); err != nil {
 		t.Errorf("apagado without a repository: %v", err)
 	}
@@ -158,7 +161,8 @@ func TestClean(t *testing.T) {
 		mode, repo, branch, folder string
 		want                       error
 	}{
-		{"git", "team/config", "", "", ErrMode},
+		{"sincronizar", "team/config", "", "", ErrMode},
+		{"git", "", "", "", ErrRepoRequired},
 		{"espejo", "", "", "", ErrRepoRequired},
 		{"espejo", "config", "", "", ErrRepo},
 		{"espejo", "team/../x", "", "", ErrRepo},

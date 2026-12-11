@@ -14,7 +14,8 @@
 //	                                  (encargo 158), the same two files
 //
 // Promoting a version from one environment to the next is copying its
-// version.yaml. Later encargos add the mode where git decides.
+// version.yaml. In mode Git (Git manda, encargo 159) the repository
+// decides what runs: Leer reads it back.
 package gitops
 
 import (
@@ -31,6 +32,7 @@ import (
 
 	"github.com/rendimiento-ai/rendimiento/internal/forja"
 	"github.com/rendimiento-ai/rendimiento/internal/i18n"
+	"github.com/rendimiento-ai/rendimiento/internal/spec"
 	"github.com/rendimiento-ai/rendimiento/internal/store"
 )
 
@@ -145,7 +147,8 @@ func readme(app string) string {
 		"- `ambientes/" + Ambiente + "/version.yaml`: qué versión corre ahí (número, commit e imágenes por digest).\n" +
 		"- `ambientes/" + Ambiente + "/destino.yaml`: dónde corre.\n" +
 		"- `ambientes/<otro>/`: lo mismo para cada ambiente antes de producción (pruebas, por ejemplo). Promover una versión es copiar su `version.yaml` al siguiente.\n\n" +
-		"En modo Espejo lo que corre lo decide rendimiento: un cambio aquí no se aplica. Sirve para ver el historial, comparar versiones y saber qué restaurar.\n"
+		"En modo Espejo lo que corre lo decide rendimiento: un cambio aquí no se aplica. Sirve para ver el historial, comparar versiones y saber qué restaurar.\n\n" +
+		"En modo Git manda lo integrado aquí es lo que corre: copiar un `version.yaml` de un ambiente al siguiente promueve esa versión, poner un número anterior en producción la revierte, y un cambio a `base/rendimiento.yaml` despliega la misma versión con esos ajustes.\n"
 }
 
 var (
@@ -161,8 +164,8 @@ var (
 	ErrAppRepo      = errors.New(i18n.M("the configuration repository is another app's: a write there would start its pipeline"))
 	ErrBranch       = errors.New(i18n.M("that is not a valid branch name"))
 	ErrFolder       = errors.New(i18n.M("the folder must be a path inside the repository, without .."))
-	ErrMode         = errors.New(i18n.M("the mode must be apagado or espejo"))
-	ErrRepoRequired = errors.New(i18n.M("Espejo needs a configuration repository"))
+	ErrMode         = errors.New(i18n.M("the mode must be apagado, espejo or git"))
+	ErrRepoRequired = errors.New(i18n.M("Espejo and Git manda need a configuration repository"))
 )
 
 // Clean checks a setting and returns it tidied: no spaces around, no
@@ -175,12 +178,12 @@ func Clean(appRepo, mode, repo, branch, folder string) (string, string, string, 
 		branch = "main"
 	}
 	switch mode {
-	case store.GitOpsApagado, store.GitOpsEspejo:
+	case store.GitOpsApagado, store.GitOpsEspejo, store.GitOpsGit:
 	default:
 		return "", "", "", "", ErrMode
 	}
 	if repo == "" {
-		if mode == store.GitOpsEspejo {
+		if mode == store.GitOpsEspejo || mode == store.GitOpsGit {
 			return "", "", "", "", ErrRepoRequired
 		}
 	} else if !repoName.MatchString(repo) || strings.Contains(repo, "..") {
@@ -270,4 +273,28 @@ func message(app string, number int64, ambiente, sha, from string) string {
 		m += " (" + sha + ")"
 	}
 	return m
+}
+
+const headGit = "# Escrito por rendimiento (modo Git manda). Lo que está en la rama principal es lo que corre:\n# un cambio aquí se aplica. Rendimiento también escribe aquí cada cambio que se hace desde la plataforma.\n"
+
+// GitManda marks files written for an app in Git manda mode (encargo 159):
+// their first lines say that a change there is applied, not that it is
+// only a record.
+func GitManda(files map[string][]byte) map[string][]byte {
+	for p, b := range files {
+		if s := string(b); strings.HasPrefix(s, head) {
+			files[p] = []byte(headGit + strings.TrimPrefix(s, head))
+		}
+	}
+	return files
+}
+
+// BaseGitManda is base/rendimiento.yaml with sp, as an app in Git manda
+// mode keeps it (the «Save to git» pull request, encargo 159).
+func BaseGitManda(sp spec.Spec) ([]byte, error) {
+	b, err := yaml.Marshal(sp)
+	if err != nil {
+		return nil, fmt.Errorf("spec: %w", err)
+	}
+	return append([]byte(headGit), b...), nil
 }

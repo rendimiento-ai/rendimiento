@@ -94,8 +94,10 @@ func (k kubeAmbientes) Put(ctx context.Context, a *store.App, org, ambiente stri
 		if names := envSpec.SecretNames(); len(names) > 0 {
 			cr.Annotations[render.AnnotationCopySecrets] = strings.Join(names, ",")
 		}
+		// Git manda's marks stay as they are (marcarGit sets them).
+		git, regresar := cr.Spec.Git, cr.Spec.Regresar
 		cr.Spec = v1alpha1.AppSpec{Repo: a.Repo, Services: envSpec.Services, Jobs: envSpec.Jobs, Postgres: envSpec.Postgres, Redis: envSpec.Redis,
-			Observe: envSpec.Observe, Images: v.Images, Release: v.Number, Ambiente: ambiente}
+			Observe: envSpec.Observe, Images: v.Images, Release: v.Number, Ambiente: ambiente, Git: git, Regresar: regresar}
 		if creating {
 			err = k.kube.Create(ctx, &cr)
 		} else {
@@ -182,6 +184,13 @@ func (p *Platform) pointEnvironment(ctx context.Context, app *store.App, v *stor
 	if err != nil {
 		return err
 	}
+	manda := p.gitManda(ctx, app)
+	if manda {
+		// Git manda: the version goes to git first; if it cannot, nothing changes.
+		if err := p.MirrorEnvironment(ctx, app, v); err != nil {
+			return fmt.Errorf("%s: %w", M("the version could not be written to the configuration repository, so nothing changed"), err)
+		}
+	}
 	amb := p.ambientes()
 	if err := amb.Put(ctx, app, org, v.Ambiente, spec.EnvironmentOf(v.Spec, env), v); err != nil {
 		if errors.Is(err, errNotOurs) {
@@ -193,7 +202,11 @@ func (p *Platform) pointEnvironment(ctx context.Context, app *store.App, v *stor
 	if p.Hub != nil {
 		p.Hub.Publish(appTopic(app.Name), events.Event{Type: "ambiente", Data: v})
 	}
-	p.mirrorEnvironment(app, v)
+	if manda {
+		p.marcarGit(ctx, app, true) // a new environment's App object too
+	} else {
+		p.mirrorEnvironment(app, v)
+	}
 	return nil
 }
 
@@ -624,6 +637,9 @@ func (p *Platform) MirrorEnvironment(ctx context.Context, app *store.App, v *sto
 	files, err := gitops.EnvironmentFiles(app.Name, v, d, g.Folder)
 	if err != nil {
 		return err
+	}
+	if g.Manda() {
+		files = gitops.GitManda(files)
 	}
 	sha, err := gitops.Mirror(ctx, p.repos(app), app.InstallationID, g.Repo, g.Branch, gitops.EnvironmentMessage(app.Name, v), files)
 	if err == nil && sha != "" {

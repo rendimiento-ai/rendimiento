@@ -9,6 +9,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/events"
 	"github.com/rendimiento-ai/rendimiento/internal/gitops"
 	"github.com/rendimiento-ai/rendimiento/internal/i18n"
+	"github.com/rendimiento-ai/rendimiento/internal/spec"
 	"github.com/rendimiento-ai/rendimiento/internal/store"
 )
 
@@ -43,6 +44,9 @@ func (p *Platform) mirrorRelease(app *store.App, rel *store.Release) {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
+		if p.gitManda(ctx, &a) {
+			return // Git manda wrote it before it ran (escribirAntes)
+		}
 		if _, err := p.MirrorRelease(ctx, &a, &r); err != nil && !errors.Is(err, errGitOpsOff) {
 			p.Log.Warn("gitops: write a version", "app", a.Name, "release", r.Number, "err", err)
 		}
@@ -104,6 +108,16 @@ func (p *Platform) writeGitOps(ctx context.Context, app *store.App, rel *store.R
 	files, err := gitops.Files(app.Name, rel, d, g.Folder)
 	if err != nil {
 		return "", err
+	}
+	if g.Manda() {
+		files = gitops.GitManda(files)
+		if ctx.Value(desdeGitKey{}) != nil {
+			// A version git asked for: git's base/rendimiento.yaml stays as
+			// the person wrote it, and its settings follow as their own change.
+			base, _ := gitops.Archivos(g.Folder, spec.Production)
+			delete(files, base)
+			delete(files, "base/rendimiento.yaml")
+		}
 	}
 	return gitops.Mirror(ctx, p.repos(app), app.InstallationID, g.Repo, g.Branch, gitops.Message(app.Name, rel), files)
 }

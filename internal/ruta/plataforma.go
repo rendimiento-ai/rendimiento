@@ -222,7 +222,8 @@ type Ambientador interface {
 // GitOpsOut is where an app keeps its configuration in git, as agents see it.
 type GitOpsOut struct {
 	// Modo: espejo (rendimiento escribe cada versión que despliega; lo que
-	// corre lo decide rendimiento, no el repositorio).
+	// corre lo decide rendimiento, no el repositorio) o git (Git manda: lo
+	// integrado en la rama del repositorio es lo que corre).
 	Modo    string `json:"modo"`
 	Repo    string `json:"repo"`
 	Rama    string `json:"rama"`
@@ -233,6 +234,37 @@ type GitOpsOut struct {
 	UltimoCommit  string     `json:"ultimo_commit,omitempty"`
 	Error         string     `json:"error,omitempty"`
 	Cuando        *time.Time `json:"cuando,omitempty"`
+	// Sincronia es, en modo git, cómo fue la última lectura del
+	// repositorio, y Desvio lo que alguien cambió a mano en cada ambiente.
+	Sincronia *SincroniaOut          `json:"sincronia,omitempty"`
+	Desvio    map[string][]DesvioOut `json:"desvio,omitempty"`
+}
+
+// SincroniaOut is how the last read of a Git manda repository went.
+type SincroniaOut struct {
+	// Commit es el último commit leído y aplicado; Problemas, los archivos
+	// que no se pudieron usar y los cambios que no se pudieron hacer (se
+	// ignoran, no se aplican a medias).
+	Commit    string     `json:"commit,omitempty"`
+	Problemas string     `json:"problemas,omitempty"`
+	Cuando    *time.Time `json:"cuando,omitempty"`
+}
+
+// DesvioOut is a field someone changed by hand, in Git manda mode: what git
+// says and what runs. Regresar a lo de git, o guardarlo en git, lo decide
+// una persona desde la página de la aplicación.
+type DesvioOut struct {
+	Objeto string `json:"objeto"`
+	Campo  string `json:"campo"`
+	Quien  string `json:"quien,omitempty"`
+	Git    string `json:"git,omitempty"`
+	Corre  string `json:"corre,omitempty"`
+}
+
+// Desviador gives the fields changed by hand in each of an app's
+// environments (encargo 159).
+type Desviador interface {
+	DesviosDe(ctx context.Context, app *store.App) map[string][]DesvioOut
 }
 
 // ProteccionOut is how the forja protects an app's default branch, as
@@ -349,7 +381,7 @@ func short(sha string) string {
 // limited to some apps sees and acts on those only.
 func (s *Server) addPlataformaTools(srv herramientas, write bool) {
 	addTool(s, srv, &mcp.Tool{Name: "apps_listar", Description: "Las aplicaciones que despliega la plataforma, con su última ejecución y su versión en producción."}, s.appsListar)
-	addTool(s, srv, &mcp.Tool{Name: "app_estado", Description: "El estado de una aplicación: sus servicios, sus últimas ejecuciones y versiones (con su verificación y, de una que no la superó, lo que se vio al fallar: el estado de sus pods, los avisos y sus últimas líneas), los problemas abiertos, su libreta (lo que se pidió para ella y si ya se hizo: lo abierto, y lo hecho o descartado esta semana), cómo protege la forja su rama principal (qué le falta a la regla), si guarda su configuración en git (GitOps: el repositorio y la última versión escrita), sus ambientes antes de producción con la versión que corre en cada uno, y las dependencias que retiene, con su porqué."}, s.appEstado)
+	addTool(s, srv, &mcp.Tool{Name: "app_estado", Description: "El estado de una aplicación: sus servicios, sus últimas ejecuciones y versiones (con su verificación y, de una que no la superó, lo que se vio al fallar: el estado de sus pods, los avisos y sus últimas líneas), los problemas abiertos, su libreta (lo que se pidió para ella y si ya se hizo: lo abierto, y lo hecho o descartado esta semana), cómo protege la forja su rama principal (qué le falta a la regla), si guarda su configuración en git (GitOps: el repositorio y la última versión escrita; en modo Git manda, la última sincronía y lo que alguien cambió a mano), sus ambientes antes de producción con la versión que corre en cada uno, y las dependencias que retiene, con su porqué."}, s.appEstado)
 	addTool(s, srv, &mcp.Tool{Name: "mesa_leer", Description: "La mesa de trabajo de una aplicación: cada rama con su solicitud de integración, su última ejecución y sus encargos, y a quién le toca (usted: una persona; trabajando; sobra: se puede cerrar; hoy: entró hoy). Léala antes de abrir una rama nueva: si ya hay una para lo mismo, siga en esa."}, s.mesaLeer)
 	addTool(s, srv, &mcp.Tool{Name: "ejecucion_leer", Description: "Una ejecución de CI con sus pasos y el estado de cada uno, y las versiones que la rama fija sin una retención que diga por qué. Para ver por qué falló un paso, use paso_registro."}, s.ejecucionLeer)
 	addTool(s, srv, &mcp.Tool{Name: "paso_registro", Description: "El final del registro de un paso de una ejecución (200 líneas si no se piden más)."}, s.pasoRegistro)
@@ -568,6 +600,14 @@ func (s *Server) appEstado(ctx context.Context, k store.AgentKey, in appIn) (est
 		if g, err := gp.AppGitOps(ctx, a.ID); err == nil && g.Mode != store.GitOpsApagado {
 			out.GitOps = &GitOpsOut{Modo: g.Mode, Repo: g.Repo, Rama: g.Branch, Carpeta: g.Folder,
 				UltimaVersion: g.LastRelease, UltimoCommit: g.LastCommit, Error: g.LastError, Cuando: g.LastAt}
+			if g.Mode == store.GitOpsGit {
+				out.GitOps.Sincronia = &SincroniaOut{Commit: g.SyncCommit, Problemas: g.SyncError, Cuando: g.SyncAt}
+				if d, ok := s.Plataforma.(Desviador); ok {
+					if m := d.DesviosDe(ctx, a); len(m) > 0 {
+						out.GitOps.Desvio = m
+					}
+				}
+			}
 		}
 	}
 	out.Retenciones = s.retencionesDe(ctx, a)

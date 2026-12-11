@@ -56,3 +56,53 @@ func TestAppGitOps(t *testing.T) {
 		t.Fatalf("a new repository keeps the old write: %+v", g)
 	}
 }
+
+// Git manda (encargo 159): an app in mode Git is listed for the loop that
+// reads its repository, and each read keeps its commit, or why it failed
+// with the commit before.
+func TestAppGitManda(t *testing.T) {
+	s := open(t)
+	ctx := context.Background()
+	app := &App{Name: "gitmanda-tienda", Repo: "o/gitmanda-tienda", InstallationID: 1, DefaultBranch: "main", Spec: spec.Spec{Services: []spec.Service{{Name: "web", Port: 8080}}}}
+	if err := s.CreateApp(ctx, app); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetAppGitOps(ctx, app.ID, GitOpsGit, "o/config-manda", "main", "", "ana"); err != nil {
+		t.Fatal(err)
+	}
+	listed := func() bool {
+		all, err := s.AppsGitManda(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, g := range all {
+			if g.AppID == app.ID {
+				return true
+			}
+		}
+		return false
+	}
+	if !listed() {
+		t.Fatal("an app in mode Git is not listed")
+	}
+	g, _ := s.AppGitOps(ctx, app.ID)
+	if !g.On() || !g.Manda() {
+		t.Fatalf("mode Git neither writes nor decides: %+v", g)
+	}
+	if err := s.RecordGitSync(ctx, app.ID, "c1", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RecordGitSync(ctx, app.ID, "", "ambientes/produccion/version.yaml: numero is missing"); err != nil {
+		t.Fatal(err)
+	}
+	g, _ = s.AppGitOps(ctx, app.ID)
+	if g.SyncCommit != "c1" || g.SyncError == "" || g.SyncAt == nil {
+		t.Fatalf("after a failed read: %+v", g)
+	}
+	if err := s.SetAppGitOps(ctx, app.ID, GitOpsEspejo, "o/config-manda", "main", "", "ana"); err != nil {
+		t.Fatal(err)
+	}
+	if g, _ = s.AppGitOps(ctx, app.ID); g.Manda() || g.SyncCommit != "c1" || listed() {
+		t.Fatalf("back to Espejo in the same place: %+v", g)
+	}
+}
