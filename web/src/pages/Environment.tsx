@@ -291,7 +291,7 @@ const dibujoDe: Record<string, [Dibujo, string]> = {
   "build-namespace": ["casa", "var(--teja)"], "build-isolation": ["escudo", "var(--grana)"], dns: ["nube", "var(--cempasuchil)"],
   notifications: ["sobre", "var(--rosa)"], "log-archive": ["archivo", "#6B5444"], analytics: ["grafica", "var(--rosa)"],
   ai: ["chispa", "#7B2F8E"], github: ["codigo", "#2B1B12"], database: ["base", "var(--anil)"],
-  "secrets-encryption": ["candado", "var(--grana)"],
+  "secrets-encryption": ["candado", "var(--grana)"], "backup-destination": ["respaldo", "#1F8A8A"],
 };
 
 /**
@@ -485,7 +485,7 @@ function Conexiones({ r, abierto, onAbrir, onSynced }: { r: EnvReport; abierto?:
     { id: "correo", titulo: t("Email"), sub: "Resend", status: ch("notifications")?.status ?? "ok", estado: estado(ch("notifications")?.status ?? "ok", t("Works")), dibujo: "sobre", color: "var(--rosa)", checks: una("notifications") },
     { id: "construccion", titulo: t("Building"), sub: "BuildKit", status: ch("buildkit")?.status ?? "ok", estado: estado(ch("buildkit")?.status ?? "ok", t("Ready to build")), dibujo: "casa", color: "var(--teja)", checks: una("buildkit", "build-namespace", "build-isolation") },
     { id: "imagenes", titulo: t("Images"), sub: prov("registry")?.name ?? "—", status: ch("registry")?.status ?? "ok", estado: estado(ch("registry")?.status ?? "ok", t("Answers")), dibujo: "cajas", color: "var(--anil)", checks: una("registry") },
-    { id: "respaldos", titulo: t("Backups"), sub: "Longhorn", status: ch("backups")?.status ?? "ok", estado: estado(ch("backups")?.status ?? "ok", t("Up to date")), dibujo: "respaldo", color: "#1F8A8A", checks: una("backups", "storage") },
+    { id: "respaldos", titulo: t("Backups"), sub: "Longhorn", status: peor(ch("backups")?.status, ch("backup-destination")?.status), estado: estado(peor(ch("backups")?.status, ch("backup-destination")?.status), t("Up to date")), dibujo: "respaldo", color: "#1F8A8A", checks: una("backups", "backup-destination", "storage") },
     { id: "ia", titulo: t("AI"), sub: t("Diagnosis and agents"), status: ia?.status ?? "ok", off: !ia || ia.off, estado: !ia || ia.off ? t("Not set up") : estado(ia.status, t("Answers")), dibujo: "chispa", color: "#7B2F8E", checks: una("ai") },
   ];
   const v = lista.find((c) => c.id === abierto);

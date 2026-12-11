@@ -1308,4 +1308,17 @@ var catalog = map[string]string{
 	"on each server: add secrets-encryption: true to /etc/rancher/k3s/config.yaml, restart k3s, then run k3s secrets-encrypt reencrypt so the Secrets already there are encrypted too": "en cada servidor: agregue secrets-encryption: true a /etc/rancher/k3s/config.yaml, reinicie k3s y luego corra k3s secrets-encrypt reencrypt para que también se cifren los Secrets que ya están",
 	"cannot tell: this is not k3s, or its servers are not visible": "no se puede saber: no es k3s, o sus servidores no se ven",
 	"check your distribution's encryption at rest for Secrets (an EncryptionConfiguration on the API server)": "revise el cifrado en reposo de Secrets de su distribución (una EncryptionConfiguration en el servidor de la API)",
+
+	// Where the backups go (encargo 123).
+	"Where the backups go": "A dónde van los respaldos",
+	"%s: cannot tell where it goes (%s)": "%s: no se sabe a dónde va (%s)",
+	"point Longhorn's backup target to an S3 inside the house (Garage in the cluster, or a NAS on the home network), in Longhorn's settings": "apunte el destino de respaldos de Longhorn a un S3 dentro de la casa (Garage en el clúster, o un NAS de la red de la casa), en los ajustes de Longhorn",
+	"outside the house: %s": "fuera de la casa: %s",
+	"NADA_EXTERNO=1, but the backups leave the house: %s": "NADA_EXTERNO=1, pero los respaldos salen de la casa: %s",
+	"at home: %s": "en casa: %s",
+	"cannot tell whether the backups stay at home": "no se sabe si los respaldos se quedan en casa",
+	"no backup target: the volumes are not backed up anywhere": "sin destino de respaldos: los volúmenes no se respaldan en ningún lado",
+	"not a URL": "no es una URL",
+	"no host in the URL": "la URL no tiene servidor",
+	"its credential Secret %s cannot be read": "no se puede leer su Secret de credenciales %s",
 }

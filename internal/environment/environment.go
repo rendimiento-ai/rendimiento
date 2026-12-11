@@ -15,6 +15,7 @@ import (
 
 	"github.com/rendimiento-ai/rendimiento/internal/ancla"
 	"github.com/rendimiento-ai/rendimiento/internal/dns"
+	"github.com/rendimiento-ai/rendimiento/internal/externos"
 	"github.com/rendimiento-ai/rendimiento/internal/fresco"
 	gh "github.com/rendimiento-ai/rendimiento/internal/github"
 
@@ -211,6 +212,11 @@ type Config struct {
 	// Bitacora checks each organization's bitácora: its chain, and against
 	// its tip signed outside the database (encargo 119; nil: no check).
 	Bitacora func(ctx context.Context) (map[int64]ancla.Estado, error)
+	// NadaExterno is the mode «nothing external» (NADA_EXTERNO): then a
+	// backup destination outside the house is an error (encargo 123), and
+	// Resolver looks its host up (net.DefaultResolver when nil).
+	NadaExterno bool
+	Resolver    externos.Resolver
 }
 
 // Forja is a GitLab or a Bitbucket workspace connected: its kind ("gitlab",

@@ -1,0 +1,1 @@
+- **Backups:** Environment → Backups says where Longhorn sends the volume backups, at home or outside (the endpoint of each backup target, never its credentials); with `NADA_EXTERNO=1` a target outside is an error.

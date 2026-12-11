@@ -25,6 +25,7 @@ At start the platform looks at each setting that points somewhere. An address is
 | New versions | GitHub's API (`GITHUB_API_URL`) | off, unless `GITHUB_API_URL` is a mirror inside; on one computer, updating by itself is off unless `RELEASES_URL` is inside too | a mirror inside |
 | The web's fonts | — | nothing to do: the web serves its own fonts, from its image, always | — |
 | Log archive | S3 (`LOG_ARCHIVE_ENDPOINT`) | off when the endpoint is outside | Garage in the cluster |
+| Volume backups | Longhorn's backup target (its URL, and the endpoint in its credential Secret) | the platform does not change Longhorn: **Where the backups go** on the Environment page is an error while a target is outside | Garage in the cluster, or a NAS on your network ([Where the backups go](../guide/reliability.md#where-the-backups-go)) |
 | Telemetry and visitor numbers | `TELEMETRY_ENDPOINT`, `UMAMI_URL`, `UMAMI_PUBLIC_URL` | each is off when it is outside | an OpenTelemetry collector and Umami in the cluster |
 | Security advisories (OSV) | `OSV_URL` | off: a dependency update's report says its advisories were not looked at | a mirror of OSV inside |
 | Keys on the Environment page | Cloudflare, Resend, Anthropic, S3, Umami | **Change its key** does not try nor save a key for a service outside | — |
@@ -44,5 +45,4 @@ or use it as the base of your own overlay. Whatever the mode missed then fails i
 ## Not covered yet {#not-covered}
 
 - **Builds** reach base images and packages themselves, not through the platform: [Mirrors for builds](espejos.md) keeps them at home (encargo 114).
-- **Backups'** destinations are encargo 123.
 - **This book** loads its fonts from Google: read it from your own copy if that matters.
