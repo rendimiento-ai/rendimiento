@@ -63,6 +63,18 @@ To back out, press **Turn it off** on the same page: the policies are removed wi
 - **Generated when possible.** `needs:` credentials are generated once, stored in a Secret, and injected by reference (`secretKeyRef`), so the password never appears in a spec or a log.
 - **Short-lived** where possible: GitHub installation tokens last an hour and are minted per build and per Renovate run.
 - **Not logged.** Renovate's log parser, build logs and error messages never include tokens.
+- **Encrypted at rest, when the cluster does it.** On a cluster, apps' and the platform's secrets are Kubernetes Secrets, and k3s keeps them in its datastore (and in that datastore's snapshots) **unencrypted** unless its servers run with secrets encryption. The **Environment** page says whether it is on (**Secrets encrypted at rest**: k3s writes its flags and, once encryption is on, its configuration's hash on each server node). Turning it on changes the cluster's servers, so it is yours to do: see [Encrypting Secrets at rest](#encrypting-secrets-at-rest).
+- **Agents read names, never values.** No MCP tool reads a Secret's values: the platform lists a secret's keys, never what they hold. A value can still reach a log, an event or a message (an app that prints its `DATABASE_URL`), so every tool's answer passes through one last check that strikes out any line that looks like a credential: a URL with a password, `password=`, `DB_PASSWORD=`, `STRIPE_SECRET_KEY=`, a bearer token, known token formats. A test plants a secret in every log, event and message the platform keeps, in those forms, calls every tool that reads them, and fails if one gives it back; a new tool must say in that test whether it reads them (`TestNingunaHerramientaDaSecretos`).
+
+### Encrypting Secrets at rest {#encrypting-secrets-at-rest}
+
+On k3s, on **each server** (control-plane node), with a backup of the datastore at hand:
+
+1. Add `secrets-encryption: true` to `/etc/rancher/k3s/config.yaml` (or start the server with `--secrets-encryption`).
+2. Restart k3s (`systemctl restart k3s`). New and changed Secrets are now encrypted with AES-CBC, by a key k3s keeps on the server (`/var/lib/rancher/k3s/server/cred/encryption-config.json`).
+3. Encrypt the Secrets already there: `k3s secrets-encrypt reencrypt`, then `k3s secrets-encrypt status` until it says `reencrypt_finished`.
+
+The check turns green once every server says so. Keep that key file with your backups of the datastore, and apart from them: a snapshot without its key cannot be read, which is the point. Other distributions call it an `EncryptionConfiguration` on the API server; the check cannot see it there, and says so.
 
 ## The web surface
 

@@ -1277,4 +1277,13 @@ var catalog = map[string]string{
 	"set LOG_ARCHIVE_ENDPOINT: the platform then signs each chain's tip every hour and keeps it in the archive": "configure LOG_ARCHIVE_ENDPOINT: así la plataforma firma cada hora la punta de cada cadena y la guarda en el archivo",
 	"the chains hold (%d actions); their first signed tip comes within the hour": "las cadenas están completas (%d acciones); su primera punta firmada llega dentro de una hora",
 	"%d actions in %d chains hold, and match the tips signed outside the database": "%d acciones en %d cadenas están completas y coinciden con las puntas firmadas fuera de la base de datos",
+
+	// Secrets encrypted at rest (encargo 121).
+	"Secrets encrypted at rest": "Secretos cifrados en reposo",
+	"on: k3s encrypts Secrets in its datastore": "prendido: k3s cifra los Secrets en su almacén de datos",
+	"off: k3s keeps Secrets unencrypted in its datastore, and in its backups": "apagado: k3s guarda los Secrets sin cifrar en su almacén de datos, y en sus respaldos",
+	"servers without it: %s": "servidores sin él: %s",
+	"on each server: add secrets-encryption: true to /etc/rancher/k3s/config.yaml, restart k3s, then run k3s secrets-encrypt reencrypt so the Secrets already there are encrypted too": "en cada servidor: agregue secrets-encryption: true a /etc/rancher/k3s/config.yaml, reinicie k3s y luego corra k3s secrets-encrypt reencrypt para que también se cifren los Secrets que ya están",
+	"cannot tell: this is not k3s, or its servers are not visible": "no se puede saber: no es k3s, o sus servidores no se ven",
+	"check your distribution's encryption at rest for Secrets (an EncryptionConfiguration on the API server)": "revise el cifrado en reposo de Secrets de su distribución (una EncryptionConfiguration en el servidor de la API)",
 }

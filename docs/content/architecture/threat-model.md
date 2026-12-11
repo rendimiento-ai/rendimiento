@@ -68,7 +68,7 @@ rendimiento wants to be the control plane agents deliver software through, and t
 
 **Protects.** Never in git in plain text, never in the platform's database in plain text, generated where possible, short-lived tokens, not logged ([how](security.md#secrets)).
 
-**Does not.** On a cluster they are Kubernetes Secrets, which the cluster's datastore keeps in plain text unless its encryption at rest is turned on (encargo 121 brings OpenBao or encrypted secrets).
+**Does not.** On a cluster they are Kubernetes Secrets, which the cluster's datastore keeps in plain text unless its encryption at rest is turned on: the Environment page says whether it is, and [how to turn it on](security.md#encrypting-secrets-at-rest). Agents read secrets' names, never their values, and every MCP answer strikes out what looks like one; a value printed in a shape it does not recognize would still pass.
 
 ## Not covered today, said plainly {#not-covered}
 
@@ -78,7 +78,7 @@ rendimiento wants to be the control plane agents deliver software through, and t
 - **One service account** manages every organization's namespaces: the boundary between organizations is the platform's code, not Kubernetes ([organizations in the cluster](security.md#organizations-in-the-cluster)).
 - **The registry** takes images without credentials; what runs in apps' namespaces is checked only once [admission](../environment/procedencia.md) is on `rechazar`, and only while the platform answers.
 - **An agent that still holds its machine's git credentials** pushes around rendimiento: [git through rendimiento](../guide/agents.md#git) works once they are taken away.
-- **Secrets at rest** depend on the cluster's datastore encryption (encargo 121).
+- **Secrets at rest** depend on the cluster's datastore encryption, which is the person's to turn on (the Environment page says whether it is).
 - **What an agent reads goes to its model**: the AI provider an organization chose sees the code and logs its agents read (encargo 120).
 - **Backups stay in the cluster** (encargo 123).
 - **The bitácora's last hour** is not yet signed outside the database, and whoever has the cluster holds the key that signs it.
@@ -88,7 +88,7 @@ The list of [known gaps](security.md#known-gaps) has the rest, in order.
 ## What whoever installs it has to do {#installer}
 
 1. **Protect the default branch in the forja.** Require pull requests and passing checks for the default branch of every app's repository, and do not let the platform's app bypass the rule. rendimiento merges through pull requests, so it keeps working; the rule is what stops a token that pushes straight to it.
-2. **Encrypt secrets at rest.** Turn on the cluster's encryption of Secrets (on k3s, `--secrets-encryption`), and keep the platform's own sealed with `SECRETS_KEY_FILE` where it applies.
+2. **Encrypt secrets at rest.** Turn on the cluster's encryption of Secrets (on k3s, `--secrets-encryption`: [how](security.md#encrypting-secrets-at-rest); the Environment page checks it), and keep the platform's own sealed with `SECRETS_KEY_FILE` where it applies.
 3. **Take git credentials away from agents' machines.** An agent outside the platform pushes with whatever it finds: an SSH key, a personal token. Give it an agent key only, limited to its apps, and [git through rendimiento](../guide/agents.md#git).
 4. **Keep the kubeconfig and the nodes to people.** Never mount the kubeconfig in a pod, a CI step or an agent's machine.
 5. **Give the sandbox a kernel of its own** where you can: gVisor or Kata on the worker nodes, and `CODER_SANDBOX_RUNTIME_CLASS`.

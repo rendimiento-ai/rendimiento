@@ -68,7 +68,7 @@ rendimiento quiere ser el plano de control por el que los agentes entregan softw
 
 **Protege.** Nunca están en git como texto plano, ni en la base de la plataforma como texto plano; se generan cuando se puede, los tokens duran poco y no se escriben en los registros ([cómo](security.md#secrets)).
 
-**No protege.** En un clúster son Secrets de Kubernetes, que el almacén de datos del clúster guarda como texto plano a menos que se encienda su cifrado en reposo (el encargo 121 trae OpenBao o secretos cifrados).
+**No protege.** En un clúster son Secrets de Kubernetes, que el almacén de datos del clúster guarda como texto plano a menos que se encienda su cifrado en reposo: la página Entorno dice si lo está, y [cómo encenderlo](security.md#encrypting-secrets-at-rest). Los agentes leen los nombres de los secretos, nunca sus valores, y cada respuesta de MCP tacha lo que parezca uno; un valor impreso en una forma que no reconoce pasaría de todos modos.
 
 ## Lo que hoy no está cubierto, dicho claro {#not-covered}
 
@@ -78,7 +78,7 @@ rendimiento quiere ser el plano de control por el que los agentes entregan softw
 - **Una sola cuenta de servicio** maneja los espacios de nombres de todas las organizaciones: la frontera entre organizaciones es el código de la plataforma, no Kubernetes ([las organizaciones en el clúster](security.md#organizations-in-the-cluster)).
 - **El registro** acepta imágenes sin credenciales; lo que corre en los espacios de las aplicaciones solo se revisa con la [admisión](../environment/procedencia.md) en `rechazar`, y solo mientras la plataforma responde.
 - **Un agente que todavía tiene las credenciales de git de su máquina** empuja por fuera de rendimiento: [git a través de rendimiento](../guide/agents.md#git) sirve cuando se las quitan.
-- **Los secretos en reposo** dependen del cifrado del almacén de datos del clúster (encargo 121).
+- **Los secretos en reposo** dependen del cifrado del almacén de datos del clúster, que enciende la persona (la página Entorno dice si está encendido).
 - **Lo que lee un agente le llega a su modelo**: el proveedor de IA que escogió una organización ve el código y los registros que leen sus agentes (encargo 120).
 - **Los respaldos se quedan en el clúster** (encargo 123).
 - **La última hora de la bitácora** todavía no está firmada fuera de la base, y quien tiene el clúster tiene la llave que la firma.
@@ -88,7 +88,7 @@ La lista de [huecos conocidos](security.md#known-gaps) tiene el resto, en orden.
 ## Lo que tiene que hacer quien lo instala {#installer}
 
 1. **Proteger la rama principal en la forja.** Exija solicitudes de cambios y pruebas que pasen para la rama principal del repositorio de cada app, y no deje que la app de la plataforma se salte la regla. rendimiento integra con solicitudes de cambios, así que sigue funcionando; la regla es lo que detiene a un token que empuja directo a ella.
-2. **Cifrar los secretos en reposo.** Encienda el cifrado de los Secrets del clúster (en k3s, `--secrets-encryption`), y mantenga sellados los de la plataforma con `SECRETS_KEY_FILE` donde aplique.
+2. **Cifrar los secretos en reposo.** Encienda el cifrado de los Secrets del clúster (en k3s, `--secrets-encryption`: [cómo](security.md#encrypting-secrets-at-rest); la página Entorno lo revisa), y mantenga sellados los de la plataforma con `SECRETS_KEY_FILE` donde aplique.
 3. **Quitarles las credenciales de git a las máquinas de los agentes.** Un agente de fuera de la plataforma empuja con lo que encuentre: una llave SSH, un token personal. Dele solo una llave de agente, limitada a sus apps, y [git a través de rendimiento](../guide/agents.md#git).
 4. **Dejar el kubeconfig y los nodos a las personas.** Nunca monte el kubeconfig en un pod, en un paso de CI ni en la máquina de un agente.
 5. **Darle al sandbox un kernel propio** donde se pueda: gVisor o Kata en los nodos de trabajo, y `CODER_SANDBOX_RUNTIME_CLASS`.

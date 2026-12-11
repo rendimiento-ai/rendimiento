@@ -63,6 +63,18 @@ Para dar marcha atrás, presione **Apagarla** en la misma página: las política
 - **Generados cuando se puede.** Las credenciales de `needs:` se generan una vez, se guardan en un Secret y se inyectan por referencia (`secretKeyRef`), así la contraseña nunca aparece en una especificación ni en un registro.
 - **De corta vida** donde se puede: los tokens de instalación de GitHub duran una hora y se emiten para cada construcción y cada ejecución de Renovate.
 - **Fuera de los registros.** El analizador de registros de Renovate, los registros de construcción y los mensajes de error nunca incluyen tokens.
+- **Cifrados en reposo, cuando el clúster lo hace.** En un clúster, los secretos de las aplicaciones y de la plataforma son Secrets de Kubernetes, y k3s los guarda en su almacén de datos (y en sus instantáneas) **sin cifrar** a menos que sus servidores corran con el cifrado de secretos. La página **Entorno** dice si está prendido (**Secretos cifrados en reposo**: k3s escribe sus banderas y, ya prendido el cifrado, la huella de su configuración en cada nodo servidor). Prenderlo cambia los servidores del clúster, así que le toca a usted: vea [Cifrar los Secrets en reposo](#encrypting-secrets-at-rest).
+- **Los agentes leen nombres, nunca valores.** Ninguna herramienta MCP lee los valores de un Secret: la plataforma enumera las llaves de un secreto, nunca lo que guardan. Aun así un valor puede llegar a un registro, a un evento o a un mensaje (una aplicación que imprime su `DATABASE_URL`), así que la respuesta de cada herramienta pasa por una última revisión que tacha toda línea que parezca una credencial: una URL con contraseña, `password=`, `DB_PASSWORD=`, `STRIPE_SECRET_KEY=`, un token *bearer*, los formatos de token conocidos. Una prueba siembra un secreto en cada registro, evento y mensaje que guarda la plataforma, en esas formas, llama a cada herramienta que los lee y falla si alguna lo devuelve; una herramienta nueva tiene que decir en esa prueba si los lee (`TestNingunaHerramientaDaSecretos`).
+
+### Cifrar los Secrets en reposo {#encrypting-secrets-at-rest}
+
+En k3s, en **cada servidor** (nodo del plano de control), con un respaldo del almacén de datos a la mano:
+
+1. Agregue `secrets-encryption: true` a `/etc/rancher/k3s/config.yaml` (o arranque el servidor con `--secrets-encryption`).
+2. Reinicie k3s (`systemctl restart k3s`). Desde ahí los Secrets nuevos y los que cambian se cifran con AES-CBC, con una llave que k3s guarda en el servidor (`/var/lib/rancher/k3s/server/cred/encryption-config.json`).
+3. Cifre los Secrets que ya estaban: `k3s secrets-encrypt reencrypt`, y luego `k3s secrets-encrypt status` hasta que diga `reencrypt_finished`.
+
+La revisión se pone en verde cuando todos los servidores lo dicen. Guarde ese archivo de la llave junto con sus respaldos del almacén de datos, pero aparte de ellos: una instantánea sin su llave no se puede leer, y de eso se trata. Otras distribuciones lo llaman `EncryptionConfiguration` en el servidor de la API; la revisión no lo ve ahí, y lo dice.
 
 ## La superficie web {#the-web-surface}
 
