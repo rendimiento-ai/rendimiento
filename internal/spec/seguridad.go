@@ -19,20 +19,20 @@ type Security struct {
 	RateLimit *RateLimitRule `json:"rateLimit,omitempty"`
 }
 
-// HeaderRule is the app's own value of a header, or off: the platform does
+// HeaderRule is the app's own value of a header, or removed: the platform does
 // not add it. Why is required.
 type HeaderRule struct {
-	Value string `json:"value,omitempty"`
-	Off   bool   `json:"off,omitempty"`
-	Why   string `json:"why"`
+	Value  string `json:"value,omitempty"`
+	Remove bool   `json:"remove,omitempty"`
+	Why    string `json:"why"`
 }
 
 // RateLimitRule is the app's own limit, in requests per second from one
 // IP, or off. Why is required.
 type RateLimitRule struct {
-	RPS int    `json:"rps,omitempty"`
-	Off bool   `json:"off,omitempty"`
-	Why string `json:"why"`
+	RPS    int    `json:"rps,omitempty"`
+	Remove bool   `json:"remove,omitempty"`
+	Why    string `json:"why"`
 }
 
 // DefaultHeaders are the security headers every app gets: conservative
@@ -66,7 +66,7 @@ func (s *Spec) SecurityHeaders(https bool) map[string]string {
 	if s.Security != nil {
 		for k, r := range s.Security.Headers {
 			k = http.CanonicalHeaderKey(k)
-			if r.Off {
+			if r.Remove {
 				delete(out, k)
 			} else {
 				out[k] = r.Value
@@ -79,14 +79,14 @@ func (s *Spec) SecurityHeaders(https bool) map[string]string {
 	return out
 }
 
-// HeaderOff says whether the app turned the platform's header off.
-func (s *Spec) HeaderOff(name string) bool {
+// HeaderRemoved says whether the app turned the platform's header off.
+func (s *Spec) HeaderRemoved(name string) bool {
 	if s.Security == nil {
 		return false
 	}
 	for k, r := range s.Security.Headers {
 		if http.CanonicalHeaderKey(k) == http.CanonicalHeaderKey(name) {
-			return r.Off
+			return r.Remove
 		}
 	}
 	return false
@@ -97,7 +97,7 @@ func (s *Spec) RateLimit() int {
 	if s.Security == nil || s.Security.RateLimit == nil {
 		return DefaultRateLimit
 	}
-	if s.Security.RateLimit.Off {
+	if s.Security.RateLimit.Remove {
 		return 0
 	}
 	return s.Security.RateLimit.RPS
@@ -122,8 +122,8 @@ func (s *Spec) validateSecurity() []error {
 		if strings.TrimSpace(r.Why) == "" {
 			errs = append(errs, fmt.Errorf("%s.why: say why it changes", p))
 		}
-		if r.Off == (strings.TrimSpace(r.Value) != "") {
-			errs = append(errs, fmt.Errorf("%s: give either a value or off: true", p))
+		if r.Remove == (strings.TrimSpace(r.Value) != "") {
+			errs = append(errs, fmt.Errorf("%s: give either a value or remove: true", p))
 		}
 		if strings.ContainsAny(r.Value, "\r\n") || len(r.Value) > 2048 {
 			errs = append(errs, fmt.Errorf("%s.value must be one line of up to 2048 characters", p))
@@ -133,8 +133,8 @@ func (s *Spec) validateSecurity() []error {
 		if strings.TrimSpace(r.Why) == "" {
 			errs = append(errs, fmt.Errorf("security.rateLimit.why: say why it changes"))
 		}
-		if r.Off == (r.RPS != 0) || r.RPS < 0 || r.RPS > 100000 {
-			errs = append(errs, fmt.Errorf("security.rateLimit: give either rps (1 to 100000) or off: true"))
+		if r.Remove == (r.RPS != 0) || r.RPS < 0 || r.RPS > 100000 {
+			errs = append(errs, fmt.Errorf("security.rateLimit: give either rps (1 to 100000) or remove: true"))
 		}
 	}
 	return errs

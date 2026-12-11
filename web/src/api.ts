@@ -73,8 +73,8 @@ export interface Spec {
 
 /** spec.Security: a header's own value or off, and the limit of requests per IP. */
 export interface AppSecurity {
-  headers?: Record<string, { value?: string; off?: boolean; why: string }>;
-  rateLimit?: { rps?: number; off?: boolean; why: string };
+  headers?: Record<string, { value?: string; remove?: boolean; why: string }>;
+  rateLimit?: { rps?: number; remove?: boolean; why: string };
 }
 
 /** What lets a change out (spec.Policy, encargo 116): the first whose when matches decides. */
@@ -2545,7 +2545,7 @@ export interface EnvCheck {
   version?: string;
   fix?: string;
   /** An optional integration that is not set up (and need not be). */
-  off?: boolean;
+  remove?: boolean;
 }
 
 export interface EnvProvider {

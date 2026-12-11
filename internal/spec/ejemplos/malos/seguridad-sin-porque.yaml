@@ -4,4 +4,4 @@ services:
     port: 8080
 security:
   headers:
-    X-Frame-Options: { off: true }
+    X-Frame-Options: { remove: true }

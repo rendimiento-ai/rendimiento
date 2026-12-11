@@ -21,7 +21,7 @@ func TestProxySeguridad(t *testing.T) {
 	sp := &spec.Spec{Security: &spec.Security{
 		Headers: map[string]spec.HeaderRule{
 			"x-frame-options":    {Value: "DENY", Why: "nadie la muestra dentro de otra página"},
-			"Permissions-Policy": {Off: true, Why: "usa la cámara desde otra página suya"},
+			"Permissions-Policy": {Remove: true, Why: "usa la cámara desde otra página suya"},
 		},
 		RateLimit: &spec.RateLimitRule{RPS: 1, Why: "una prueba"},
 	}}

@@ -258,10 +258,10 @@ spec:
                   headers:
                     additionalProperties:
                       description: |-
-                        HeaderRule is the app's own value of a header, or off: the platform does
+                        HeaderRule is the app's own value of a header, or removed: the platform does
                         not add it. Why is required.
                       properties:
-                        "off":
+                        remove:
                           type: boolean
                         value:
                           type: string
@@ -278,7 +278,7 @@ spec:
                     description: RateLimit changes or turns off the limit of requests
                       per IP.
                     properties:
-                      "off":
+                      remove:
                         type: boolean
                       rps:
                         type: integer

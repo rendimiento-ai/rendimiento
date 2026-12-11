@@ -30,7 +30,7 @@ func seguridad(ing *networkingv1.Ingress, svc spec.Service, ns string, sp *spec.
 func headersOf(sp *spec.Spec, opt Options) map[string]string {
 	https := opt.ClusterIssuer != ""
 	h := sp.SecurityHeaders(https)
-	if https && sp.HeaderOff(spec.HSTS) {
+	if https && sp.HeaderRemoved(spec.HSTS) {
 		h[spec.HSTS] = "max-age=0"
 	}
 	return h

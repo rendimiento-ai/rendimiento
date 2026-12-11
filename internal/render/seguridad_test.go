@@ -51,9 +51,9 @@ func TestSeguridad(t *testing.T) {
 	t.Run("una app que los cambia o los quita, con su porqué", func(t *testing.T) {
 		objs := render(t, base+`security:
   headers:
-    Content-Security-Policy: { off: true, why: "manda la suya desde su código" }
+    Content-Security-Policy: { remove: true, why: "manda la suya desde su código" }
     x-frame-options: { value: DENY, why: "nadie la muestra dentro de otra página" }
-    Strict-Transport-Security: { off: true, why: "un dominio de pruebas" }
+    Strict-Transport-Security: { remove: true, why: "un dominio de pruebas" }
   rateLimit: { rps: 200, why: "una API con muchos clientes detrás de una IP" }
 `, con)
 		cm, ing := objs.ConfigMaps[0], objs.Ingresses[0]
@@ -76,12 +76,12 @@ func TestSeguridad(t *testing.T) {
     ingress:
       annotations: { nginx.ingress.kubernetes.io/limit-rps: "7" }
 security:
-  rateLimit: { off: true, why: "la limita su propio servidor" }
+  rateLimit: { remove: true, why: "la limita su propio servidor" }
 `, con)
 		if got := objs.Ingresses[0].Annotations[AnnotationLimitRPS]; got != "7" {
 			t.Errorf("limit-rps = %q", got)
 		}
-		objs = render(t, base+"security:\n  rateLimit: { off: true, why: \"la limita su propio servidor\" }\n", con)
+		objs = render(t, base+"security:\n  rateLimit: { remove: true, why: \"la limita su propio servidor\" }\n", con)
 		if got, ok := objs.Ingresses[0].Annotations[AnnotationLimitRPS]; ok {
 			t.Errorf("limit off, still %q", got)
 		}

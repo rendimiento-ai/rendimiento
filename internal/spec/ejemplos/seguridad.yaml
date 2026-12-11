@@ -9,5 +9,5 @@ services:
 security:
   headers:
     X-Frame-Options: { value: DENY, why: "nadie la muestra dentro de otra página" }
-    Content-Security-Policy: { off: true, why: "manda su propia CSP completa desde su código" }
+    Content-Security-Policy: { remove: true, why: "manda su propia CSP completa desde su código" }
   rateLimit: { rps: 200, why: "una API con muchos clientes detrás de una sola IP" }

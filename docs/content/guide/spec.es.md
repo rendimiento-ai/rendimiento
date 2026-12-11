@@ -305,15 +305,15 @@ Toda aplicación con dirección recibe, sin pedirlo, encabezados de seguridad en
 
 | Campo | Tipo | Predeterminado | Qué significa |
 |---|---|---|---|
-| `security.headers.<nombre>` | `{value, why}` o `{off: true, why}` | — | El valor propio de la aplicación para un encabezado que pone la plataforma, o apagado: la plataforma no lo pone. Solo `Strict-Transport-Security`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` y `Content-Security-Policy`. |
-| `security.rateLimit` | `{rps, why}` o `{off: true, why}` | 50 por segundo | Peticiones por segundo desde una IP, con ráfagas de hasta cinco veces más. La anotación propia de un servicio en `ingress.annotations`, `nginx.ingress.kubernetes.io/limit-rps`, sigue ganando. |
+| `security.headers.<nombre>` | `{value, why}` o `{remove: true, why}` | — | El valor propio de la aplicación para un encabezado que pone la plataforma, o quitado: la plataforma no lo pone. Solo `Strict-Transport-Security`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` y `Content-Security-Policy`. |
+| `security.rateLimit` | `{rps, why}` o `{remove: true, why}` | 50 por segundo | Peticiones por segundo desde una IP, con ráfagas de hasta cinco veces más. La anotación propia de un servicio en `ingress.annotations`, `nginx.ingress.kubernetes.io/limit-rps`, sigue ganando. |
 
 ```yaml
 security:
   headers:
     X-Frame-Options: { value: DENY, why: "nadie la muestra dentro de otra página" }
-    Content-Security-Policy: { off: true, why: "manda su propia CSP completa" }
+    Content-Security-Policy: { remove: true, why: "manda su propia CSP completa" }
   rateLimit: { rps: 200, why: "una API con muchos clientes detrás de una IP" }
 ```
 
-En el clúster, el ingress reemplaza un encabezado que la aplicación manda por su cuenta: para conservar el suyo, la aplicación lo escribe aquí (un valor, o apagado). En una computadora, el proxy de rendimiento conserva lo que manda la aplicación y solo agrega lo que falta, salvo que aquí se escriba un valor.
+En el clúster, el ingress reemplaza un encabezado que la aplicación manda por su cuenta: para conservar el suyo, la aplicación lo escribe aquí (un valor, o quitado). En una computadora, el proxy de rendimiento conserva lo que manda la aplicación y solo agrega lo que falta, salvo que aquí se escriba un valor.

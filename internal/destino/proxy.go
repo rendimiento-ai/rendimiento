@@ -68,7 +68,7 @@ func valorPropio(sp *spec.Spec, name string) bool {
 		return false
 	}
 	for k, r := range sp.Security.Headers {
-		if http.CanonicalHeaderKey(k) == name && !r.Off {
+		if http.CanonicalHeaderKey(k) == name && !r.Remove {
 			return true
 		}
 	}
