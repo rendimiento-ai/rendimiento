@@ -1261,8 +1261,43 @@ export interface AmbientesVista {
 }
 
 /** Where an app keeps its configuration in git (api.GitOpsVista, encargo 157). In Espejo rendimiento writes each
- *  version it deploys to the repository, as a record: what runs is still decided by rendimiento. */
-export type GitOpsMode = "apagado" | "espejo";
+ *  version it deploys to the repository, as a record: what runs is still decided by rendimiento. In Git manda (encargo
+ *  159) the repository decides: what is merged on its branch is what runs. */
+export type GitOpsMode = "apagado" | "espejo" | "git";
+/** A field of an environment that someone changed by hand, in Git manda (v1alpha1.Desvio). */
+export interface DesvioCampo {
+  /** Kind/name, as Deployment/web. */
+  objeto: string;
+  /** A path, as .spec.replicas. */
+  campo: string;
+  /** Who changed it (kubectl, a field manager). */
+  gestor?: string;
+  /** Its value in git and the one that runs ("" when it cannot be read simply). */
+  git?: string;
+  corre?: string;
+}
+/** One change that git asks for in an environment (platform.Cambio). */
+export interface CambioGit {
+  ambiente: string;
+  /** promover, regresar or ajustes. */
+  tipo?: string;
+  /** The number running there now (0: none), and the one git names. */
+  corre: number;
+  git: number;
+  /** The environment a promotion comes from. */
+  de?: string;
+  /** Why this change cannot be made. */
+  error?: string;
+}
+/** What the configuration repository asks for, against what runs (api.GitPlanVista). */
+export interface PlanGit {
+  commit: string;
+  cambios: CambioGit[];
+  /** Files that cannot be used, by their path, with why. */
+  invalidos?: Record<string, string>;
+  /** How many changes it would make: 0 means git and what runs are the same. */
+  porActualizar: number;
+}
 export interface GitOpsVista {
   mode: GitOpsMode;
   /** owner/name on the app's forja, never the app's own repository. */
@@ -1279,6 +1314,12 @@ export interface GitOpsVista {
   updatedBy?: string;
   /** The version running now (0 before the first). */
   live: number;
+  /** In Git manda: the last commit read and applied, why that read had problems, and when. */
+  syncCommit?: string;
+  syncError?: string;
+  syncAt?: string;
+  /** In Git manda: the fields changed by hand, by environment. */
+  desvio?: Record<string, DesvioCampo[]>;
 }
 
 /** How an app's default branch is protected on its forja, at its last look (api.ProteccionVista, encargo 141). */
@@ -2337,6 +2378,12 @@ export const api = {
   gitops: (app: string) => request<GitOpsVista>("GET", `/api/apps/${app}/gitops`),
   setGitOps: (app: string, g: { mode: GitOpsMode; repo: string; branch: string; folder: string }) => request<GitOpsVista>("PUT", `/api/apps/${app}/gitops`, g),
   exportGitOps: (app: string) => request<GitOpsVista>("POST", `/api/apps/${app}/gitops/export`),
+  /** What Git manda would change: with a repository not saved yet, or the saved one. */
+  vistaPreviaGit: (app: string, g?: { repo: string; branch: string; folder: string }) =>
+    request<PlanGit>("GET", `/api/apps/${app}/gitops/vista-previa` + (g ? `?${new URLSearchParams(g)}` : "")),
+  sincronizarGit: (app: string) => request<PlanGit>("POST", `/api/apps/${app}/gitops/sincronizar`),
+  regresarDesvio: (app: string, amb: string) => request<void>("POST", `/api/apps/${app}/gitops/desvio/${encodeURIComponent(amb)}/regresar`),
+  guardarDesvio: (app: string, amb: string) => request<{ url: string }>("POST", `/api/apps/${app}/gitops/desvio/${encodeURIComponent(amb)}/guardar`),
   setAppSoloLocal: (app: string, on: boolean) => request<void>("PUT", `/api/apps/${app}/solo-local`, { on }),
   setIAAgentes: (agentes: Record<string, string>) => request<void>("PUT", "/api/ia/agentes", { agentes }),
   proteccion: (app: string) => request<ProteccionVista>("GET", `/api/apps/${app}/proteccion`),

@@ -305,7 +305,7 @@ func (p *Platform) verificationFailed(ctx context.Context, app *store.App, rel *
 		kept(M("no earlier good release to roll back to"))
 		return
 	}
-	back, err := p.rollbackTo(ctx, app, good, M("automatic rollback: release #%d failed verification", rel.Number))
+	back, err := p.rollbackTo(gitOpcional(ctx), app, good, M("automatic rollback: release #%d failed verification", rel.Number))
 	if err != nil {
 		kept(M("the automatic rollback failed: %s", err.Error()))
 		log.Error("automatic rollback failed", "err", err)

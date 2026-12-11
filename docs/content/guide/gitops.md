@@ -1,8 +1,8 @@
 # Configuration in git (GitOps)
 
-An app can keep its configuration in a git repository of its own. In **Espejo** mode rendimiento writes there each version it leaves running: what the app ran with, which version and images, and where. What runs is still decided by rendimiento; the repository is the record anyone can read, compare and restore from.
+An app can keep its configuration in a git repository of its own. In **Espejo** mode rendimiento writes there each version it leaves running: what the app ran with, which version and images, and where. What runs is still decided by rendimiento; the repository is the record anyone can read, compare and restore from. In **Git manda** mode it is the other way around: what is merged in the repository is what runs.
 
-This is the first of seven steps; [environments and promotion](ambientes.md) is the second. The mode where git decides and Renovate in the configuration repository come later.
+This is the first of seven steps; [environments and promotion](ambientes.md) is the second, and [Git manda](#git-manda) the third. Renovate in the configuration repository comes later.
 
 ## Turning it on {#turning-it-on}
 
@@ -50,6 +50,33 @@ When a version is left running: it passed its verification, it had none to pass 
 
 The deploy never waits for git and never fails because of it. If a write fails (the repository does not exist, the installation cannot write there), the app's Settings show why, and **Write to git now** tries again. `app_estado` shows agents the same.
 
+## Git manda {#git-manda}
+
+In **Git manda** the repository decides: what is merged on its branch is what runs. It is the third step of seven.
+
+Choose **Git manda: what is merged in git is what runs**, give the repository, and press **See what it would change**. The preview compares what git says with what runs, environment by environment: **0 to update** means they are the same, and saving changes nothing. Coming from Espejo, the repository already has what runs, so it is usually 0. **Save** turns it on.
+
+rendimiento reads the branch on each push to the repository (its webhook) and every three minutes. **Sync now** reads it at once, and **See what it would change** shows the plan without applying it. Each environment's folder says what runs there:
+
+- `ambientes/<environment>/version.yaml` with a higher number promotes that version from the environment before it, with the same images. It must be the version that environment ran, by number and by digest. New versions still reach the first environment from a push to the app's repository, as always.
+- `ambientes/produccion/version.yaml` with a lower number rolls production back to that version, with its images and its settings, as a new release.
+- A change to `base/rendimiento.yaml` (replicas, variables, domains, the services' settings) deploys the same images with the new settings: a new release in production, the same version with its new settings in an environment before it. A commit that changes a version and the base too applies the version first and the settings right after.
+
+A file that cannot be used (it does not parse, names another app, or an image is not pinned by digest) is reported on the app's Settings and in `app_estado`, and left out: what it would touch keeps running as it is. Going back to an older version in an environment before production is not done from git yet.
+
+Changing a version from rendimiento (promoting, rolling back) first commits it to git. If git cannot take the commit, nothing changes and the error says so. The automatic rollback after a failed verification is the exception: it goes ahead even if git is down, and is written once git can take it.
+
+**Suspend** an app as before to stop rendimiento from applying anything to it; reading git goes on, and the preview still shows what it would do.
+
+### Changed by hand {#changed-by-hand}
+
+In Git manda, rendimiento never overwrites silently what someone changed by hand in the cluster (`kubectl scale`, `kubectl edit`). The field is left as it runs, and the environment's card shows it: the object, the field, what git says, what runs and who changed it. Two buttons settle it (administrators):
+
+- **Go back to git** puts back what git says.
+- **Save to git** opens a pull request in the configuration repository with what runs now. Merging it keeps it; closing it leaves git as it is, and the change stays shown until someone goes back to git. For now it saves replicas; anything else is changed in the repository.
+
+`app_estado` shows agents the same: the commit applied, its problems and what was changed by hand, by environment.
+
 ## What it does not do yet {#what-it-does-not-do-yet}
 
-A change made in the repository is not applied: in Espejo, rendimiento decides what runs. The mode where git decides, promotion as a pull request in the repository, and the advice on what runs that is not in git come in the next steps.
+In Espejo a change made in the repository is not applied: rendimiento decides what runs. Promotion as a pull request in the repository, and the advice on what runs that is not in git, come in the next steps.

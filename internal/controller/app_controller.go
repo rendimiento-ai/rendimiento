@@ -86,8 +86,12 @@ func (r *AppReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.R
 		}
 	}
 
-	status := v1alpha1.AppStatus{ObservedGeneration: app.Generation, Release: app.Status.Release}
+	status := v1alpha1.AppStatus{ObservedGeneration: app.Generation, Release: app.Status.Release, Regresado: app.Status.Regresado}
+	ctx = context.WithValue(ctx, desvioKey{}, &status.Desvio)
 	result, err := r.sync(ctx, &app, &status)
+	if err == nil && app.Spec.Regresar != status.Regresado && status.Phase != v1alpha1.PhaseSuspended {
+		status.Regresado = app.Spec.Regresar // what was changed by hand is back as git says
+	}
 	if err != nil {
 		status.Phase, status.Message = v1alpha1.PhaseError, err.Error()
 		log.FromContext(ctx).Error(err, "sync failed")
@@ -543,6 +547,11 @@ func (r *AppReconciler) apply(ctx context.Context, app *v1alpha1.App, obj metav1
 	delete(u.Object, "status")
 	unstructured.RemoveNestedField(u.Object, "metadata", "creationTimestamp")
 	unstructured.RemoveNestedField(u.Object, "spec", "template", "metadata", "creationTimestamp")
+	// Git manda: a field changed by hand is not taken back, only reported,
+	// unless a person asked to go back to git (spec.regresar).
+	if app.Spec.Git && app.Spec.Regresar == app.Status.Regresado {
+		return r.applyGit(ctx, u)
+	}
 	if err := r.Apply(ctx, client.ApplyConfigurationFromUnstructured(u), fieldOwner, client.ForceOwnership); err != nil {
 		return fmt.Errorf("apply %s %s: %w", u.GetKind(), u.GetName(), err)
 	}

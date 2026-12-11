@@ -71,6 +71,14 @@ spec:
                   production's.
                 pattern: ^([a-z]([a-z0-9-]{0,18}[a-z0-9])?)?$
                 type: string
+              git:
+                description: |-
+                  Git says the app is in Git manda mode (encargo 159): what runs is
+                  decided in its configuration repository, so a field someone changed by
+                  hand (replicas with kubectl, say) is not put back silently. It is left
+                  as it is and reported in status.desvio, until a person chooses to go
+                  back to git (Regresar) or to keep it in git.
+                type: boolean
               images:
                 additionalProperties:
                   type: string
@@ -228,6 +236,12 @@ spec:
                   version:
                     type: string
                 type: object
+              regresar:
+                description: |-
+                  Regresar asks to put back what git says: when it differs from
+                  status.regresado, the next reconcile takes back every field changed by
+                  hand, then sets status.regresado to it.
+                type: string
               release:
                 description: Release is the platform's release number the images belong
                   to.
@@ -632,6 +646,36 @@ spec:
                   - type
                   type: object
                 type: array
+              desvio:
+                description: |-
+                  Desvio are the fields that differ from what rendimiento applies,
+                  because someone changed them by hand, in Git manda mode (spec.git).
+                items:
+                  description: |-
+                    Desvio is a field of an object the App manages that someone changed by
+                    hand, in Git manda mode: what git says and what runs.
+                  properties:
+                    campo:
+                      description: Campo is the field, as a path (.spec.replicas).
+                      type: string
+                    corre:
+                      type: string
+                    gestor:
+                      description: Gestor is who changed it (kubectl, a field manager).
+                      type: string
+                    git:
+                      description: |-
+                        Git and Corre are its value in git and the one that runs ("" when it
+                        cannot be read simply).
+                      type: string
+                    objeto:
+                      description: Objeto is the object, as Kind/name (Deployment/web).
+                      type: string
+                  required:
+                  - campo
+                  - objeto
+                  type: object
+                type: array
               message:
                 type: string
               observedGeneration:
@@ -641,6 +685,9 @@ spec:
                 description: |-
                   Phase summarizes an app's state: WaitingForBuild, Progressing, Healthy, Degraded, Suspended or
                   Error.
+                type: string
+              regresado:
+                description: Regresado is the last spec.regresar that was done.
                 type: string
               release:
                 format: int64

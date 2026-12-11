@@ -26,11 +26,15 @@ Un `App` por cada repositorio incorporado. La **plataforma** lo escribe (a parti
 | `spec.suspend` | dejar de conciliar (los cambios a mano se dejan en paz) |
 | `spec.adopt` | permitir tomar el control de objetos existentes con nombres que coinciden |
 | `spec.ambiente` | el [ambiente](../guide/ambientes.md) que corre este objeto (`pruebas`), en la copia llamada `<app>-<ambiente>`; vacío en producción |
+| `spec.git` | la aplicación está en [Git manda](../guide/gitops.md#git-manda): se aplica sin tomar los campos que alguien cambió a mano, que se reportan en `status.desvio` |
+| `spec.regresar` | se cambia (una marca de tiempo) para volver a poner lo que dice git sobre los campos cambiados a mano (el botón **Regresar a lo de git**) |
 | `status.phase` | `WaitingForBuild`, `Progressing`, `Healthy`, `Degraded`, `Suspended`, `Error` |
 | `status.message` | el porqué, en una línea |
 | `status.release` | la versión que de verdad se aplicó |
 | `status.services[]` | por servicio: réplicas, réplicas listas, imagen, URL, URL de la red local (`lanURL`) y si el certificado y el DNS están listos |
 | `status.conditions` | las condiciones estándar de Kubernetes |
+| `status.desvio[]` | en Git manda, los campos cambiados a mano: `objeto` (Tipo/nombre), `campo` (una ruta), `gestor` (quién lo cambió), `git` y `corre` (el valor en git y el que corre) |
+| `status.regresado` | el último `spec.regresar` que se hizo |
 
 `kubectl get app` muestra **Phase**, **Release**, **Repo** y **Age**.
 

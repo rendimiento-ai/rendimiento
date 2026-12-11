@@ -1,0 +1,6 @@
+- **GitOps, Git manda:** a third mode where the configuration repository decides what runs. rendimiento reads its branch on each push and every three minutes, promotes, rolls back or applies the settings of `base/rendimiento.yaml` as git says, and reports and leaves out a file that cannot be used.
+- **GitOps, Git manda:** switching to it shows first what it would change ("0 to update" means git and what runs are the same); **Sync now** reads the repository at once.
+- **GitOps, Git manda:** promoting or rolling back from rendimiento commits to git first; if git cannot take it, nothing changes.
+- **GitOps, changed by hand:** in Git manda a field someone changed in the cluster is never overwritten silently. The environment's card shows it with **Go back to git** and **Save to git**, which opens a pull request with the replicas that run.
+- **MCP:** `app_estado` shows the commit applied from git, its problems, and what was changed by hand by environment.
+- **CRD:** `App` gains `spec.git`, `spec.regresar`, `status.desvio` and `status.regresado`.

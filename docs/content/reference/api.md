@@ -192,6 +192,13 @@ All routes are registered in `Server.Handler` (`internal/api/server.go`). The UI
 | POST | `/api/apps/{app}/rollback` | roll back to an earlier release (`{"release": N}`) |
 | GET | `/api/apps/{app}/ambientes` | the [environments](../guide/ambientes.md) before production, each with the version it runs, its health and whether it can be promoted, and production's release (`{"antes": [...], "produccion": {...}}`) |
 | POST | `/api/apps/{app}/ambientes/{ambiente}/promover` | carry the version that `{ambiente}` ran (`{"number": N}`) to the next environment, or to production from the last; same images, same number. 409 if the next one already has it or a newer one (the app's administrators) |
+| GET | `/api/apps/{app}/gitops` | where the app keeps its [configuration in git](../guide/gitops.md): mode (`apagado`, `espejo`, `git`), repository, branch, folder, the last write, the version running and, in Git manda, the last commit applied (`syncCommit`, `syncError`, `syncAt`) and what was changed by hand by environment (`desvio`) |
+| PUT | `/api/apps/{app}/gitops` | change it (`{"mode", "repo", "branch", "folder"}`; the app's administrators) |
+| POST | `/api/apps/{app}/gitops/export` | write the version running now to the repository, in Espejo (collaborators) |
+| GET | `/api/apps/{app}/gitops/vista-previa` | what Git manda would change (`{"commit", "cambios": [...], "invalidos": {...}, "porActualizar": N}`); with `?repo=&branch=&folder=` for a repository not saved yet |
+| POST | `/api/apps/{app}/gitops/sincronizar` | read the repository now and apply it, in Git manda; returns the same plan (collaborators) |
+| POST | `/api/apps/{app}/gitops/desvio/{ambiente}/regresar` | put back what git says where something was changed by hand (204; the app's administrators) |
+| POST | `/api/apps/{app}/gitops/desvio/{ambiente}/guardar` | open a pull request in the configuration repository with the replicas changed by hand (`{"url"}`; the app's administrators) |
 | GET | `/api/apps/{app}/resources` | the live Kubernetes objects and their health (the resource tree) |
 | GET | `/api/apps/{app}/secrets/{secret}` | the keys a secret holds (`{"keys": [...]}`), never their values |
 | PUT | `/api/apps/{app}/secrets/{secret}` | add or replace a secret's keys (`{"KEY": "value"}`), keeping the others; `null` removes a key. Write-only: values are never returned. `{secret}` is a name the app reads, or its preview variant `<name>-preview` (what the app's copies get as `<name>`, see [previews](../future/previews.md#secrets)); saving a preview variant does not restart the app. An app with [environments](../guide/ambientes.md) also takes each one's variant, `<name>-<environment>`, which does not restart it either |

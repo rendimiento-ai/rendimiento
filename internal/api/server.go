@@ -603,6 +603,10 @@ func (s *Server) Handler() http.Handler {
 	auth(store.MemberGuest, "GET /api/apps/{app}/gitops", s.getGitOps)
 	auth(store.MemberAdmin, "PUT /api/apps/{app}/gitops", s.putGitOps)
 	auth(store.MemberCollaborator, "POST /api/apps/{app}/gitops/export", s.exportGitOps)
+	auth(store.MemberGuest, "GET /api/apps/{app}/gitops/vista-previa", s.vistaPreviaGit)
+	auth(store.MemberCollaborator, "POST /api/apps/{app}/gitops/sincronizar", s.sincronizarGit)
+	auth(store.MemberAdmin, "POST /api/apps/{app}/gitops/desvio/{ambiente}/regresar", s.regresarDesvio)
+	auth(store.MemberAdmin, "POST /api/apps/{app}/gitops/desvio/{ambiente}/guardar", s.guardarDesvio)
 	auth(store.MemberAdmin, "PUT /api/apps/{app}/solo-local", s.putAppSoloLocal)
 	// How the app's default branch is protected on its forja (encargo 141).
 	auth(store.MemberGuest, "GET /api/apps/{app}/proteccion", s.getProteccion)
@@ -1356,6 +1360,18 @@ func (s *Server) atenderEvento(ctx context.Context, f forja.Forja, ev forja.Even
 	}
 	if s.Addons != nil && strings.EqualFold(push.Repo, s.Addons.Repo) {
 		s.Addons.Trigger() // add-on definitions (or their manifests) may have changed
+	}
+	// An app's configuration repository in Git manda mode (encargo 159):
+	// what is merged there is what runs, so it is read now.
+	if s.Platform != nil {
+		if apps, err := s.Store.AppsGitManda(ctx); err == nil {
+			for _, g := range apps {
+				if strings.EqualFold(push.Repo, g.Repo) {
+					s.Platform.LeerGitManda(g.Repo)
+					break
+				}
+			}
+		}
 	}
 	// A push of several branches (Bitbucket sends them in one delivery)
 	// runs each.

@@ -1363,6 +1363,9 @@ func (p *Platform) rollbackTo(ctx context.Context, app *store.App, old *store.Re
 // pointApp makes the release the one its destination runs; a release with
 // nothing to run (only builds) is only recorded.
 func (p *Platform) pointApp(ctx context.Context, name string, rel *store.Release) error {
+	if err := p.escribirAntes(ctx, name, rel); err != nil {
+		return err
+	}
 	var err error
 	if rel.Spec.Runs() {
 		err = p.Target().Aplicar(ctx, name, rel)
