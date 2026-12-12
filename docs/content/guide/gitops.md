@@ -62,7 +62,7 @@ rendimiento reads the branch on each push to the repository (its webhook) and ev
 - `ambientes/produccion/version.yaml` with a lower number rolls production back to that version, with its images and its settings, as a new release.
 - A change to `base/rendimiento.yaml` (replicas, variables, domains, the services' settings) deploys the same images with the new settings: a new release in production, the same version with its new settings in an environment before it. A commit that changes a version and the base too applies the version first and the settings right after.
 
-A file that cannot be used (it does not parse, names another app, or an image is not pinned by digest) is reported on the app's Settings and in `app_estado`, and left out: what it would touch keeps running as it is. Going back to an older version in an environment before production is not done from git yet.
+A file that cannot be used (it does not parse, names another app, or an image is not pinned by digest) is reported on the app's Settings and in `app_estado`, and left out: what it would touch keeps running as it is. A change that could not be applied (say, a pre-deploy task failed) is reported there too, and rendimiento does not try it again on every read: it waits for a new commit or **Sync now**. Going back to an older version in an environment before production is not done from git yet.
 
 Changing a version from rendimiento (promoting, rolling back) first commits it to git. If git cannot take the commit, nothing changes and the error says so. The automatic rollback after a failed verification is the exception: it goes ahead even if git is down, and is written once git can take it.
 

@@ -62,7 +62,7 @@ rendimiento lee la rama con cada push al repositorio (su webhook) y cada tres mi
 - `ambientes/produccion/version.yaml` con un número menor regresa producción a esa versión, con sus imágenes y sus ajustes, como una versión nueva.
 - Un cambio en `base/rendimiento.yaml` (réplicas, variables, dominios, los ajustes de los servicios) despliega las mismas imágenes con los ajustes nuevos: una versión nueva en producción, la misma versión con sus ajustes nuevos en un ambiente anterior. Un commit que cambia una versión y también la base aplica primero la versión y enseguida los ajustes.
 
-Un archivo que no se puede usar (no se lee, nombra otra aplicación, o una imagen no está fijada por digest) se reporta en los Ajustes de la aplicación y en `app_estado`, y se deja fuera: lo que tocaría sigue corriendo como está. Regresar a una versión anterior en un ambiente antes de producción todavía no se hace desde git.
+Un archivo que no se puede usar (no se lee, nombra otra aplicación, o una imagen no está fijada por digest) se reporta en los Ajustes de la aplicación y en `app_estado`, y se deja fuera: lo que tocaría sigue corriendo como está. Un cambio que no se pudo aplicar (por ejemplo, porque falló una tarea antes de desplegar) también se reporta ahí, y rendimiento no lo vuelve a intentar en cada lectura: espera un commit nuevo o **Sincronizar ahora**. Regresar a una versión anterior en un ambiente antes de producción todavía no se hace desde git.
 
 Cambiar una versión desde rendimiento (promover, regresar) primero la escribe en git. Si git no puede recibir el commit, nada cambia y el error lo dice. El regreso automático tras una verificación fallida es la excepción: sigue aunque git esté caído, y se escribe cuando git lo puede recibir.
 
