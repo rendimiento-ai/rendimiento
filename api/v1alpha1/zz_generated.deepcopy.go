@@ -239,6 +239,11 @@ func (in *AppSpec) DeepCopyInto(out *AppSpec) {
 		*out = new(spec.RedisOptions)
 		(*in).DeepCopyInto(*out)
 	}
+	if in.Security != nil {
+		in, out := &in.Security, &out.Security
+		*out = new(spec.Security)
+		(*in).DeepCopyInto(*out)
+	}
 	if in.Images != nil {
 		in, out := &in.Images, &out.Images
 		*out = make(map[string]string, len(*in))

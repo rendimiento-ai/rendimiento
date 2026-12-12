@@ -298,6 +298,9 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	}
 	renderOpts.IngressClass = env("INGRESS_CLASS", renderOpts.IngressClass)
 	renderOpts.StorageClass = env("STORAGE_CLASS", renderOpts.StorageClass)
+	// ENCABEZADOS_INGRESS=1: ingress-nginx lets the apps' security headers
+	// through (its global-allowed-response-headers lists them; encargo 166).
+	renderOpts.Encabezados = env("ENCABEZADOS_INGRESS", "") == "1"
 	// VOLUME_LABELS is KEY=VALUE pairs added to every app volume claim, e.g.
 	// the Longhorn labels that put it in the nightly backup job.
 	renderOpts.VolumeLabels = map[string]string{}
@@ -912,6 +915,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	srv.Environment.Config.Services = splitList(env("SERVICES", ""))
 	srv.Environment.Config.Admision = os.Getenv("ADMISION_IMAGENES")
 	srv.Environment.Config.NadaExterno = nada.Activa()
+	srv.Environment.Config.Encabezados = renderOpts.Encabezados
 	srv.Environment.Config.Bitacora = func(ctx context.Context) (map[int64]ancla.Estado, error) {
 		orgs, err := st.OrgsConBitacora(ctx)
 		if err != nil {

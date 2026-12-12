@@ -83,6 +83,9 @@ type Spec struct {
 	// AI is what AI may see of the app (encargo 120): with soloLocal, only
 	// agents with a local model read it.
 	AI *AI `json:"ai,omitempty"`
+	// Security changes the security headers and the limit of requests per
+	// IP the platform puts in front of the app (encargo 166; seguridad.go).
+	Security *Security `json:"security,omitempty"`
 }
 
 // Fix is one declared fix: a known recipe (npm, go, …) that brings its own
@@ -1176,6 +1179,7 @@ func (s *Spec) Validate() error {
 	errs = append(errs, s.validateBuilds()...)
 	errs = append(errs, s.validateTasks()...)
 	errs = append(errs, s.validateFixes()...)
+	errs = append(errs, s.validateSecurity()...)
 	errs = append(errs, s.validatePolicies()...)
 	if v := s.Verify; v != nil && v.Window != 0 && (v.Window < 60 || v.Window > 3600) {
 		errs = append(errs, fmt.Errorf("verify.window %d must be between 60 and 3600 seconds", v.Window))

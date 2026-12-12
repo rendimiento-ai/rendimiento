@@ -82,7 +82,36 @@ La revisión se pone en verde cuando todos los servidores lo dicen. Guarde ese a
 - Las galletas son `HttpOnly`, `Secure` (en HTTPS) y `SameSite=Lax`; las peticiones que cambian el estado desde otro origen se rechazan.
 - Los avisos web se verifican con su firma HMAC, comparada en tiempo constante.
 - La página de configuración de la aplicación de GitHub requiere un token de configuración de un solo uso.
-- Encabezados de seguridad: sin adivinar el tipo MIME, sin marcos, referencias solo del mismo origen.
+- Encabezados de seguridad: sin adivinar el tipo MIME, sin marcos, referencias solo del mismo origen, sin funciones del navegador, una CSP de base.
+
+## Encabezados de seguridad de las aplicaciones {#security-headers-of-the-apps}
+
+Lo que vive en la plataforma se pone solo (decisión 303). Toda aplicación con dirección recibe:
+
+| Encabezado | Valor |
+|---|---|
+| `Strict-Transport-Security` | `max-age=31536000; includeSubDomains` (solo con HTTPS) |
+| `X-Content-Type-Options` | `nosniff` |
+| `X-Frame-Options` | `SAMEORIGIN` |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` |
+| `Permissions-Policy` | `camera=(self), microphone=(self), geolocation=(self), payment=(self), usb=()` |
+| `Content-Security-Policy` | `frame-ancestors 'self'; object-src 'none'; base-uri 'self'` |
+
+y un límite de 50 peticiones por segundo por IP (ráfagas de 250). La CSP de base impide que otros pongan la aplicación dentro de un marco y cierra los complementos y los trucos con `<base>`; una CSP completa con `script-src` es de cada aplicación. Una aplicación cambia o quita cada uno en su [`rendimiento.yaml`](../guide/spec.md#security), diciendo por qué.
+
+**En el clúster** son anotaciones de ingress-nginx: `limit-rps`, y `custom-headers`, que apunta a un ConfigMap `rendimiento-encabezados` en el espacio de la aplicación. El límite no necesita nada. Los encabezados necesitan que ingress-nginx los deje pasar, una vez, en su ConfigMap, y luego `ENCABEZADOS_INGRESS=1` en el de rendimiento:
+
+```yaml
+# el ConfigMap de ingress-nginx (ingress-nginx-controller)
+data:
+  global-allowed-response-headers: Strict-Transport-Security,X-Content-Type-Options,X-Frame-Options,Referrer-Policy,Permissions-Policy,Content-Security-Policy
+```
+
+Mientras tanto, **Encabezados de seguridad de las aplicaciones**, en la página Entorno, dice que están apagados. ingress-nginx manda HSTS por su cuenta en cada servidor con HTTPS; una aplicación que lo apaga recibe `max-age=0`, que les dice a los navegadores que lo olviden. El límite cuenta por réplica del controlador, y por la dirección que ve nginx: detrás de un proxy como Cloudflare, ponga `use-forwarded-headers` y `proxy-real-ip-cidr` en ingress-nginx para que cuente por visitante. Otros controladores de entrada (Traefik) todavía no se admiten.
+
+**En una computadora**, el proxy de rendimiento hace lo mismo sin configurar nada: conserva el encabezado que la aplicación manda por su cuenta y agrega los demás, y cuenta las peticiones por la dirección de la conexión.
+
+**rendimiento mismo** manda `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: same-origin`, una `Permissions-Policy` que no permite nada y la CSP de base con `frame-ancestors 'none'`.
 
 ## La bitácora {#the-bitacora}
 

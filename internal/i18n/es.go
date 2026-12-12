@@ -1350,4 +1350,11 @@ var catalog = map[string]string{
 	"not a URL":          "no es una URL",
 	"no host in the URL": "la URL no tiene servidor",
 	"its credential Secret %s cannot be read": "no se puede leer su Secret de credenciales %s",
+
+	// Security headers of the apps (encargo 166).
+	"Security headers of the apps": "Encabezados de seguridad de las aplicaciones",
+	"every app with an address gets them, and a limit of requests per IP": "toda aplicación con dirección los recibe, y un límite de peticiones por IP",
+	"off: the apps get only the limit of requests per IP": "apagados: las aplicaciones solo reciben el límite de peticiones por IP",
+	"in ingress-nginx's ConfigMap set global-allowed-response-headers: %s; then set ENCABEZADOS_INGRESS=1 in rendimiento's ConfigMap and restart it": "en el ConfigMap de ingress-nginx ponga global-allowed-response-headers: %s; luego ponga ENCABEZADOS_INGRESS=1 en el ConfigMap de rendimiento y reinícielo",
+	"only ingress-nginx is supported for now: with %s the apps get no security headers from the platform": "por ahora solo se admite ingress-nginx: con %s las aplicaciones no reciben encabezados de seguridad de la plataforma",
 }

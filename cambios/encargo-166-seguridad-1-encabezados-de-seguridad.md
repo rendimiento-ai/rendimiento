@@ -1,0 +1,3 @@
+- **Security:** every app's ingress gets a limit of 50 requests a second per IP (`security.rateLimit` in `rendimiento.yaml` changes or turns it off, saying why).
+- **Security:** with `ENCABEZADOS_INGRESS=1`, once ingress-nginx's `global-allowed-response-headers` lists them, every app also gets security headers (HSTS, nosniff, frame and referrer rules, Permissions-Policy, a base CSP); `security.headers` changes or removes each. On one computer the proxy adds them by itself. Environment → **Security headers of the apps** says which.
+- **Deploy:** `deploy/rbac.yaml` and the chart let rendimiento write a ConfigMap in each app's namespace: run `make deploy` before setting `ENCABEZADOS_INGRESS=1`.

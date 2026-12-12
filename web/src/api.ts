@@ -66,6 +66,15 @@ export interface Spec {
   // What AI may see of the app (encargo 120): soloLocal, only agents with a
   // local model read it.
   ai?: { soloLocal?: boolean };
+  // Changes to the security headers and the limit of requests per IP the
+  // platform puts in front of the app (encargo 166), each with its why.
+  security?: AppSecurity;
+}
+
+/** spec.Security: a header's own value or removed, and the limit of requests per IP. */
+export interface AppSecurity {
+  headers?: Record<string, { value?: string; remove?: boolean; why: string }>;
+  rateLimit?: { rps?: number; remove?: boolean; why: string };
 }
 
 /** What lets a change out (spec.Policy, encargo 116): the first whose when matches decides. */

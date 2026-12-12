@@ -57,7 +57,7 @@ func (k Kubernetes) Crear(ctx context.Context, app *store.App, adopt bool) error
 	cr := &v1alpha1.App{
 		ObjectMeta: metav1.ObjectMeta{Name: app.Name, Labels: map[string]string{"rendimiento.ai/app-id": strconv.FormatInt(app.ID, 10), render.LabelOrg: org}},
 		Spec: v1alpha1.AppSpec{Repo: app.Repo, Services: app.Spec.Services, Jobs: app.Spec.Jobs, SharedNamespace: app.Spec.SharedNamespace,
-			Postgres: app.Spec.Postgres, Redis: app.Spec.Redis, Observe: app.Spec.Observe, Adopt: adopt},
+			Postgres: app.Spec.Postgres, Redis: app.Spec.Redis, Security: app.Spec.Security, Observe: app.Spec.Observe, Adopt: adopt},
 	}
 	if err := k.Kube.Create(ctx, cr); err != nil {
 		return fmt.Errorf("create App object: %w", err)
@@ -87,6 +87,7 @@ func (k Kubernetes) Aplicar(ctx context.Context, app string, rel *store.Release)
 		cr.Spec.Jobs = rel.Spec.Jobs
 		cr.Spec.SharedNamespace = rel.Spec.SharedNamespace
 		cr.Spec.Postgres, cr.Spec.Redis = rel.Spec.Postgres, rel.Spec.Redis
+		cr.Spec.Security = rel.Spec.Security
 		cr.Spec.Observe = rel.Spec.Observe
 		cr.Spec.Images = rel.Images
 		cr.Spec.Release = rel.Number

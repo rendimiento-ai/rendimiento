@@ -28,6 +28,11 @@ rules:
   - apiGroups: [""]
     resources: [namespaces, services, persistentvolumeclaims, secrets]
     verbs: [get, list, watch, create, update, patch, delete]
+  # The security headers of an app's ingresses (encargo 166): one
+  # ConfigMap in its namespace, written and removed by name, never watched.
+  - apiGroups: [""]
+    resources: [configmaps]
+    verbs: [get, create, update, patch, delete]
   # delete: the infrastructure agent restarts a BuildKit daemon of the pool
   # that does not start (only a pod behind the pool's Service; Ruta 203).
   - apiGroups: [""]
