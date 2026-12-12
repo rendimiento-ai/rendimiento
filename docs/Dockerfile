@@ -23,7 +23,7 @@ COPY . .
 COPY --from=codemap /code-map.md docs/content/reference/code-map.md
 RUN cd docs && mkdocs build --site-dir /site
 
-FROM nginxinc/nginx-unprivileged:1.27-alpine
+FROM nginxinc/nginx-unprivileged:1.31-alpine
 COPY --from=site /site /usr/share/nginx/html
 COPY docs/nginx.conf /etc/nginx/conf.d/default.conf
 EXPOSE 8080
