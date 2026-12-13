@@ -35,8 +35,8 @@ func TestSeguridadAPI(t *testing.T) {
 		if err := e.store.CreateRun(ctx, r, nil); err != nil {
 			t.Fatal(err)
 		}
-		rev := revision.Revision{Detenida: true, Hallazgos: []revision.Hallazgo{{Huella: huella, Clase: revision.Secreto, OWASP: revision.A07,
-			Gravedad: revision.Critica, Title: "a secret in the code", Evidencia: revision.Evidencia{Archivo: "config.py", Linea: 1, Muestra: "ghp_… (40)"}, Detiene: true}}}
+		rev := revision.Revision{Detenida: true, Revisado: []string{"secrets in the code"}, Hallazgos: []revision.Hallazgo{{Huella: huella, Clase: revision.Secreto, OWASP: revision.A07,
+			Gravedad: revision.Critica, Title: "A secret in the code: GitHub token", Evidencia: revision.Evidencia{Archivo: "config.py", Linea: 1, Muestra: "ghp_… (40)"}, Detiene: true}}}
 		if err := e.store.GuardarRevision(ctx, r.ID, app.ID, rev); err != nil {
 			t.Fatal(err)
 		}
@@ -54,6 +54,11 @@ func TestSeguridadAPI(t *testing.T) {
 	}
 	if strings.Contains(body, "aB3dE5") {
 		t.Fatal("the secret shows")
+	}
+	// In Spanish: what it looked at, and the finding's title.
+	_, body = e.do(t, "GET", fmt.Sprintf("/api/runs/%d/seguridad", deploy.ID), "", colabora, map[string]string{"Accept-Language": "es-MX"})
+	if !strings.Contains(body, "secretos en el código") || !strings.Contains(body, "Un secreto en el código: GitHub token") {
+		t.Fatalf("in Spanish: %s", body)
 	}
 	res, body = e.do(t, "GET", "/api/apps/revisada/seguridad", "", colabora, nil)
 	if res.StatusCode != 200 || !strings.Contains(body, `"runId":`+fmt.Sprint(deploy.ID)) {
