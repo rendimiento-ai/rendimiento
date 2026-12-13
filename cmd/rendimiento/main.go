@@ -1246,6 +1246,9 @@ type plataformaMCP struct {
 	srv *api.Server
 }
 
+// The MCP reads the runs' security reviews from the store (encargo 167).
+var _ ruta.Revisor = plataformaMCP{}
+
 func (m plataformaMCP) StepLog(ctx context.Context, runID int64, step string) (string, error) {
 	return m.srv.StepLogText(ctx, runID, step)
 }
