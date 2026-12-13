@@ -37,6 +37,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/pipeline"
 	"github.com/rendimiento-ai/rendimiento/internal/procedencia"
 	"github.com/rendimiento-ai/rendimiento/internal/render"
+	"github.com/rendimiento-ai/rendimiento/internal/revision"
 	"github.com/rendimiento-ai/rendimiento/internal/spec"
 	"github.com/rendimiento-ai/rendimiento/internal/store"
 
@@ -135,6 +136,10 @@ type Platform struct {
 	// Fixes runs the apps' declared fixes: a Renovate branch whose run
 	// failed on a stale lockfile gets its recipe by itself (nil: never).
 	Fixes *arreglos.Service
+	// OSV answers the security review's questions about dependencies
+	// (encargo 167; nil: «nothing external», and the review says it did
+	// not look at them).
+	OSV revision.Consultor
 
 	claimMu sync.Mutex
 	going   map[int64]*appGoing // apps with runs going
@@ -1078,6 +1083,14 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 	}
 	if status == store.RunSucceeded {
 		p.firmarConstruidas(ctx, app, run, toRun, results) // what it built, signed (encargo 117)
+	}
+	if status == store.RunSucceeded && !internal && !candidate {
+		// The security review of its code (encargo 167): a critical
+		// advisory or a secret with no pass stops it, and a deploy is not
+		// made.
+		if rev := p.revisarSeguridad(ctx, app, run, sp); rev != nil && rev.Detenida {
+			status, msg = store.RunFailed, mensajeDetenida(*rev, run.Deploy)
+		}
 	}
 	if status == store.RunSucceeded && run.Deploy && len(sp.Services) == 0 && len(sp.Builds) == 0 {
 		msg = M("tested; there is nothing to deploy") // a library: its tasks are its checks

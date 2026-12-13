@@ -21,6 +21,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -110,6 +111,20 @@ type Evidencia struct {
 	// Muestra is what was seen: a secret masked (its first characters and
 	// its length), or the line's insecure setting.
 	Muestra string `json:"muestra,omitempty"`
+}
+
+// Donde is where a finding was seen, in a few characters: file:line, or
+// package@version (its advisory, when it has one).
+func (e Evidencia) Donde() string {
+	switch {
+	case e.Archivo != "" && e.Linea > 0:
+		return e.Archivo + ":" + strconv.Itoa(e.Linea)
+	case e.Paquete != "" && e.Aviso != "":
+		return e.Paquete + "@" + e.Version + ", " + e.Aviso
+	case e.Paquete != "":
+		return e.Paquete + "@" + e.Version
+	}
+	return e.Archivo
 }
 
 // Hallazgo is one finding. Title, Reason and Fix are messages for people

@@ -64,6 +64,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/mercado"
 	"github.com/rendimiento-ai/rendimiento/internal/mesa"
 	"github.com/rendimiento-ai/rendimiento/internal/notify"
+	"github.com/rendimiento-ai/rendimiento/internal/osv"
 	"github.com/rendimiento-ai/rendimiento/internal/pipeline"
 	"github.com/rendimiento-ai/rendimiento/internal/platform"
 	"github.com/rendimiento-ai/rendimiento/internal/probados"
@@ -460,6 +461,11 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 		Config: platform.Config{InternalGitOrigins: internalGitOrigins, InternalGitRepositories: internalGitRepositories, Registry: env("REGISTRY", "registry.example.lan:5000"), BaseURL: baseURL, Zone: os.Getenv("DNS_ZONE"), Railpack: os.Getenv("RAILPACK_IMAGE") != ""},
 	}
 	p.LiveQuota = liveQuota(settings)
+	// The security review of each run asks OSV about the dependencies
+	// (encargo 167): with it off, the review says it did not look.
+	if c, ok := avisosOSV(ctx, nada).(*osv.Client); ok && c != nil {
+		p.OSV = c
+	}
 	// Live events (log lines, step changes, cancels) cross between processes
 	// through Postgres: during an update the UI may be served by one version
 	// while the other still runs a build.

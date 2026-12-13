@@ -645,6 +645,8 @@ func (s *Server) Handler() http.Handler {
 	s.alDiaRoutes(auth)
 	// The dependencies it holds back, and their Renovate rules (retenciones.go, encargo 143).
 	s.retencionesRoutes(auth)
+	// The security review of each run, and its passes (seguridad.go, encargo 167).
+	s.seguridadRoutes(auth)
 	auth(store.MemberGuest, "GET /api/apps/{app}/libreta", s.appLibreta)
 	auth(store.MemberCollaborator, "POST /api/apps/{app}/libreta", s.anotarPedido)
 	auth(store.MemberCollaborator, "POST /api/apps/{app}/libreta/{id}/discard", s.descartarPedido)
