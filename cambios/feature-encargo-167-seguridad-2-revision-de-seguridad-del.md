@@ -2,5 +2,5 @@
 - **Security review, what stops:** a critical advisory or a secret fails the run and, on the default branch, nothing is released. A person who may merge (an administrator, for a deploy) can let it through saying why; the pass is recorded with who and when, the run is retried, and the pass holds for that finding in that app until it is lifted.
 - **Security review, where:** the run's page, the app's page (latest review and live passes), the bell, and `ejecucion_leer` / `app_estado` (`seguridad`). Each finding offers **Send an agent to fix it** with its cost.
 - **Nothing external:** with OSV off the review says the dependencies were not looked at; the rest still runs.
-- **Migration 0101:** adds the tables `run_seguridad` and `pases_seguridad`.
+- **Migration 0102:** adds the tables `run_seguridad` and `pases_seguridad`.
 - **Not yet:** the security headers of Seguridad 1 join the review once that work is on the default branch.
