@@ -217,6 +217,10 @@ type Config struct {
 	// Resolver looks its host up (net.DefaultResolver when nil).
 	NadaExterno bool
 	Resolver    externos.Resolver
+	// OpenBao signs in to OpenBao and says whether it answers and is
+	// unsealed, and where it is (encargo 175). nil: OpenBao is off, and the
+	// page has no check for it.
+	OpenBao func(ctx context.Context) (version, where string, err error)
 }
 
 // Forja is a GitLab or a Bitbucket workspace connected: its kind ("gitlab",

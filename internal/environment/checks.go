@@ -60,6 +60,11 @@ func (c *Checker) checks(s *snapshot) []checkFunc {
 		c.checkGitHub,
 		c.checkDatabase,
 	}
+	if c.Config.OpenBao != nil {
+		// Beside the Secrets' encryption at rest, and only where OpenBao is
+		// set up: nothing changes for the rest.
+		checks = slices.Insert(checks, 8, checkFunc(c.checkOpenBao))
+	}
 	if len(c.Config.Services) > 0 {
 		checks = slices.Insert(checks, 1, checkFunc(c.checkServices))
 	}
@@ -862,4 +867,29 @@ func (c *Checker) otherForjas(ctx context.Context) []Forja {
 		return nil
 	}
 	return c.Forjas(ctx)
+}
+
+// checkOpenBao: OpenBao, where the apps' secrets come from when the
+// installation keeps them there (encargo 175), answers, is unsealed and
+// lets the platform sign in; and how many Secrets come from it. Only on
+// the page when it is set up.
+func (c *Checker) checkOpenBao(ctx context.Context) Check {
+	ch := Check{ID: "openbao", Name: M("Secrets from OpenBao"), Category: CatIntegrations}
+	version, where, err := c.Config.OpenBao(ctx)
+	ch.Version = version
+	if err != nil {
+		ch.Status, ch.Summary = Error, M("OpenBao at %s: %s", where, err.Error())
+		ch.Fix = M("Check that OpenBao is unsealed and that the platform's role (OPENBAO_ROLE) or token (OPENBAO_TOKEN_FILE) may read the apps' folder; until then apps keep the Secrets they had, and a deploy waits for OpenBao")
+		return ch
+	}
+	ch.Status, ch.Summary = OK, M("the apps' secrets come from OpenBao at %s, when it has them", where)
+	var secrets corev1.SecretList
+	if err := c.Kube.List(ctx, &secrets, client.MatchingLabels{"rendimiento.ai/openbao": "true"}); err == nil {
+		apps := map[string]bool{}
+		for _, s := range secrets.Items {
+			apps[s.Namespace] = true
+		}
+		ch.Details = append(ch.Details, M("%d Secrets in %d apps come from OpenBao", len(secrets.Items), len(apps)))
+	}
+	return ch
 }

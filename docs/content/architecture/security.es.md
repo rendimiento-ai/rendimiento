@@ -65,6 +65,7 @@ Para dar marcha atrás, presione **Apagarla** en la misma página: las política
 - **Fuera de los registros.** El analizador de registros de Renovate, los registros de construcción y los mensajes de error nunca incluyen tokens.
 - **Cifrados en reposo, cuando el clúster lo hace.** En un clúster, los secretos de las aplicaciones y de la plataforma son Secrets de Kubernetes, y k3s los guarda en su almacén de datos (y en sus instantáneas) **sin cifrar** a menos que sus servidores corran con el cifrado de secretos. La página **Entorno** dice si está prendido (**Secretos cifrados en reposo**: k3s escribe sus banderas y, ya prendido el cifrado, la huella de su configuración en cada nodo servidor). Prenderlo cambia los servidores del clúster, así que le toca a usted: vea [Cifrar los Secrets en reposo](#encrypting-secrets-at-rest).
 - **Los agentes leen nombres, nunca valores.** Ninguna herramienta MCP lee los valores de un Secret: la plataforma enumera las llaves de un secreto, nunca lo que guardan. Aun así un valor puede llegar a un registro, a un evento o a un mensaje (una aplicación que imprime su `DATABASE_URL`), así que la respuesta de cada herramienta pasa por una última revisión que tacha toda línea que parezca una credencial: una URL con contraseña, `password=`, `DB_PASSWORD=`, `STRIPE_SECRET_KEY=`, un token *bearer*, los formatos de token conocidos. Una prueba siembra un secreto en cada registro, evento y mensaje que guarda la plataforma, en esas formas, llama a cada herramienta que los lee y falla si alguna lo devuelve; una herramienta nueva tiene que decir en esa prueba si los lee (`TestNingunaHerramientaDaSecretos`).
+- **Desde OpenBao, si ahí los guarda.** Una instalación puede guardar los secretos de las aplicaciones en [OpenBao](#openbao) en vez de ponerlos en la interfaz: la plataforma los lee cuando una aplicación se despliega y los escribe en su espacio de nombres, nunca en Postgres, y ningún agente ve sus valores. Apagado a menos que se defina `OPENBAO_ADDR`.
 
 ### Cifrar los Secrets en reposo {#encrypting-secrets-at-rest}
 
@@ -75,6 +76,33 @@ En k3s, en **cada servidor** (nodo del plano de control), con un respaldo del al
 3. Cifre los Secrets que ya estaban: `k3s secrets-encrypt reencrypt`, y luego `k3s secrets-encrypt status` hasta que diga `reencrypt_finished`.
 
 La revisión se pone en verde cuando todos los servidores lo dicen. Guarde ese archivo de la llave junto con sus respaldos del almacén de datos, pero aparte de ellos: una instantánea sin su llave no se puede leer, y de eso se trata. Otras distribuciones lo llaman `EncryptionConfiguration` en el servidor de la API; la revisión no lo ve ahí, y lo dice.
+
+### Secretos desde OpenBao {#openbao}
+
+Para una instalación que guarda sus secretos en [OpenBao](https://openbao.org) (encargo 175). Las aplicaciones declaran sus secretos en `rendimiento.yaml` como siempre (`secrets:`, `secretEnv:`, `secretFiles:`); solo cambia de dónde vienen los valores. Con `OPENBAO_ADDR` vacío, nada de esto pasa y nada cambia.
+
+**Dónde va cada secreto en OpenBao.** En un motor KV versión 2, el secreto `X` de la aplicación `A` está en `<OPENBAO_MOUNT>/<OPENBAO_PREFIX>/A/X` (`secret/rendimiento/A/X` de forma predeterminada), con las mismas llaves que tendría el Secret de Kubernetes. La variante de una copia va al lado, en la carpeta de la aplicación: `secret/rendimiento/A/X-preview`, y la de un ambiente `secret/rendimiento/A/X-pruebas`.
+
+**Qué hace la plataforma.** Cada vez que el controlador concilia una aplicación (en cada versión, y luego cada cinco minutos), lee de OpenBao todos los secretos que leen sus servicios, trabajos, tareas y pruebas, y escribe cada uno que OpenBao tenga como un Secret con ese nombre en el espacio de nombres de la aplicación, con la etiqueta `rendimiento.ai/openbao: "true"`. Una tarea de despliegue recibe sus secretos antes de que arranque su Job. Una huella de sus versiones (nunca de sus valores) va en los pods, así que escribir una versión nueva en OpenBao los reinicia en menos de cinco minutos.
+
+- **Gana lo que tiene OpenBao.** Un Secret con ese nombre puesto desde la interfaz pasa a OpenBao cuando OpenBao tiene el secreto. Un secreto que OpenBao no tiene se queda como está: puede pasar los secretos uno por uno.
+- **Se quita en OpenBao, se quita aquí.** Un Secret que la plataforma escribió desde OpenBao se borra cuando OpenBao dice que ya no tiene ese secreto (se borró o se destruyó ahí).
+- **Cuando OpenBao no responde,** o rechaza a la plataforma, el despliegue espera y dice por qué en el estado de la aplicación; los pods siguen corriendo con los Secrets que tenían. Las credenciales de la base de datos y de la caché (`needs:`) siempre son de la plataforma.
+- **Nunca en Postgres, nunca a un agente.** Los valores van de OpenBao al Secret de Kubernetes y a ningún otro lado. Los errores dicen lo que OpenBao dijo que salió mal, nunca un valor, y las herramientas MCP muestran los secretos por su nombre, como antes (`TestNingunaHerramientaDaSecretos`).
+
+**Cómo prenderlo.**
+
+1. Prenda un motor KV versión 2 (`bao secrets enable -path=secret kv-v2`, si no está) y escriba una política que lea la carpeta de las aplicaciones:
+
+    ```hcl
+    path "secret/data/rendimiento/*" { capabilities = ["read"] }
+    ```
+
+2. Deje que la plataforma entre con su cuenta de servicio (lo predeterminado, `OPENBAO_AUTH=kubernetes`): prenda el [método de autenticación de Kubernetes](https://openbao.org/docs/auth/kubernetes/) y haga un rol `rendimiento` atado a la cuenta de servicio `rendimiento` en `rendimiento-system`, con esa política. O déle un token en un archivo (`OPENBAO_AUTH=token`, `OPENBAO_TOKEN_FILE`, montado desde un Secret), que se vuelve a leer en cada llamada, así un token nuevo cuenta en seguida.
+3. Defina `OPENBAO_ADDR` (y `OPENBAO_CA_FILE` si el certificado de OpenBao es suyo) en el ConfigMap de rendimiento y reinicie. La página **Entorno** muestra **Secretos desde OpenBao**: si responde, si no está sellado y si deja entrar a la plataforma, y cuántos Secrets vienen de él. *Lo que sale de aquí* lista la dirección de OpenBao, y el modo «nada externo» rechaza una fuera de la casa.
+4. Escriba los secretos: `bao kv put secret/rendimiento/shop/stripe STRIPE_SECRET_KEY=…`. La aplicación los toma en su siguiente conciliación, en menos de cinco minutos.
+
+Todos los ajustes `OPENBAO_*` están en [Configuración](../reference/config.md#openbao). Esto es para aplicaciones en un clúster; en una computadora (`MODE=local`) los secretos de las aplicaciones se sellan en Postgres, como antes. External Secrets Operator con OpenBao también sirve, sin esto: escribe los mismos Secrets de Kubernetes que leen las aplicaciones.
 
 ## La superficie web {#the-web-surface}
 

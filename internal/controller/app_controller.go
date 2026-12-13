@@ -27,6 +27,7 @@ import (
 
 	"github.com/rendimiento-ai/rendimiento/api/v1alpha1"
 	"github.com/rendimiento-ai/rendimiento/internal/dns"
+	"github.com/rendimiento-ai/rendimiento/internal/openbao"
 	"github.com/rendimiento-ai/rendimiento/internal/render"
 	"github.com/rendimiento-ai/rendimiento/internal/spec"
 
@@ -57,6 +58,10 @@ type AppReconciler struct {
 	// observed service's agent is added to the image's NODE_OPTIONS or
 	// PYTHONPATH instead of replacing it; nil: not read.
 	ImageEnv func(ctx context.Context, image string) (map[string]string, error)
+	// OpenBao is where the apps' secrets come from when the installation
+	// keeps them there (OPENBAO_ADDR, encargo 175); nil: off, the apps'
+	// Secrets are the ones set from their settings.
+	OpenBao *openbao.Fuente
 }
 
 // +kubebuilder:rbac:groups=rendimiento.ai,resources=apps;apps/status;apps/finalizers,verbs=*
@@ -155,13 +160,26 @@ func (r *AppReconciler) sync(ctx context.Context, app *v1alpha1.App, st *v1alpha
 		return ctrl.Result{RequeueAfter: 5 * time.Minute}, err
 	}
 
+	// With OpenBao on, the app's secrets come from it (openbao.go): read
+	// before rendering, so their versions roll the pods. A copy's variants
+	// are written in the app's namespace now, where previewSources reads
+	// them; the app's own, once its namespace exists.
+	baoNS, baoSecrets, baoVersion, err := r.openBaoSources(ctx, app)
+	if err != nil {
+		return ctrl.Result{}, err
+	}
+	if copyOf(app) != "" {
+		if err := r.writeOpenBao(ctx, baoNS, baoSecrets); err != nil {
+			return ctrl.Result{}, err
+		}
+	}
 	// A copy's secrets are the app's preview variants (copias_secretos.go):
 	// read before rendering, so their version rolls the copy's pods.
 	sources, secretsVersion, err := r.previewSources(ctx, app)
 	if err != nil {
 		return ctrl.Result{}, err
 	}
-	in := render.Input{App: app.Name, Org: orgOf(app), Preview: app.Spec.Preview, Ambiente: app.Spec.Ambiente, Selectors: map[string]map[string]string{}, SecretsVersion: secretsVersion}
+	in := render.Input{App: app.Name, Org: orgOf(app), Preview: app.Spec.Preview, Ambiente: app.Spec.Ambiente, Selectors: map[string]map[string]string{}, SecretsVersion: secretsVersion, OpenBaoVersion: baoVersion}
 	in.Spec.Services = app.Spec.Services
 	in.Spec.Jobs = app.Spec.Jobs
 	in.Spec.Postgres, in.Spec.Redis = app.Spec.Postgres, app.Spec.Redis
@@ -199,6 +217,12 @@ func (r *AppReconciler) sync(ctx context.Context, app *v1alpha1.App, st *v1alpha
 			// cache and their users read, before any of them start.
 			if err := r.ensureNeedSecrets(ctx, app, in.Spec); err != nil {
 				return ctrl.Result{}, err
+			}
+			// The app's secrets from OpenBao, before its pods start.
+			if copyOf(app) == "" {
+				if err := r.writeOpenBao(ctx, baoNS, baoSecrets); err != nil {
+					return ctrl.Result{}, err
+				}
 			}
 			// And a copy's own secrets, before its pods start.
 			if err := r.syncCopySecrets(ctx, app, sources); err != nil {

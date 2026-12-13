@@ -64,6 +64,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/mercado"
 	"github.com/rendimiento-ai/rendimiento/internal/mesa"
 	"github.com/rendimiento-ai/rendimiento/internal/notify"
+	"github.com/rendimiento-ai/rendimiento/internal/openbao"
 	"github.com/rendimiento-ai/rendimiento/internal/pipeline"
 	"github.com/rendimiento-ai/rendimiento/internal/platform"
 	"github.com/rendimiento-ai/rendimiento/internal/probados"
@@ -344,8 +345,17 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 		return err
 	}
 	renderOpts.OrgNetwork = settings.Network()
+	// OPENBAO_ADDR: the apps' secrets come from OpenBao when they deploy
+	// (encargo 175); unset, nothing changes. The mode «nothing external»
+	// refuses one outside the house.
+	baoCfg := openbao.ConfigFromEnv(os.Getenv)
+	baoCfg.Addr = usar(ctx, nada, "openbao", baoCfg.Addr, "OPENBAO_ADDR")
+	bao, err := openbao.Nueva(baoCfg)
+	if err != nil {
+		return err
+	}
 	if runs("control") {
-		if err := (&controller.AppReconciler{Client: mgr.GetClient(), Scheme: scheme, Render: renderOpts, OrgNetwork: settings.Network, DNS: dnsProvider, Uncached: mgr.GetAPIReader(),
+		if err := (&controller.AppReconciler{OpenBao: bao, Client: mgr.GetClient(), Scheme: scheme, Render: renderOpts, OrgNetwork: settings.Network, DNS: dnsProvider, Uncached: mgr.GetAPIReader(),
 			ImageEnv: imagen.Nuevo(env("REGISTRY_INSECURE", "true") == "true").Env}).SetupWithManager(mgr); err != nil {
 			return err
 		}
@@ -851,6 +861,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	entrada.Versiones, entrada.Archivo = env("GITHUB_API_URL", ""), os.Getenv("LOG_ARCHIVE_ENDPOINT")
 	entrada.Telemetria, entrada.Umami = os.Getenv("TELEMETRY_ENDPOINT"), os.Getenv("UMAMI_URL")
 	entrada.Avisos = env("OSV_URL", "")
+	entrada.OpenBao = strings.TrimSpace(os.Getenv("OPENBAO_ADDR"))
 	entrada.NadaExterno = nada.Activa()
 	entrada.Espejos = mirrors
 	srv.Externos = &externos.Externos{Lista: func(ctx context.Context) []externos.Dependencia { return externos.Lista(ctx, entrada, nil) },
@@ -908,6 +919,13 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	}
 	p.Verify = platform.VerifySettings{Window: verifyWindow, Check: checker.Check}
 	p.Clientset = clientset
+	p.OpenBao = bao
+	if bao != nil {
+		srv.Environment.Config.OpenBao = func(ctx context.Context) (string, string, error) {
+			v, err := bao.Revisar(ctx)
+			return v, bao.Config().Addr, err
+		}
+	}
 	srv.Environment.Config.Namespace = ns
 	srv.Environment.Config.Services = splitList(env("SERVICES", ""))
 	srv.Environment.Config.Admision = os.Getenv("ADMISION_IMAGENES")

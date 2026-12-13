@@ -26,6 +26,10 @@ const (
 	// which preview secrets it got and their versions, so an edit to one
 	// rolls the copy's pods (environment variables are read at start).
 	AnnotationSecretsVersion = "rendimiento.ai/preview-secrets"
+	// AnnotationOpenBaoVersion is on the pod templates of an app whose
+	// secrets come from OpenBao (encargo 175): a digest of their versions
+	// there, so a new version rolls its pods.
+	AnnotationOpenBaoVersion = "rendimiento.ai/openbao-secrets"
 )
 
 // EnvironmentSecret is the name of an environment's variant of secret

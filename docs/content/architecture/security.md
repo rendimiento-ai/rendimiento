@@ -65,6 +65,7 @@ To back out, press **Turn it off** on the same page: the policies are removed wi
 - **Not logged.** Renovate's log parser, build logs and error messages never include tokens.
 - **Encrypted at rest, when the cluster does it.** On a cluster, apps' and the platform's secrets are Kubernetes Secrets, and k3s keeps them in its datastore (and in that datastore's snapshots) **unencrypted** unless its servers run with secrets encryption. The **Environment** page says whether it is on (**Secrets encrypted at rest**: k3s writes its flags and, once encryption is on, its configuration's hash on each server node). Turning it on changes the cluster's servers, so it is yours to do: see [Encrypting Secrets at rest](#encrypting-secrets-at-rest).
 - **Agents read names, never values.** No MCP tool reads a Secret's values: the platform lists a secret's keys, never what they hold. A value can still reach a log, an event or a message (an app that prints its `DATABASE_URL`), so every tool's answer passes through one last check that strikes out any line that looks like a credential: a URL with a password, `password=`, `DB_PASSWORD=`, `STRIPE_SECRET_KEY=`, a bearer token, known token formats. A test plants a secret in every log, event and message the platform keeps, in those forms, calls every tool that reads them, and fails if one gives it back; a new tool must say in that test whether it reads them (`TestNingunaHerramientaDaSecretos`).
+- **From OpenBao, if you keep them there.** An installation can keep the apps' secrets in [OpenBao](#openbao) instead of setting them in the UI: the platform reads them when an app deploys and writes them into its namespace, never into Postgres, and no agent sees their values. Off unless `OPENBAO_ADDR` is set.
 
 ### Encrypting Secrets at rest {#encrypting-secrets-at-rest}
 
@@ -75,6 +76,33 @@ On k3s, on **each server** (control-plane node), with a backup of the datastore 
 3. Encrypt the Secrets already there: `k3s secrets-encrypt reencrypt`, then `k3s secrets-encrypt status` until it says `reencrypt_finished`.
 
 The check turns green once every server says so. Keep that key file with your backups of the datastore, and apart from them: a snapshot without its key cannot be read, which is the point. Other distributions call it an `EncryptionConfiguration` on the API server; the check cannot see it there, and says so.
+
+### Secrets from OpenBao {#openbao}
+
+For an installation that keeps its secrets in [OpenBao](https://openbao.org) (encargo 175). Apps declare their secrets in `rendimiento.yaml` as always (`secrets:`, `secretEnv:`, `secretFiles:`); only where the values come from changes. With `OPENBAO_ADDR` empty, nothing here happens and nothing changes.
+
+**Where each secret goes in OpenBao.** In a KV version 2 engine, secret `X` of app `A` is at `<OPENBAO_MOUNT>/<OPENBAO_PREFIX>/A/X` (`secret/rendimiento/A/X` by default), with the same keys the Kubernetes Secret would have. A copy's variant goes beside it, under the app's folder: `secret/rendimiento/A/X-preview`, and an environment's `secret/rendimiento/A/X-pruebas`.
+
+**What the platform does.** Each time the controller reconciles an app (each release, and every five minutes after), it reads from OpenBao every secret the app's services, jobs, tasks and tests read, and writes each one OpenBao has as a Secret of that name in the app's namespace, labeled `rendimiento.ai/openbao: "true"`. A deploy task gets its secrets before its Job starts. A digest of their versions (never their values) goes on the pods, so writing a new version in OpenBao rolls them within five minutes.
+
+- **What OpenBao has wins.** A Secret of that name set from the UI is taken over when OpenBao has the secret. A secret OpenBao does not have is left as it is: you can move secrets over one by one.
+- **Removed in OpenBao, removed here.** A Secret the platform wrote from OpenBao is deleted once OpenBao says it has no such secret (it was deleted or destroyed there).
+- **When OpenBao does not answer,** or refuses the platform, the deploy waits and says why in the app's status; the pods keep running with the Secrets they had. The database's and cache's credentials (`needs:`) are always the platform's own.
+- **Never in Postgres, never to an agent.** The values go from OpenBao to the Kubernetes Secret only. Errors carry what OpenBao said went wrong, never a value, and the MCP tools show secrets by name as before (`TestNingunaHerramientaDaSecretos`).
+
+**Setting it up.**
+
+1. Enable a KV version 2 engine (`bao secrets enable -path=secret kv-v2`, if it is not there) and write a policy that reads the apps' folder:
+
+    ```hcl
+    path "secret/data/rendimiento/*" { capabilities = ["read"] }
+    ```
+
+2. Let the platform sign in with its service account (the default, `OPENBAO_AUTH=kubernetes`): enable the [Kubernetes auth method](https://openbao.org/docs/auth/kubernetes/) and make a role `rendimiento` bound to the service account `rendimiento` in `rendimiento-system`, with that policy. Or give it a token in a file (`OPENBAO_AUTH=token`, `OPENBAO_TOKEN_FILE`, mounted from a Secret), read again on each call so a rotated token counts at once.
+3. Set `OPENBAO_ADDR` (and `OPENBAO_CA_FILE` if OpenBao's certificate is your own) in the rendimiento ConfigMap and restart. The **Environment** page shows **Secrets from OpenBao**: whether it answers, is unsealed and lets the platform in, and how many Secrets come from it. *What leaves here* lists OpenBao's address, and the mode «nothing external» refuses one outside the house.
+4. Write the secrets: `bao kv put secret/rendimiento/shop/stripe STRIPE_SECRET_KEY=…`. The app takes them at its next reconcile, within five minutes.
+
+All `OPENBAO_*` settings are in [Configuration](../reference/config.md#openbao). This is for apps in a cluster; on a computer (`MODE=local`) the apps' secrets are sealed in Postgres as before. External Secrets Operator with OpenBao works too, without this: it writes the same Kubernetes Secrets the apps read.
 
 ## The web surface
 
