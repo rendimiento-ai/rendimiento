@@ -1,0 +1,9 @@
+# error: tasks[0].from "review" and when "deploy" disagree
+services:
+  - name: web
+tasks:
+  - name: e2e
+    image: node:20
+    command: npm run e2e
+    from: review
+    when: deploy

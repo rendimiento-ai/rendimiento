@@ -1,0 +1,31 @@
+# Peldaños: each step runs from a rung of the branch. The linter runs on
+# every push; the service's tests once the branch has an open pull request;
+# the slow browser tests once it is approved (and again on main, mode:
+# always); the image of the admin panel only once the change is in review;
+# and the notice only on the default branch.
+services:
+  - name: web
+    path: web
+    port: 3000
+    domain: peldanos.example.com
+    test: { image: node:20, command: npm test, from: review, mode: changes }
+builds:
+  - name: panel
+    path: panel
+    build: { from: review }
+tasks:
+  - name: lint
+    image: node:20
+    command: npm run lint
+    from: push
+  - name: e2e
+    image: mcr.microsoft.com/playwright:v1.50.0
+    path: e2e
+    command: npx playwright test
+    after: [web]
+    from: ready
+    mode: always
+  - name: avisa
+    image: alpine:3
+    command: echo listo
+    from: main

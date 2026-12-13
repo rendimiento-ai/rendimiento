@@ -10,11 +10,13 @@ export type Need = string | { service: string; env?: string } | { postgres: { en
 
 export interface Service {
   name: string;
+  /** A ready-made image: nothing to test or build. */
+  image?: string;
   path?: string;
   language?: string;
   port?: number;
-  build?: { dockerfile?: string; args?: Record<string, string> };
-  test?: { image: string; command: string };
+  build?: { dockerfile?: string; args?: Record<string, string>; from?: Rung };
+  test?: { image: string; command: string; from?: Rung; mode?: StepMode };
   size?: Size;
   replicas?: number;
   domain?: string;
@@ -50,6 +52,8 @@ export interface Job {
   command?: string[];
   secrets?: string[];
   secretEnv?: Record<string, string>;
+  /** Jobs with their own path build an image; from: is the rung that build runs from. */
+  build?: { from?: Rung };
 }
 
 export interface Spec {
@@ -188,6 +192,23 @@ export function isLibrary(s: Spec): boolean {
 }
 
 /** A command run as a CI step (mobile builds, smoke tests, release scripts). */
+/**
+ * The rung a step runs from (spec from:, decision 306): push «Cada envío», review «En revisión» (an open pull
+ * request), ready «Lista para integrar» (approved, or in the merge queue), main «Principal». Below it the step waits.
+ */
+export type Rung = "push" | "review" | "ready" | "main";
+
+/** How a step runs once its rung is reached (spec mode:): always, or only when the push changes its folder. */
+export type StepMode = "always" | "changes";
+
+/** A rung's number, 1 to 4, as runs and steps carry it (peldano, desde). */
+export const RUNGS: Rung[] = ["push", "review", "ready", "main"];
+
+/** The rung a task runs from: its from:, else when: always is push and when: deploy (the default) main. */
+export function taskRung(t: Task): Rung {
+  return t.from ?? (t.when === "always" ? "push" : "main");
+}
+
 export interface Task {
   name: string;
   /** build (a CI step, the default), pre-deploy or post-deploy. */
@@ -200,6 +221,9 @@ export interface Task {
   watch?: string[];
   after?: string[];
   when?: "deploy" | "always";
+  /** The rung it runs from (build tasks); without it, when: says. */
+  from?: Rung;
+  mode?: StepMode;
   optional?: boolean;
   env?: Record<string, string>;
   secrets?: string[];
@@ -271,7 +295,7 @@ export interface Step {
   service: string;
   kind: "test" | "build" | "task";
   dependsOn: string[];
-  status: "pending" | "running" | "succeeded" | "failed" | "skipped" | "reused";
+  status: "pending" | "running" | "succeeded" | "failed" | "skipped" | "reused" | "waiting";
   digest?: string;
   message?: string;
   startedAt?: string;
@@ -280,6 +304,8 @@ export interface Step {
   tries?: number;
   /** Where it ran: its pod's node, or each half of an image with the node of the daemon that built it. */
   lugares?: { nodo: string; arch?: string }[];
+  /** The rung it runs from, 1 «Cada envío» to 4 «Principal» (0 or none: a run from before rungs). */
+  desde?: number;
 }
 
 /** A branch's pull request that "Just open the pull request" opened, or found open already. */
@@ -326,6 +352,8 @@ export interface Run {
   /** The app's steps that stumbled lately (failed, then passed on the same commit), and from how many a step is flaky. */
   stumbles?: Record<string, number>;
   flakyAfter?: number;
+  /** The rung the run reached, 1 «Cada envío» to 4 «Principal» (none: a run from before rungs). */
+  peldano?: number;
 }
 
 /**

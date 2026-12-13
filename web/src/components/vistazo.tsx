@@ -133,7 +133,7 @@ export function Vistazo({ app, onBuilt }: { app: App; onBuilt?: () => void }) {
 }
 
 /** A step of a run as a short bar: green when done, amber while it runs, red when it failed, grey before. */
-const barra = (s: Step["status"]) => (s === "succeeded" || s === "reused" ? "ok" : s === "running" ? "va" : s === "failed" ? "mal" : s === "skipped" ? "salto" : "");
+const barra = (s: Step["status"]) => (s === "succeeded" || s === "reused" ? "ok" : s === "running" ? "va" : s === "failed" ? "mal" : s === "skipped" || s === "waiting" ? "salto" : "");
 
 /**
  * What runs for the app now: each run (three at most) with its branch, its steps as bars, the step it is on and for how

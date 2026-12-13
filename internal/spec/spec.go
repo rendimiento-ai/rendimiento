@@ -176,6 +176,18 @@ type Task struct {
 	// or "always" (every run, including branches and pull requests). Not
 	// named "on": YAML 1.1 reads that key as the boolean true.
 	When string `json:"when,omitempty"`
+	// From is the rung a build-stage task runs from: push (every push to
+	// a branch), review (an open pull request), ready (approved, or in the
+	// merge queue) or main (the default branch). Below its rung the task
+	// waits. Without it, when: says: always is push, deploy is main.
+	// +kubebuilder:validation:Enum=push;review;ready;main
+	From string `json:"from,omitempty"`
+	// Mode is how the task runs once its rung is reached: always (every
+	// time) or changes (only when the push touches path or watch). Without
+	// it, a task is skipped when nothing it watches changed since the last
+	// release.
+	// +kubebuilder:validation:Enum=always;changes
+	Mode string `json:"mode,omitempty"`
 	// Optional tasks may fail without failing the run.
 	Optional bool `json:"optional,omitempty"`
 	Size     Size `json:"size,omitempty"`
@@ -695,6 +707,10 @@ type Build struct {
 	Args       map[string]string `json:"args,omitempty"`
 	// Start overrides the start command Railpack detects.
 	Start string `json:"start,omitempty"`
+	// From is the rung the image is built from (push, review, ready or
+	// main; default push). Steps that wait for the build wait with it.
+	// +kubebuilder:validation:Enum=push;review;ready;main
+	From string `json:"from,omitempty"`
 }
 
 const (
@@ -720,6 +736,9 @@ func (b Build) validate(p string) []error {
 			errs = append(errs, fmt.Errorf("%s.build.args key %q is invalid", p, k))
 		}
 	}
+	if err := validateFrom(p+".build", b.From); err != nil {
+		errs = append(errs, err)
+	}
 	return errs
 }
 
@@ -741,6 +760,15 @@ type Test struct {
 	// Cache keeps /cache from one run to the next (Go, npm and pip are
 	// pointed there), so dependencies are not downloaded and compiled again.
 	Cache bool `json:"cache,omitempty"`
+	// From is the rung the tests run from (push, review, ready or main;
+	// default push). Below its rung the tests wait.
+	// +kubebuilder:validation:Enum=push;review;ready;main
+	From string `json:"from,omitempty"`
+	// Mode is always (run every time, even on main after the branch
+	// passed) or changes (on a branch, only when the push touches the
+	// service's folder). Without it, tests run on every branch push.
+	// +kubebuilder:validation:Enum=always;changes
+	Mode string `json:"mode,omitempty"`
 }
 
 // testResources are a test's requests and limits when it sets no size.
@@ -769,6 +797,12 @@ func (t Test) validate(p string) []error {
 	errs = append(errs, validateFit(p, t.Requests())...)
 	if t.Timeout < 0 {
 		errs = append(errs, fmt.Errorf("%s.timeout must be a number of seconds", p))
+	}
+	if err := validateFrom(p, t.From); err != nil {
+		errs = append(errs, err)
+	}
+	if err := validateMode(p, t.Mode); err != nil {
+		errs = append(errs, err)
 	}
 	for k := range t.Env {
 		if !envKey.MatchString(k) {
@@ -935,7 +969,12 @@ func (s *Spec) Default() {
 			t.Stage = StageBuild
 		}
 		if t.When == "" {
+			// from: says when, so it need not be written twice: only main
+			// is deploy, every other rung reaches branches.
 			t.When = TaskOnDeploy
+			if t.From != "" && t.From != FromMain {
+				t.When = TaskOnAlways
+			}
 		}
 		if t.Size == "" {
 			t.Size = SizeMedium // commands like npm and eas-cli need more than small's 256Mi
@@ -1295,6 +1334,17 @@ func (s *Spec) validateTasks() []error {
 		}
 		if t.When != TaskOnDeploy && t.When != TaskOnAlways {
 			errs = append(errs, fmt.Errorf("%s.when %q must be deploy or always", p, t.When))
+		}
+		if err := validateFrom(p, t.From); err != nil {
+			errs = append(errs, err)
+		} else if t.From != "" && (t.When == TaskOnDeploy) != (t.From == FromMain) {
+			errs = append(errs, fmt.Errorf("%s.from %q and when %q disagree: when: deploy is from: main, when: always is any other rung (leave when out)", p, t.From, t.When))
+		}
+		if err := validateMode(p, t.Mode); err != nil {
+			errs = append(errs, err)
+		}
+		if t.Stage != StageBuild && t.Stage != "" && (t.Mode != "" || (t.From != "" && t.From != FromMain)) {
+			errs = append(errs, fmt.Errorf("%s: from and mode only apply to build tasks (%s tasks run with the release, on main)", p, t.Stage))
 		}
 		if _, ok := sizes[t.Size]; !ok {
 			errs = append(errs, fmt.Errorf("%s.size %q must be small, medium or large", p, t.Size))

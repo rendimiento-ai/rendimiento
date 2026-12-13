@@ -1346,6 +1346,13 @@ func (s *Server) atenderEvento(ctx context.Context, f forja.Forja, ev forja.Even
 			// A branch that already passed gets its copy now, not on its next push.
 			if c.HeadRef != "" {
 				go s.Platform.OpenedPreview(context.WithoutCancel(ctx), c.Repo, c.Number, c.HeadRef, c.HeadRepo)
+				go s.Platform.SubirRama(context.WithoutCancel(ctx), c.Repo, c.HeadRef, c.HeadRepo)
+			}
+		case "ready_for_review", "review_requested", forja.ActionReviewed:
+			// The branch may have climbed a rung: what waited for it runs
+			// now, on the same commit (peldaños, decision 306).
+			if c.HeadRef != "" {
+				go s.Platform.SubirRama(context.WithoutCancel(ctx), c.Repo, c.HeadRef, c.HeadRepo)
 			}
 		}
 	}

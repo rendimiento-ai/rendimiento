@@ -50,29 +50,37 @@ func (p *Platform) yaProbado(ctx context.Context, app *store.App, run *store.Run
 			continue
 		}
 		if r.SHA == run.SHA || (same(r.SHA, run.SHA) && same(run.SHA, r.SHA)) {
-			return r
+			// With its steps: only those that passed there are skipped.
+			full, err := p.Store.GetRun(ctx, r.ID)
+			if err != nil {
+				p.Log.Warn("tested once: the run's steps", "app", app.Name, "run", r.ID, "err", err)
+				return nil
+			}
+			return full
 		}
 	}
 	return nil
 }
 
 // probadoAntes are the steps of a deploy run that an earlier run of the
-// same files passed, by step, with why they are skipped: its test steps
-// and the tasks a branch runs too (not those of deploys only).
-func probadoAntes(sp spec.Spec, steps []pipeline.Step, before *store.Run) map[string]string {
+// same files passed, by step, with why they are skipped: its tests and
+// tasks that passed there. A build always runs again (its image names the
+// commit it was built from), and so does a step that waited there for
+// «Principal» or did not run, and one whose mode is always.
+func probadoAntes(steps []pipeline.Step, before *store.Run) map[string]string {
 	if before == nil {
 		return nil
 	}
-	soloDespliegue := map[string]bool{}
-	for _, t := range sp.Tasks {
-		if t.When == spec.TaskOnDeploy {
-			soloDespliegue[pipeline.TaskStepID(t.Name)] = true
+	passed := map[string]bool{}
+	for _, st := range before.Steps {
+		if st.Status == string(pipeline.StatusSucceeded) {
+			passed[st.ID] = true
 		}
 	}
 	why := M("passed on run #%d (%s), with the same files as this commit", before.ID, before.Branch)
 	skip := map[string]string{}
 	for _, st := range steps {
-		if st.Kind == pipeline.KindTest || (st.Kind == pipeline.KindTask && !soloDespliegue[st.ID]) {
+		if (st.Kind == pipeline.KindTest || st.Kind == pipeline.KindTask) && passed[st.ID] && st.Modo != spec.ModeAlways {
 			skip[st.ID] = why
 		}
 	}
@@ -85,7 +93,7 @@ func probadoAntes(sp spec.Spec, steps []pipeline.Step, before *store.Run) map[st
 // None when the branch changes rendimiento.yaml, its files are not all
 // known, or the app has no release yet (the default branch never passed
 // them).
-func (p *Platform) tareasSinTocar(ctx context.Context, app *store.App, run *store.Run, sp spec.Spec) map[string]string {
+func (p *Platform) tareasSinTocar(ctx context.Context, app *store.App, run *store.Run, sp spec.Spec, steps []pipeline.Step) map[string]string {
 	if run.Deploy || run.Event == store.IntegrationCandidateEvent {
 		return nil
 	}
@@ -103,10 +111,37 @@ func (p *Platform) tareasSinTocar(ctx context.Context, app *store.App, run *stor
 	}
 	skip := map[string]string{}
 	for _, t := range sp.Tasks {
-		if t.Deploys() || t.When == spec.TaskOnDeploy || touched(files, t.Path, t.Watch) {
+		if t.Deploys() || t.When == spec.TaskOnDeploy || t.Mode == spec.ModeAlways || touched(files, t.Path, t.Watch) {
 			continue
 		}
 		skip[pipeline.TaskStepID(t.Name)] = M("nothing under %s changed on this branch", strings.Join(append([]string{t.Path}, t.Watch...), ", "))
 	}
+	// Tests with mode: changes too (peldaños): a branch that does not
+	// touch the service's folder does not run its tests.
+	for _, st := range steps {
+		if st.Kind != pipeline.KindTest || st.Modo != spec.ModeChanges {
+			continue
+		}
+		dir, watch := carpetaDe(sp, st.Service)
+		if !touched(files, dir, watch) {
+			skip[st.ID] = M("nothing under %s changed on this branch", strings.Join(append([]string{dir}, watch...), ", "))
+		}
+	}
 	return skip
+}
+
+// carpetaDe is the folder and watch paths of the service or build whose
+// image key is key.
+func carpetaDe(sp spec.Spec, key string) (string, []string) {
+	for _, svc := range sp.Services {
+		if svc.Name == key {
+			return svc.Path, svc.Watch
+		}
+	}
+	for _, b := range sp.Builds {
+		if b.ImageKey() == key {
+			return b.Path, b.Watch
+		}
+	}
+	return ".", nil
 }

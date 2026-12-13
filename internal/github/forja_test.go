@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/rendimiento-ai/rendimiento/internal/forja"
@@ -103,6 +104,26 @@ func TestForjaWebhookChange(t *testing.T) {
 	gone := `{"action":"opened","number":3,"repository":{"full_name":"forja-uno/app"},"pull_request":{"head":{"ref":"x","sha":"1","repo":null}}}`
 	if ev, err := f.ParseWebhook(signed("whsec", "pull_request", gone), []byte(gone)); err != nil || ev.Change == nil || ev.Change.HeadRepo != "" {
 		t.Fatalf("a gone fork: %+v %v", ev, err)
+	}
+}
+
+// A submitted review comes as a ChangeEvent that may climb the branch.
+func TestForjaWebhookReview(t *testing.T) {
+	f := forjaHolder(t, "whsec")
+	body := `{"action":"submitted","review":{"state":"approved"},"repository":{"full_name":"forja-uno/app"},
+		"pull_request":{"number":12,"head":{"ref":"forja-rama","sha":"abc123","repo":{"full_name":"forja-uno/app"}}}}`
+	ev, err := f.ParseWebhook(signed("whsec", "pull_request_review", body), []byte(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := ev.Change
+	if ev.Push != nil || c == nil || c.Action != forja.ActionReviewed || c.Number != 12 || c.HeadRef != "forja-rama" || c.HeadSHA != "abc123" || c.HeadRepo != "forja-uno/app" {
+		t.Fatalf("review %+v", c)
+	}
+	// An edited review changes nothing.
+	edited := strings.Replace(body, `"submitted"`, `"edited"`, 1)
+	if ev, err := f.ParseWebhook(signed("whsec", "pull_request_review", edited), []byte(edited)); err != nil || ev.Change != nil {
+		t.Fatalf("an edited review: %+v %v", ev, err)
 	}
 }
 

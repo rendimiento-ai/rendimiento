@@ -97,6 +97,7 @@ type branchPull struct {
 	open   bool
 	merged bool
 	labels []string
+	draft  bool // still a draft: the branch is not «En revisión» yet
 }
 
 type branchPullsEntry struct {
@@ -168,7 +169,7 @@ func (p *Platform) recentPulls(ctx context.Context, a *store.App) (branchPullsEn
 		for i, l := range pr.Labels {
 			labels[i] = l.Name
 		}
-		pulls[pr.Head.Ref] = branchPull{number: pr.Number, open: open, merged: pr.MergedAt != nil, labels: labels}
+		pulls[pr.Head.Ref] = branchPull{number: pr.Number, open: open, merged: pr.MergedAt != nil, labels: labels, draft: pr.Draft}
 	}
 	e := branchPullsEntry{at: now, prs: prs, pulls: pulls}
 	c.mu.Lock()

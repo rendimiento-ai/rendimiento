@@ -130,6 +130,7 @@ const stepColors: Record<string, string> = {
   skipped: "var(--idle)",
   pending: "var(--idle)",
   reused: "var(--border)",
+  waiting: "var(--idle)",
 };
 
 /**

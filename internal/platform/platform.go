@@ -977,20 +977,35 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 		}
 	}
 	steps := pipeline.Plan(app.Name, p.Config.Registry, sp)
+	// The rung the branch stands on (peldanos.go): steps from a higher one
+	// wait, and run when it climbs.
+	climbed := run.Peldano > 0 // back in the queue after the branch climbed
+	desde, alto := make(map[string]int, len(steps)), 0
+	for _, st := range steps {
+		desde[st.ID] = st.Desde
+		if st.Desde < spec.RungMain && st.Desde > alto {
+			alto = st.Desde
+		}
+	}
+	run.Peldano = p.peldanoDe(runCtx, app, run, alto)
+	if err := p.Store.MarcarPeldano(ctx, run.ID, run.Peldano, desde); err != nil {
+		log.Warn("record the run's rung", "err", err)
+	}
 	files, prev := p.changes(ctx, app, run)
 	reuse, reuseNote := reusable(sp, files, prev)
 	skip := skippedTasks(sp, run.Deploy, files, prev)
-	for id, why := range probadoAntes(sp, steps, p.yaProbado(ctx, app, run)) {
+	for id, why := range probadoAntes(steps, p.yaProbado(ctx, app, run)) {
 		skip[id] = why // tested once (ya_probado.go)
 	}
-	for id, why := range p.tareasSinTocar(ctx, app, run, sp) {
+	for id, why := range p.tareasSinTocar(ctx, app, run, sp, steps) {
 		skip[id] = why // a branch's tasks it does not touch (ya_probado.go)
 	}
 	// A retried run keeps what already passed: its steps are not run
 	// again, and their results (a build's digest) go on to the release.
+	// So does a run that climbed a rung: only what waited runs now.
 	kept, tried := map[string]pipeline.StepResult{}, map[string]int{}
-	var keptSteps []pipeline.Step
-	if run.Retries > 0 {
+	var keptSteps, waiting []pipeline.Step
+	if run.Retries > 0 || climbed {
 		if before, err := p.Store.GetRun(ctx, run.ID); err == nil {
 			for _, st := range before.Steps {
 				tried[st.ID] = st.Tries
@@ -1006,7 +1021,13 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 			keptSteps = append(keptSteps, st)
 			continue
 		}
-		if img, ok := reuse[st.Service]; ok && img != "" {
+		if st.Desde > run.Peldano {
+			waiting = append(waiting, st)
+			p.StepUpdate(strconv.FormatInt(run.ID, 10), st.ID, pipeline.StepResult{
+				Status: pipeline.StatusWaiting, Message: esperaMensaje(st.Desde)})
+			continue
+		}
+		if img, ok := reuse[st.Service]; ok && img != "" && (st.Kind != pipeline.KindTest || st.Modo != spec.ModeAlways) {
 			p.StepUpdate(strconv.FormatInt(run.ID, 10), st.ID, pipeline.StepResult{
 				Status: pipeline.StatusReused, Message: reuseNote, Started: time.Now(), Finished: time.Now()})
 			continue
@@ -1078,6 +1099,10 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 	}
 	if status == store.RunSucceeded {
 		p.firmarConstruidas(ctx, app, run, toRun, results) // what it built, signed (encargo 117)
+		if low, ids := esperanAntesDeMain(waiting); low > 0 {
+			run.Espera = low
+			msg = esperaResumen(run.Peldano, low, ids)
+		}
 	}
 	if status == store.RunSucceeded && run.Deploy && len(sp.Services) == 0 && len(sp.Builds) == 0 {
 		msg = M("tested; there is nothing to deploy") // a library: its tasks are its checks
@@ -1114,7 +1139,7 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 	if status == store.RunSucceeded && !run.Deploy {
 		branchChanged, complete, known = p.branchFiles(ctx, app, run)
 	}
-	if status == store.RunSucceeded && !run.Deploy && !candidate && sp.Previews != nil {
+	if status == store.RunSucceeded && !run.Deploy && !candidate && sp.Previews != nil && !esperaBuild(waiting) {
 		testsEnSeco := known && complete && p.testsOnCopy(ctx, app, sp, branchChanged)
 		p.deployPreview(ctx, app, run, sp, runImages(sp, append(toRun, keptSteps...), results, reuse), testsEnSeco)
 	}
@@ -1124,7 +1149,7 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 		// failure only warns. A dependency update is tested running on a
 		// short copy of itself, whatever it changed. An integration
 		// candidate runs nothing en seco.
-		if deps := !candidate && p.depsUpdate(ctx, app, run.Branch); deps || (known && complete && !candidate) {
+		if deps := !candidate && p.depsUpdate(ctx, app, run.Branch); !esperaBuild(waiting) && (deps || (known && complete && !candidate)) {
 			p.dryRun(runCtx, app, run, sp, branchChanged, runImages(sp, append(toRun, keptSteps...), results, reuse), deps)
 		}
 		// What of the change no step looked at: the run is not merged by
@@ -1154,10 +1179,16 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 	}
 	p.finishCheck(ctx, app, run, checkID, status, msg)
 	p.publishRun(app, run.ID)
+	if status == store.RunSucceeded && run.Espera > 0 && !run.Deploy {
+		// The branch may have climbed while the run went: a pull request
+		// opened or approved meanwhile. It is asked again, once.
+		run.Status = status
+		p.subir(ctx, app, run)
+	}
 	if status == store.RunSucceeded && !run.Deploy && !candidate && conPoliticas(app) && run.Branch != app.DefaultBranch {
 		p.politicaDe(ctx, app, run, nil) // what its policies say, for the run's page (encargo 116)
 	}
-	if status == store.RunSucceeded && !run.Deploy && !candidate && mergesItself(app) {
+	if status == store.RunSucceeded && !run.Deploy && !candidate && run.Espera == 0 && mergesItself(app) {
 		p.MergeReady(ctx, app) // after the check: GitHub may ask for it before merging
 	}
 	if !internal && !candidate && (status == store.RunSucceeded || status == store.RunFailed) {
@@ -1325,7 +1356,7 @@ func skippedTasks(sp spec.Spec, deploy bool, files []string, prev *store.Release
 			continue // not a CI step
 		case t.When == spec.TaskOnDeploy && !deploy:
 			skip[pipeline.TaskStepID(t.Name)] = "runs only for pushes to the default branch (when: deploy)"
-		case prev != nil && !touched(files, t.Path, t.Watch):
+		case prev != nil && t.Mode != spec.ModeAlways && !touched(files, t.Path, t.Watch):
 			skip[pipeline.TaskStepID(t.Name)] = M("nothing under %s changed since release #%d", strings.Join(append([]string{t.Path}, t.Watch...), ", "), prev.Number)
 		}
 	}
@@ -1460,6 +1491,11 @@ func (p *Platform) finishCheck(ctx context.Context, app *store.App, run *store.R
 		} else {
 			title = approvedDryTitle(run.ApprovedBy, run)
 		}
+	}
+	if status == store.RunSucceeded && run.Espera > 0 {
+		// Steps wait for a rung the branch has not reached (peldanos.go):
+		// not green, so nothing merges it before they pass.
+		conclusion, title = "action_required", "Build succeeded: "+msg
 	}
 	// Name and commit again: GitLab writes a status by them (GitHub's check
 	// run is the id's).
