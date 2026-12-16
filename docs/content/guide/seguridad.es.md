@@ -35,6 +35,10 @@ Un aviso **crítico** o un **secreto** detienen la ejecución: en la rama princi
 
 Una persona que puede integrar puede dejar pasar un hallazgo que detiene desde la página de la ejecución (**Dejarlo pasar**), diciendo por qué; en una ejecución que despliega, solo un administrador de la aplicación. El pase queda escrito con quién lo dio, cuándo y por qué, como una [retención](renovate.md#holding-back), y es para ese hallazgo en esa aplicación: el mismo secreto o aviso en ejecuciones posteriores también pasa, hasta que alguien **levanta** el pase en la página de la aplicación. Cuando ya nada detiene la ejecución, rendimiento la reintenta, conservando los pasos que pasaron, y el despliegue sigue.
 
+Una configuración que es insegura a propósito también puede decirlo en el código, como se le dice a un linter: `//nolint:gosec // por qué` (o `#nosec G402 -- por qué`, `# nosec B501 -- por qué`) en la misma línea. La revisión no avisa de esa línea, porque la razón está en el código, donde la lee quien revisa el cambio; una marca sin razón después no cuenta. Esto solo calla los avisos de configuración insegura: un secreto o un aviso de seguridad solo los deja pasar una persona, como arriba.
+
+Las reglas de cookies tampoco cuentan una frase que nombra una configuración (`A cookie with SameSite=None`, `SameSite=None sends…`): una palabra justo antes o después, con un espacio de por medio, es texto sobre las cookies, no una cookie.
+
 ## Dónde se ve {#where-it-shows}
 
 - **La página de la ejecución:** la revisión de esa ejecución, lo que la detuvo, los hallazgos con su evidencia y su arreglo, y lo que se revisó y lo que no.

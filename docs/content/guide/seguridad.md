@@ -35,6 +35,10 @@ A **critical** advisory or a **secret** stops the run: on the default branch not
 
 A person who may merge can let a stopping finding through from the run's page (**Let it through**), saying why; on a deploy run, only an administrator of the app can. The pass is recorded with who gave it, when and why, like a [retention](renovate.md#holding-back), and it is for that finding in that app: the same secret or advisory in later runs passes too, until someone **lifts** the pass on the app's page. Once nothing stops the run any more, rendimiento retries it, keeping the steps that passed, and the deploy goes on.
 
+A setting that is insecure on purpose can say so in the code instead, the way linters are told: `//nolint:gosec // why` (or `#nosec G402 -- why`, `# nosec B501 -- why`) on the same line. The review does not warn about that line, because the reason is in the code, where whoever reviews the change reads it; a mark with no reason after it does not count. This only quiets warnings about insecure settings: a secret or an advisory is let through only by a person, as above.
+
+The rules about cookies also skip a sentence that names a setting (`A cookie with SameSite=None`, `SameSite=None sends…`): a word right before or after it, with a space between, is text about cookies, not a cookie.
+
 ## Where it shows {#where-it-shows}
 
 - **The run's page:** the review of that run, what stopped it, the findings with their evidence and fix, and what was and was not reviewed.

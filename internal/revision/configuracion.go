@@ -96,13 +96,15 @@ func configuracion(files map[string][]byte) []Hallazgo {
 				if len(line) > 2000 || comentario(line) {
 					continue
 				}
-				if m := rg.re.FindString(line); m != "" {
-					out = append(out, Hallazgo{
-						Huella: huella("config", rg.id, p, strings.TrimSpace(line)), Clase: Configuracion, OWASP: rg.owasp, Gravedad: rg.gravedad,
-						Title: rg.title, Reason: rg.reason, Fix: rg.fix,
-						Evidencia: Evidencia{Archivo: p, Linea: i + 1, Muestra: recorte(strings.TrimSpace(m))},
-					})
+				loc := rg.re.FindStringIndex(line)
+				if loc == nil || conRazon(line) || rg.con != "" && enFrase(line, loc) {
+					continue
 				}
+				out = append(out, Hallazgo{
+					Huella: huella("config", rg.id, p, strings.TrimSpace(line)), Clase: Configuracion, OWASP: rg.owasp, Gravedad: rg.gravedad,
+					Title: rg.title, Reason: rg.reason, Fix: rg.fix,
+					Evidencia: Evidencia{Archivo: p, Linea: i + 1, Muestra: recorte(strings.TrimSpace(line[loc[0]:loc[1]]))},
+				})
 			}
 		}
 		if corsTodos.MatchString(text) && corsCredenciales.MatchString(text) {
@@ -125,6 +127,30 @@ func configuracion(files map[string][]byte) []Hallazgo {
 		}
 	}
 	return out
+}
+
+// ignorada is the mark a linter honors on a line it should not warn about,
+// with the reason after it: //nolint:gosec // why, #nosec G402 -- why, or
+// # nosec B501 -- why.
+var ignorada = regexp.MustCompile(`(?:nolint:[\w,-]*\bgosec\b|#\s?nosec\b)[^/\n]*?(?://|--)\s*\S`)
+
+// conRazon says whether the line carries that mark: whoever wrote the
+// setting already said, in the code, why it is so; a bare mark with no
+// reason does not count.
+func conRazon(line string) bool {
+	return ignorada.MatchString(line)
+}
+
+// enFrase says whether the match sits inside a sentence ("A cookie with
+// SameSite=None", "SameSite=None sends…"): a word right before or right
+// after it, with a space between. A setting has a quote, a semicolon or a
+// comma there. Only for the rules about cookies, whose settings are also
+// words people write about them.
+func enFrase(line string, loc []int) bool {
+	palabra := func(b byte) bool { return b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' }
+	antes := loc[0] >= 2 && line[loc[0]-1] == ' ' && palabra(line[loc[0]-2])
+	despues := loc[1]+1 < len(line) && line[loc[1]] == ' ' && palabra(line[loc[1]+1])
+	return antes || despues
 }
 
 // comentario says whether a line is only a comment.

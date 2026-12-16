@@ -1,0 +1,1 @@
+- **Security review:** a line marked `//nolint:gosec // why` (or `#nosec … -- why`) no longer warns about insecure configuration, since its reason is in the code; a mark with no reason still warns. The cookie rules no longer flag sentences that only name a setting, such as the review's own messages.
