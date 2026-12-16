@@ -21,6 +21,9 @@ type AppSpec struct {
 	// Postgres and Redis mirror rendimiento.yaml's settings for `needs:`.
 	Postgres *spec.PostgresOptions `json:"postgres,omitempty"`
 	Redis    *spec.RedisOptions    `json:"redis,omitempty"`
+	// Security mirrors rendimiento.yaml's security: changes to the security
+	// headers and the limit of requests per IP of the app's ingresses.
+	Security *spec.Security `json:"security,omitempty"`
 	// Observe mirrors rendimiento.yaml's app-wide observe (traces for the
 	// Universe); a service's own observe still wins.
 	Observe bool `json:"observe,omitempty"`

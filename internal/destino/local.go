@@ -67,6 +67,10 @@ type Local struct {
 	mu      sync.Mutex
 	estados map[string]estadoLocal // app → its latest release's rollout
 	rutas   map[string]string      // host → 127.0.0.1:port
+	// specs: host → the spec of the app that answers there, for its
+	// security headers and limit of requests (encargo 166).
+	specs  map[string]*spec.Spec
+	limite limitador
 
 	// evidencias: app → what its latest failed release's containers showed
 	// before they were removed (Evidencia).
@@ -228,15 +232,18 @@ func (l *Local) desplegar(ctx context.Context, app string, rel *store.Release, d
 	}
 	l.mu.Lock()
 	if l.rutas == nil {
-		l.rutas = map[string]string{}
+		l.rutas, l.specs = map[string]string{}, map[string]*spec.Spec{}
 	}
 	for h := range l.rutas {
 		if strings.HasSuffix(h, "."+app+".localhost") || h == app+".localhost" {
 			delete(l.rutas, h)
+			delete(l.specs, h)
 		}
 	}
+	sp := rel.Spec
 	for h, addr := range rutas {
 		l.rutas[h] = addr
+		l.specs[h] = &sp
 	}
 	l.mu.Unlock()
 	quitados := 0
@@ -882,8 +889,9 @@ func (l *Local) GuardarSecreto(ctx context.Context, app, nombre string, valores 
 // Recargar finds the routes of the services already running, after a
 // restart of rendimiento.
 func (l *Local) Recargar(ctx context.Context, apps []*store.App) {
-	rutas := map[string]string{}
+	rutas, specs := map[string]string{}, map[string]*spec.Spec{}
 	for _, a := range apps {
+		sp := a.Spec
 		first := map[string]bool{}
 		if len(a.Spec.Services) > 0 {
 			first[a.Spec.Services[0].Name] = true
@@ -913,12 +921,13 @@ func (l *Local) Recargar(ctx context.Context, apps []*store.App) {
 				}
 				for _, h := range hosts(nombre, svc, first[name]) {
 					rutas[h] = "127.0.0.1:" + p
+					specs[h] = &sp
 				}
 			}
 		}
 	}
 	l.mu.Lock()
-	l.rutas = rutas
+	l.rutas, l.specs = rutas, specs
 	l.mu.Unlock()
 }
 

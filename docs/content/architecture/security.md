@@ -82,7 +82,36 @@ The check turns green once every server says so. Keep that key file with your ba
 - Cookies are `HttpOnly`, `Secure` (on HTTPS) and `SameSite=Lax`; state-changing requests from another origin are refused.
 - Webhooks are verified by HMAC signature with a constant-time comparison.
 - The GitHub App setup page needs a one-time setup token.
-- Security headers: no MIME sniffing, no framing, same-origin referrers.
+- Security headers: no MIME sniffing, no framing, same-origin referrers, no browser features, a base CSP.
+
+## Security headers of the apps {#security-headers-of-the-apps}
+
+What lives on the platform is put in place by itself (decision 303). Every app with an address gets:
+
+| Header | Value |
+|---|---|
+| `Strict-Transport-Security` | `max-age=31536000; includeSubDomains` (HTTPS only) |
+| `X-Content-Type-Options` | `nosniff` |
+| `X-Frame-Options` | `SAMEORIGIN` |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` |
+| `Permissions-Policy` | `camera=(self), microphone=(self), geolocation=(self), payment=(self), usb=()` |
+| `Content-Security-Policy` | `frame-ancestors 'self'; object-src 'none'; base-uri 'self'` |
+
+and a limit of 50 requests a second per IP (bursts of 250). The base CSP keeps others from framing the app and closes plugins and `<base>` tricks; a full CSP with `script-src` is the app's own. An app changes or removes each in its [`rendimiento.yaml`](../guide/spec.md#security), saying why.
+
+**In the cluster** they are ingress-nginx annotations: `limit-rps`, and `custom-headers` pointing to a ConfigMap `rendimiento-encabezados` in the app's namespace. The limit needs nothing. The headers need ingress-nginx to let them through, once, in its ConfigMap, and then `ENCABEZADOS_INGRESS=1` in rendimiento's:
+
+```yaml
+# ingress-nginx's ConfigMap (ingress-nginx-controller)
+data:
+  global-allowed-response-headers: Strict-Transport-Security,X-Content-Type-Options,X-Frame-Options,Referrer-Policy,Permissions-Policy,Content-Security-Policy
+```
+
+Until then **Security headers of the apps** on the Environment page says they are off. ingress-nginx sends HSTS on every HTTPS host by itself; an app that turns it off gets `max-age=0`, which tells browsers to forget it. The limit counts per controller replica, and per the address nginx sees: behind a proxy such as Cloudflare, set `use-forwarded-headers` and `proxy-real-ip-cidr` in ingress-nginx so it counts per visitor. Other ingress controllers (Traefik) are not supported yet.
+
+**On one computer** rendimiento's own proxy does the same, without setting anything up: it keeps a header the app sends itself and adds the rest, and counts requests by the connection's address.
+
+**rendimiento itself** sends `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: same-origin`, a `Permissions-Policy` that allows nothing, and the base CSP with `frame-ancestors 'none'`.
 
 ## The bitácora {#the-bitacora}
 

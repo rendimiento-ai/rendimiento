@@ -165,6 +165,7 @@ func (r *AppReconciler) sync(ctx context.Context, app *v1alpha1.App, st *v1alpha
 	in.Spec.Services = app.Spec.Services
 	in.Spec.Jobs = app.Spec.Jobs
 	in.Spec.Postgres, in.Spec.Redis = app.Spec.Postgres, app.Spec.Redis
+	in.Spec.Security = app.Spec.Security
 	in.Spec.Observe = app.Spec.Observe
 	if in.ServiceURLs, err = r.serviceURLs(ctx, app, in.Spec); err != nil {
 		st.Phase, st.Message = v1alpha1.PhaseError, err.Error()
@@ -681,6 +682,15 @@ func (r *AppReconciler) prune(ctx context.Context, app *v1alpha1.App, objs *rend
 	}
 	for i := range crons.Items {
 		stale = appendIfStale(stale, want, &crons.Items[i])
+	}
+	// The security headers' ConfigMap goes when the app turns them all off
+	// (encargo 166). It is not listed: a watch on every ConfigMap of the
+	// cluster is not worth one name.
+	if r.Render.Encabezados && len(objs.ConfigMaps) == 0 {
+		cm := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Namespace: app.Name, Name: render.ConfigMapEncabezados}}
+		if err := r.Delete(ctx, cm); client.IgnoreNotFound(err) != nil {
+			return err
+		}
 	}
 	for _, o := range stale {
 		if err := r.Delete(ctx, o); client.IgnoreNotFound(err) != nil {
