@@ -68,6 +68,7 @@ func parseWebhook(kind string, body []byte) (*forja.Event, error) {
 		Action      string `json:"action"` // pull_request: opened, closed...
 		Number      int    `json:"number"`
 		PullRequest *struct {
+			Number   int        `json:"number"` // pull_request_review has none at the top
 			Merged   bool       `json:"merged"`
 			MergedAt *time.Time `json:"merged_at"`
 			Head     struct {
@@ -120,6 +121,17 @@ func parseWebhook(kind string, body []byte) (*forja.Event, error) {
 				if pr.Head.Repo != nil {
 					c.HeadRepo = pr.Head.Repo.FullName
 				}
+			}
+			ev.Change = c
+		}
+	case "pull_request_review":
+		// A review: an approval may climb the branch to «Lista para
+		// integrar» (peldaños, decision 306).
+		if pr := payload.PullRequest; pr != nil && pr.Number > 0 && payload.Action == "submitted" {
+			c := &forja.ChangeEvent{Repo: payload.Repository.FullName, Number: pr.Number, Action: forja.ActionReviewed,
+				HeadRef: pr.Head.Ref, HeadSHA: pr.Head.SHA}
+			if pr.Head.Repo != nil {
+				c.HeadRepo = pr.Head.Repo.FullName
 			}
 			ev.Change = c
 		}

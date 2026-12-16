@@ -4682,3 +4682,13 @@ button.grande{min-height:48px;padding:0 20px;font-size:16px}
 .pasos-ambiente-paso.warn .pasos-ambiente-marca { color: var(--warn); }
 .pasos-ambiente-paso.cola, .pasos-ambiente-paso.salto { color: var(--muted); }
 .pasos-ambiente-boton { background: none; border: none; padding: 0; color: var(--link); cursor: pointer; font: inherit; }
+
+/* Peldaños (decision 306): the ladder of a run and the rungs table in Settings. */
+.escalera { margin: 12px 0; }
+.escalera-peldanos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.escalera-peldano { padding: 6px 10px; border-radius: var(--radius); background: var(--surface-2); color: var(--muted); font-size: 13px; }
+.escalera-peldano.on { background: var(--ok-bg); color: var(--ok); }
+.escalera-peldano.aqui { font-weight: 700; outline: 1px solid var(--ok); }
+.escalera-num { font-variant-numeric: tabular-nums; opacity: .7; }
+@media (max-width: 640px) { .escalera-peldanos { grid-template-columns: repeat(2, 1fr); } }
+.peldanos-tabla td.peldano-corre { color: var(--ok); }

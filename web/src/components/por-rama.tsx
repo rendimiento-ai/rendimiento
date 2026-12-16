@@ -280,6 +280,7 @@ function Cuentas({ runs }: { runs: Run[] }) {
 
 const pasoTono: Record<Step["status"], [string, string]> = {
   succeeded: ["ok", "✓"], reused: ["ok", "✓"], failed: ["bad", "✕"], skipped: ["salto", "–"], pending: ["cola", "·"], running: ["warn", "↻"],
+  waiting: ["cola", "⧗"],
 };
 
 /** The last run's steps, each with its state; asked for when the branch opens, and again while the run goes on. */

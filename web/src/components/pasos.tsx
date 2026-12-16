@@ -23,12 +23,13 @@ function temaGuardado(): Tema {
 const icono: Record<Step["status"], string> = {
   succeeded: "M7 12.5l3 3 7-7", failed: "M8.5 8.5l7 7M15.5 8.5l-7 7", running: "M8 12h.01M12 12h.01M16 12h.01",
   pending: "", skipped: "M8 12h8", reused: "M8 10a4 4 0 0 1 7-1M16 14a4 4 0 0 1-7 1",
+  waiting: "M9 7h6M9 17h6M10 7c0 3 4 3 4 5s-4 2-4 5M14 7c0 3-4 3-4 5s4 2 4 5", // an hourglass: it waits for a rung
 };
 
 /** A step's color: its own (by its place in the run, the same in both ways), unless its status says more. */
 function color(s: Step, i: number): string {
   if (s.status === "failed") return "var(--bad)";
-  if (s.status === "skipped" || s.status === "pending") return "var(--muted)";
+  if (s.status === "skipped" || s.status === "pending" || s.status === "waiting") return "var(--muted)";
   if (s.status === "reused") return "var(--anil)";
   return `var(--hebra-${(i % 8) + 1})`;
 }

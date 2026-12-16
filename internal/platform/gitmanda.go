@@ -311,6 +311,26 @@ func mismoAmbiente(a, b spec.Environment) bool {
 
 var gitMandaMu sync.Map // app id -> *sync.Mutex
 
+// gitMandaFallo keeps, per app, the commit whose changes could not be
+// applied: the timed read does not try that commit again (each try would
+// make one more release), and waits for a new commit or «Sync now».
+var gitMandaFallo sync.Map // app id -> commit
+
+// gitMandaAlDia says whether the timed read can skip the app: git is still
+// at the commit it last read, and that read either applied everything or
+// already failed on this very commit. A read that could not reach the
+// repository is tried again.
+func gitMandaAlDia(g store.AppGitOps, sha string) bool {
+	if sha == "" || sha != g.SyncCommit {
+		return false
+	}
+	if g.SyncError == "" {
+		return true
+	}
+	f, ok := gitMandaFallo.Load(g.AppID)
+	return ok && f.(string) == sha
+}
+
 // SyncGit makes the app run what its configuration repository says, in Git
 // manda mode: environments first, production last. It keeps the commit it
 // read and what it could not do, for the app's page.
@@ -330,6 +350,7 @@ func (p *Platform) SyncGit(ctx context.Context, app *store.App) (*PlanGit, error
 	p.marcarGit(ctx, app, true)
 	pl, err := p.PlanGit(ctx, app)
 	if err != nil {
+		gitMandaFallo.Delete(app.ID)
 		if rerr := p.Store.RecordGitSync(ctx, app.ID, "", err.Error()); rerr != nil {
 			p.Log.Warn("gitmanda: keep a sync", "app", app.Name, "err", rerr)
 		}
@@ -354,7 +375,13 @@ func (p *Platform) SyncGit(ctx context.Context, app *store.App) (*PlanGit, error
 			}
 		}
 	}
-	if err := p.Store.RecordGitSync(ctx, app.ID, pl.Commit, pl.Problemas()); err != nil {
+	problemas := pl.Problemas()
+	if problemas != "" && pl.Commit != "" {
+		gitMandaFallo.Store(app.ID, pl.Commit)
+	} else {
+		gitMandaFallo.Delete(app.ID)
+	}
+	if err := p.Store.RecordGitSync(ctx, app.ID, pl.Commit, problemas); err != nil {
 		p.Log.Warn("gitmanda: keep a sync", "app", app.Name, "err", err)
 	}
 	p.publishGitOps(ctx, app)
@@ -562,7 +589,7 @@ func (p *Platform) gitMandaRonda(ctx context.Context, repo string) {
 			continue
 		}
 		rctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
-		if sha, err := p.repos(app).BranchSHA(rctx, app.InstallationID, g.Repo, g.Branch); err == nil && sha == g.SyncCommit && g.SyncError == "" {
+		if sha, err := p.repos(app).BranchSHA(rctx, app.InstallationID, g.Repo, g.Branch); err == nil && gitMandaAlDia(*g, sha) {
 			cancel()
 			continue
 		}

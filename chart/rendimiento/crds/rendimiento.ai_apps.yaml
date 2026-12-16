@@ -111,6 +111,16 @@ spec:
                           type: string
                         dockerfile:
                           type: string
+                        from:
+                          description: |-
+                            From is the rung the image is built from (push, review, ready or
+                            main; default push). Steps that wait for the build wait with it.
+                          enum:
+                          - push
+                          - review
+                          - ready
+                          - main
+                          type: string
                         start:
                           description: Start overrides the start command Railpack
                             detects.
@@ -318,6 +328,16 @@ spec:
                             Dockerfile when the service folder has one, Railpack otherwise.
                           type: string
                         dockerfile:
+                          type: string
+                        from:
+                          description: |-
+                            From is the rung the image is built from (push, review, ready or
+                            main; default push). Steps that wait for the build wait with it.
+                          enum:
+                          - push
+                          - review
+                          - ready
+                          - main
                           type: string
                         start:
                           description: Start overrides the start command Railpack
@@ -538,7 +558,26 @@ spec:
                           additionalProperties:
                             type: string
                           type: object
+                        from:
+                          description: |-
+                            From is the rung the tests run from (push, review, ready or main;
+                            default push). Below its rung the tests wait.
+                          enum:
+                          - push
+                          - review
+                          - ready
+                          - main
+                          type: string
                         image:
+                          type: string
+                        mode:
+                          description: |-
+                            Mode is always (run every time, even on main after the branch
+                            passed) or changes (on a branch, only when the push touches the
+                            service's folder). Without it, tests run on every branch push.
+                          enum:
+                          - always
+                          - changes
                           type: string
                         postgres:
                           description: |-

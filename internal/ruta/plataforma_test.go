@@ -16,6 +16,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/libreta"
 	"github.com/rendimiento-ai/rendimiento/internal/mesa"
 	"github.com/rendimiento-ai/rendimiento/internal/spec"
+	"github.com/rendimiento-ai/rendimiento/internal/revision"
 	"github.com/rendimiento-ai/rendimiento/internal/store"
 )
 
@@ -31,6 +32,22 @@ type fakePlataforma struct {
 }
 
 func (f *fakePlataforma) ListApps(context.Context) ([]*store.App, error) { return f.apps, nil }
+
+// revisionFalsa is run 10's security review: a secret stops it.
+var revisionFalsa = revision.Revision{Detenida: true, Hallazgos: []revision.Hallazgo{{Huella: "h1", Clase: revision.Secreto,
+	OWASP: revision.A07, Gravedad: revision.Critica, Title: "a secret in the code", Evidencia: revision.Evidencia{Archivo: "config.py", Linea: 1, Muestra: "ghp_… (40)"}, Detiene: true}}}
+
+func (f *fakePlataforma) RevisionDe(_ context.Context, runID int64) (*revision.Revision, error) {
+	if runID != 10 {
+		return nil, store.ErrNotFound
+	}
+	r := revisionFalsa
+	return &r, nil
+}
+func (f *fakePlataforma) RevisionReciente(ctx context.Context, _ int64, _ string) (*revision.Revision, int64, error) {
+	r, err := f.RevisionDe(ctx, 10)
+	return r, 10, err
+}
 func (f *fakePlataforma) GetApp(_ context.Context, name string) (*store.App, error) {
 	for _, a := range f.apps {
 		if a.Name == name {
@@ -249,6 +266,9 @@ func TestPlataformaTools(t *testing.T) {
 	if msg != "" || len(out["servicios"].([]any)) != 1 || len(out["problemas"].([]any)) != 1 {
 		t.Fatalf("estado = %v %s", out, msg)
 	}
+	if seg, _ := out["seguridad"].(map[string]any); seg["ejecucion"] != float64(10) || seg["detenida"] != true {
+		t.Fatalf("the app's security review = %v", out["seguridad"])
+	}
 	// A release that failed verification brings what was seen then; one
 	// that passed does not.
 	vers, _ := out["versiones"].([]any)
@@ -274,6 +294,11 @@ func TestPlataformaTools(t *testing.T) {
 	out, msg = call(t, col, "ejecucion_leer", map[string]any{"id": 10})
 	if msg != "" || out["estado"] != store.RunFailed || out["commit"] != "1234567" {
 		t.Fatalf("run = %v %s", out, msg)
+	}
+	// Its security review (encargo 167): what stops it, masked.
+	if seg, _ := out["seguridad"].(map[string]any); seg["detenida"] != true || len(seg["hallazgos"].([]any)) != 1 ||
+		seg["hallazgos"].([]any)[0].(map[string]any)["owasp"] != "A07:2021" {
+		t.Fatalf("its security review = %v", out["seguridad"])
 	}
 	out, msg = call(t, col, "paso_registro", map[string]any{"ejecucion": 10, "paso": "web:test", "lineas": 50})
 	if msg != "" || out["cortado"] != true || !strings.HasPrefix(out["registro"].(string), "línea 251\n") || !strings.HasSuffix(out["registro"].(string), "línea 300") {

@@ -1,0 +1,9 @@
+# error: tasks[0]: from and mode only apply to build tasks
+services:
+  - name: web
+tasks:
+  - name: migra
+    stage: pre-deploy
+    service: web
+    command: ./migrate
+    from: review

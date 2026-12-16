@@ -30,11 +30,15 @@ const (
 	StatusFailed    Status = "failed"
 	StatusSkipped   Status = "skipped" // a dependency failed
 	StatusReused    Status = "reused"  // unchanged since the last release; its image is reused
+	// StatusWaiting: the branch has not reached the step's rung (from:);
+	// it runs when the branch climbs, on the same commit. Not a failure.
+	StatusWaiting Status = "waiting"
 )
 
-// Done reports whether the step has finished (in any way).
+// Done reports whether the step has finished (in any way). A waiting step
+// is done for this rung: nothing more happens until the branch climbs.
 func (s Status) Done() bool {
-	return s == StatusSucceeded || s == StatusFailed || s == StatusSkipped || s == StatusReused
+	return s == StatusSucceeded || s == StatusFailed || s == StatusSkipped || s == StatusReused || s == StatusWaiting
 }
 
 // Step is one node of the run's DAG.
@@ -65,6 +69,11 @@ type Step struct {
 	Timeout   time.Duration     `json:"timeout,omitempty"`
 	// Optional steps may fail without failing the run.
 	Optional bool `json:"optional,omitempty"`
+	// Desde is the rung the step runs from (1 Cada envío … 4 Principal):
+	// its own from:, raised to that of any step it waits for.
+	Desde int `json:"desde,omitempty"`
+	// Modo is the test's or task's mode: (always, changes or "").
+	Modo string `json:"modo,omitempty"`
 
 	// Test and task steps: a throwaway Postgres next to the step
 	// (DATABASE_URL), and a /cache kept between runs (a volume per app
@@ -138,6 +147,7 @@ func Plan(app, registry string, s spec.Spec) []Step {
 			ID: svc.Name + ":build", Service: svc.Name, Kind: KindBuild, Path: svc.Path,
 			Target: fmt.Sprintf("%s/%s-%s", registry, app, svc.Name), Dockerfile: svc.Build.Dockerfile,
 			Builder: svc.Build.Builder, Start: svc.Build.Start, BuildArgs: svc.Build.Args,
+			Desde: svc.Build.Rung(),
 		}
 		if svc.Test != nil {
 			steps = append(steps, testStep(app, svc.Name, svc.Name, svc.Path, *svc.Test))
@@ -149,6 +159,7 @@ func Plan(app, registry string, s spec.Spec) []Step {
 			ID: b.Name + ":build", Service: b.ImageKey(), Kind: KindBuild, Path: b.Path,
 			Target: fmt.Sprintf("%s/%s-%s", registry, app, b.Name), Dockerfile: b.Build.Dockerfile,
 			Builder: b.Build.Builder, Start: b.Build.Start, BuildArgs: b.Build.Args,
+			Desde: b.Build.Rung(),
 		}
 		if b.Test != nil {
 			steps = append(steps, testStep(app, b.Name, b.ImageKey(), b.Path, *b.Test))
@@ -163,6 +174,7 @@ func Plan(app, registry string, s spec.Spec) []Step {
 			ID: "job-" + j.Name + ":build", Service: j.ImageKey(), Kind: KindBuild, Path: j.Path,
 			Target: fmt.Sprintf("%s/%s-%s", registry, app, j.Name), Dockerfile: j.Build.Dockerfile,
 			Builder: j.Build.Builder, Start: j.Build.Start, BuildArgs: j.Build.Args,
+			Desde: j.Build.Rung(),
 		})
 	}
 	for _, t := range s.Tasks {
@@ -174,6 +186,7 @@ func Plan(app, registry string, s spec.Spec) []Step {
 			Image: t.Image, Command: t.Command, App: app, Env: t.Env, Secrets: t.Secrets, SecretEnv: t.SecretEnv,
 			Resources: spec.ResourcesFor(t.Size, t.Resources), Timeout: time.Duration(t.Timeout) * time.Second,
 			Optional: t.Optional, Postgres: t.Postgres, Cache: t.Cache,
+			Desde: t.Rung(), Modo: t.Mode,
 		}
 		for _, a := range t.After {
 			if isTask(s, a) {
@@ -188,6 +201,27 @@ func Plan(app, registry string, s spec.Spec) []Step {
 		}
 		steps = append(steps, step)
 	}
+	return raiseRungs(steps)
+}
+
+// raiseRungs gives every step at least the rung of the steps it waits for:
+// a task after a build that waits for «En revisión» waits with it.
+func raiseRungs(steps []Step) []Step {
+	at := make(map[string]int, len(steps))
+	for i := range steps {
+		at[steps[i].ID] = i
+	}
+	for changed := true; changed; {
+		changed = false
+		for i := range steps {
+			for _, d := range steps[i].DependsOn {
+				if j, ok := at[d]; ok && steps[j].Desde > steps[i].Desde {
+					steps[i].Desde = steps[j].Desde
+					changed = true
+				}
+			}
+		}
+	}
 	return steps
 }
 
@@ -196,7 +230,7 @@ func testStep(app, name, key, dir string, t spec.Test) Step {
 	return Step{
 		ID: name + ":test", Service: key, Kind: KindTest, Path: dir, Image: t.Image, Command: t.Command,
 		App: app, Env: t.Env, Resources: t.Requests(), Timeout: time.Duration(t.Timeout) * time.Second,
-		Postgres: t.Postgres, Cache: t.Cache,
+		Postgres: t.Postgres, Cache: t.Cache, Desde: t.Rung(), Modo: t.Mode,
 	}
 }
 

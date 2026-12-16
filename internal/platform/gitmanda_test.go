@@ -204,6 +204,13 @@ func TestGitManda(t *testing.T) {
 	if g, _ = p.Store.AppGitOps(ctx, app.ID); !strings.Contains(g.SyncError, pruebasFile) {
 		t.Fatalf("the invalid file is not on the app's page: %q", g.SyncError)
 	}
+	// The timed read does not try the same commit again; a new commit does.
+	if !gitMandaAlDia(*g, pl.Commit) {
+		t.Fatalf("the timed read would try commit %s again: %+v", pl.Commit, g)
+	}
+	if gitMandaAlDia(*g, pl.Commit+"0") {
+		t.Fatal("the timed read would skip a new commit")
+	}
 	repo.escribir(pruebasFile, pv)
 
 	// 5. Production's folder back to #1: a rollback, as #3, with #1's
@@ -281,4 +288,30 @@ func stripHead(b []byte) []byte {
 		lines = lines[1:]
 	}
 	return []byte(strings.Join(lines, "\n"))
+}
+
+// TestGitMandaAlDia: the timed read skips a commit it already applied, or
+// whose changes already failed, and reads again a new commit and a
+// repository it could not reach.
+func TestGitMandaAlDia(t *testing.T) {
+	const id = int64(987654)
+	defer gitMandaFallo.Delete(id)
+	g := store.AppGitOps{AppID: id, SyncCommit: "abc"}
+	if !gitMandaAlDia(g, "abc") {
+		t.Fatal("a commit applied without problems is read again")
+	}
+	if gitMandaAlDia(g, "def") || gitMandaAlDia(g, "") {
+		t.Fatal("a new commit is skipped")
+	}
+	g.SyncError = "produccion: pre-deploy task db-ready failed"
+	if gitMandaAlDia(g, "abc") {
+		t.Fatal("a failed read that left no mark is skipped")
+	}
+	gitMandaFallo.Store(id, "abc")
+	if !gitMandaAlDia(g, "abc") {
+		t.Fatal("the commit that failed is tried again on every timed read")
+	}
+	if gitMandaAlDia(g, "def") {
+		t.Fatal("a new commit after a failure is skipped")
+	}
 }
