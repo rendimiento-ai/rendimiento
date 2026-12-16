@@ -1,0 +1,49 @@
+# La revisión de seguridad de cada ejecución {#security-review}
+
+En cada ejecución de cada aplicación se lee el código en busca de problemas de seguridad antes de liberar nada: las dependencias con vulnerabilidades conocidas, la imagen base y su entorno de ejecución, los secretos escritos en el código, la configuración insegura en el código y en `rendimiento.yaml`, y la configuración que rendimiento genera a partir de ella. Cada hallazgo dice qué es, qué tan grave es, por qué importa, dónde está y cómo arreglarlo. Una vulnerabilidad crítica o un secreto detienen el despliegue hasta que se arreglan o una persona los deja pasar diciendo por qué; todo lo demás solo avisa.
+
+## Lo que lee {#what-it-reads}
+
+La revisión lee los archivos del commit de la ejecución (se saltan los binarios y los archivos de más de 8 MB):
+
+- **Dependencias:** cada versión de los archivos de bloqueo y manifiestos de la aplicación (`package-lock.json`, `package.json`, `requirements*.txt`, `poetry.lock`, `uv.lock`, `Pipfile.lock`, `go.mod`, `Cargo.lock`), consultadas a [OSV](https://osv.dev) en un solo lote. Un aviso sin gravedad cuenta como medio.
+- **Imagen base y entorno de ejecución:** cada `FROM` del Dockerfile y la versión del entorno que nombra el repositorio (la etiqueta de la imagen, `go.mod`, `.python-version`, `.nvmrc`). Una imagen sin etiqueta o con `:latest`, y un entorno que ya terminó su vida útil (Python, Node, Go, Ruby…), son hallazgos.
+- **Secretos:** tokens con una forma conocida (llaves de la nube, GitHub, Slack, Stripe, llaves privadas…) y valores largos que parecen aleatorios asignados a nombres como `password`, `secret`, `token` o `api_key`. Un valor que dice que es de relleno (`example`, `changeme`, `${VAR}`…) no lo es, ni una línea que dice `example` en un archivo de pruebas (`_test`, `test_`, `.spec.`, `.test.`, o bajo `test/`, `tests/`, `testdata/`, `fixtures/`). **Un secreto nunca se muestra completo:** el hallazgo da su archivo, su línea y los primeros y últimos caracteres.
+- **Configuración insegura en el código:** cookies sin `Secure` o sin `HttpOnly`, `SameSite=None`, la depuración encendida, certificados TLS que no se revisan y CORS abierto a cualquier origen con credenciales.
+- **La configuración que genera rendimiento:** de `rendimiento.yaml`, HTTPS sin forzar en un ingress, CORS abierto con credenciales, la depuración encendida en `env` y un secreto escrito en `env` en lugar de cargarse con `secretEnv`.
+
+Los encabezados de seguridad que manda cada ingress (Seguridad 1) todavía no se revisan: entran a la revisión cuando ese trabajo esté en la rama principal.
+
+## Cada hallazgo {#each-finding}
+
+Cada hallazgo lleva su categoría del [OWASP Top 10 (2021)](https://owasp.org/Top10/), para que el mismo tipo de problema se lea igual en todas partes:
+
+| Tipo | Categoría OWASP |
+| --- | --- |
+| Una dependencia con una vulnerabilidad conocida, una imagen sin versión, un entorno que terminó su vida útil | A06 Componentes vulnerables y desactualizados |
+| Un secreto en el código o en `rendimiento.yaml` | A07 Fallas de identificación y autenticación |
+| TLS sin revisar, HTTPS sin forzar | A02 Fallas criptográficas |
+| Cookies, depuración, CORS | A05 Configuración de seguridad incorrecta |
+
+Luego su **gravedad** (crítica, alta, media o baja), la **razón** por la que importa, la **evidencia** (el archivo y la línea, o el paquete, su versión y el aviso) y el **arreglo**.
+
+## Lo que detiene el despliegue {#what-stops}
+
+Un aviso **crítico** o un **secreto** detienen la ejecución: en la rama principal no se libera nada, y la ejecución falla con el motivo (`no se desplegó: la revisión de seguridad lo detiene: …`); en cualquier otra rama la ejecución falla igual, para que el problema se vea antes de integrarlo. Cualquier otro hallazgo solo avisa, y la ejecución sigue.
+
+## Dejar pasar un hallazgo {#letting-through}
+
+Una persona que puede integrar puede dejar pasar un hallazgo que detiene desde la página de la ejecución (**Dejarlo pasar**), diciendo por qué; en una ejecución que despliega, solo un administrador de la aplicación. El pase queda escrito con quién lo dio, cuándo y por qué, como una [retención](renovate.md#holding-back), y es para ese hallazgo en esa aplicación: el mismo secreto o aviso en ejecuciones posteriores también pasa, hasta que alguien **levanta** el pase en la página de la aplicación. Cuando ya nada detiene la ejecución, rendimiento la reintenta, conservando los pasos que pasaron, y el despliegue sigue.
+
+## Dónde se ve {#where-it-shows}
+
+- **La página de la ejecución:** la revisión de esa ejecución, lo que la detuvo, los hallazgos con su evidencia y su arreglo, y lo que se revisó y lo que no.
+- **La página de la aplicación:** la última revisión de la rama principal y los pases vigentes, con **Levantar**.
+- **La campana:** una aplicación cuya última ejecución de la rama principal está detenida por la revisión.
+- **Agentes:** `ejecucion_leer` da la revisión de la ejecución (`seguridad`), y `app_estado` la última de la rama principal con su ejecución.
+
+Cada hallazgo ofrece **Mandar un agente a arreglarlo**, con lo que costaría según el precio que el [estimador](ai.md) le pone a un encargo; abre un encargo con la evidencia del hallazgo, nunca con el valor del secreto.
+
+## Nada externo {#nothing-external}
+
+Los avisos vienen de OSV. En el modo [«nada externo»](../environment/sin-nada-externo.md) sin espejo, o con `OSV_URL=off`, las dependencias no se revisan, y la revisión lo dice en **No se revisó**; el resto de la revisión sí corre. `OSV_URL` puede apuntar a un espejo de OSV dentro. Cuando no se puede leer el código mismo, la revisión lo dice y no detiene la ejecución.

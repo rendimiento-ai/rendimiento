@@ -34,6 +34,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/ia"
 	"github.com/rendimiento-ai/rendimiento/internal/motor"
 	"github.com/rendimiento-ai/rendimiento/internal/notify"
+	"github.com/rendimiento-ai/rendimiento/internal/osv"
 	"github.com/rendimiento-ai/rendimiento/internal/pipeline"
 	"github.com/rendimiento-ai/rendimiento/internal/platform"
 	"github.com/rendimiento-ai/rendimiento/internal/problems"
@@ -210,6 +211,11 @@ func runLocal(ctx context.Context, log *slog.Logger, problemLog *problems.Record
 	}
 	go settings.Run(ctx)
 	p.LiveQuota = liveQuota(settings)
+	// The security review of each run asks OSV about the dependencies
+	// (encargo 167): with it off, the review says it did not look.
+	if c, ok := avisosOSV(ctx, nada).(*osv.Client); ok && c != nil {
+		p.OSV = c
+	}
 	executor := &pipeline.LocalExecutor{
 		Motor: m, BuildkitAddr: buildkit, BuildImage: os.Getenv("BUILDKIT_IMAGE"), GitImage: os.Getenv("GIT_IMAGE"),
 		InsecureRegistry: env("REGISTRY_INSECURE", "true") == "true", Token: p.CloneToken, Timeout: stepTimeout,

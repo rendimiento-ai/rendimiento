@@ -28,6 +28,7 @@ import { EvidenciaFallo } from "../components/evidencia";
 import { NodosDeLaApp } from "../components/nodos";
 import { PorRama } from "../components/por-rama";
 import { AvisoProteccion, RepositorioProteccion } from "../components/proteccion";
+import { SeguridadApp } from "../components/seguridad";
 
 // The app's sections, each at its own address (/apps/<name>/<id>), so every link that ever pointed at one still does.
 const tabs = [
@@ -234,6 +235,7 @@ function Overview({ name, app }: { name: string; app: Awaited<ReturnType<typeof 
   const { data: tree, error } = usePoll(() => api.resources(name), [name], 5000);
   return (
     <div className="stack resumen-ancho">
+      <SeguridadApp app={app} name={name} />
       <div className="grid servicios">
         {(app.spec.services ?? []).map((svc) => {
           const st = app.status.services?.find((s) => s.name === svc.name);

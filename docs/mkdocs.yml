@@ -125,6 +125,7 @@ plugins:
             Configuration in git (GitOps): Configuración en git (GitOps)
             Environments and promotion: Ambientes y promoción
             Putting an app up to date (each dependency update, read): Poner una aplicación al día (cada actualización de dependencias, leída)
+            The security review of each run: La revisión de seguridad de cada ejecución
             Developing it: Desarrollo
             Setting up and building: Preparación y construcción
             Go for this codebase: Go para este código
@@ -241,6 +242,7 @@ nav:
       - Configuration in git (GitOps): guide/gitops.md
       - Environments and promotion: guide/ambientes.md
       - Putting an app up to date (each dependency update, read): guide/al-dia.md
+      - The security review of each run: guide/seguridad.md
   - Developing it:
       - develop/index.md
       - Go for this codebase: develop/go.md

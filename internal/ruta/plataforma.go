@@ -15,6 +15,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/libreta"
 	"github.com/rendimiento-ai/rendimiento/internal/mesa"
 	"github.com/rendimiento-ai/rendimiento/internal/paquetes"
+	"github.com/rendimiento-ai/rendimiento/internal/revision"
 	"github.com/rendimiento-ai/rendimiento/internal/store"
 )
 
@@ -86,6 +87,18 @@ type lanzarIn struct {
 	Rama string `json:"rama" jsonschema:"la rama a probar; no la principal, que despliega"`
 }
 
+// Revisor reads the security review of runs (encargo 167).
+type Revisor interface {
+	RevisionDe(ctx context.Context, runID int64) (*revision.Revision, error)
+	RevisionReciente(ctx context.Context, appID int64, branch string) (*revision.Revision, int64, error)
+}
+
+// SeguridadOut is an app's newest security review, with its run.
+type SeguridadOut struct {
+	Ejecucion int64 `json:"ejecucion"`
+	*revision.Revision
+}
+
 // Corrida is a run as agents see it.
 type Corrida struct {
 	ID        int64      `json:"id"`
@@ -104,6 +117,12 @@ type Corrida struct {
 	// integrarla, retenga cada una con su porqué (retencion_dejar) o quite
 	// el pin.
 	Fijadas []paquetes.Cambio `json:"fijadas,omitempty"`
+	// Seguridad: la revisión de seguridad de su código (encargo 167): cada
+	// hallazgo con su categoría OWASP, su gravedad, el porqué, la evidencia
+	// y cómo arreglarlo. Si detenida es true, un secreto o un aviso crítico
+	// sin pase la detuvo: arréglelo en su rama; dejarlo pasar es de una
+	// persona.
+	Seguridad *revision.Revision `json:"seguridad,omitempty"`
 }
 
 // Paso is one step of a run.
@@ -172,6 +191,11 @@ type estadoOut struct {
 	// esperar o no tomar, con su porqué (encargo 143). Léalas antes de
 	// revertir o fijar una versión.
 	Retenciones []RetencionOut `json:"retenciones,omitempty"`
+	// Seguridad: la revisión de seguridad más reciente de la rama
+	// principal (encargo 167) y su ejecución. Si detenida es true, el
+	// despliegue no se hizo hasta que se arregle o una persona lo deje
+	// pasar con su porqué.
+	Seguridad *SeguridadOut `json:"seguridad,omitempty"`
 	// GitOps: dónde guarda su configuración en git y cómo fue la última
 	// escritura (encargo 157). Sin él, la aplicación no la guarda.
 	GitOps *GitOpsOut `json:"gitops,omitempty"`
@@ -611,6 +635,11 @@ func (s *Server) appEstado(ctx context.Context, k store.AgentKey, in appIn) (est
 		}
 	}
 	out.Retenciones = s.retencionesDe(ctx, a)
+	if rv, ok := s.Plataforma.(Revisor); ok {
+		if rev, run, err := rv.RevisionReciente(ctx, a.ID, a.DefaultBranch); err == nil {
+			out.Seguridad = &SeguridadOut{Ejecucion: run, Revision: rev}
+		}
+	}
 	if am, ok := s.Plataforma.(Ambientador); ok && len(a.Spec.Before()) > 0 {
 		if envs, err := am.AmbientesDe(ctx, a); err == nil {
 			out.Ambientes = envs
@@ -636,6 +665,11 @@ func (s *Server) ejecucionLeer(ctx context.Context, k store.AgentKey, in ejecuci
 	}); ok {
 		if fijadas, err := f.FijadasDe(ctx, r.ID); err == nil && len(fijadas) > 0 {
 			c.Fijadas = fijadas
+		}
+	}
+	if rv, ok := s.Plataforma.(Revisor); ok {
+		if rev, err := rv.RevisionDe(ctx, r.ID); err == nil {
+			c.Seguridad = rev
 		}
 	}
 	return c, nil
