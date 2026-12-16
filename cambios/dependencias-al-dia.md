@@ -1,0 +1,1 @@
+- **Dependencies:** the security review's findings on dependencies are fixed: klauspost/compress 1.20.2 or later, and in the desktop app (escritorio) echo, x/crypto and x/net; the diagram check's dompurify, ws and katex; the image builds its interface with node 24, since node 20 has had no fixes since April.

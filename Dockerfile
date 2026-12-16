@@ -1,7 +1,7 @@
 # The UI and the binary are built on the builder's own platform and the Go
 # binary is cross-compiled, so an image for another architecture (the
 # public arm64 + amd64 one) needs no emulation.
-FROM --platform=$BUILDPLATFORM node:20-alpine AS ui
+FROM --platform=$BUILDPLATFORM node:24-alpine AS ui
 WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci
