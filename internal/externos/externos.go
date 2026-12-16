@@ -85,6 +85,9 @@ type Entrada struct {
 	// Espejos are the cluster's package and image mirrors (ESPEJO_*,
 	// encargo 114): builds use them instead of the public registries.
 	Espejos espejos.Espejos
+	// OpenBao is where the apps' secrets come from (OPENBAO_ADDR, encargo
+	// 175); empty: off, and the list has no row for it.
+	OpenBao string
 	// NadaExterno is the mode «nothing external» (NADA_EXTERNO=1): what
 	// would go outside is refused (main does not set it up, Guardia), and
 	// the list says so.
@@ -225,6 +228,12 @@ func Lista(ctx context.Context, e Entrada, r Resolver) []Dependencia {
 		umami.Estado = SinConfigurar
 	}
 	add(umami)
+
+	// OpenBao only where it is set up: for the rest the list is as it was.
+	if e.OpenBao != "" {
+		add(Dependencia{ID: "openbao", Name: M("Secrets (OpenBao)"), Summary: M("the apps' secrets, read when they deploy"),
+			Host: hostDe(e.OpenBao), Variable: "OPENBAO_ADDR", Libro: "architecture/security/#openbao"})
+	}
 
 	// What builds download (encargo 114): each kind of package and the base
 	// images, from the cluster's mirror when it has one, else from the

@@ -1338,6 +1338,15 @@ var catalog = map[string]string{
 	"cannot tell: this is not k3s, or its servers are not visible":                                            "no se puede saber: no es k3s, o sus servidores no se ven",
 	"check your distribution's encryption at rest for Secrets (an EncryptionConfiguration on the API server)": "revise el cifrado en reposo de Secrets de su distribución (una EncryptionConfiguration en el servidor de la API)",
 
+	// Secrets from OpenBao (encargo 175).
+	"Secrets from OpenBao": "Secretos desde OpenBao",
+	"OpenBao at %s: %s":    "OpenBao en %s: %s",
+	"Check that OpenBao is unsealed and that the platform's role (OPENBAO_ROLE) or token (OPENBAO_TOKEN_FILE) may read the apps' folder; until then apps keep the Secrets they had, and a deploy waits for OpenBao": "Revise que OpenBao no esté sellado y que el rol de la plataforma (OPENBAO_ROLE) o su token (OPENBAO_TOKEN_FILE) puedan leer la carpeta de las aplicaciones; mientras, las aplicaciones conservan los Secrets que tenían y un despliegue espera a OpenBao",
+	"the apps' secrets come from OpenBao at %s, when it has them": "los secretos de las aplicaciones vienen de OpenBao en %s, cuando él los tiene",
+	"Secrets (OpenBao)":                        "Secretos (OpenBao)",
+	"the apps' secrets, read when they deploy": "los secretos de las aplicaciones, que se leen al desplegar",
+	"%d Secrets in %d apps come from OpenBao":  "%d Secrets de %d aplicaciones vienen de OpenBao",
+
 	// The security review of each run (revision, platform/seguridad.go, api/seguridad.go, encargo 167).
 	"secrets in the code":                "secretos en el código",
 	"insecure configuration in the code": "configuración insegura en el código",

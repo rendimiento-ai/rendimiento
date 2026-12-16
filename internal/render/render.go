@@ -148,6 +148,11 @@ type Input struct {
 	// pod templates (AnnotationSecretsVersion), so a change rolls them.
 	// "": none.
 	SecretsVersion string
+	// OpenBaoVersion is, for an app whose secrets come from OpenBao
+	// (encargo 175), a digest of their versions there: set on each of its
+	// services' pod templates (AnnotationOpenBaoVersion), so a new version
+	// rolls them. "": OpenBao is off, or the app reads none of its secrets.
+	OpenBaoVersion string
 	// ImageEnv is, by service, the ENV its image sets (read from the
 	// registry by the controller), for the services whose traces need an
 	// agent: the agent's variable is added to the image's, not put in its
@@ -218,6 +223,12 @@ func Render(in Input, opt Options) (*Objects, error) {
 		d := deployment(meta(svc.Name), sel, svc, image, opt.GPU)
 		if in.SecretsVersion != "" && needKind(svc.Name, in.Spec) == "" {
 			d.Spec.Template.Annotations = map[string]string{AnnotationSecretsVersion: in.SecretsVersion}
+		}
+		if in.OpenBaoVersion != "" && needKind(svc.Name, in.Spec) == "" {
+			if d.Spec.Template.Annotations == nil {
+				d.Spec.Template.Annotations = map[string]string{}
+			}
+			d.Spec.Template.Annotations[AnnotationOpenBaoVersion] = in.OpenBaoVersion
 		}
 		if opt.Telemetry.Endpoint != "" && needKind(svc.Name, in.Spec) == "" && in.Spec.Observed(svc) {
 			observe(d, in.App, svc, opt.Telemetry, in.ImageEnv[svc.Name])

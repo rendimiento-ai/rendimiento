@@ -157,6 +157,9 @@ func (k Kubernetes) Tarea(ctx context.Context, app *store.App, rel *store.Releas
 		}
 		base, baseVolumes = &dep.Spec.Template.Spec.Containers[0], dep.Spec.Template.Spec.Volumes
 	}
+	if err := k.secretosDeOpenBao(ctx, app.Name, t.SecretNames()); err != nil {
+		return fail("%v", err)
+	}
 	b := make([]byte, 3)
 	_, _ = rand.Read(b)
 	job := taskJob(app.Name, rel, t, base, baseVolumes, hex.EncodeToString(b)[:5])

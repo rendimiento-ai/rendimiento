@@ -579,6 +579,35 @@ func TestRenderCopySecrets(t *testing.T) {
 	}
 }
 
+// An app whose secrets come from OpenBao (encargo 175) carries a digest of
+// their versions on its pods, so a new version rolls them; its databases
+// carry none, and without OpenBao nothing is added.
+func TestRenderOpenBaoVersion(t *testing.T) {
+	s, err := spec.Parse([]byte(specYAML))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Services = s.Services[:1]
+	s.Services[0].Needs = []spec.Need{{Kind: spec.NeedPostgres}}
+	images := map[string]string{"web": "reg/web@sha256:1"}
+	objs, err := Render(Input{App: "secplus", Spec: *s, Images: images, OpenBaoVersion: "0123abcd"}, DefaultOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range objs.Deployments {
+		got := d.Spec.Template.Annotations[AnnotationOpenBaoVersion]
+		if want := map[bool]string{true: "", false: "0123abcd"}[d.Name == spec.NeedPostgres]; got != want {
+			t.Errorf("%s: OpenBao version %q, want %q", d.Name, got, want)
+		}
+	}
+	objs, _ = Render(Input{App: "secplus", Spec: *s, Images: images}, DefaultOptions())
+	for _, d := range objs.Deployments {
+		if _, has := d.Spec.Template.Annotations[AnnotationOpenBaoVersion]; has {
+			t.Errorf("%s carries an OpenBao version without OpenBao", d.Name)
+		}
+	}
+}
+
 // sinLimite is an ingress's annotations without the limit of requests every
 // ingress gets (encargo 166).
 func sinLimite(a map[string]string) map[string]string {

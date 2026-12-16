@@ -213,6 +213,21 @@ Los días y las horas se cuentan en `PUBLIC_STATS_TZ`.
 | `LOG_ARCHIVE_ACCESS_KEY`, `LOG_ARCHIVE_SECRET_KEY` | — | del Secret `rendimiento-logs` | las credenciales de un usuario que puede usar la cubeta; se cambian, probadas antes, en [Llaves y ajustes](../environment/deploy.md#keys-and-settings) |
 | `LOG_RETENTION_DAYS` | `365` | | los registros archivados se borran después de estos días (una regla de ciclo de vida en la cubeta) |
 
+## Secretos desde OpenBao {#openbao}
+
+Apagado a menos que se defina `OPENBAO_ADDR`: entonces los secretos de las aplicaciones vienen de OpenBao cuando se despliegan ([cómo](../architecture/security.md#openbao)).
+
+| Variable | Predeterminado | Ejemplo | Significado |
+|---|---|---|---|
+| `OPENBAO_ADDR` | *(vacío: apagado)* | `https://openbao.openbao.svc:8200` | la dirección de OpenBao |
+| `OPENBAO_MOUNT` | `secret` | | dónde está montado el motor KV versión 2 |
+| `OPENBAO_PREFIX` | `rendimiento` | | la carpeta de las aplicaciones en él: el secreto `X` de la aplicación `A` está en `<mount>/<prefix>/A/X` |
+| `OPENBAO_AUTH` | `kubernetes` | `token` | cómo entra la plataforma: con su cuenta de servicio (autenticación de Kubernetes), o con un token de un archivo |
+| `OPENBAO_ROLE` | `rendimiento` | | el rol de la autenticación de Kubernetes |
+| `OPENBAO_AUTH_PATH` | `kubernetes` | | dónde está montado el método de autenticación de Kubernetes |
+| `OPENBAO_TOKEN_FILE` | — | `/etc/openbao/token` | el archivo del token, con `OPENBAO_AUTH=token` (montado desde un Secret; se lee en cada llamada) |
+| `OPENBAO_CA_FILE` | — | `/etc/openbao/ca.crt` | la autoridad que firma el certificado de OpenBao, cuando no es pública |
+
 ## Complementos {#add-ons}
 
 | Variable | Predeterminado | Significado |

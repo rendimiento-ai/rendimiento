@@ -34,6 +34,7 @@ import (
 	"k8s.io/client-go/kubernetes"
 
 	"github.com/rendimiento-ai/rendimiento/internal/notify"
+	"github.com/rendimiento-ai/rendimiento/internal/openbao"
 	"github.com/rendimiento-ai/rendimiento/internal/pipeline"
 	"github.com/rendimiento-ai/rendimiento/internal/procedencia"
 	"github.com/rendimiento-ai/rendimiento/internal/render"
@@ -104,6 +105,9 @@ type Platform struct {
 	Notify *notify.Notifier
 	// Destino is where releases run (nil: the cluster, through Kube).
 	Destino destino.Destino
+	// OpenBao is where the apps' secrets come from in the cluster, when the
+	// installation keeps them there (OPENBAO_ADDR, encargo 175; nil: off).
+	OpenBao *openbao.Fuente
 	// Copias is where pull requests' copies run (nil: the cluster, through
 	// Kube; none without it).
 	Copias Copias
@@ -1428,7 +1432,7 @@ func (p *Platform) Target() destino.Destino {
 	if p.Kube == nil {
 		return destino.Ninguno{}
 	}
-	k := destino.Kubernetes{Kube: p.Kube, Clientset: p.Clientset}
+	k := destino.Kubernetes{Kube: p.Kube, Clientset: p.Clientset, OpenBao: p.OpenBao}
 	if p.Store != nil {
 		k.Org = p.orgSlug
 	}

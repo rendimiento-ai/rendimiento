@@ -70,6 +70,13 @@ func setup(t *testing.T) (client.Client, *fakeDNS) {
 // setupWith starts the controller with these render options.
 func setupWith(t *testing.T, opt render.Options) (client.Client, *fakeDNS) {
 	t.Helper()
+	return setupReconciler(t, opt, nil)
+}
+
+// setupReconciler starts the controller with these render options, after
+// change (if any) sets up the rest of the reconciler.
+func setupReconciler(t *testing.T, opt render.Options, change func(*AppReconciler)) (client.Client, *fakeDNS) {
+	t.Helper()
 	ctrl.SetLogger(logr.Discard())
 	cfg := kubeConfig(t)
 
@@ -81,7 +88,11 @@ func setupWith(t *testing.T, opt render.Options) (client.Client, *fakeDNS) {
 		t.Fatal(err)
 	}
 	dns := &fakeDNS{records: map[string]string{}}
-	if err := (&AppReconciler{Client: mgr.GetClient(), Scheme: scheme, Render: opt, DNS: dns}).SetupWithManager(mgr); err != nil {
+	r := &AppReconciler{Client: mgr.GetClient(), Scheme: scheme, Render: opt, DNS: dns}
+	if change != nil {
+		change(r)
+	}
+	if err := r.SetupWithManager(mgr); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())

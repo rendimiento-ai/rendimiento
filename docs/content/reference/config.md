@@ -213,6 +213,21 @@ Days and hours are counted in `PUBLIC_STATS_TZ`.
 | `LOG_ARCHIVE_ACCESS_KEY`, `LOG_ARCHIVE_SECRET_KEY` | — | from Secret `rendimiento-logs` | credentials of a user allowed to use the bucket; change, tested first, under [Keys and settings](../environment/deploy.md#keys-and-settings) |
 | `LOG_RETENTION_DAYS` | `365` | | archived logs are deleted after this many days (a lifecycle rule on the bucket) |
 
+## Secrets from OpenBao {#openbao}
+
+Off unless `OPENBAO_ADDR` is set: then the apps' secrets come from OpenBao when they deploy ([how](../architecture/security.md#openbao)).
+
+| Variable | Default | Example | Meaning |
+|---|---|---|---|
+| `OPENBAO_ADDR` | *(empty: off)* | `https://openbao.openbao.svc:8200` | OpenBao's address |
+| `OPENBAO_MOUNT` | `secret` | | the KV version 2 engine's mount |
+| `OPENBAO_PREFIX` | `rendimiento` | | the apps' folder in it: secret `X` of app `A` is at `<mount>/<prefix>/A/X` |
+| `OPENBAO_AUTH` | `kubernetes` | `token` | how the platform signs in: with its service account (Kubernetes auth), or with a token from a file |
+| `OPENBAO_ROLE` | `rendimiento` | | the Kubernetes auth role |
+| `OPENBAO_AUTH_PATH` | `kubernetes` | | the Kubernetes auth method's mount |
+| `OPENBAO_TOKEN_FILE` | — | `/etc/openbao/token` | the token's file, for `OPENBAO_AUTH=token` (mounted from a Secret; read on each call) |
+| `OPENBAO_CA_FILE` | — | `/etc/openbao/ca.crt` | the CA that signs OpenBao's certificate, when it is not a public one |
+
 ## Add-ons
 
 | Variable | Default | Meaning |

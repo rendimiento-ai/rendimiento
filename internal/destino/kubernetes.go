@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strconv"
+	"strings"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -11,6 +12,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/rendimiento-ai/rendimiento/api/v1alpha1"
+	"github.com/rendimiento-ai/rendimiento/internal/openbao"
 	"github.com/rendimiento-ai/rendimiento/internal/render"
 	"github.com/rendimiento-ai/rendimiento/internal/store"
 )
@@ -26,6 +28,10 @@ type Kubernetes struct {
 	// App object carries it (render.LabelOrg) to the cluster. Nil: every
 	// app is the platform's.
 	Org func(ctx context.Context, appID int64) (string, error)
+	// OpenBao is where the apps' secrets come from (encargo 175; nil: off):
+	// the App object then lists every secret the release reads, for the
+	// controller, and deploy tasks get theirs before they start.
+	OpenBao *openbao.Fuente
 }
 
 // org is the address of the app's organization.
@@ -91,6 +97,18 @@ func (k Kubernetes) Aplicar(ctx context.Context, app string, rel *store.Release)
 		cr.Spec.Observe = rel.Spec.Observe
 		cr.Spec.Images = rel.Images
 		cr.Spec.Release = rel.Number
+		if k.OpenBao != nil {
+			// The App object holds only the services and jobs: the tasks'
+			// and tests' secret names come from here (as a copy's do).
+			if cr.Annotations == nil {
+				cr.Annotations = map[string]string{}
+			}
+			if names := rel.Spec.SecretNames(); len(names) > 0 {
+				cr.Annotations[render.AnnotationCopySecrets] = strings.Join(names, ",")
+			} else {
+				delete(cr.Annotations, render.AnnotationCopySecrets)
+			}
+		}
 		err = k.Kube.Update(ctx, &cr)
 		if apierrors.IsConflict(err) && attempt < 5 {
 			continue
