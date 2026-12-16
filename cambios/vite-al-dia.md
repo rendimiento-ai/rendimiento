@@ -1,0 +1,1 @@
+- **Security:** the web UI builds with vite 8.4.4 and react-router 7.18.8: vite 8.3.0 had a critical advisory (GHSA-p4f5-76q4-ffq7, its development server) that the security review stopped every branch for.
