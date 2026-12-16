@@ -10,6 +10,7 @@ import { TextoConFormato } from "../components/texto";
 import { Rama } from "../components/lo-ultimo";
 import { forjaOf } from "../forja";
 import { Pasos } from "../components/pasos";
+import { Escalera } from "../components/peldanos";
 import { EsqCosa, EsqRenglones } from "../components/esqueleto";
 import { anotar } from "../uso";
 import { ProbarIntegracion } from "../components/probar-integracion";
@@ -139,6 +140,7 @@ export function RunPage() {
         {run.message && ` · ${run.message}`}
         {!!run.retries && ` · ${tn(run.retries, "retried once", "retried {n} times")}`}
       </p>
+      <Escalera run={run} />
 
       {run.status === "failed" && <WhyFailed run={run} d={diagnosis} setD={setDiagnosis} />}
       {run.status === "failed" && !run.deploy && app && run.branch !== app.defaultBranch && <StaleLockfile run={run} app={name} />}
@@ -168,9 +170,9 @@ export function RunPage() {
                   <button className="small" onClick={() => { follow.current = false; logRef.current?.querySelector(".err")?.scrollIntoView({ block: "center", behavior: "smooth" }); }}>{t("Jump to the error")}</button>
                 )}
               </div>
-              {step.message && step.status !== "succeeded" && step.status !== "reused" && <div className="alert">{step.message}</div>}
+              {step.message && step.status !== "succeeded" && step.status !== "reused" && step.status !== "waiting" && <div className="alert">{step.message}</div>}
               <Registro text={logs[step.id]} innerRef={logRef} onScroll={(near) => { follow.current = near; }}
-                empty={step.status === "pending" ? t("Waiting to start…") : step.status === "skipped" ? t("Skipped.") : step.status === "reused" ? t("Nothing in this service changed, so it was not rebuilt: ") + (step.message ?? "") : t("No output yet.")} />
+                empty={step.status === "waiting" ? step.message ?? t("It waits for a higher rung of the branch.") : step.status === "pending" ? t("Waiting to start…") : step.status === "skipped" ? t("Skipped.") : step.status === "reused" ? t("Nothing in this service changed, so it was not rebuilt: ") + (step.message ?? "") : t("No output yet.")} />
             </div>
           )}
         </div>
@@ -214,7 +216,7 @@ function enVivo(x: Step, e: PasoEnVivo): Step {
       y.startedAt = e.startedAt ?? (x.status === "running" ? x.startedAt : undefined) ?? ahora;
       y.finishedAt = undefined;
       break;
-    default: // succeeded, failed, skipped, reused
+    default: // succeeded, failed, skipped, reused, waiting
       y.startedAt = e.startedAt ?? x.startedAt;
       y.finishedAt = e.finishedAt ?? (y.startedAt ? (x.status === "running" ? ahora : x.finishedAt ?? ahora) : undefined);
   }

@@ -65,8 +65,9 @@ func manifest(name, baseURL string) map[string]any {
 			"statuses": "read",
 		},
 		// pull_request: a preview copy is made when its pull request opens
-		// and removed when it closes.
-		"default_events": []string{"push", "pull_request"},
+		// and removed when it closes; it and pull_request_review (an
+		// approval) climb a branch's rungs (decision 306).
+		"default_events": []string{"push", "pull_request", "pull_request_review"},
 	}
 }
 

@@ -102,6 +102,7 @@ fixes:
 | `build.dockerfile` | string | `Dockerfile` | Path of the Dockerfile, relative to `path`. |
 | `build.args` | map | none | Build arguments (Dockerfile `ARG`s), or build environment for Railpack. `GIT_SHA` is always passed to Dockerfiles. |
 | `build.start` | string | detected | Railpack only: the start command. |
+| `build.from` | `push` \| `review` \| `ready` \| `main` | `push` | The rung the build runs from ([Rungs](peldanos.md)). |
 | `test.image` | string | — | Image the test runs in. |
 | `test.command` | string | — | Shell command, run in the service's folder; a non-zero exit fails the run and skips the build. |
 | `test.size`, `test.resources` | as for the service | 250m / 256Mi, limit 2Gi | The test pod's requests and limits. |
@@ -109,6 +110,8 @@ fixes:
 | `test.env` | map | none | Environment variables for the tests. |
 | `test.postgres` | bool | `false` | A throwaway PostgreSQL next to the tests, in `DATABASE_URL` ([Tests](builds.md#tests)). |
 | `test.cache` | bool | `false` | Keep `/cache` between runs; Go, npm and pip use it ([Tests](builds.md#tests)). |
+| `test.from` | `push` \| `review` \| `ready` \| `main` | `push` | The rung the test runs from ([Rungs](peldanos.md)). |
+| `test.mode` | `always` \| `changes` | as today | `always`: on every run of its rung and above, even if it passed these files before. `changes`: only when the push changes the service's `path` or `watch:` ([Rungs](peldanos.md#mode)). |
 
 ### Running
 
@@ -213,7 +216,7 @@ How the service is described on the Services page, for other apps:
 | `schedule` | cron | **required** | Standard 5-field cron or `@daily` style. |
 | `timeZone` | IANA name | cluster time (UTC) | e.g. `America/New_York`. |
 | `service` / `path` / `image` | exactly one | — | Use a service's released image, build this folder, or run a ready-made image. |
-| `watch`, `build` | as for services | | For `path` jobs. |
+| `watch`, `build` | as for services | | For `path` jobs; `build.from` too. |
 | `command`, `args` | lists | | What to run. |
 | `size`, `resources` | as for services | `small` | |
 | `timeout` | seconds | none | Stop a run after this long. |
@@ -245,6 +248,8 @@ Commands run as CI steps; see [Tasks](tasks.md) for when they run and how secret
 | `watch` | list of paths | none | More paths whose changes run the task. |
 | `after` | list | none | Services and builds (their build) and tasks to wait for. |
 | `when` | `deploy` \| `always` | `deploy` | `deploy`: pushes to the default branch only. `always`: every run, including branches and pull requests. (Not `on:`, which YAML reads as `true`.) |
+| `from` | `push` \| `review` \| `ready` \| `main` | by `when` | Build tasks: the rung the task runs from ([Rungs](peldanos.md)). `when: deploy` is `from: main`, `when: always` is `from: push`; with `from:`, leave `when:` out. |
+| `mode` | `always` \| `changes` | as today | Build tasks: as `test.mode`. |
 | `optional` | bool | `false` | A failure doesn't fail the run. |
 | `size`, `resources` | as for services | `medium` | |
 | `timeout` | seconds | `STEP_TIMEOUT` | Only shorter than the platform's limit. |

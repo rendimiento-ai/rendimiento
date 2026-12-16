@@ -4631,4 +4631,18 @@ export const es: Record<string, string> = {
   "On its way:": "En camino:",
   "Steps:": "Pasos:",
   "Fold the steps": "Ocultar los pasos",
+  // Peldaños (decision 306, encargo 172).
+  "Every push": "Cada envío",
+  "In review": "En revisión",
+  "Ready to integrate": "Lista para integrar",
+  "On main": "Principal",
+  "Rungs": "Peldaños",
+  "from here": "desde aquí",
+  "only on changes": "solo con cambios",
+  "The branch is at «{rung}».": "La rama está en «{rung}».",
+  "Nothing waits for a higher rung.": "Nada espera un peldaño más alto.",
+  "Waiting for «{rung}»:": "Esperan «{rung}»:",
+  "This app has no steps to test or build.": "Esta aplicación no tiene pasos que probar ni construir.",
+  "It waits for a higher rung of the branch.": "Espera un peldaño más alto de la rama.",
+  "Each step runs from a rung of the branch and on every rung above it. A step above the branch's rung waits, and runs in the same run when the branch climbs. Change it in rendimiento.yaml with": "Cada paso corre desde un peldaño de la rama y en todos los de arriba. Un paso más arriba que la rama espera, y corre en la misma ejecución cuando la rama sube. Se cambia en rendimiento.yaml con",
 };

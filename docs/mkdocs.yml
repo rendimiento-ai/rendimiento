@@ -91,6 +91,7 @@ plugins:
             Apps day to day: Las aplicaciones en el día a día
             Builds and tests: Construcciones y pruebas
             Tasks (commands in CI): Tareas (comandos en la integración continua)
+            Rungs (each step runs from a rung of the branch): Peldaños (cada paso corre desde un peldaño de la rama)
             Declared fixes (lockfiles and go.sum): Arreglos declarados (archivos de bloqueo y go.sum)
             Reliability (uptime and charts): Confiabilidad (disponibilidad y gráficas)
             Roads (branches as caminos): Caminos (las ramas como veredas)
@@ -209,6 +210,7 @@ nav:
       - Apps day to day: guide/apps.md
       - Builds and tests: guide/builds.md
       - Tasks (commands in CI): guide/tasks.md
+      - Rungs (each step runs from a rung of the branch): guide/peldanos.md
       - Declared fixes (lockfiles and go.sum): guide/fixes.md
       - Reliability (uptime and charts): guide/reliability.md
       - Roads (branches as caminos): guide/caminos.md

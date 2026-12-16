@@ -1409,4 +1409,13 @@ var catalog = map[string]string{
 	"not a URL":          "no es una URL",
 	"no host in the URL": "la URL no tiene servidor",
 	"its credential Secret %s cannot be read": "no se puede leer su Secret de credenciales %s",
+	// Peldaños (decision 306, encargo 172).
+	"waits for «In review»: it runs once the branch has an open pull request":   "espera «En revisión»: corre cuando la rama tenga una solicitud de incorporación abierta",
+	"waits for «Ready to integrate»: it runs once the pull request is approved": "espera «Lista para integrar»: corre cuando aprueben la solicitud de incorporación",
+	"waits for «On main»: it runs when the change reaches the default branch":   "espera «Principal»: corre cuando el cambio llegue a la rama principal",
+	"passed «Every push»; waiting for «In review»: %s":                          "pasó «Cada envío»; esperan «En revisión»: %s",
+	"passed «Every push»; waiting for «Ready to integrate»: %s":                 "pasó «Cada envío»; esperan «Lista para integrar»: %s",
+	"passed «In review»; waiting for «Ready to integrate»: %s":                  "pasó «En revisión»; esperan «Lista para integrar»: %s",
+	"the branch climbed to «In review»: running what waited for it":             "la rama subió a «En revisión»: corre lo que esperaba",
+	"the branch climbed to «Ready to integrate»: running what waited for it":    "la rama subió a «Lista para integrar»: corre lo que esperaba",
 }
