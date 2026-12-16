@@ -456,7 +456,7 @@ func TestRenderLocal(t *testing.T) {
 		t.Fatalf("ingresses = %d, want web's and tienda's", len(objs.Ingresses))
 	}
 	web, tienda := objs.Ingresses[0], objs.Ingresses[1]
-	if web.Spec.Rules[0].Host != "hola.localhost" || len(web.Spec.TLS) != 0 || len(web.Annotations) != 0 {
+	if web.Spec.Rules[0].Host != "hola.localhost" || len(web.Spec.TLS) != 0 || len(sinLimite(web.Annotations)) != 0 {
 		t.Fatalf("web must answer at hola.localhost with no certificate: %+v %+v", web.Spec, web.Annotations)
 	}
 	if len(tienda.Spec.TLS) != 1 || strings.Join(tienda.Spec.TLS[0].Hosts, " ") != "tienda.example.com" {
@@ -488,7 +488,7 @@ func TestRenderLocal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ing := objs.Ingresses[0]; len(ing.Spec.TLS) != 0 || len(ing.Annotations) != 0 || opt.URL("tienda.example.com") != "http://tienda.example.com" {
+	if ing := objs.Ingresses[0]; len(ing.Spec.TLS) != 0 || len(sinLimite(ing.Annotations)) != 0 || opt.URL("tienda.example.com") != "http://tienda.example.com" {
 		t.Fatalf("without an issuer there is no certificate to wait for: %+v %+v", ing.Spec.TLS, ing.Annotations)
 	}
 }
@@ -577,4 +577,16 @@ func TestRenderCopySecrets(t *testing.T) {
 	if _, ok := IsPreviewSecret("pagos"); ok {
 		t.Fatal("pagos is no variant")
 	}
+}
+
+// sinLimite is an ingress's annotations without the limit of requests every
+// ingress gets (encargo 166).
+func sinLimite(a map[string]string) map[string]string {
+	out := map[string]string{}
+	for k, v := range a {
+		if k != AnnotationLimitRPS {
+			out[k] = v
+		}
+	}
+	return out
 }

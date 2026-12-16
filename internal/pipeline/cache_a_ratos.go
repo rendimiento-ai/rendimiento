@@ -59,7 +59,11 @@ func (k *KubeExecutor) cacheARatos(ctx context.Context, pod *corev1.Pod, step St
 	off := append(k.nodesOff(), step.evitar...)
 	var cabe []candidato
 	for _, n := range k.nodosARatos(ctx) {
-		if n.Spec.Unschedulable || !nodoListo(n) || k.ajustesDe(n.Name).SinPruebas || slicesContains(off, n.Name) {
+		// The pod's own rules count too (afin): a step that keeps a node
+		// out (nodes that do not build, a drawer with tests off) pinned
+		// there would ask for that node and not that node at once, and
+		// wait for ever.
+		if n.Spec.Unschedulable || !nodoListo(n) || k.ajustesDe(n.Name).SinPruebas || slicesContains(off, n.Name) || !afin(pod, n) {
 			continue
 		}
 		if presionDisco(n) || k.sinDisco(n.Name) {

@@ -80,6 +80,7 @@ Arrancado a mano o en un contenedor, rendimiento no lee ningún archivo: sus aju
 | Variable | Predeterminado | Significado |
 |---|---|---|
 | `INGRESS_CLASS` | `nginx` | el `ingressClassName` de las entradas de las aplicaciones |
+| `ENCABEZADOS_INGRESS` | *(vacío)* | `1`: las entradas de las aplicaciones llevan sus encabezados de seguridad; póngalo cuando el `global-allowed-response-headers` de ingress-nginx los liste ([Encabezados de seguridad de las aplicaciones](../architecture/security.md#security-headers-of-the-apps)) |
 | `CLUSTER_ISSUER` | `letsencrypt-prod` | el emisor de cert-manager para los certificados de las aplicaciones; definida y vacía: ninguno, las aplicaciones se publican por HTTP simple |
 | `CERT_MANAGER_NAMESPACE` | `cert-manager` | donde cert-manager lee los secretos del emisor: una ficha de Cloudflare cambiada en [Llaves y ajustes](../environment/deploy.md#keys-and-settings) también se escribe ahí |
 | `TESTED_SETTINGS` | *(vacío)* | `ignore`: arrancar con `REGISTRY`, `DNS_ZONE`, `DNS_TARGET`, `CLUSTER_ISSUER`, `STORAGE_CLASS`, `INGRESS_CLASS` y `BASE_URL` del ConfigMap, aunque se hayan cambiado en [Llaves y ajustes](../environment/deploy.md#settings-tested-first) |
