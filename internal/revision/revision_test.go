@@ -167,9 +167,15 @@ func TestConfiguracion(t *testing.T) {
 		"cookies.js":   []byte("res.cookie('sid', id, { httpOnly: false, sameSite: 'none' });\n"),
 		"commented.go": []byte("package x\n// InsecureSkipVerify: true is never used here\n"),
 		"secure.js":    []byte("// nothing to do with sessions\nconst o = { secure: false };\n"),
+		// A mark with its reason keeps the line quiet; a bare one does not.
+		"registry.go": []byte("package x\nvar a = &tls.Config{InsecureSkipVerify: true} //nolint:gosec // the home registry's self-signed certificate\nvar b = &tls.Config{InsecureSkipVerify: true} //nolint:gosec\n"),
+		"mirror.py":   []byte("requests.get(u, verify=False)  # nosec B501 -- the internal mirror's own CA\n"),
+		// Sentences about cookies are not cookie settings; a header is.
+		"words.go":  []byte("package x\nvar t = M(\"A cookie with SameSite=None\")\nvar r = M(\"SameSite=None sends the cookie with requests other sites make.\")\n"),
+		"header.go": []byte("package x\n// the session cookie\nvar h = \"sid=1; SameSite=None; Secure\"\n"),
 	}
 	r := Revisar(context.Background(), Entrada{Archivos: files, Hoy: hoy})
-	want := map[string]bool{"app.py:3": false, "app.py:4": false, "app.py:6": false, "client.go:2": false, "cookies.js:1": false}
+	want := map[string]bool{"app.py:3": false, "app.py:4": false, "app.py:6": false, "client.go:2": false, "cookies.js:1": false, "registry.go:3": false, "header.go:3": false}
 	for _, h := range r.Hallazgos {
 		if h.Clase != Configuracion {
 			continue
