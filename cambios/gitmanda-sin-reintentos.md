@@ -1,0 +1,1 @@
+- Git manda no longer tries a failed change again on every timed read. Before, a change from git that could not be applied (for example, a pre-deploy task that failed) was retried every three minutes, and each try made a new release. Now it waits for a new commit in the configuration repository or for **Sync now**. A repository that could not be read is still read again.

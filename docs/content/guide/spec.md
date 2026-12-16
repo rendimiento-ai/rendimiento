@@ -102,6 +102,7 @@ fixes:
 | `build.dockerfile` | string | `Dockerfile` | Path of the Dockerfile, relative to `path`. |
 | `build.args` | map | none | Build arguments (Dockerfile `ARG`s), or build environment for Railpack. `GIT_SHA` is always passed to Dockerfiles. |
 | `build.start` | string | detected | Railpack only: the start command. |
+| `build.from` | `push` \| `review` \| `ready` \| `main` | `push` | The rung the build runs from ([Rungs](peldanos.md)). |
 | `test.image` | string | — | Image the test runs in. |
 | `test.command` | string | — | Shell command, run in the service's folder; a non-zero exit fails the run and skips the build. |
 | `test.size`, `test.resources` | as for the service | 250m / 256Mi, limit 2Gi | The test pod's requests and limits. |
@@ -109,6 +110,8 @@ fixes:
 | `test.env` | map | none | Environment variables for the tests. |
 | `test.postgres` | bool | `false` | A throwaway PostgreSQL next to the tests, in `DATABASE_URL` ([Tests](builds.md#tests)). |
 | `test.cache` | bool | `false` | Keep `/cache` between runs; Go, npm and pip use it ([Tests](builds.md#tests)). |
+| `test.from` | `push` \| `review` \| `ready` \| `main` | `push` | The rung the test runs from ([Rungs](peldanos.md)). |
+| `test.mode` | `always` \| `changes` | as today | `always`: on every run of its rung and above, even if it passed these files before. `changes`: only when the push changes the service's `path` or `watch:` ([Rungs](peldanos.md#mode)). |
 
 ### Running
 
@@ -213,7 +216,7 @@ How the service is described on the Services page, for other apps:
 | `schedule` | cron | **required** | Standard 5-field cron or `@daily` style. |
 | `timeZone` | IANA name | cluster time (UTC) | e.g. `America/New_York`. |
 | `service` / `path` / `image` | exactly one | — | Use a service's released image, build this folder, or run a ready-made image. |
-| `watch`, `build` | as for services | | For `path` jobs. |
+| `watch`, `build` | as for services | | For `path` jobs; `build.from` too. |
 | `command`, `args` | lists | | What to run. |
 | `size`, `resources` | as for services | `small` | |
 | `timeout` | seconds | none | Stop a run after this long. |
@@ -245,6 +248,8 @@ Commands run as CI steps; see [Tasks](tasks.md) for when they run and how secret
 | `watch` | list of paths | none | More paths whose changes run the task. |
 | `after` | list | none | Services and builds (their build) and tasks to wait for. |
 | `when` | `deploy` \| `always` | `deploy` | `deploy`: pushes to the default branch only. `always`: every run, including branches and pull requests. (Not `on:`, which YAML reads as `true`.) |
+| `from` | `push` \| `review` \| `ready` \| `main` | by `when` | Build tasks: the rung the task runs from ([Rungs](peldanos.md)). `when: deploy` is `from: main`, `when: always` is `from: push`; with `from:`, leave `when:` out. |
+| `mode` | `always` \| `changes` | as today | Build tasks: as `test.mode`. |
 | `optional` | bool | `false` | A failure doesn't fail the run. |
 | `size`, `resources` | as for services | `medium` | |
 | `timeout` | seconds | `STEP_TIMEOUT` | Only shorter than the platform's limit. |
@@ -298,3 +303,22 @@ What AI may see of the app ([Apps whose data does not leave](ai.md#apps-whose-da
 ai:
   soloLocal: true
 ```
+
+## Security {#security}
+
+Every app with an address gets, without asking, security headers on each response and a limit of requests per visitor's IP ([Security headers of the apps](../architecture/security.md#security-headers-of-the-apps)). `security` changes or removes each one; every change says why, and stays written in the repository like a hold.
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `security.headers.<name>` | `{value, why}` or `{remove: true, why}` | — | The app's own value of a header the platform adds, or removed: the platform does not add it. Only `Strict-Transport-Security`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` and `Content-Security-Policy`. |
+| `security.rateLimit` | `{rps, why}` or `{remove: true, why}` | 50 a second | Requests a second from one IP, with bursts of up to five times as many. A service's own `ingress.annotations` `nginx.ingress.kubernetes.io/limit-rps` still wins. |
+
+```yaml
+security:
+  headers:
+    X-Frame-Options: { value: DENY, why: "nobody shows it inside another page" }
+    Content-Security-Policy: { remove: true, why: "it sends its own full CSP" }
+  rateLimit: { rps: 200, why: "an API with many clients behind one IP" }
+```
+
+In the cluster the ingress replaces a header the app sends itself: to keep its own, an app writes it here (a value, or removed). On one computer, rendimiento's own proxy keeps what the app sends and adds only what is missing, unless a value is written here.

@@ -80,6 +80,7 @@ Started by hand or in a container, rendimiento reads no file: its settings are t
 | Variable | Default | Meaning |
 |---|---|---|
 | `INGRESS_CLASS` | `nginx` | `ingressClassName` of app Ingresses |
+| `ENCABEZADOS_INGRESS` | *(empty)* | `1`: the apps' ingresses carry their security headers; set it once ingress-nginx's `global-allowed-response-headers` lists them ([Security headers of the apps](../architecture/security.md#security-headers-of-the-apps)) |
 | `CLUSTER_ISSUER` | `letsencrypt-prod` | cert-manager issuer for app certificates; set and empty: none, apps are published over plain HTTP |
 | `CERT_MANAGER_NAMESPACE` | `cert-manager` | where cert-manager reads the issuer's secrets: a Cloudflare token changed under [Keys and settings](../environment/deploy.md#keys-and-settings) is also written there |
 | `TESTED_SETTINGS` | *(empty)* | `ignore`: start with the ConfigMap's `REGISTRY`, `DNS_ZONE`, `DNS_TARGET`, `CLUSTER_ISSUER`, `STORAGE_CLASS`, `INGRESS_CLASS` and `BASE_URL`, whatever was changed under [Keys and settings](../environment/deploy.md#settings-tested-first) |

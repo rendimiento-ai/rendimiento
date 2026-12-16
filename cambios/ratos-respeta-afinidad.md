@@ -1,0 +1,1 @@
+- **Steps:** a test or task is no longer pinned to a node «a ratos» that its own rules keep out (a node that does not build, a drawer with tests off): such a pod asked for that node and not that node at once and stayed Pending until its step gave up.

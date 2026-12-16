@@ -91,6 +91,7 @@ plugins:
             Apps day to day: Las aplicaciones en el día a día
             Builds and tests: Construcciones y pruebas
             Tasks (commands in CI): Tareas (comandos en la integración continua)
+            Rungs (each step runs from a rung of the branch): Peldaños (cada paso corre desde un peldaño de la rama)
             Declared fixes (lockfiles and go.sum): Arreglos declarados (archivos de bloqueo y go.sum)
             Reliability (uptime and charts): Confiabilidad (disponibilidad y gráficas)
             Roads (branches as caminos): Caminos (las ramas como veredas)
@@ -125,6 +126,7 @@ plugins:
             Configuration in git (GitOps): Configuración en git (GitOps)
             Environments and promotion: Ambientes y promoción
             Putting an app up to date (each dependency update, read): Poner una aplicación al día (cada actualización de dependencias, leída)
+            The security review of each run: La revisión de seguridad de cada ejecución
             Developing it: Desarrollo
             Setting up and building: Preparación y construcción
             Go for this codebase: Go para este código
@@ -208,6 +210,7 @@ nav:
       - Apps day to day: guide/apps.md
       - Builds and tests: guide/builds.md
       - Tasks (commands in CI): guide/tasks.md
+      - Rungs (each step runs from a rung of the branch): guide/peldanos.md
       - Declared fixes (lockfiles and go.sum): guide/fixes.md
       - Reliability (uptime and charts): guide/reliability.md
       - Roads (branches as caminos): guide/caminos.md
@@ -241,6 +244,7 @@ nav:
       - Configuration in git (GitOps): guide/gitops.md
       - Environments and promotion: guide/ambientes.md
       - Putting an app up to date (each dependency update, read): guide/al-dia.md
+      - The security review of each run: guide/seguridad.md
   - Developing it:
       - develop/index.md
       - Go for this codebase: develop/go.md

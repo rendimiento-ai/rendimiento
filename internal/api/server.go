@@ -645,6 +645,8 @@ func (s *Server) Handler() http.Handler {
 	s.alDiaRoutes(auth)
 	// The dependencies it holds back, and their Renovate rules (retenciones.go, encargo 143).
 	s.retencionesRoutes(auth)
+	// The security review of each run, and its passes (seguridad.go, encargo 167).
+	s.seguridadRoutes(auth)
 	auth(store.MemberGuest, "GET /api/apps/{app}/libreta", s.appLibreta)
 	auth(store.MemberCollaborator, "POST /api/apps/{app}/libreta", s.anotarPedido)
 	auth(store.MemberCollaborator, "POST /api/apps/{app}/libreta/{id}/discard", s.descartarPedido)
@@ -763,6 +765,10 @@ func (s *Server) guard(next http.Handler) http.Handler {
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("Referrer-Policy", "same-origin")
+		// The same base as every app gets (encargo 166), stricter where the
+		// platform can be: nobody frames it.
+		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()")
+		h.Set("Content-Security-Policy", "frame-ancestors 'none'; object-src 'none'; base-uri 'self'")
 		if r.Method != http.MethodGet && r.Method != http.MethodHead && r.URL.Path != "/api/webhooks/github" {
 			if o := r.Header.Get("Origin"); o != "" && !sameOrigin(o, r) {
 				http.Error(w, "cross-origin request refused", http.StatusForbidden)
@@ -1346,6 +1352,13 @@ func (s *Server) atenderEvento(ctx context.Context, f forja.Forja, ev forja.Even
 			// A branch that already passed gets its copy now, not on its next push.
 			if c.HeadRef != "" {
 				go s.Platform.OpenedPreview(context.WithoutCancel(ctx), c.Repo, c.Number, c.HeadRef, c.HeadRepo)
+				go s.Platform.SubirRama(context.WithoutCancel(ctx), c.Repo, c.HeadRef, c.HeadRepo)
+			}
+		case "ready_for_review", "review_requested", forja.ActionReviewed:
+			// The branch may have climbed a rung: what waited for it runs
+			// now, on the same commit (peldaños, decision 306).
+			if c.HeadRef != "" {
+				go s.Platform.SubirRama(context.WithoutCancel(ctx), c.Repo, c.HeadRef, c.HeadRepo)
 			}
 		}
 	}

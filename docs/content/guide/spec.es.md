@@ -102,6 +102,7 @@ fixes:
 | `build.dockerfile` | texto | `Dockerfile` | Ruta del Dockerfile, relativa a `path`. |
 | `build.args` | mapa | ninguno | Argumentos de construcción (los `ARG` del Dockerfile), o entorno de construcción para Railpack. `GIT_SHA` siempre se pasa a los Dockerfiles. |
 | `build.start` | texto | detectado | Solo Railpack: el comando de inicio. |
+| `build.from` | `push` \| `review` \| `ready` \| `main` | `push` | El peldaño desde el que corre la construcción ([Peldaños](peldanos.md)). |
 | `test.image` | texto | — | Imagen en la que corren las pruebas. |
 | `test.command` | texto | — | Comando de la terminal, ejecutado en la carpeta del servicio; un código de salida distinto de cero hace fallar la ejecución y omite la construcción. |
 | `test.size`, `test.resources` | como en el servicio | 250m / 256Mi, límite 2Gi | Las solicitudes y los límites del pod de pruebas. |
@@ -109,6 +110,8 @@ fixes:
 | `test.env` | mapa | ninguno | Variables de entorno para las pruebas. |
 | `test.postgres` | booleano | `false` | Un PostgreSQL desechable junto a las pruebas, en `DATABASE_URL` ([Pruebas](builds.md#tests)). |
 | `test.cache` | booleano | `false` | Conservar `/cache` entre ejecuciones; Go, npm y pip lo usan ([Pruebas](builds.md#tests)). |
+| `test.from` | `push` \| `review` \| `ready` \| `main` | `push` | El peldaño desde el que corren las pruebas ([Peldaños](peldanos.md)). |
+| `test.mode` | `always` \| `changes` | como hasta hoy | `always`: en cada ejecución de su peldaño y los de arriba, aunque ya hayan pasado con estos archivos. `changes`: solo cuando el envío cambia el `path` o `watch:` del servicio ([Peldaños](peldanos.md#mode)). |
 
 ### Ejecución {#running}
 
@@ -213,7 +216,7 @@ Cómo se describe el servicio en la página Servicios, para las demás aplicacio
 | `schedule` | cron | **obligatorio** | Cron estándar de 5 campos o del estilo `@daily`. |
 | `timeZone` | nombre IANA | hora del clúster (UTC) | Por ejemplo `America/New_York`. |
 | `service` / `path` / `image` | exactamente uno | — | Usar la imagen publicada de un servicio, construir esta carpeta o ejecutar una imagen lista para usar. |
-| `watch`, `build` | como en los servicios | | Para las tareas programadas con `path`. |
+| `watch`, `build` | como en los servicios | | Para las tareas programadas con `path`; también `build.from`. |
 | `command`, `args` | listas | | Qué ejecutar. |
 | `size`, `resources` | como en los servicios | `small` | |
 | `timeout` | segundos | ninguno | Detener una ejecución pasado este tiempo. |
@@ -245,6 +248,8 @@ Comandos que se ejecutan como pasos de integración continua; vea [Tareas](tasks
 | `watch` | lista de rutas | ninguna | Más rutas cuyos cambios ejecutan la tarea. |
 | `after` | lista | ninguna | Servicios e imágenes (su construcción) y tareas a los que hay que esperar. |
 | `when` | `deploy` \| `always` | `deploy` | `deploy`: solo los envíos a la rama principal. `always`: cada ejecución, incluidas las ramas y las solicitudes de incorporación. (No `on:`, que YAML lee como `true`.) |
+| `from` | `push` \| `review` \| `ready` \| `main` | según `when` | Tareas de compilación: el peldaño desde el que corre la tarea ([Peldaños](peldanos.md)). `when: deploy` es `from: main` y `when: always` es `from: push`; con `from:`, no ponga `when:`. |
+| `mode` | `always` \| `changes` | como hasta hoy | Tareas de compilación: como `test.mode`. |
 | `optional` | booleano | `false` | Una falla no hace fallar la ejecución. |
 | `size`, `resources` | como en los servicios | `medium` | |
 | `timeout` | segundos | `STEP_TIMEOUT` | Solo puede ser menor que el límite de la plataforma. |
@@ -298,3 +303,22 @@ Lo que la IA puede ver de la aplicación ([Aplicaciones cuyos datos no salen](ai
 ai:
   soloLocal: true
 ```
+
+## Seguridad {#security}
+
+Toda aplicación con dirección recibe, sin pedirlo, encabezados de seguridad en cada respuesta y un límite de peticiones por IP de quien la visita ([Encabezados de seguridad de las aplicaciones](../architecture/security.md#security-headers-of-the-apps)). `security` cambia o quita cada uno; cada cambio dice por qué y queda escrito en el repositorio, como una retención.
+
+| Campo | Tipo | Predeterminado | Qué significa |
+|---|---|---|---|
+| `security.headers.<nombre>` | `{value, why}` o `{remove: true, why}` | — | El valor propio de la aplicación para un encabezado que pone la plataforma, o quitado: la plataforma no lo pone. Solo `Strict-Transport-Security`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` y `Content-Security-Policy`. |
+| `security.rateLimit` | `{rps, why}` o `{remove: true, why}` | 50 por segundo | Peticiones por segundo desde una IP, con ráfagas de hasta cinco veces más. La anotación propia de un servicio en `ingress.annotations`, `nginx.ingress.kubernetes.io/limit-rps`, sigue ganando. |
+
+```yaml
+security:
+  headers:
+    X-Frame-Options: { value: DENY, why: "nadie la muestra dentro de otra página" }
+    Content-Security-Policy: { remove: true, why: "manda su propia CSP completa" }
+  rateLimit: { rps: 200, why: "una API con muchos clientes detrás de una IP" }
+```
+
+En el clúster, el ingress reemplaza un encabezado que la aplicación manda por su cuenta: para conservar el suyo, la aplicación lo escribe aquí (un valor, o quitado). En una computadora, el proxy de rendimiento conserva lo que manda la aplicación y solo agrega lo que falta, salvo que aquí se escriba un valor.

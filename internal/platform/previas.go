@@ -400,6 +400,13 @@ func (p *Platform) previewFromRun(ctx context.Context, a *store.App, number int,
 	if err != nil {
 		return false
 	}
+	for _, st := range run.Steps {
+		if st.Kind == string(pipeline.KindBuild) && st.Status == string(pipeline.StatusWaiting) {
+			// An image still waits for a rung (peldaños): the run makes
+			// the copy itself once the branch climbs and it is built.
+			return false
+		}
+	}
 	sp := a.Spec
 	if raw, err := p.repos(a).FileAt(ctx, a.InstallationID, a.Repo, spec.FileName, run.SHA); err == nil {
 		if s, err := spec.Parse(raw); err == nil {

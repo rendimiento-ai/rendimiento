@@ -221,6 +221,9 @@ type Config struct {
 	// unsealed, and where it is (encargo 175). nil: OpenBao is off, and the
 	// page has no check for it.
 	OpenBao func(ctx context.Context) (version, where string, err error)
+	// Encabezados: the apps' ingresses carry their security headers
+	// (ENCABEZADOS_INGRESS=1, encargo 166).
+	Encabezados bool
 }
 
 // Forja is a GitLab or a Bitbucket workspace connected: its kind ("gitlab",

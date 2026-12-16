@@ -77,6 +77,15 @@ func TestCacheARatos(t *testing.T) {
 	if p := pod(); k.cacheARatos(ctx, p, step, nil) != "" || p.Spec.Volumes[0].PersistentVolumeClaim == nil || len(p.Spec.Tolerations) != 0 {
 		t.Fatalf("with no node for it, it stays as it was: %+v", p.Spec)
 	}
+	// A pod that keeps a node out by its own affinity is never pinned
+	// there, though that node has the most room: it would ask for that
+	// node and not that node at once, and wait for ever.
+	ajustes["laptop-node"] = AjustesARatos{}
+	fuera := pod()
+	evitarNodos(fuera, []string{"laptop-node"})
+	if n := k.cacheARatos(ctx, fuera, step, nil); n == "laptop-node" {
+		t.Fatalf("pinned to a node its own affinity keeps out: %+v", fuera.Spec.Affinity)
+	}
 	// A step without a cache is not this function's.
 	if k.cacheARatos(ctx, pod(), Step{Kind: KindTest}, nil) != "" {
 		t.Error("a step without a cache")

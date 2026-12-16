@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from "reac
 import { addonsApi, api, appSecretNames, duration, isLibrary, session, subscribe, timeAgo, universeApi, type App, type AppAccess, type AutoEncargo, type BranchKind, type DesvioCampo, type GitOpsMode, type GitOpsVista, type MemberRole, type PasoAmbiente, type PlanGit, type Release, type ReleasePolicy, type ReleaseSignature, type ReleaseTask, type ReleaseTest, type Run } from "../api";
 import { memberRoleLabel } from "./Members";
 import { autoEncargoName } from "./IA";
+import { TablaPeldanos } from "../components/peldanos";
 import { ErrorBox, PhaseBadge, ResourceTree, RunBadge, Switch, usePoll } from "../components/ui";
 import { Sello, selloDeVersion } from "../components/sello";
 import { fmtPct, ReliabilityTab } from "../components/reliability";
@@ -28,6 +29,7 @@ import { EvidenciaFallo } from "../components/evidencia";
 import { NodosDeLaApp } from "../components/nodos";
 import { PorRama } from "../components/por-rama";
 import { AvisoProteccion, RepositorioProteccion } from "../components/proteccion";
+import { SeguridadApp } from "../components/seguridad";
 
 // The app's sections, each at its own address (/apps/<name>/<id>), so every link that ever pointed at one still does.
 const tabs = [
@@ -234,6 +236,7 @@ function Overview({ name, app }: { name: string; app: Awaited<ReturnType<typeof 
   const { data: tree, error } = usePoll(() => api.resources(name), [name], 5000);
   return (
     <div className="stack resumen-ancho">
+      <SeguridadApp app={app} name={name} />
       <div className="grid servicios">
         {(app.spec.services ?? []).map((svc) => {
           const st = app.status.services?.find((s) => s.name === svc.name);
@@ -1296,7 +1299,7 @@ function ReleaseTests({ tests }: { tests: ReleaseTest[] }) {
   );
 }
 
-/** The Settings tab: who merges, when encargos open for failures, the app's secrets (values set here, never in git) and the danger zone. */
+/** The Settings tab: which step runs from which rung, who merges, when encargos open for failures, the app's secrets (values set here, never in git) and the danger zone. */
 function Settings({ name, app, secrets }: { name: string; app: App; secrets: string[] }) {
   const nav = useNavigate();
   return (
@@ -1307,6 +1310,8 @@ function Settings({ name, app, secrets }: { name: string; app: App; secrets: str
         <div className="row between"><span className="muted">{t("Default branch")}</span><code>{app.defaultBranch}</code></div>
         <RepositorioProteccion name={name} />
       </div>
+      <h2>{t("Rungs")}</h2>
+      <TablaPeldanos app={app} />
       <h2>{t("Merging")}</h2>
       <AutoMergeSetting app={app} />
       <SoloLocalSetting app={app} />

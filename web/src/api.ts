@@ -10,11 +10,13 @@ export type Need = string | { service: string; env?: string } | { postgres: { en
 
 export interface Service {
   name: string;
+  /** A ready-made image: nothing to test or build. */
+  image?: string;
   path?: string;
   language?: string;
   port?: number;
-  build?: { dockerfile?: string; args?: Record<string, string> };
-  test?: { image: string; command: string };
+  build?: { dockerfile?: string; args?: Record<string, string>; from?: Rung };
+  test?: { image: string; command: string; from?: Rung; mode?: StepMode };
   size?: Size;
   replicas?: number;
   domain?: string;
@@ -50,6 +52,8 @@ export interface Job {
   command?: string[];
   secrets?: string[];
   secretEnv?: Record<string, string>;
+  /** Jobs with their own path build an image; from: is the rung that build runs from. */
+  build?: { from?: Rung };
 }
 
 export interface Spec {
@@ -66,6 +70,15 @@ export interface Spec {
   // What AI may see of the app (encargo 120): soloLocal, only agents with a
   // local model read it.
   ai?: { soloLocal?: boolean };
+  // Changes to the security headers and the limit of requests per IP the
+  // platform puts in front of the app (encargo 166), each with its why.
+  security?: AppSecurity;
+}
+
+/** spec.Security: a header's own value or removed, and the limit of requests per IP. */
+export interface AppSecurity {
+  headers?: Record<string, { value?: string; remove?: boolean; why: string }>;
+  rateLimit?: { rps?: number; remove?: boolean; why: string };
 }
 
 /** What lets a change out (spec.Policy, encargo 116): the first whose when matches decides. */
@@ -188,6 +201,23 @@ export function isLibrary(s: Spec): boolean {
 }
 
 /** A command run as a CI step (mobile builds, smoke tests, release scripts). */
+/**
+ * The rung a step runs from (spec from:, decision 306): push «Cada envío», review «En revisión» (an open pull
+ * request), ready «Lista para integrar» (approved, or in the merge queue), main «Principal». Below it the step waits.
+ */
+export type Rung = "push" | "review" | "ready" | "main";
+
+/** How a step runs once its rung is reached (spec mode:): always, or only when the push changes its folder. */
+export type StepMode = "always" | "changes";
+
+/** A rung's number, 1 to 4, as runs and steps carry it (peldano, desde). */
+export const RUNGS: Rung[] = ["push", "review", "ready", "main"];
+
+/** The rung a task runs from: its from:, else when: always is push and when: deploy (the default) main. */
+export function taskRung(t: Task): Rung {
+  return t.from ?? (t.when === "always" ? "push" : "main");
+}
+
 export interface Task {
   name: string;
   /** build (a CI step, the default), pre-deploy or post-deploy. */
@@ -200,6 +230,9 @@ export interface Task {
   watch?: string[];
   after?: string[];
   when?: "deploy" | "always";
+  /** The rung it runs from (build tasks); without it, when: says. */
+  from?: Rung;
+  mode?: StepMode;
   optional?: boolean;
   env?: Record<string, string>;
   secrets?: string[];
@@ -271,7 +304,7 @@ export interface Step {
   service: string;
   kind: "test" | "build" | "task";
   dependsOn: string[];
-  status: "pending" | "running" | "succeeded" | "failed" | "skipped" | "reused";
+  status: "pending" | "running" | "succeeded" | "failed" | "skipped" | "reused" | "waiting";
   digest?: string;
   message?: string;
   startedAt?: string;
@@ -280,6 +313,8 @@ export interface Step {
   tries?: number;
   /** Where it ran: its pod's node, or each half of an image with the node of the daemon that built it. */
   lugares?: { nodo: string; arch?: string }[];
+  /** The rung it runs from, 1 «Cada envío» to 4 «Principal» (0 or none: a run from before rungs). */
+  desde?: number;
 }
 
 /** A branch's pull request that "Just open the pull request" opened, or found open already. */
@@ -326,6 +361,8 @@ export interface Run {
   /** The app's steps that stumbled lately (failed, then passed on the same commit), and from how many a step is flaky. */
   stumbles?: Record<string, number>;
   flakyAfter?: number;
+  /** The rung the run reached, 1 «Cada envío» to 4 «Principal» (none: a run from before rungs). */
+  peldano?: number;
 }
 
 /**
@@ -2278,6 +2315,15 @@ export const api = {
   retenciones: (app: string) => request<{ retenciones: Retencion[] }>("GET", `/api/apps/${app}/retenciones`),
   retener: (app: string, r: RetenerIn) => request<RetencionHecha>("POST", `/api/apps/${app}/retenciones`, r),
   fijadas: (runId: number) => request<{ fijadas: PaqueteCambio[] }>("GET", `/api/runs/${runId}/fijadas`),
+  /** A run's security review (encargo 167): null when it has none. */
+  seguridadDeRun: (runId: number) => request<SeguridadVista>("GET", `/api/runs/${runId}/seguridad`),
+  /** The newest security review of the app's default branch, and every pass. */
+  seguridad: (app: string) => request<SeguridadVista>("GET", `/api/apps/${app}/seguridad`),
+  /** Lets a run's findings that stop it through, saying why (all of them when huellas is empty): the run goes again. */
+  dejarPasar: (app: string, d: { runId: number; huellas?: string[]; razon: string }) => request<{ pases: PaseSeguridad[] | null; run?: Run | null; note?: string }>("POST", `/api/apps/${app}/seguridad/pases`, d),
+  levantarPase: (app: string, id: number) => request<{ ok: boolean }>("POST", `/api/apps/${app}/seguridad/pases/${id}/levantar`),
+  /** The apps whose default branch's newest review stops the deploy, for the bell. */
+  seguridadDetenidas: () => request<{ detenidas: { app: string; runId: number; detienen: number }[] }>("GET", "/api/seguridad/detenidas"),
   levantarRetencion: (app: string, id: number, razon: string) => request<RetencionHecha>("POST", `/api/apps/${app}/retenciones/${id}/levantar`, { razon }),
   alDiaAjustes: () => request<AlDiaAjustes>("GET", "/api/ia/al-dia"),
   putAlDiaAjustes: (a: AlDiaAjustes) => request<AlDiaAjustes>("PUT", "/api/ia/al-dia", a),
@@ -3527,6 +3573,21 @@ export const suenoApi = {
 /** Poner al día (decision 191): the report on a run of a dependency update's pull request. */
 export type AlDiaEstado = "pendiente" | "listo" | "sin_cambios" | "fallo" | "retenida";
 /** One dependency whose version an update (or a branch) changes, from its manifests and lockfiles (encargo 143). */
+// The security review of a run (internal/revision, encargo 167): each finding with its OWASP Top 10 category, its
+// severity, why, its evidence (a secret only masked) and its fix; what stops the deploy until a person lets it through.
+export type Gravedad = "critica" | "alta" | "media" | "baja";
+export type ClaseHallazgo = "dependencia" | "imagen" | "secreto" | "configuracion" | "plataforma";
+export interface PaseSeguridad {
+  id: number; huella: string; titulo: string; reason: string; por: string; cuando: string;
+  runId?: number; levantadoPor?: string; levantado?: string;
+}
+export interface HallazgoSeguridad {
+  huella: string; clase: ClaseHallazgo; owasp: string; gravedad: Gravedad; title: string; reason: string; fix: string;
+  evidencia: { archivo?: string; linea?: number; paquete?: string; version?: string; aviso?: string; muestra?: string };
+  detiene?: boolean; pase?: PaseSeguridad;
+}
+export interface RevisionSeguridad { hallazgos?: HallazgoSeguridad[] | null; revisado?: string[] | null; noRevisado?: string[] | null; detenida: boolean; cuando: string }
+export interface SeguridadVista { revision: RevisionSeguridad | null; runId?: number; pases: PaseSeguridad[]; costos: Partial<Record<ClaseHallazgo, number>> }
 export interface PaqueteCambio { paquete: string; ecosistema: string; antes?: string; despues?: string; archivo: string; directa?: boolean }
 /** A security advisory on a version an update changes: of the version kept (actual) or of the new one. */
 export interface AlDiaAviso { paquete: string; version: string; de: "actual" | "nueva"; id: string; resumen?: string; severidad?: string }

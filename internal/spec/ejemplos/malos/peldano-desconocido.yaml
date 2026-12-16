@@ -1,0 +1,8 @@
+# error: tasks[0].from "approved" must be push, review, ready or main
+services:
+  - name: web
+tasks:
+  - name: e2e
+    image: node:20
+    command: npm run e2e
+    from: approved

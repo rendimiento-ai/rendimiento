@@ -65,6 +65,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/mesa"
 	"github.com/rendimiento-ai/rendimiento/internal/notify"
 	"github.com/rendimiento-ai/rendimiento/internal/openbao"
+	"github.com/rendimiento-ai/rendimiento/internal/osv"
 	"github.com/rendimiento-ai/rendimiento/internal/pipeline"
 	"github.com/rendimiento-ai/rendimiento/internal/platform"
 	"github.com/rendimiento-ai/rendimiento/internal/probados"
@@ -299,6 +300,9 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	}
 	renderOpts.IngressClass = env("INGRESS_CLASS", renderOpts.IngressClass)
 	renderOpts.StorageClass = env("STORAGE_CLASS", renderOpts.StorageClass)
+	// ENCABEZADOS_INGRESS=1: ingress-nginx lets the apps' security headers
+	// through (its global-allowed-response-headers lists them; encargo 166).
+	renderOpts.Encabezados = env("ENCABEZADOS_INGRESS", "") == "1"
 	// VOLUME_LABELS is KEY=VALUE pairs added to every app volume claim, e.g.
 	// the Longhorn labels that put it in the nightly backup job.
 	renderOpts.VolumeLabels = map[string]string{}
@@ -470,6 +474,11 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 		Config: platform.Config{InternalGitOrigins: internalGitOrigins, InternalGitRepositories: internalGitRepositories, Registry: env("REGISTRY", "registry.example.lan:5000"), BaseURL: baseURL, Zone: os.Getenv("DNS_ZONE"), Railpack: os.Getenv("RAILPACK_IMAGE") != ""},
 	}
 	p.LiveQuota = liveQuota(settings)
+	// The security review of each run asks OSV about the dependencies
+	// (encargo 167): with it off, the review says it did not look.
+	if c, ok := avisosOSV(ctx, nada).(*osv.Client); ok && c != nil {
+		p.OSV = c
+	}
 	// Live events (log lines, step changes, cancels) cross between processes
 	// through Postgres: during an update the UI may be served by one version
 	// while the other still runs a build.
@@ -930,6 +939,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	srv.Environment.Config.Services = splitList(env("SERVICES", ""))
 	srv.Environment.Config.Admision = os.Getenv("ADMISION_IMAGENES")
 	srv.Environment.Config.NadaExterno = nada.Activa()
+	srv.Environment.Config.Encabezados = renderOpts.Encabezados
 	srv.Environment.Config.Bitacora = func(ctx context.Context) (map[int64]ancla.Estado, error) {
 		orgs, err := st.OrgsConBitacora(ctx)
 		if err != nil {
@@ -1257,6 +1267,9 @@ type plataformaMCP struct {
 	p   *platform.Platform
 	srv *api.Server
 }
+
+// The MCP reads the runs' security reviews from the store (encargo 167).
+var _ ruta.Revisor = plataformaMCP{}
 
 func (m plataformaMCP) StepLog(ctx context.Context, runID int64, step string) (string, error) {
 	return m.srv.StepLogText(ctx, runID, step)

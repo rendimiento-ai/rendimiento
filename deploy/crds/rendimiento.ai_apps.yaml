@@ -111,6 +111,16 @@ spec:
                           type: string
                         dockerfile:
                           type: string
+                        from:
+                          description: |-
+                            From is the rung the image is built from (push, review, ready or
+                            main; default push). Steps that wait for the build wait with it.
+                          enum:
+                          - push
+                          - review
+                          - ready
+                          - main
+                          type: string
                         start:
                           description: Start overrides the start command Railpack
                             detects.
@@ -250,6 +260,44 @@ spec:
               repo:
                 description: Repo is owner/name on GitHub, informational.
                 type: string
+              security:
+                description: |-
+                  Security mirrors rendimiento.yaml's security: changes to the security
+                  headers and the limit of requests per IP of the app's ingresses.
+                properties:
+                  headers:
+                    additionalProperties:
+                      description: |-
+                        HeaderRule is the app's own value of a header, or removed: the platform does
+                        not add it. Why is required.
+                      properties:
+                        remove:
+                          type: boolean
+                        value:
+                          type: string
+                        why:
+                          type: string
+                      required:
+                      - why
+                      type: object
+                    description: |-
+                      Headers changes or removes a header the platform adds, by its name
+                      (Content-Security-Policy, Strict-Transport-Security, ...).
+                    type: object
+                  rateLimit:
+                    description: RateLimit changes or turns off the limit of requests
+                      per IP.
+                    properties:
+                      remove:
+                        type: boolean
+                      rps:
+                        type: integer
+                      why:
+                        type: string
+                    required:
+                    - why
+                    type: object
+                type: object
               services:
                 description: Services mirrors rendimiento.yaml.
                 items:
@@ -280,6 +328,16 @@ spec:
                             Dockerfile when the service folder has one, Railpack otherwise.
                           type: string
                         dockerfile:
+                          type: string
+                        from:
+                          description: |-
+                            From is the rung the image is built from (push, review, ready or
+                            main; default push). Steps that wait for the build wait with it.
+                          enum:
+                          - push
+                          - review
+                          - ready
+                          - main
                           type: string
                         start:
                           description: Start overrides the start command Railpack
@@ -500,7 +558,26 @@ spec:
                           additionalProperties:
                             type: string
                           type: object
+                        from:
+                          description: |-
+                            From is the rung the tests run from (push, review, ready or main;
+                            default push). Below its rung the tests wait.
+                          enum:
+                          - push
+                          - review
+                          - ready
+                          - main
+                          type: string
                         image:
+                          type: string
+                        mode:
+                          description: |-
+                            Mode is always (run every time, even on main after the branch
+                            passed) or changes (on a branch, only when the push touches the
+                            service's folder). Without it, tests run on every branch push.
+                          enum:
+                          - always
+                          - changes
                           type: string
                         postgres:
                           description: |-

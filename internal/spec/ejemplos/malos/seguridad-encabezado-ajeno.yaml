@@ -1,0 +1,7 @@
+# error: only the headers the platform adds can be changed
+services:
+  - name: web
+    port: 8080
+security:
+  headers:
+    Server: { value: nginx, why: "un encabezado que la plataforma no pone" }

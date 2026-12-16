@@ -16,12 +16,14 @@ var translatedKeys = map[string]bool{
 	"message": true, "summary": true, "fix": true, "detail": true, "details": true,
 	"reason": true, "reasons": true, "verifyMessage": true, "resolution": true,
 	"description": true, "error": true, "result": true, "notes": true, "note": true,
+	// What a security review looked at, and what it could not (encargo 167).
+	"revisado": true, "noRevisado": true,
 }
 
 // Keys whose values are short labels: translated word for word or through a
 // pattern with enough fixed text (i18n.TranslateLabel), so names people
 // chose stay as they are.
-var labelKeys = map[string]bool{"name": true, "title": true, "label": true, "kind": true}
+var labelKeys = map[string]bool{"name": true, "title": true, "label": true, "kind": true, "titulo": true}
 
 // localized translates the JSON answers of /api/ for a browser that asks
 // for Spanish (Accept-Language). Streams (live events) and logs pass as they
