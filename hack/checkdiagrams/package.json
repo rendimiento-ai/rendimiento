@@ -2,5 +2,6 @@
   "name": "checkdiagrams",
   "private": true,
   "type": "module",
-  "dependencies": { "jsdom": "^25.0.0", "mermaid": "^11.0.0" }
+  "dependencies": { "jsdom": "^25.0.0", "mermaid": "^11.0.0" },
+  "overrides": { "katex": "^0.18.2" }
 }
