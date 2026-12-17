@@ -16,11 +16,9 @@
 package revision
 
 import (
-	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -100,7 +98,8 @@ func OWASPNombre(id string) string {
 }
 
 // Evidencia is where a finding was seen: a file and its line, or a
-// package and its version (with the advisory), or a masked secret.
+// package and its version (with the advisory), or a masked secret; on a
+// running copy, the request and its answer.
 type Evidencia struct {
 	Archivo string `json:"archivo,omitempty"`
 	Linea   int    `json:"linea,omitempty"`
@@ -111,12 +110,19 @@ type Evidencia struct {
 	// Muestra is what was seen: a secret masked (its first characters and
 	// its length), or the line's insecure setting.
 	Muestra string `json:"muestra,omitempty"`
+	// Peticion and Respuesta are, on a running copy, the request the review
+	// made and what came back (status, type, size, what it showed: never a
+	// secret's value).
+	Peticion  string `json:"peticion,omitempty"`
+	Respuesta string `json:"respuesta,omitempty"`
 }
 
 // Donde is where a finding was seen, in a few characters: file:line, or
 // package@version (its advisory, when it has one).
 func (e Evidencia) Donde() string {
 	switch {
+	case e.Peticion != "":
+		return e.Peticion
 	case e.Archivo != "" && e.Linea > 0:
 		return e.Archivo + ":" + strconv.Itoa(e.Linea)
 	case e.Paquete != "" && e.Aviso != "":
@@ -216,37 +222,7 @@ func Revisar(ctx context.Context, in Entrada) Revision {
 	case nDeps > 0:
 		r.Revisado = append(r.Revisado, M("dependencies against OSV's advisories (%d versions)", nDeps))
 	}
-	pases := map[string]Pase{}
-	for _, p := range in.Pases {
-		pases[p.Huella] = p
-	}
-	seen := map[string]bool{}
-	for i := range out {
-		h := &out[i]
-		if seen[h.Huella] {
-			continue
-		}
-		seen[h.Huella] = true
-		if p, ok := pases[h.Huella]; ok {
-			h.Pase = &p
-		} else if h.Detiene {
-			r.Detenida = true
-		}
-		r.Hallazgos = append(r.Hallazgos, *h)
-	}
-	if r.Hallazgos == nil {
-		r.Hallazgos = []Hallazgo{}
-	}
-	slices.SortStableFunc(r.Hallazgos, func(a, b Hallazgo) int {
-		if a.Detiene != b.Detiene {
-			if a.Detiene {
-				return -1
-			}
-			return 1
-		}
-		return cmp.Compare(a.Gravedad.rango(), b.Gravedad.rango())
-	})
-	return r
+	return cerrar(r, out, in.Pases)
 }
 
 // Detienen are the findings that stop the deploy and no pass lets through.

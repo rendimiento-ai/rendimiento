@@ -8,11 +8,11 @@ La revisión lee los archivos del commit de la ejecución (se saltan los binario
 
 - **Dependencias:** cada versión de los archivos de bloqueo y manifiestos de la aplicación (`package-lock.json`, `package.json`, `requirements*.txt`, `poetry.lock`, `uv.lock`, `Pipfile.lock`, `go.mod`, `Cargo.lock`), consultadas a [OSV](https://osv.dev) en un solo lote. Un aviso sin gravedad cuenta como medio.
 - **Imagen base y entorno de ejecución:** cada `FROM` del Dockerfile y la versión del entorno que nombra el repositorio (la etiqueta de la imagen, `go.mod`, `.python-version`, `.nvmrc`). Una imagen sin etiqueta o con `:latest`, y un entorno que ya terminó su vida útil (Python, Node, Go, Ruby…), son hallazgos.
-- **Secretos:** tokens con una forma conocida (llaves de la nube, GitHub, Slack, Stripe, llaves privadas…) y valores largos que parecen aleatorios asignados a nombres como `password`, `secret`, `token` o `api_key`. Un valor que dice que es de relleno (`example`, `changeme`, `${VAR}`…) no lo es, ni una línea que dice `example` en un archivo de pruebas (`_test`, `test_`, `.spec.`, `.test.`, o bajo `test/`, `tests/`, `testdata/`, `fixtures/`). **Un secreto nunca se muestra completo:** el hallazgo da su archivo, su línea y los primeros y últimos caracteres.
+- **Secretos:** tokens con una forma conocida (llaves de la nube, GitHub, Slack, Stripe, llaves privadas…) y valores largos que parecen aleatorios asignados a nombres como `password`, `secret`, `token` o `api_key`. Un valor que dice que es de relleno (`example`, `changeme`, `${VAR}`…) no lo es, ni uno inventado a mano (ocho letras o dígitos seguidos, como `abcdefgh` o `23456789`, que un secreto generado prácticamente nunca tiene), ni código donde el lenguaje pondría comillas a un valor (`token: map[…]{}` en Go, Python, JavaScript…; en `.env` y YAML un valor sin comillas sí cuenta), ni una línea que dice `example` en un archivo de pruebas (`_test`, `test_`, `.spec.`, `.test.`, o bajo `test/`, `tests/`, `testdata/`, `fixtures/`). **Un secreto nunca se muestra completo:** el hallazgo da su archivo, su línea y los primeros y últimos caracteres.
 - **Configuración insegura en el código:** cookies sin `Secure` o sin `HttpOnly`, `SameSite=None`, la depuración encendida, certificados TLS que no se revisan y CORS abierto a cualquier origen con credenciales.
 - **La configuración que genera rendimiento:** de `rendimiento.yaml`, HTTPS sin forzar en un ingress, CORS abierto con credenciales, la depuración encendida en `env` y un secreto escrito en `env` en lugar de cargarse con `secretEnv`.
 
-Los encabezados de seguridad que manda cada ingress (Seguridad 1) todavía no se revisan: entran a la revisión cuando ese trabajo esté en la rama principal.
+Los encabezados de seguridad que manda cada ingress (Seguridad 1) se revisan en la copia corriendo, más abajo: [Con la aplicación corriendo](#running-copy).
 
 ## Cada hallazgo {#each-finding}
 
@@ -47,6 +47,19 @@ Las reglas de cookies tampoco cuentan una frase que nombra una configuración (`
 - **Agentes:** `ejecucion_leer` da la revisión de la ejecución (`seguridad`), y `app_estado` la última de la rama principal con su ejecución.
 
 Cada hallazgo ofrece **Mandar un agente a arreglarlo**, con lo que costaría según el precio que el [estimador](ai.md) le pone a un encargo; abre un encargo con la evidencia del hallazgo, nunca con el valor del secreto.
+
+## Con la aplicación corriendo {#running-copy}
+
+Cuando las revisiones de una rama corren [en seco contra una copia suya](../future/previews.md#en-seco) (la copia de su solicitud de incorporación, o una copia corta hecha para ellas), la revisión también mira esa copia cuando ya corre el commit, desde fuera, como la vería cualquiera en internet. Solo lee: cada petición es un `GET` o un `OPTIONS`, va a la dirección de la copia o a su servicio dentro del clúster, nunca a producción, y no escribe ni borra nada. Mira:
+
+- **Encabezados de seguridad:** los que la plataforma pone en la dirección de la aplicación (cuando el ingress los deja pasar, `ENCABEZADOS_INGRESS=1`) y los de la propia aplicación. Una aplicación que no manda ninguno propio igual muestra los de la plataforma; si falta uno, es un hallazgo medio.
+- **TLS:** la versión y el certificado con que responde la dirección, si acepta una versión vieja de TLS (1.0 o 1.1), un certificado a punto de vencer, y si el HTTP simple se manda a HTTPS. Una copia cuyo certificado aún se está emitiendo lo dice en **No se revisó**, no como hallazgo.
+- **Lo que responde sin iniciar sesión:** `/.env`, `.git`, la consola de un depurador (`/console`, `/debug`), `pprof` y `expvar` de Go, el actuator de Spring, `/metrics` en la dirección, el estado del servidor de Apache, `phpinfo()`, listados de carpetas, la documentación de la API, páginas de administración que no piden contraseña, y las rutas que el código de la aplicación pone detrás de un inicio de sesión (`@login_required`, `requireAuth`, `[Authorize]`…). Antes pide una página que no puede existir, así que una aplicación que responde la misma página en cualquier ruta (una aplicación de una sola página) no da hallazgos.
+- **Cookies** que la copia pone de verdad, sin `Secure`, `HttpOnly` o `SameSite` (el nombre de la cookie, nunca su valor), **errores** que muestran una traza o la versión del servidor, y **CORS** en las respuestas reales: un origen devuelto tal cual con credenciales.
+
+Cada hallazgo tiene su categoría de OWASP, gravedad, motivo y arreglo, como los demás, y su evidencia es la petición y lo que regresó, sin secretos: un `.env` abierto muestra cuántas variables tiene y sus nombres, nunca sus valores. Un `.env` abierto o la consola de un depurador son **críticos**: la copia falla, así que la rama no se integra sola (la revisión de GitHub espera, como cuando falla una revisión en seco), y la página de la ejecución lo muestra en **La revisión de seguridad de la copia corriendo detiene esta rama**. Una persona que puede integrar lo deja pasar ahí, diciendo por qué, con un pase como cualquier otro; cuando ya nada la detiene, la copia pasa y la revisión se pone en verde. Todo lo demás solo avisa.
+
+Se ve en la página de la ejecución, debajo de las revisiones de la copia, y los agentes la leen en la ejecución (`dry.copy.seguridad` en `ejecucion_leer`).
 
 ## Nada externo {#nothing-external}
 

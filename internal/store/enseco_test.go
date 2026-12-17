@@ -4,6 +4,8 @@ import (
 	"context"
 	"testing"
 	"time"
+
+	"github.com/rendimiento-ai/rendimiento/internal/revision"
 )
 
 // A run keeps what it checked en seco: the release, each check and its
@@ -155,5 +157,17 @@ func TestRunDryCopyDependencias(t *testing.T) {
 	got, _ = s.GetRun(ctx, run.ID)
 	if c := got.Dry.Copy; got.DryFailed() || c.Started != DryOK || c.Health != DryOK || c.Evidence != nil || c.Advisory != nil {
 		t.Fatalf("a dependency update's copy that passed: %+v", c)
+	}
+	// The security review of the running copy (encargo 168) is kept with it.
+	dc.Failed, dc.PorSeguridad = true, true
+	dc.Seguridad = &revision.Revision{Detenida: true, Hallazgos: []revision.Hallazgo{{Huella: "h", Clase: revision.Corriendo, Gravedad: revision.Critica, Detiene: true,
+		Title: "The .env file answers to anyone", Evidencia: revision.Evidencia{Peticion: "GET /.env", Respuesta: "200 OK, 2 variables: NAME=…"}}}}
+	if err := s.SetRunDryCopy(ctx, run.ID, dc, true); err != nil {
+		t.Fatal(err)
+	}
+	got, _ = s.GetRun(ctx, run.ID)
+	if c := got.Dry.Copy; !got.DryFailed() || !c.PorSeguridad || c.Seguridad == nil || len(c.Seguridad.Detienen()) != 1 ||
+		c.Seguridad.Hallazgos[0].Evidencia.Peticion != "GET /.env" {
+		t.Fatalf("the copy's security review: %+v", c)
 	}
 }

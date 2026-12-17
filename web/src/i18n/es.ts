@@ -4654,4 +4654,11 @@ export const es: Record<string, string> = {
   "Climbing…": "Subiendo…",
   "on request": "a pedido",
   "when asked for": "cuando se pide",
+  // The security review of the running copy (components/seguridad.tsx, encargo 168).
+  "Security review of the running copy: nothing found.": "Revisión de seguridad de la copia corriendo: no se encontró nada.",
+  "The security review of the running copy stops this branch": "La revisión de seguridad de la copia corriendo detiene esta rama",
+  "Security review of the running copy": "Revisión de seguridad de la copia corriendo",
+  "Anyone could see this at the copy's address without signing in. Fix it on the branch, or let it through saying why: it stays written, with who and when.": "Cualquiera podría ver esto en la dirección de la copia sin iniciar sesión. Arréglelo en la rama, o déjelo pasar diciendo por qué: queda escrito, con quién y cuándo.",
+  "What anyone could see of the copy from outside, with requests that only read. It only warns.": "Lo que cualquiera podría ver de la copia desde fuera, con peticiones que solo leen. Solo avisa.",
+  "Let through: the copy passes, and the branch may be merged.": "Se dejó pasar: la copia pasa, y la rama se puede integrar.",
 };

@@ -127,6 +127,12 @@ func TestSecretos(t *testing.T) {
 		"node_modules/x/index.js":  []byte("const t = \"" + token + "\""),
 		"deploy/id_rsa":            []byte("-----BEGIN OPENSSH PRIVATE KEY-----\nabc\n"),
 		"internal/x/firma_test.go": []byte("const k = `-----BEGIN RSA PRIVATE KEY-----`\n"),
+		// Code is not a value: a language that quotes its literals.
+		"internal/x/forja.go": []byte("package x\nfunc f() {\n\tf.secrets = map[int64]*Secret{}\n\treq.MaxTokens = min(2*req.MaxTokens, 4096)\n\tsecret := &corev1.Secret{ObjectMeta: m}\n}\n"),
+		// A token made up by hand: letters or digits one after the other.
+		"internal/x/vigia_test.go": []byte("var m = \"token=ghp_" + "abcdefghijklmnopqrstuvwxyz0123456789AB\"\n"),
+		// Unquoted in an .env file is still a value.
+		"deploy/.env": []byte("API_TOKEN=q8Z2xL0pR7vT4mN1\n"),
 	}
 	r := Revisar(context.Background(), Entrada{Archivos: files, Hoy: hoy})
 	got := map[string]Hallazgo{}
@@ -135,13 +141,13 @@ func TestSecretos(t *testing.T) {
 			got[h.Evidencia.Archivo] = h
 		}
 	}
-	for _, want := range []string{"config.py", "server.js", "deploy/id_rsa"} {
+	for _, want := range []string{"config.py", "server.js", "deploy/id_rsa", "deploy/.env"} {
 		h, ok := got[want]
 		if !ok || !h.Detiene || h.OWASP != A07 || h.Evidencia.Linea != 1 {
 			t.Errorf("%s: %+v (found %v)", want, h, ok)
 		}
 	}
-	for _, not := range []string{"tests/test_api.py", "settings.py", ".env.example", "node_modules/x/index.js", "internal/x/firma_test.go"} {
+	for _, not := range []string{"tests/test_api.py", "settings.py", ".env.example", "node_modules/x/index.js", "internal/x/firma_test.go", "internal/x/forja.go", "internal/x/vigia_test.go"} {
 		if _, ok := got[not]; ok {
 			t.Errorf("%s should not be a secret: %+v", not, got[not])
 		}

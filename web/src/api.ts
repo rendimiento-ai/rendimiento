@@ -412,6 +412,10 @@ export interface DryCopy {
   advisory?: string[];
   /** What the copy's pods showed when it failed. */
   evidence?: ReleaseEvidence;
+  /** The security review of the running copy, seen from outside (encargo 168). */
+  seguridad?: RevisionSeguridad;
+  /** The copy failed only because that review stopped it: passes let it merge. */
+  porSeguridad?: boolean;
 }
 
 export interface ServiceStatus {
@@ -3589,14 +3593,14 @@ export type AlDiaEstado = "pendiente" | "listo" | "sin_cambios" | "fallo" | "ret
 // The security review of a run (internal/revision, encargo 167): each finding with its OWASP Top 10 category, its
 // severity, why, its evidence (a secret only masked) and its fix; what stops the deploy until a person lets it through.
 export type Gravedad = "critica" | "alta" | "media" | "baja";
-export type ClaseHallazgo = "dependencia" | "imagen" | "secreto" | "configuracion" | "plataforma";
+export type ClaseHallazgo = "dependencia" | "imagen" | "secreto" | "configuracion" | "plataforma" | "corriendo";
 export interface PaseSeguridad {
   id: number; huella: string; titulo: string; reason: string; por: string; cuando: string;
   runId?: number; levantadoPor?: string; levantado?: string;
 }
 export interface HallazgoSeguridad {
   huella: string; clase: ClaseHallazgo; owasp: string; gravedad: Gravedad; title: string; reason: string; fix: string;
-  evidencia: { archivo?: string; linea?: number; paquete?: string; version?: string; aviso?: string; muestra?: string };
+  evidencia: { archivo?: string; linea?: number; paquete?: string; version?: string; aviso?: string; muestra?: string; peticion?: string; respuesta?: string };
   detiene?: boolean; pase?: PaseSeguridad;
 }
 export interface RevisionSeguridad { hallazgos?: HallazgoSeguridad[] | null; revisado?: string[] | null; noRevisado?: string[] | null; detenida: boolean; cuando: string }

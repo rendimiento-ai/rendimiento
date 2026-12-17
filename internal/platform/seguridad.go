@@ -97,12 +97,28 @@ func (p *Platform) DejarPasarSeguridad(ctx context.Context, app *store.App, runI
 		return nil, nil, ErrSinRazon
 	}
 	rev, err := p.Store.RevisionDe(ctx, runID)
+	sinRevision := errors.Is(err, store.ErrNotFound)
+	if sinRevision {
+		rev, err = &revision.Revision{}, nil // the copy's review may still stop it
+	}
 	if err != nil {
 		return nil, nil, err
 	}
 	stops := map[string]revision.Hallazgo{}
 	for _, h := range rev.Detienen() {
 		stops[h.Huella] = h
+	}
+	// The review of the running copy (seguridad_viva.go) stops it too.
+	copyStops := map[string]bool{}
+	if dc, err := p.Store.RunDryCopy(ctx, runID); err == nil && dc.Seguridad != nil {
+		for _, h := range dc.Seguridad.Detienen() {
+			stops[h.Huella], copyStops[h.Huella] = h, true
+		}
+	} else if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return nil, nil, err
+	}
+	if sinRevision && len(copyStops) == 0 {
+		return nil, nil, store.ErrNotFound
 	}
 	if len(huellas) == 0 {
 		for h := range stops {
@@ -138,8 +154,21 @@ func (p *Platform) DejarPasarSeguridad(ctx context.Context, app *store.App, runI
 		}
 	}
 	run, err := p.Store.GetRun(ctx, runID)
-	if err != nil || run.Status != store.RunFailed {
+	if err != nil {
 		return made, nil, err
+	}
+	if len(copyStops) > 0 {
+		// Only the copy's review kept the branch from merging by itself:
+		// the copy passes, and the run's check turns green.
+		changed, err := p.dejarPasarCopia(ctx, runID, live)
+		if err != nil || !changed {
+			return made, nil, err
+		}
+		p.approveUntested(ctx, app, run, por)
+		return made, nil, nil
+	}
+	if run.Status != store.RunFailed {
+		return made, nil, nil
 	}
 	again, err := p.RetryRun(ctx, runID)
 	return made, again, err

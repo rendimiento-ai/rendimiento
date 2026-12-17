@@ -59,6 +59,10 @@ type Config struct {
 	// OrgQuota is the most an organization other than the platform's may
 	// ask the cluster for (ORG_QUOTA_CPU, ORG_QUOTA_MEMORY; zero: no limit).
 	OrgQuota OrgQuota
+	// Encabezados says the platform puts its security headers on apps'
+	// addresses (ENCABEZADOS_INGRESS): the review of a running copy then
+	// expects them there.
+	Encabezados bool
 }
 
 // Platform connects GitHub, the store, CI and the cluster: webhooks become runs, runs become
@@ -78,6 +82,11 @@ type Platform struct {
 	// Firmas signs what the platform builds and releases (encargo 117);
 	// nil signs nothing.
 	Firmas   *procedencia.Firmante
+
+	// RevisarCopia reviews a branch's running copy from outside
+	// (revision.RevisarViva); nil reviews none.
+	RevisarCopia func(context.Context, revision.EntradaViva) revision.Revision
+
 	caminos  caminosCache
 	abiertas abiertasCache
 	// branchPullsCache keeps what GitHub said of each app's pull requests,
