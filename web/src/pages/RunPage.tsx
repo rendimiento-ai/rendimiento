@@ -10,7 +10,7 @@ import { TextoConFormato } from "../components/texto";
 import { Rama } from "../components/lo-ultimo";
 import { forjaOf } from "../forja";
 import { Pasos } from "../components/pasos";
-import { Escalera } from "../components/peldanos";
+import { AhorroLinea, Escalera } from "../components/peldanos";
 import { EsqCosa, EsqRenglones } from "../components/esqueleto";
 import { anotar } from "../uso";
 import { ProbarIntegracion } from "../components/probar-integracion";
@@ -140,6 +140,7 @@ export function RunPage() {
         {run.message && ` · ${run.message}`}
         {!!run.retries && ` · ${tn(run.retries, "retried once", "retried {n} times")}`}
       </p>
+      <AhorroLinea run={run} />
       <Escalera run={run} app={app} onChange={(r) => setRun((cur) => ({ ...cur, ...r }))} />
 
       {run.status === "failed" && <WhyFailed run={run} d={diagnosis} setD={setDiagnosis} />}

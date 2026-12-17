@@ -81,7 +81,6 @@ export function Escalera({ run, app, onChange }: { run: Run; app?: App; onChange
             : t("{step} runs from the first push on this branch, not from «{rung}»: branches that changed {paths} broke it before.", { step: o.paso, rung: rungName(o.desde), paths: rutasTexto(o.rutas) })}
         </p>
       ))}
-      <AhorroLinea run={run} />
       {puede && p < 3 && [...esperan.keys()].some((d) => d <= 3) && (
         <p className="small" style={{ margin: "8px 0 0" }}>
           <button className="small" disabled={!!busy} onClick={() => {
@@ -108,12 +107,12 @@ function rutasTexto(rutas?: RutaOlfato[]): string {
   return (rutas ?? []).map((r) => t("{path} ({fails} of {runs} failed)", { path: r.ruta, fails: r.fallas, runs: r.corridas })).join(", ");
 }
 
-/** What the run took against running every step (encargo 174): shown when some did not run. */
-function AhorroLinea({ run }: { run: Run }) {
+/** What the run took against running every step (encargo 174): shown when some did not run, on branches and the default branch. */
+export function AhorroLinea({ run }: { run: Run }) {
   const a = run.ahorro;
   if (!a || a.todo <= a.corridos) return null;
   return (
-    <p className="small muted" style={{ margin: "8px 0 0" }}>
+    <p className="small muted" style={{ margin: "0 0 12px" }}>
       {t("This run took {ran} of machine time; running every step would have taken about {all} ({saved} saved).", { ran: duracion(a.corridos), all: duracion(a.todo), saved: duracion(a.todo - a.corridos) })}
     </p>
   );
