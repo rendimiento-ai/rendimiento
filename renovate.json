@@ -83,6 +83,13 @@
         "sigs.k8s.io/kustomize/kyaml"
       ],
       "allowedVersions": "<=0.21.1"
+    },
+    {
+      "description": "Kubernetes se queda en 0.37 (sin pasar a 0.38): con 0.38 no compilan controller-runtime 0.25.3 (structured-merge-diff/v7) ni helm 3.22.2 (falta DeleteWithResult). Se sube junto con kustomize (retenciones #1 y #2) cuando salgan controller-runtime 0.26 y un helm para 0.38. Ruta: encargo 176.",
+      "matchPackageNames": [
+        "/^k8s\\.io\\/(api|apimachinery|client-go|apiextensions-apiserver|apiserver|component-base|streaming|cli-runtime|kubectl)$/"
+      ],
+      "allowedVersions": "<0.38.0"
     }
   ]
 }
