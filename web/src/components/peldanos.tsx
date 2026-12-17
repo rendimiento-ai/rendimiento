@@ -1,4 +1,5 @@
-import { RUNGS, taskRung, type App, type Rung, type Run, type StepMode } from "../api";
+import { useState } from "react";
+import { api, RUNGS, taskRung, type App, type Rung, type Run, type StepMode } from "../api";
 import { t } from "../i18n";
 
 /**
@@ -19,18 +20,36 @@ export function rungName(n: number): string {
 }
 
 /**
- * The ladder of a run: four rungs, those reached filled in, and under it what waits for each rung above. Shown only
- * on a run that knows its rung (runs from before the rungs have none) and that is not a deploy of the default branch
- * (there every rung is reached).
+ * The ladder of a run: four rungs, those reached filled in, and under it what waits for each rung above and what runs
+ * on request. Shown only on a run that knows its rung (runs from before the rungs have none) and that is not a deploy
+ * of the default branch (there every rung is reached). On a branch's run that passed, people who can merge the app
+ * (collaborators and administrators) run a waiting step now, or climb the branch to «Ready to integrate» (encargo 173).
  */
-export function Escalera({ run }: { run: Run }) {
+export function Escalera({ run, app, onChange }: { run: Run; app?: App; onChange?: (r: Run) => void }) {
+  const [busy, setBusy] = useState("");
   const p = run.peldano ?? 0;
   if (p <= 0 || run.deploy) return null;
   const esperan = new Map<number, string[]>();
+  const aPedido: string[] = [];
   for (const s of run.steps ?? []) {
-    if (s.status !== "waiting" || !s.desde) continue;
-    esperan.set(s.desde, [...(esperan.get(s.desde) ?? []), s.id]);
+    if (s.status !== "waiting") continue;
+    if (s.aPedido) aPedido.push(s.id);
+    else if (s.desde) esperan.set(s.desde, [...(esperan.get(s.desde) ?? []), s.id]);
   }
+  const puede = !!onChange && (app?.role === "collaborator" || app?.role === "admin") && run.status === "succeeded";
+  const hacer = (que: string, f: () => Promise<Run>) => {
+    setBusy(que);
+    f().then((r) => { setBusy(""); onChange?.(r); }, (e: Error) => { setBusy(""); alert(e.message); });
+  };
+  const correr = (id: string) => (
+    <button key={id} className="small" disabled={!!busy} onClick={() => hacer(id, () => api.runStep(run.id, id))}
+      title={t("Run {step} now, on this commit", { step: id })}>
+      {busy === id ? t("Running…") : t("Run it now")} <span className="mono">{id}</span>
+    </button>
+  );
+  const pasos = (ids: string[]) => puede
+    ? <span className="escalera-pedir">{ids.map(correr)}</span>
+    : <span className="mono">{ids.join(", ")}</span>;
   return (
     <div className="card escalera" aria-label={t("Rungs")}>
       <div className="escalera-peldanos">
@@ -42,13 +61,28 @@ export function Escalera({ run }: { run: Run }) {
       </div>
       <p className="small" style={{ margin: "8px 0 0" }}>
         {t("The branch is at «{rung}».", { rung: rungName(p) })}
+        {run.listaPor && " " + t("{who} climbed it to «Ready to integrate».", { who: run.listaPor })}
         {esperan.size === 0 && " " + t("Nothing waits for a higher rung.")}
       </p>
       {[...esperan.entries()].sort(([a], [b]) => a - b).map(([d, ids]) => (
         <p key={d} className="small muted" style={{ margin: "4px 0 0" }}>
-          {t("Waiting for «{rung}»:", { rung: rungName(d) })} <span className="mono">{ids.join(", ")}</span>
+          {t("Waiting for «{rung}»:", { rung: rungName(d) })} {pasos(ids)}
         </p>
       ))}
+      {aPedido.length > 0 && (
+        <p className="small muted" style={{ margin: "4px 0 0" }}>
+          {t("On request:")} {pasos(aPedido)}
+        </p>
+      )}
+      {puede && p < 3 && [...esperan.keys()].some((d) => d <= 3) && (
+        <p className="small" style={{ margin: "8px 0 0" }}>
+          <button className="small" disabled={!!busy} onClick={() => {
+            if (confirm(t("Climb the branch to «Ready to integrate» without an approval? Everything that waits for it runs now."))) hacer("lista", () => api.readyRun(run.id));
+          }}>
+            {busy === "lista" ? t("Climbing…") : t("Ready to integrate")}
+          </button>
+        </p>
+      )}
     </div>
   );
 }
@@ -93,7 +127,7 @@ export function TablaPeldanos({ app }: { app: App }) {
   return (
     <div className="card stack">
       <p className="small muted" style={{ margin: 0 }}>
-        {t("Each step runs from a rung of the branch and on every rung above it. A step above the branch's rung waits, and runs in the same run when the branch climbs. Change it in rendimiento.yaml with")} <code>from:</code> {t("and")} <code>mode:</code>.
+        {t("Each step runs from a rung of the branch and on every rung above it. A step above the branch's rung waits, and runs in the same run when the branch climbs. A step on request (mode: manual) never runs by itself: someone asks for it on a branch's run. Change it in rendimiento.yaml with")} <code>from:</code> {t("and")} <code>mode:</code>.
       </p>
       <table className="abiertas-tabla peldanos-tabla">
         <thead>
@@ -109,9 +143,11 @@ export function TablaPeldanos({ app }: { app: App }) {
             return (
               <tr key={f.paso}>
                 <td className="mono">{f.paso}</td>
-                <td className="small">{f.modo === "always" ? t("always") : f.modo === "changes" ? t("only on changes") : <span className="muted">—</span>}</td>
+                <td className="small">{f.modo === "always" ? t("always") : f.modo === "changes" ? t("only on changes") : f.modo === "manual" ? t("on request") : <span className="muted">—</span>}</td>
                 {RUNGS.map((r, i) => (
-                  <td key={r} className={i >= desde ? "peldano-corre" : "muted"}>{i === desde ? t("from here") : i > desde ? "✓" : "—"}</td>
+                  <td key={r} className={i >= desde && f.modo !== "manual" ? "peldano-corre" : "muted"}>
+                    {f.modo === "manual" ? (i === desde ? t("when asked for") : i > desde && i < 3 ? t("when asked for") : "—") : i === desde ? t("from here") : i > desde ? "✓" : "—"}
+                  </td>
                 ))}
               </tr>
             );

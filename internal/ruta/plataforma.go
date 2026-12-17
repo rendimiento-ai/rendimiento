@@ -421,6 +421,7 @@ func (s *Server) addPlataformaTools(srv herramientas, write bool) {
 		addTool(s, srv, &mcp.Tool{Name: "ejecucion_lanzar", Description: "Pone en la cola de CI una ejecución de una rama, para probarla (pruebas y construcción). No se permite la rama principal, porque despliega a producción: eso lo hace una persona. Necesita un cargo abierto."}, s.ejecucionLanzar)
 		addTool(s, srv, &mcp.Tool{Name: "ejecucion_cancelar", Description: "Cancela una ejecución en cola o en curso. Necesita un cargo abierto."}, s.ejecucionCancelar)
 		s.addRetencionesTools(srv)
+		s.addPedidosTools(srv)
 		addTool(s, srv, &mcp.Tool{Name: "ejecucion_reintentar", Description: "Vuelve a correr lo que no pasó en una ejecución de una rama que falló (un tropiezo, no un error del código): lo que pasó se conserva. No en la rama principal, que despliega. Necesita un cargo abierto."}, s.ejecucionReintentar)
 	}
 }

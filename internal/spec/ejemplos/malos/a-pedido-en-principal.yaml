@@ -1,0 +1,9 @@
+# error: tasks[0].mode manual needs a rung below main
+services:
+  - name: web
+tasks:
+  - name: carga
+    image: grafana/k6:0.57.0
+    command: k6 run carga.js
+    mode: manual
+    from: main

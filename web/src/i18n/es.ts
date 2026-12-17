@@ -4644,7 +4644,16 @@ export const es: Record<string, string> = {
   "Waiting for «{rung}»:": "Esperan «{rung}»:",
   "This app has no steps to test or build.": "Esta aplicación no tiene pasos que probar ni construir.",
   "It waits for a higher rung of the branch.": "Espera un peldaño más alto de la rama.",
-  "Each step runs from a rung of the branch and on every rung above it. A step above the branch's rung waits, and runs in the same run when the branch climbs. Change it in rendimiento.yaml with": "Cada paso corre desde un peldaño de la rama y en todos los de arriba. Un paso más arriba que la rama espera, y corre en la misma ejecución cuando la rama sube. Se cambia en rendimiento.yaml con",
+  "Each step runs from a rung of the branch and on every rung above it. A step above the branch's rung waits, and runs in the same run when the branch climbs. A step on request (mode: manual) never runs by itself: someone asks for it on a branch's run. Change it in rendimiento.yaml with": "Cada paso corre desde un peldaño de la rama y en todos los de arriba. Un paso más arriba que la rama espera, y corre en la misma ejecución cuando la rama sube. Un paso a pedido (mode: manual) nunca corre solo: alguien lo pide en la ejecución de una rama. Se cambia en rendimiento.yaml con",
+  // Pasos a pedido (encargo 173).
+  "Run it now": "Correr ahora",
+  "Run {step} now, on this commit": "Correr {step} ahora, en este commit",
+  "{who} climbed it to «Ready to integrate».": "{who} la subió a «Lista para integrar».",
+  "On request:": "A pedido:",
+  "Climb the branch to «Ready to integrate» without an approval? Everything that waits for it runs now.": "¿Subir la rama a «Lista para integrar» sin aprobación? Todo lo que la espera corre ahora.",
+  "Climbing…": "Subiendo…",
+  "on request": "a pedido",
+  "when asked for": "cuando se pide",
   // The security review of the running copy (components/seguridad.tsx, encargo 168).
   "Security review of the running copy: nothing found.": "Revisión de seguridad de la copia corriendo: no se encontró nada.",
   "The security review of the running copy stops this branch": "La revisión de seguridad de la copia corriendo detiene esta rama",

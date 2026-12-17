@@ -4,11 +4,15 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/url"
 
 	"github.com/rendimiento-ai/rendimiento/internal/forja"
 )
 
-var _ forja.Aprobaciones = (*Holder)(nil)
+var (
+	_ forja.Aprobaciones = (*Holder)(nil)
+	_ forja.Permisos     = (*Holder)(nil)
+)
 
 // resena is one review of a pull request, as GitHub lists it.
 type resena struct {
@@ -54,4 +58,25 @@ func aprobada(rs []resena, head string) bool {
 		}
 	}
 	return ok
+}
+
+// PuedeIntegrar reports whether login may merge into repo: write access or
+// more (maintain and admin read as write and admin here). It needs only
+// the metadata permission every installation has.
+func (h *Holder) PuedeIntegrar(ctx context.Context, installation int64, repo, login string) (bool, error) {
+	c, err := h.client(installation)
+	if err != nil {
+		return false, err
+	}
+	var out struct {
+		Permission string `json:"permission"`
+	}
+	if err := c.do(ctx, http.MethodGet, fmt.Sprintf("/repos/%s/collaborators/%s/permission", repo, url.PathEscape(login)), nil, &out); err != nil {
+		var ae *APIError
+		if errorsAs(err, &ae) && ae.Status == http.StatusNotFound {
+			return false, nil // not a collaborator
+		}
+		return false, err
+	}
+	return out.Permission == "admin" || out.Permission == "write", nil
 }

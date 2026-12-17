@@ -79,7 +79,7 @@ var noLeenPlataforma = map[string]bool{
 	"encargo_esperar": true, "encargo_entregar": true, "encargo_soltar": true, "comentarios_leer": true, "comentario_responder": true,
 	"produccion_pedir": true, "produccion_esperar": true, "permiso_esperar": true, "permiso_pedir": true,
 	"servicio_reiniciar": true, "copia_rehacer": true, "lecciones_leer": true, "leccion_proponer": true,
-	"retencion_dejar": true, "retencion_levantar": true, "platicas_esperando": true, "platica_responder": true,
+	"retencion_dejar": true, "retencion_levantar": true, "paso_pedir": true, "platicas_esperando": true, "platica_responder": true,
 	// Addresses and settings' names, the bitácora's chains, the Mercado's pages.
 	"externos_leer": true, "bitacora_verificar": true, "mercado_puestos": true, "mercado_leer": true, "mercado_editar": true, "mercado_abrir": true,
 }

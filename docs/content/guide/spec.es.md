@@ -111,7 +111,7 @@ fixes:
 | `test.postgres` | booleano | `false` | Un PostgreSQL desechable junto a las pruebas, en `DATABASE_URL` ([Pruebas](builds.md#tests)). |
 | `test.cache` | booleano | `false` | Conservar `/cache` entre ejecuciones; Go, npm y pip lo usan ([Pruebas](builds.md#tests)). |
 | `test.from` | `push` \| `review` \| `ready` \| `main` | `push` | El peldaño desde el que corren las pruebas ([Peldaños](peldanos.md)). |
-| `test.mode` | `always` \| `changes` | como hasta hoy | `always`: en cada ejecución de su peldaño y los de arriba, aunque ya hayan pasado con estos archivos. `changes`: solo cuando el envío cambia el `path` o `watch:` del servicio ([Peldaños](peldanos.md#mode)). |
+| `test.mode` | `always` \| `changes` \| `manual` | como hasta hoy | `always`: en cada ejecución de su peldaño y los de arriba, aunque ya hayan pasado con estos archivos. `changes`: solo cuando el envío cambia el `path` o `watch:` del servicio. `manual`: nunca solo, solo cuando alguien lo pide en una rama ([Peldaños](peldanos.md#mode)). |
 
 ### Ejecución {#running}
 
@@ -249,7 +249,7 @@ Comandos que se ejecutan como pasos de integración continua; vea [Tareas](tasks
 | `after` | lista | ninguna | Servicios e imágenes (su construcción) y tareas a los que hay que esperar. |
 | `when` | `deploy` \| `always` | `deploy` | `deploy`: solo los envíos a la rama principal. `always`: cada ejecución, incluidas las ramas y las solicitudes de incorporación. (No `on:`, que YAML lee como `true`.) |
 | `from` | `push` \| `review` \| `ready` \| `main` | según `when` | Tareas de compilación: el peldaño desde el que corre la tarea ([Peldaños](peldanos.md)). `when: deploy` es `from: main` y `when: always` es `from: push`; con `from:`, no ponga `when:`. |
-| `mode` | `always` \| `changes` | como hasta hoy | Tareas de compilación: como `test.mode`. |
+| `mode` | `always` \| `changes` \| `manual` | como hasta hoy | Tareas de compilación: como `test.mode`. |
 | `optional` | booleano | `false` | Una falla no hace fallar la ejecución. |
 | `size`, `resources` | como en los servicios | `medium` | |
 | `timeout` | segundos | `STEP_TIMEOUT` | Solo puede ser menor que el límite de la plataforma. |

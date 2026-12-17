@@ -997,16 +997,15 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 	steps := pipeline.Plan(app.Name, p.Config.Registry, sp)
 	// The rung the branch stands on (peldanos.go): steps from a higher one
 	// wait, and run when it climbs.
-	climbed := run.Peldano > 0 // back in the queue after the branch climbed
-	desde, alto := make(map[string]int, len(steps)), 0
+	climbed := run.Peldano > 0 // back in the queue after the branch climbed, or a step was asked for
+	alto := 0
 	for _, st := range steps {
-		desde[st.ID] = st.Desde
 		if st.Desde < spec.RungMain && st.Desde > alto {
 			alto = st.Desde
 		}
 	}
 	run.Peldano = p.peldanoDe(runCtx, app, run, alto)
-	if err := p.Store.MarcarPeldano(ctx, run.ID, run.Peldano, desde); err != nil {
+	if err := p.Store.MarcarPeldano(ctx, run.ID, run.Peldano, steps); err != nil {
 		log.Warn("record the run's rung", "err", err)
 	}
 	files, prev := p.changes(ctx, app, run)
@@ -1021,14 +1020,20 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 	// A retried run keeps what already passed: its steps are not run
 	// again, and their results (a build's digest) go on to the release.
 	// So does a run that climbed a rung: only what waited runs now.
-	kept, tried := map[string]pipeline.StepResult{}, map[string]int{}
-	var keptSteps, waiting []pipeline.Step
+	// A step someone asked for (pasos a pedido, a_pedido.go) runs although
+	// it is on request or its rung was not reached, and is neither reused
+	// nor skipped: they asked for it to run.
+	kept, tried, pedidos := map[string]pipeline.StepResult{}, map[string]int{}, map[string]bool{}
+	var keptSteps, waiting, aPedido []pipeline.Step
 	if run.Retries > 0 || climbed {
 		if before, err := p.Store.GetRun(ctx, run.ID); err == nil {
 			for _, st := range before.Steps {
 				tried[st.ID] = st.Tries
 				if st.Status == string(pipeline.StatusSucceeded) {
 					kept[st.ID] = pipeline.StepResult{Status: pipeline.StatusSucceeded, Digest: st.Digest}
+				}
+				if st.PedidoPor != "" {
+					pedidos[st.ID] = true
 				}
 			}
 		}
@@ -1039,7 +1044,19 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 			keptSteps = append(keptSteps, st)
 			continue
 		}
-		if st.Desde > run.Peldano {
+		pedido := pedidos[st.ID]
+		switch {
+		case pedido:
+			toRun = append(toRun, st)
+			continue
+		case st.APedido:
+			// On request: never by itself, and it does not hold the
+			// branch back (the check stays green).
+			aPedido = append(aPedido, st)
+			p.StepUpdate(strconv.FormatInt(run.ID, 10), st.ID, pipeline.StepResult{
+				Status: pipeline.StatusWaiting, Message: aPedidoMensaje(run.Deploy)})
+			continue
+		case st.Desde > run.Peldano:
 			waiting = append(waiting, st)
 			p.StepUpdate(strconv.FormatInt(run.ID, 10), st.ID, pipeline.StepResult{
 				Status: pipeline.StatusWaiting, Message: esperaMensaje(st.Desde)})
@@ -1120,6 +1137,8 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 		if low, ids := esperanAntesDeMain(waiting); low > 0 {
 			run.Espera = low
 			msg = esperaResumen(run.Peldano, low, ids)
+		} else if len(aPedido) > 0 && !run.Deploy {
+			msg = aPedidoResumen(aPedido)
 		}
 	}
 	if status == store.RunSucceeded && !internal && !candidate {

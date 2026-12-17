@@ -72,8 +72,12 @@ type Step struct {
 	// Desde is the rung the step runs from (1 Cada envío … 4 Principal):
 	// its own from:, raised to that of any step it waits for.
 	Desde int `json:"desde,omitempty"`
-	// Modo is the test's or task's mode: (always, changes or "").
+	// Modo is the test's or task's mode: (always, changes, manual or "").
 	Modo string `json:"modo,omitempty"`
+	// APedido («a pedido», encargo 173): the step never runs by itself; it
+	// waits until someone asks for it. Its own mode: manual, or that of a
+	// step it waits for.
+	APedido bool `json:"aPedido,omitempty"`
 
 	// Test and task steps: a throwaway Postgres next to the step
 	// (DATABASE_URL), and a /cache kept between runs (a volume per app
@@ -186,7 +190,7 @@ func Plan(app, registry string, s spec.Spec) []Step {
 			Image: t.Image, Command: t.Command, App: app, Env: t.Env, Secrets: t.Secrets, SecretEnv: t.SecretEnv,
 			Resources: spec.ResourcesFor(t.Size, t.Resources), Timeout: time.Duration(t.Timeout) * time.Second,
 			Optional: t.Optional, Postgres: t.Postgres, Cache: t.Cache,
-			Desde: t.Rung(), Modo: t.Mode,
+			Desde: t.Rung(), Modo: t.Mode, APedido: t.Mode == spec.ModeManual,
 		}
 		for _, a := range t.After {
 			if isTask(s, a) {
@@ -205,7 +209,8 @@ func Plan(app, registry string, s spec.Spec) []Step {
 }
 
 // raiseRungs gives every step at least the rung of the steps it waits for:
-// a task after a build that waits for «En revisión» waits with it.
+// a task after a build that waits for «En revisión» waits with it. A step
+// after one on request is on request too: it cannot run before it.
 func raiseRungs(steps []Step) []Step {
 	at := make(map[string]int, len(steps))
 	for i := range steps {
@@ -215,8 +220,16 @@ func raiseRungs(steps []Step) []Step {
 		changed = false
 		for i := range steps {
 			for _, d := range steps[i].DependsOn {
-				if j, ok := at[d]; ok && steps[j].Desde > steps[i].Desde {
+				j, ok := at[d]
+				if !ok {
+					continue
+				}
+				if steps[j].Desde > steps[i].Desde {
 					steps[i].Desde = steps[j].Desde
+					changed = true
+				}
+				if steps[j].APedido && !steps[i].APedido {
+					steps[i].APedido = true
 					changed = true
 				}
 			}
@@ -230,7 +243,7 @@ func testStep(app, name, key, dir string, t spec.Test) Step {
 	return Step{
 		ID: name + ":test", Service: key, Kind: KindTest, Path: dir, Image: t.Image, Command: t.Command,
 		App: app, Env: t.Env, Resources: t.Requests(), Timeout: time.Duration(t.Timeout) * time.Second,
-		Postgres: t.Postgres, Cache: t.Cache, Desde: t.Rung(), Modo: t.Mode,
+		Postgres: t.Postgres, Cache: t.Cache, Desde: t.Rung(), Modo: t.Mode, APedido: t.Mode == spec.ModeManual,
 	}
 }
 

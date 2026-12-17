@@ -51,11 +51,37 @@ Una copia de la rama (`previews:`) también espera mientras espera una construcc
 
 - `always`: corre en cada ejecución de su peldaño y de los de arriba, aunque ya haya pasado con estos mismos archivos. Para revisiones que miran fuera del repositorio, como una prueba de punta a punta contra otros servicios.
 - `changes`: corre solo cuando el envío cambia la carpeta del paso (`path` y `watch:`); si no, se omite.
+- `manual`: a pedido. Nunca corre solo: espera en cada ejecución hasta que alguien lo pide ([A pedido](#on-request)).
 - Sin `mode:`, como antes: corre, salvo que ya haya pasado con estos mismos archivos.
 
 Las tareas previas y posteriores al despliegue corren con la versión, en la rama principal: no llevan `from:` (salvo `main`) ni `mode:`.
 
+## A pedido {#on-request}
+
+Un paso con `mode: manual` es para lo que corre a veces, no en cada envío: una prueba de carga, una batería lenta, una revisión que cuesta dinero. Espera en cada ejecución de una rama, como *a pedido*, y la ejecución pasa igual: su revisión queda en verde. Un paso que corre después de él (`after:`) también es a pedido. En la rama principal nunca corre, así que necesita un peldaño por debajo de `main`: una tarea con `mode: manual` y sin `from:` se pide desde el primer envío.
+
+```yaml
+tasks:
+  - name: carga
+    image: grafana/k6:0.57.0
+    path: carga
+    command: k6 run carga.js
+    mode: manual
+```
+
+Cualquier paso que espera, a pedido o por un peldaño más alto, se puede correr ahora en la ejecución de una rama que pasó. La ejecución vuelve a la cola en el mismo commit y corre ese paso (y los pasos que espera y necesita); lo que pasó sigue pasado. Hay tres maneras de pedirlo:
+
+- **Correr ahora**, junto al paso en la página de la ejecución, para los colaboradores y administradores de la aplicación. **Lista para integrar**, junto a ellos, sube la rama al peldaño 3 sin aprobación: corre todo lo que la esperaba.
+- **En la solicitud de incorporación**, un comentario con una línea que empieza con `/rendimiento`:
+    - `/rendimiento corre <paso>` (o `run`) corre uno o más pasos, por ejemplo `/rendimiento corre carga:task`. Solo pueden las personas del repositorio (dueño, miembros y colaboradores); los bots y las bifurcaciones se ignoran.
+    - `/rendimiento lista` (o `ready`) sube la rama a «Lista para integrar», solo para quienes pueden integrar en el repositorio (escritura o administración).
+
+    rendimiento contesta en la solicitud qué hizo, o por qué no. Actúa sobre la última ejecución de la rama, y solo si es del último commit de la solicitud. GitHub manda estos comentarios cuando la GitHub App recibe los eventos *Issue comment*: una App nueva los tiene; en una instalada antes, marque *Issue comment* en sus permisos y eventos.
+- **Un agente**, con la herramienta `paso_pedir` de la Ruta. Necesita un cargo abierto y el permiso de la persona, porque corre código (una acción con efecto). Subir a «Lista para integrar» (`lista: true`) es un permiso aparte: un agente con permiso para correr un paso no puede subir la rama.
+
+Una ejecución con un paso pedido dice quién lo pidió, y un reintento lo vuelve a correr.
+
 ## Dónde se ve {#where-to-see-it}
 
-- **Una ejecución** muestra la escalera: los cuatro peldaños, al que llegó la rama y lo que espera a cada peldaño de arriba.
+- **Una ejecución** muestra la escalera: los cuatro peldaños, al que llegó la rama, lo que espera a cada peldaño de arriba y lo que corre a pedido, con **Correr ahora** junto a cada paso.
 - **Ajustes → Peldaños** lista cada paso con su modo y el peldaño desde el que corre, según el `rendimiento.yaml` de la rama principal. Se cambia en `rendimiento.yaml`.

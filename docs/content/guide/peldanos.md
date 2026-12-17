@@ -51,11 +51,37 @@ A copy of the branch (`previews:`) waits too while a build it needs waits.
 
 - `always`: it runs on every run of its rung and above, even if it already passed these very files. For checks that look outside the repository, such as an end-to-end test against other services.
 - `changes`: it runs only when the push changes the step's folder (`path` and `watch:`); otherwise it is skipped.
+- `manual`: on request. It never runs by itself: it waits on every run until someone asks for it ([On request](#on-request)).
 - Without `mode:`, as before: it runs, unless it already passed these same files.
 
 Pre- and post-deploy tasks run with the release, on the default branch: they take neither `from:` (other than `main`) nor `mode:`.
 
+## On request {#on-request}
+
+A step with `mode: manual` is for what you run sometimes, not on every push: a load test, a slow suite, a check that costs money. It waits on every run of a branch, as *on request*, and the run still passes: its check stays green. A step that runs after it (`after:`) is on request too. On the default branch it never runs, so it needs a rung below `main`: a task with `mode: manual` and no `from:` is asked for from the first push.
+
+```yaml
+tasks:
+  - name: carga
+    image: grafana/k6:0.57.0
+    path: carga
+    command: k6 run carga.js
+    mode: manual
+```
+
+Any step that waits, on request or for a higher rung, can be run now on a branch's run that passed. The run goes back to the queue on the same commit and runs that step (and the waiting steps it needs); what passed stays passed. There are three ways to ask:
+
+- **Run now**, beside the step on the run's page, for the app's collaborators and administrators. **Ready to integrate**, beside it, climbs the branch to rung 3 without an approval: everything that waited for it runs.
+- **On the pull request**, a comment that starts a line with `/rendimiento`:
+    - `/rendimiento corre <step>` (or `run`) runs one or more steps, for example `/rendimiento corre carga:task`. Only people of the repository may (owner, members and collaborators); bots and forks are ignored.
+    - `/rendimiento lista` (or `ready`) climbs the branch to «Ready to integrate», only for people who can merge the repository (write or admin).
+
+    rendimiento answers on the pull request what it did, or why not. It acts on the branch's latest run, and only if that run is of the pull request's latest commit. GitHub sends these comments when the GitHub App receives *Issue comment* events: a new App has them; on an App installed before, tick *Issue comment* under its permissions and events.
+- **An agent**, with the Ruta's `paso_pedir` tool. It needs an open cargo and the person's permission, since it runs code (an action with effect). Climbing to «Ready to integrate» (`lista: true`) is a permission of its own: an agent allowed to run a step still cannot climb the branch.
+
+A run that asked for a step names who asked for it, and a retry runs it again.
+
 ## Where to see it {#where-to-see-it}
 
-- **A run** shows the ladder: the four rungs, the one the branch reached, and what waits for each rung above.
+- **A run** shows the ladder: the four rungs, the one the branch reached, what waits for each rung above and what runs on request, with **Run now** beside each.
 - **Settings → Rungs** lists every step with its mode and the rung it runs from, as the default branch's `rendimiento.yaml` says. Change it in `rendimiento.yaml`.

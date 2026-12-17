@@ -90,6 +90,9 @@ type Event struct {
 	More []*Push
 	// Change is set when a pull was opened, reopened or closed.
 	Change *ChangeEvent
+	// Comentario is set for a new comment on a pull request: it may carry
+	// a «/rendimiento …» command (pasos a pedido, encargo 173).
+	Comentario *Comentario
 }
 
 // Push is a push to a branch.

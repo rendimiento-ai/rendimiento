@@ -25,6 +25,11 @@ const (
 	// ModeChanges runs the step only when the push touches its folder
 	// (path and watch); otherwise it is skipped.
 	ModeChanges = "changes"
+	// ModeManual («a pedido», encargo 173) never runs the step by itself:
+	// it waits on every run until someone asks for it, with «Run now» on
+	// the run's page, «/rendimiento corre <step>» on the pull request, or
+	// an agent's paso_pedir. Only on a branch: on main it never runs.
+	ModeManual = "manual"
 )
 
 // Rung numbers, 1 to 4. 0 means "not known" (a run from before rungs).
@@ -53,12 +58,13 @@ func RungName(n int) string {
 }
 
 // Rung is the rung a build-stage task runs from: its from:, else 4 for
-// when: deploy (the default) and 1 for when: always.
+// when: deploy (the default) and 1 for when: always or mode: manual.
 func (t Task) Rung() int {
 	if r := RungFrom(t.From); r > 0 {
 		return r
 	}
-	if t.When == TaskOnAlways {
+	if t.When == TaskOnAlways || t.Mode == ModeManual {
+		// A task on request is asked for on a branch, from its first push.
 		return RungPush
 	}
 	return RungMain
@@ -91,8 +97,18 @@ func validateFrom(p, from string) error {
 // validateMode checks a mode: value.
 func validateMode(p, mode string) error {
 	switch mode {
-	case "", ModeAlways, ModeChanges:
+	case "", ModeAlways, ModeChanges, ModeManual:
 		return nil
 	}
-	return fmt.Errorf("%s.mode %q must be always or changes", p, mode)
+	return fmt.Errorf("%s.mode %q must be always, changes or manual", p, mode)
+}
+
+// validateManual checks that a step on request (mode: manual) runs from a
+// rung below «Principal»: main runs nothing on request (a run of the
+// default branch deploys), so there it would never run.
+func validateManual(p, mode string, rung int) error {
+	if mode == ModeManual && rung >= RungMain {
+		return fmt.Errorf("%s.mode manual needs a rung below main (leave from out, or use push, review or ready): a step on request is asked for on a branch, and main never runs one", p)
+	}
+	return nil
 }

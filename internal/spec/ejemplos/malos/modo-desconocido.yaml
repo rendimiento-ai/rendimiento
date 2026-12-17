@@ -1,4 +1,4 @@
-# error: services[0].test.mode "sometimes" must be always or changes
+# error: services[0].test.mode "sometimes" must be always, changes or manual
 services:
   - name: web
     test: { image: node:20, command: npm test, mode: sometimes }

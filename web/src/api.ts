@@ -207,15 +207,18 @@ export function isLibrary(s: Spec): boolean {
  */
 export type Rung = "push" | "review" | "ready" | "main";
 
-/** How a step runs once its rung is reached (spec mode:): always, or only when the push changes its folder. */
-export type StepMode = "always" | "changes";
+/**
+ * How a step runs once its rung is reached (spec mode:): always, only when the push changes its folder, or manual: on
+ * request, never by itself (encargo 173).
+ */
+export type StepMode = "always" | "changes" | "manual";
 
 /** A rung's number, 1 to 4, as runs and steps carry it (peldano, desde). */
 export const RUNGS: Rung[] = ["push", "review", "ready", "main"];
 
-/** The rung a task runs from: its from:, else when: always is push and when: deploy (the default) main. */
+/** The rung a task runs from: its from:, else when: always (or mode: manual) is push and when: deploy (the default) main. */
 export function taskRung(t: Task): Rung {
-  return t.from ?? (t.when === "always" ? "push" : "main");
+  return t.from ?? (t.when === "always" || t.mode === "manual" ? "push" : "main");
 }
 
 export interface Task {
@@ -315,6 +318,10 @@ export interface Step {
   lugares?: { nodo: string; arch?: string }[];
   /** The rung it runs from, 1 «Cada envío» to 4 «Principal» (0 or none: a run from before rungs). */
   desde?: number;
+  /** On request (mode: manual, or after such a step): it never runs by itself. */
+  aPedido?: boolean;
+  /** Who asked for it to run now («Run now», /rendimiento corre or an agent). */
+  pedidoPor?: string;
 }
 
 /** A branch's pull request that "Just open the pull request" opened, or found open already. */
@@ -363,6 +370,8 @@ export interface Run {
   flakyAfter?: number;
   /** The rung the run reached, 1 «Cada envío» to 4 «Principal» (none: a run from before rungs). */
   peldano?: number;
+  /** Who climbed the branch to «Ready to integrate» without an approval (/rendimiento lista, or the button). */
+  listaPor?: string;
 }
 
 /**
@@ -2488,6 +2497,10 @@ export const api = {
   corriendo: () => request<Corriendo>("GET", "/api/corriendo"),
   cancelRun: (id: number) => request<void>("POST", `/api/runs/${id}/cancel`),
   retryRun: (id: number) => request<Run>("POST", `/api/runs/${id}/retry`),
+  /** Runs a waiting step of a branch's run now (encargo 173). */
+  runStep: (id: number, step: string) => request<Run>("POST", `/api/runs/${id}/steps/${encodeURIComponent(step)}/run`),
+  /** Climbs a branch's run to «Ready to integrate» without an approval. */
+  readyRun: (id: number) => request<Run>("POST", `/api/runs/${id}/ready`),
   approveMerge: (id: number) => request<Run>("POST", `/api/runs/${id}/merge`),
   integrationStatus: (id: number) => request<IntegrationStatus>("GET", `/api/runs/${id}/integration`),
   approveInternalPublication: (id: number, candidateId: number) => request<Run>("POST", `/api/runs/${id}/integration/publish`, { candidateId }),

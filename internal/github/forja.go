@@ -49,8 +49,8 @@ func (h *Holder) SignIn(ctx context.Context, code string) (string, error) {
 
 // ParseWebhook checks a delivery's X-Hub-Signature-256 with the App's
 // webhook secret and reads the events rendimiento acts on: a push to a
-// branch, and a pull request opened, reopened or closed. Any other event
-// comes back with only its Kind.
+// branch, a pull request opened, reopened or closed, a review, and a
+// comment on a pull request. Any other event comes back with only its Kind.
 func (h *Holder) ParseWebhook(header http.Header, body []byte) (*forja.Event, error) {
 	a, err := h.Get()
 	if err != nil {
@@ -88,6 +88,19 @@ func parseWebhook(kind string, body []byte) (*forja.Event, error) {
 		Commits []struct {
 			Message string `json:"message"`
 		} `json:"commits"`
+		Issue *struct {
+			Number      int             `json:"number"`
+			PullRequest json.RawMessage `json:"pull_request"` // set when the issue is a pull request
+		} `json:"issue"`
+		Comment *struct {
+			ID   int64  `json:"id"`
+			Body string `json:"body"`
+			User struct {
+				Login string `json:"login"`
+				Type  string `json:"type"`
+			} `json:"user"`
+			AuthorAssociation string `json:"author_association"`
+		} `json:"comment"`
 		Installation struct {
 			ID int64 `json:"id"`
 		} `json:"installation"`
@@ -123,6 +136,13 @@ func parseWebhook(kind string, body []byte) (*forja.Event, error) {
 				}
 			}
 			ev.Change = c
+		}
+	case "issue_comment":
+		// A new comment on a pull request: «/rendimiento corre <step>» and
+		// «/rendimiento lista» (pasos a pedido, encargo 173).
+		if is, cm := payload.Issue, payload.Comment; payload.Action == "created" && is != nil && cm != nil && len(is.PullRequest) > 0 && string(is.PullRequest) != "null" {
+			ev.Comentario = &forja.Comentario{Installation: payload.Installation.ID, Repo: payload.Repository.FullName, Number: is.Number,
+				ID: cm.ID, Body: cm.Body, Author: cm.User.Login, Bot: cm.User.Type == "Bot", Association: cm.AuthorAssociation}
 		}
 	case "pull_request_review":
 		// A review: an approval may climb the branch to «Lista para
