@@ -647,6 +647,8 @@ func (s *Server) Handler() http.Handler {
 	s.retencionesRoutes(auth)
 	// The security review of each run, and its passes (seguridad.go, encargo 167).
 	s.seguridadRoutes(auth)
+	// The rungs in its Settings: suggestions, olfato and simulator (peldanos.go, encargo 174).
+	s.peldanosRoutes(auth)
 	auth(store.MemberGuest, "GET /api/apps/{app}/libreta", s.appLibreta)
 	auth(store.MemberCollaborator, "POST /api/apps/{app}/libreta", s.anotarPedido)
 	auth(store.MemberCollaborator, "POST /api/apps/{app}/libreta/{id}/discard", s.descartarPedido)

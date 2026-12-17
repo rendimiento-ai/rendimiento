@@ -84,4 +84,31 @@ A run that asked for a step names who asked for it, and a retry runs it again.
 ## Where to see it {#where-to-see-it}
 
 - **A run** shows the ladder: the four rungs, the one the branch reached, what waits for each rung above and what runs on request, with **Run now** beside each.
-- **Settings → Rungs** lists every step with its mode and the rung it runs from, as the default branch's `rendimiento.yaml` says. Change it in `rendimiento.yaml`.
+- **Settings → Rungs** lists every step with its mode and the rung it runs from, as the default branch's `rendimiento.yaml` says, or as set there with **Apply** ([Suggestions](#suggestions)), which wins until someone presses **Take it off**. Under it are the suggestions, the olfato and the simulator.
+- **A run that finished** says how much machine time it took against running every step: a step that did not run (it waited, was on request, was skipped or reused its image) counts at its median.
+
+## Suggestions {#suggestions}
+
+rendimiento reads the history of each step over the last 14 days: how long it takes (the median of the runs that passed), how often it failed on branches, and how many times branches push. From it, it suggests a rung:
+
+- **Up to «Ready to integrate»** a slow step that almost never fails, on an app whose branches push several times: it has taken at least 5 minutes, failed at most 1 in 20 times over at least 10 runs, and branches push more than 1.5 times on average. The saving is the machine time of every push but the last of each branch: `(runs − branches) × median`. For example, tests that take 13.8 minutes and failed 9 times in 213 pushes over 110 branches save about 24 hours every 14 days.
+- **Down to «Every push»** a step of «Ready to integrate» that fails at least 1 in 5 times: a failure found that late costs a round trip. It says what it would cost.
+
+Builds are not suggested, because a branch's preview needs its images. **Apply** (collaborators and administrators) sets that step's rung in the app's Settings, over `rendimiento.yaml`, and the next run uses it. To make it lasting, write it in `rendimiento.yaml` and take the setting off.
+
+## Olfato {#olfato}
+
+The olfato learns which folders a branch changed before each step failed. For every branch run, rendimiento keeps the files it changed against the default branch (for runs from before, it reads them from the forja, a few at a time, failed runs first). A folder (up to three levels deep, such as `web/src/i18n/`) counts for a step when:
+
+- the branches that changed it failed the step at least twice, and at least 1 in 4 of their runs, and twice as often as the step fails on the whole;
+- not every run changed it (a folder that is always there tells nothing apart).
+
+When a deeper folder explains the same failures, only the deeper one is kept, and each step keeps at most five.
+
+On a branch that changes one of those folders, a step that waits for «In review» or «Ready to integrate» runs from the first push, with the steps it needs. The run says why: «interfaz-es:task runs from the first push on this branch, not from «Ready to integrate»: branches that changed web/src/i18n/ (8 of 11 failed) broke it before». Steps on request and steps of «On main» are left as they are.
+
+The olfato is on for every app; turn it off in **Settings → Rungs → Olfato**. It takes up to 10 minutes to learn from the newest runs.
+
+## Simulator {#simulator}
+
+In **Settings → Rungs → Simulator**, write the folders a branch would change (separated by commas or spaces) and pick a rung. It shows, with the app's settings and olfato, what would run, wait, be skipped because its folder did not change, run on request or reuse its image on the default branch, and the minutes, with the medians of the history. A step with no history yet has no minutes.
