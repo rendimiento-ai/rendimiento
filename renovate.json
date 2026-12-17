@@ -8,8 +8,12 @@
     {
       "description": "The OpenTelemetry agents observe injects (DefaultAgents in internal/render/observe.go).",
       "customType": "regex",
-      "managerFilePatterns": ["/^internal/render/observe\\.go$/"],
-      "matchStrings": ["\"(?<depName>ghcr\\.io/open-telemetry/opentelemetry-operator/autoinstrumentation-[a-z]+):(?<currentValue>[^\"@]+)\""],
+      "managerFilePatterns": [
+        "/^internal/render/observe\\.go$/"
+      ],
+      "matchStrings": [
+        "\"(?<depName>ghcr\\.io/open-telemetry/opentelemetry-operator/autoinstrumentation-[a-z]+):(?<currentValue>[^\"@]+)\""
+      ],
       "datasourceTemplate": "docker",
       "versioningTemplate": "loose"
     }
@@ -17,30 +21,61 @@
   "packageRules": [
     {
       "description": "Never merged by Renovate here, whatever the shared configuration says: a person merges.",
-      "matchUpdateTypes": ["major", "minor", "patch", "pin", "digest", "lockFileMaintenance", "rollback", "bump", "replacement"],
+      "matchUpdateTypes": [
+        "major",
+        "minor",
+        "patch",
+        "pin",
+        "digest",
+        "lockFileMaintenance",
+        "rollback",
+        "bump",
+        "replacement"
+      ],
       "automerge": false
     },
     {
       "description": "A major update waits for a yes on the Dependency Dashboard.",
-      "matchUpdateTypes": ["major"],
+      "matchUpdateTypes": [
+        "major"
+      ],
       "dependencyDashboardApproval": true
     },
     {
       "description": "Go modules, minor and patch, in one branch.",
-      "matchManagers": ["gomod"],
-      "matchUpdateTypes": ["minor", "patch"],
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
       "groupName": "Go modules"
     },
     {
       "description": "The web's npm packages, minor and patch, in one branch.",
-      "matchManagers": ["npm"],
-      "matchUpdateTypes": ["minor", "patch"],
+      "matchManagers": [
+        "npm"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
       "groupName": "web npm packages"
     },
     {
       "description": "The OpenTelemetry agents together: a Python app's start depends on them (encargo 140).",
-      "matchManagers": ["custom.regex"],
+      "matchManagers": [
+        "custom.regex"
+      ],
       "groupName": "OpenTelemetry agents"
+    },
+    {
+      "description": "rendimiento: retención #1 (esperar): kustomize 0.21.3 arrastra un kube-openapi que usa structured-merge-diff/v7, y k8s.io/apimachinery 0.37.4 usa la v6: no compila. Kubernetes 0.38 ya usa la v7, pero controller-runtime 0.25.3 es para 0.3…",
+      "matchPackageNames": [
+        "sigs.k8s.io/kustomize/api"
+      ],
+      "allowedVersions": "<=0.21.1"
     }
   ]
 }
