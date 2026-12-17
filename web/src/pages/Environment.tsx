@@ -207,7 +207,7 @@ function Entorno() {
       )}
       {session.operator && (
         <details className="entorno-plegable" id="espejo-osv">
-          <summary>{t("Mirror of OSV")} <span className="small muted">· {t("security advisories with nothing going out")}</span></summary>
+          <summary>{t("Mirror of OSV")} <span className="small muted">· {t("vulnerability advisories with nothing going out")}</span></summary>
           <EspejoOSV />
         </details>
       )}

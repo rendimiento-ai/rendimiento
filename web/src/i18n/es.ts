@@ -4109,7 +4109,7 @@ export const es: Record<string, string> = {
   "what is external, and a test": "qué es externo, y una prueba",
   "This platform does not say what leaves it.": "Esta plataforma no dice lo que sale de ella.",
   "Mirror of OSV": "Espejo de OSV",
-  "security advisories with nothing going out": "avisos de seguridad sin que nada salga",
+  "vulnerability advisories with nothing going out": "avisos de vulnerabilidades sin que nada salga",
   "With NADA_EXTERNO=1 the security advisories come from here, with nothing going out. Download an ecosystem's all.zip from OSV on a computer with internet and upload it; an ecosystem with no dump is said not looked at, never clean.": "Con NADA_EXTERNO=1 los avisos de seguridad salen de aquí, sin que nada salga. Descargue el all.zip de un ecosistema desde OSV en una computadora con internet y súbalo; de un ecosistema sin volcado se dice que no se revisó, nunca que está limpio.",
   "No dump yet.": "Todavía no hay volcados.",
   "Ecosystem": "Ecosistema",
