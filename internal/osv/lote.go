@@ -55,6 +55,15 @@ func version(ecosystem, v string) string {
 // advisory read once, at most MaxDetalles of them; an advisory beyond that
 // keeps only its id.
 func (c *Client) Lote(ctx context.Context, qs []Consulta) ([][]AvisoLote, error) {
+	out, _, err := c.LoteFuente(ctx, qs)
+	return out, err
+}
+
+// LoteFuente is Lote with what it looked at: a mirror says the date of
+// each ecosystem's dump, and which ecosystems it has none of (their
+// versions were not looked at, and have no advisories in the answer).
+func (c *Client) LoteFuente(ctx context.Context, qs []Consulta) ([][]AvisoLote, Fuente, error) {
+	var f Fuente
 	out := make([][]AvisoLote, len(qs))
 	ids := make([][]string, len(qs))
 	for start := 0; start < len(qs); start += porLote {
@@ -77,8 +86,8 @@ func (c *Client) Lote(ctx context.Context, qs []Consulta) ([][]AvisoLote, error)
 				} `json:"vulns"`
 			} `json:"results"`
 		}
-		if err := c.do(ctx, http.MethodPost, "/v1/querybatch", raw, &res); err != nil {
-			return nil, err
+		if err := c.do(ctx, http.MethodPost, "/v1/querybatch", raw, &res, &f); err != nil {
+			return nil, f, err
 		}
 		for i, r := range res.Results {
 			if start+i >= len(qs) {
@@ -98,7 +107,7 @@ func (c *Client) Lote(ctx context.Context, qs []Consulta) ([][]AvisoLote, error)
 				continue
 			}
 			var r registro
-			if err := c.do(ctx, http.MethodGet, "/v1/vulns/"+url.PathEscape(id), nil, &r); err != nil {
+			if err := c.do(ctx, http.MethodGet, "/v1/vulns/"+url.PathEscape(id), nil, &r, nil); err != nil {
 				detalle[id] = nil // its id is still an advisory
 				continue
 			}
@@ -122,7 +131,7 @@ func (c *Client) Lote(ctx context.Context, qs []Consulta) ([][]AvisoLote, error)
 			out[i] = append(out[i], a)
 		}
 	}
-	return out, nil
+	return out, f, nil
 }
 
 // registro is the part of an OSV advisory the review reads.
@@ -170,8 +179,9 @@ func recortar(s string) string {
 	return s
 }
 
-// do sends one request to OSV and reads its JSON answer into out.
-func (c *Client) do(ctx context.Context, method, path string, body []byte, out any) error {
+// do sends one request to OSV and reads its JSON answer into out; f (when
+// not nil) gets what a mirror's answer says of itself.
+func (c *Client) do(ctx context.Context, method, path string, body []byte, out any, f *Fuente) error {
 	base := strings.TrimRight(c.URL, "/")
 	if base == "" {
 		base = API
@@ -202,6 +212,9 @@ func (c *Client) do(ctx context.Context, method, path string, body []byte, out a
 		return err
 	}
 	defer res.Body.Close()
+	if f != nil {
+		f.leer(res.Header)
+	}
 	if res.StatusCode != http.StatusOK {
 		return fmt.Errorf("osv: %s", res.Status)
 	}

@@ -6,13 +6,12 @@
 package osv
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
-	"time"
 )
 
 // API is OSV's address by default.
@@ -30,40 +29,31 @@ type Client struct {
 	// URL is the API's address (API when empty).
 	URL  string
 	HTTP *http.Client
+	// Casa says it asks the mirror at home (EnCasa), for the start-up line
+	// and «What leaves here».
+	Casa bool
 }
 
 // Avisos are the advisories on version of name in ecosystem (npm, PyPI,
 // Go, crates.io): at most 20, without repeats.
 func (c *Client) Avisos(ctx context.Context, ecosystem, name, version string) ([]Aviso, error) {
+	a, _, err := c.AvisosFuente(ctx, ecosystem, name, version)
+	return a, err
+}
+
+// AvisosFuente is Avisos with what it looked at: a mirror says the date of
+// its dump, and a mirror with no dump of the ecosystem answers
+// ErrSinVolcado (never an empty list, which would read as clean).
+func (c *Client) AvisosFuente(ctx context.Context, ecosystem, name, version string) ([]Aviso, Fuente, error) {
+	var f Fuente
 	version = strings.TrimLeft(strings.TrimSpace(version), "=^~v")
 	if ecosystem == "Go" && !strings.HasPrefix(version, "v") {
 		version = "v" + version // OSV's Go versions keep their v
 	}
 	if name == "" || version == "" {
-		return nil, nil
+		return nil, f, nil
 	}
 	body, _ := json.Marshal(map[string]any{"version": version, "package": map[string]string{"name": name, "ecosystem": ecosystem}})
-	url := strings.TrimRight(c.URL, "/")
-	if url == "" {
-		url = API
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url+"/v1/query", bytes.NewReader(body))
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Content-Type", "application/json")
-	hc := c.HTTP
-	if hc == nil {
-		hc = &http.Client{Timeout: 15 * time.Second}
-	}
-	res, err := hc.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer res.Body.Close()
-	if res.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("osv: %s", res.Status)
-	}
 	var out struct {
 		Vulns []struct {
 			ID               string `json:"id"`
@@ -73,8 +63,11 @@ func (c *Client) Avisos(ctx context.Context, ecosystem, name, version string) ([
 			} `json:"database_specific"`
 		} `json:"vulns"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(nil, res.Body, 4<<20)).Decode(&out); err != nil {
-		return nil, err
+	if err := c.do(ctx, http.MethodPost, "/v1/query", body, &out, &f); err != nil {
+		if slices.Contains(f.Faltan, ecosystem) {
+			return nil, f, fmt.Errorf("%w: %s", ErrSinVolcado, ecosystem)
+		}
+		return nil, f, err
 	}
 	var avisos []Aviso
 	seen := map[string]bool{}
@@ -83,11 +76,7 @@ func (c *Client) Avisos(ctx context.Context, ecosystem, name, version string) ([
 			continue
 		}
 		seen[v.ID] = true
-		s := v.Summary
-		if r := []rune(s); len(r) > 200 {
-			s = string(r[:200]) + "…"
-		}
-		avisos = append(avisos, Aviso{ID: v.ID, Resumen: s, Severidad: strings.ToLower(v.DatabaseSpecific.Severity)})
+		avisos = append(avisos, Aviso{ID: v.ID, Resumen: recortar(v.Summary), Severidad: strings.ToLower(v.DatabaseSpecific.Severity)})
 	}
-	return avisos, nil
+	return avisos, f, nil
 }

@@ -6,6 +6,9 @@ import (
 	"log/slog"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/rendimiento-ai/rendimiento/internal/osv"
 )
 
 func TestNadaExternoValores(t *testing.T) {
@@ -151,5 +154,50 @@ func TestListaNadaExterno(t *testing.T) {
 	}
 	if !visto {
 		t.Error("a refused dependency is still tried by the test")
+	}
+}
+
+// With NADA_EXTERNO=1 the mirror of OSV at home answers the advisories
+// (encargo 169): its row is local, goes nowhere, and says the date of each
+// dump and which is old; osv.dev is still tried by the test, as something
+// that must not get out, not as configured.
+func TestListaEspejoOSV(t *testing.T) {
+	ctx := context.Background()
+	e := casa()
+	e.NadaExterno, e.AvisosEnCasa, e.DiasOSV = true, true, 7
+	hoy := time.Now().UTC()
+	e.EspejoOSV = func(context.Context) ([]osv.Volcado, error) {
+		return []osv.Volcado{
+			{Ecosistema: "npm", Fecha: hoy.AddDate(0, 0, -2), Avisos: 900, Estado: "listo"},
+			{Ecosistema: "PyPI", Fecha: hoy.AddDate(0, 0, -30), Avisos: 400, Estado: "listo"},
+			{Ecosistema: "Go", Estado: "pendiente"},
+		}, nil
+	}
+	deps := Lista(ctx, e, fuera())
+	d := porID(deps)["avisos"]
+	if d.Estado != Local || d.Host != "" || d.Libro != "environment/espejo-osv/" {
+		t.Fatalf("avisos with the mirror at home: %+v", d)
+	}
+	if len(d.Volcados) != 2 || d.Volcados[0].Ecosistema != "npm" || d.Volcados[0].Viejo ||
+		d.Volcados[1].Ecosistema != "PyPI" || !d.Volcados[1].Viejo || d.Volcados[0].Fecha != hoy.AddDate(0, 0, -2).Format("2006-01-02") {
+		t.Errorf("dumps %+v", d.Volcados)
+	}
+	probado := false
+	for _, r := range Destinos(deps) {
+		if r.Host == "api.osv.dev" {
+			probado = true
+			if r.Configurado {
+				t.Error("osv.dev counted as configured with the mirror at home")
+			}
+		}
+	}
+	if !probado {
+		t.Error("the test does not try osv.dev: it would not show that nothing goes there")
+	}
+	// With no dump yet, still local, and it says the advisories are not looked at.
+	e.EspejoOSV = nil
+	d = porID(Lista(ctx, e, fuera()))["avisos"]
+	if d.Estado != Local || len(d.Volcados) != 0 || !strings.Contains(d.Note, "not looked at") {
+		t.Errorf("empty mirror: %+v", d)
 	}
 }

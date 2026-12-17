@@ -17,7 +17,7 @@ Cuando la ejecución pasó y las notas no le piden nada a la aplicación, dice *
 Además de las notas y la ejecución, el informe pesa:
 
 - **Lo que cambian los archivos de bloqueo:** cada dependencia cuya versión se mueve (`package-lock.json`, `package.json`, `requirements*.txt`, `poetry.lock`, `uv.lock`, `Pipfile.lock`, `go.mod`, `Cargo.lock`), primero las de la aplicación y luego las dependencias de las dependencias, desde donde la rama salió de la principal.
-- **Avisos de seguridad:** lo que sabe [OSV](https://osv.dev) de la versión que se queda y de la nueva, para las dependencias propias de la aplicación que se mueven. En el modo [«nada externo»](../environment/sin-nada-externo.md), o con `OSV_URL=off`, no se revisan, y el informe lo dice; `OSV_URL` puede apuntar a un espejo dentro.
+- **Avisos de seguridad:** lo que sabe [OSV](https://osv.dev) de la versión que se queda y de la nueva, para las dependencias propias de la aplicación que se mueven. En el modo [«nada externo»](../environment/sin-nada-externo.md) vienen del [espejo de OSV en casa](../environment/espejo-osv.md), y cada uno dice la fecha de su volcado; un ecosistema sin volcado, o `OSV_URL=off`, no se revisa, y el informe lo dice.
 - **Lo que mostró la copia:** cuando la actualización se [probó corriendo](renovate.md#tested-running), si la copia arrancó, si pasó sus revisiones, y lo que mostraron sus pods cuando no.
 - **Si rompe la API** que usa la aplicación.
 

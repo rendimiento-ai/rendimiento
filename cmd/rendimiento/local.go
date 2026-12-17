@@ -213,7 +213,9 @@ func runLocal(ctx context.Context, log *slog.Logger, problemLog *problems.Record
 	p.LiveQuota = liveQuota(settings)
 	// The security review of each run asks OSV about the dependencies
 	// (encargo 167): with it off, the review says it did not look.
-	if c, ok := avisosOSV(ctx, nada).(*osv.Client); ok && c != nil {
+	// In the mode «nothing external» it asks the mirror at home (encargo 169).
+	avisos := avisosOSV(ctx, nada, st)
+	if c, ok := avisos.(*osv.Client); ok && c != nil {
 		p.OSV = c
 	}
 	executor := &pipeline.LocalExecutor{
@@ -253,6 +255,7 @@ func runLocal(ctx context.Context, log *slog.Logger, problemLog *problems.Record
 		BaseURL: baseURL, AllowedUsers: users, SetupToken: setupToken, SetupTokenCommand: "cat " + filepath.Join(dir, "ficha-configuracion"),
 		AppName: env("GITHUB_APP_NAME", "rendimiento"), UI: web.Dist(), Settings: settings,
 	}
+	srv.DiasOSV, _ = strconv.Atoi(os.Getenv("OSV_ESPEJO_DIAS"))
 	srv.Fuera = fuera
 	srv.IA = &ia.Gateway{Store: st, Keys: aiKeys, Fuera: fuera,
 		LocalURL: os.Getenv("AI_LOCAL_URL"), LocalModel: env("AI_LOCAL_MODEL", ia.DefaultLocalModel),
@@ -352,7 +355,10 @@ func runLocal(ctx context.Context, log *slog.Logger, problemLog *problems.Record
 		go est.Run(ctx)
 		go coder.Run(ctx)
 		// Each dependency update's report (decision 191).
-		go (&agentes.AlDia{Store: st, Model: srv.IA, Diag: diag, Est: est, OSV: avisosOSV(ctx, nada), Lang: lang, Log: log.With("component", "agents")}).Run(ctx)
+		go (&agentes.AlDia{Store: st, Model: srv.IA, Diag: diag, Est: est, OSV: avisos, Lang: lang, Log: log.With("component", "agents")}).Run(ctx)
+		// The mirror of OSV at home reads the dumps people upload (encargo 169).
+		diasOSV, _ := strconv.Atoi(os.Getenv("OSV_ESPEJO_DIAS"))
+		go (&osv.Cargador{Store: st, Dias: diasOSV, Log: log.With("component", "osv-espejo")}).Run(ctx)
 		go srv.Vigia.Run(ctx) // the weekly review
 		diag.Run(ctx)
 	})

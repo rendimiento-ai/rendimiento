@@ -107,6 +107,9 @@ type Evidencia struct {
 	Version string `json:"version,omitempty"`
 	// Aviso is the advisory's id (GHSA-…, CVE-…).
 	Aviso string `json:"aviso,omitempty"`
+	// Espejo is the date of the dump of the mirror of OSV at home the
+	// advisory was found in (2026-12-01; encargo 169), empty against osv.dev.
+	Espejo string `json:"espejo,omitempty"`
 	// Muestra is what was seen: a secret masked (its first characters and
 	// its length), or the line's insecure setting.
 	Muestra string `json:"muestra,omitempty"`
@@ -214,13 +217,14 @@ func Revisar(ctx context.Context, in Entrada) Revision {
 	if nImg > 0 {
 		r.Revisado = append(r.Revisado, M("base images and runtimes (%d)", nImg))
 	}
-	deps, nDeps, nota := dependencias(ctx, in.Archivos, in.OSV)
-	out = append(out, deps...)
+	deps := dependencias(ctx, in.Archivos, in.OSV)
+	out = append(out, deps.hallazgos...)
+	r.NoRevisado = append(r.NoRevisado, deps.notas...)
 	switch {
-	case nota != "":
-		r.NoRevisado = append(r.NoRevisado, nota)
-	case nDeps > 0:
-		r.Revisado = append(r.Revisado, M("dependencies against OSV's advisories (%d versions)", nDeps))
+	case deps.n > 0 && deps.espejo != "":
+		r.Revisado = append(r.Revisado, M("dependencies against the mirror of OSV at home (%d versions; %s)", deps.n, deps.espejo))
+	case deps.n > 0:
+		r.Revisado = append(r.Revisado, M("dependencies against OSV's advisories (%d versions)", deps.n))
 	}
 	return cerrar(r, out, in.Pases)
 }

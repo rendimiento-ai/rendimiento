@@ -63,6 +63,16 @@ export function Externos() {
                   <strong>{d.name}</strong>
                   <div className="muted">{d.summary}</div>
                   {d.note && <div className="muted">{d.note}</div>}
+                  {d.volcados && d.volcados.length > 0 && (
+                    <div className="muted">
+                      {d.volcados.map((o, i) => (
+                        <span key={o.ecosistema}>
+                          {i > 0 && ", "}{t("{eco} of {date}", { eco: o.ecosistema, date: o.fecha })}
+                          {o.viejo && <> <span className="badge warn">{t("old")}</span></>}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </td>
                 <td>{d.host ? <code>{d.host}</code> : <span className="muted">—</span>}</td>
                 <td><span className={`badge ${clase[d.estado]}`}>{t(etiqueta[d.estado])}</span></td>

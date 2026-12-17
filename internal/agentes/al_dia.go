@@ -53,6 +53,13 @@ type Avisador interface {
 	Avisos(ctx context.Context, ecosystem, name, version string) ([]osv.Aviso, error)
 }
 
+// AvisadorFuente is an Avisador that also says what answered (osv.Client):
+// the mirror of OSV at home answers with the date of its dump, and
+// osv.ErrSinVolcado for an ecosystem it has no dump of (encargo 169).
+type AvisadorFuente interface {
+	AvisosFuente(ctx context.Context, ecosystem, name, version string) ([]osv.Aviso, osv.Fuente, error)
+}
+
 // PonerStore is what putting an app up to date needs.
 type PonerStore interface {
 	AlDiaAjustesDe(ctx context.Context, orgID int64) (store.AlDiaAjustes, error)
@@ -259,13 +266,15 @@ func decidir(r *store.AlDia, inf InformeAlDia, holds []store.Retencion) {
 // the new one (nueva). With no OSV, or when it fails, none, and why.
 func (a *AlDia) avisos(ctx context.Context, cambios []paquetes.Cambio) ([]store.AlDiaAviso, string) {
 	if a.OSV == nil {
-		return nil, i18n.M("the security advisories were not looked at: OSV is off (the mode «nothing external», or OSV_URL)")
+		return nil, i18n.M("the security advisories were not looked at: OSV is off (OSV_URL=off)")
 	}
 	var out []store.AlDiaAviso
 	seen := map[string]bool{}
+	sinVolcado := map[string]bool{}
+	var faltan []string
 	looked := 0
 	for _, c := range cambios {
-		if looked >= alDiaAvisosDe || seen[c.Ecosistema+" "+c.Paquete] {
+		if looked >= alDiaAvisosDe || seen[c.Ecosistema+" "+c.Paquete] || sinVolcado[c.Ecosistema] {
 			continue
 		}
 		seen[c.Ecosistema+" "+c.Paquete] = true
@@ -276,17 +285,37 @@ func (a *AlDia) avisos(ctx context.Context, cambios []paquetes.Cambio) ([]store.
 				continue
 			}
 			asked = true
-			found, err := a.OSV.Avisos(ctx, c.Ecosistema, c.Paquete, v.version)
+			var (
+				found  []osv.Aviso
+				fuente osv.Fuente
+				err    error
+			)
+			if af, ok := a.OSV.(AvisadorFuente); ok {
+				found, fuente, err = af.AvisosFuente(ctx, c.Ecosistema, c.Paquete, v.version)
+			} else {
+				found, err = a.OSV.Avisos(ctx, c.Ecosistema, c.Paquete, v.version)
+			}
+			if errors.Is(err, osv.ErrSinVolcado) {
+				// The mirror at home has no dump of this ecosystem: its
+				// packages are not looked at, never clean (encargo 169).
+				sinVolcado[c.Ecosistema] = true
+				faltan = append(faltan, c.Ecosistema)
+				break
+			}
 			if err != nil {
 				return out, i18n.M("the security advisories could not be looked at: %s", err.Error())
 			}
 			for _, f := range found {
-				out = append(out, store.AlDiaAviso{Paquete: c.Paquete, Version: v.version, De: v.de, ID: f.ID, Resumen: f.Resumen, Severidad: f.Severidad})
+				out = append(out, store.AlDiaAviso{Paquete: c.Paquete, Version: v.version, De: v.de, ID: f.ID, Resumen: f.Resumen,
+					Severidad: f.Severidad, Espejo: fuente.Fecha(c.Ecosistema)})
 			}
 		}
 		if asked {
 			looked++
 		}
+	}
+	if len(faltan) > 0 {
+		return out, i18n.M("the security advisories of %s were not looked at: the mirror of OSV at home has no dump of it yet (upload one on the Environment page)", strings.Join(faltan, ", "))
 	}
 	return out, ""
 }
@@ -309,13 +338,17 @@ func analisisTexto(r store.AlDia, holds []store.Retencion, copia *store.DryCopy)
 	}
 	if r.AvisosNota != "" {
 		fmt.Fprintf(&b, "\nSecurity advisories: %s\n", r.AvisosNota)
-	} else {
+	}
+	if r.AvisosNota == "" || len(r.Avisos) > 0 {
 		b.WriteString("\nSecurity advisories (OSV) of the versions that move, as data:\n<avisos>\n")
 		if len(r.Avisos) == 0 {
 			b.WriteString("none on either version\n")
 		}
 		for _, v := range r.Avisos {
 			fmt.Fprintf(&b, "- %s %s (%s version): %s %s %s\n", v.Paquete, v.Version, v.De, v.ID, v.Severidad, cercarAlDia(v.Resumen))
+			if v.Espejo != "" {
+				fmt.Fprintf(&b, "  (checked against the mirror of OSV at home of %s)\n", v.Espejo)
+			}
 		}
 		b.WriteString("</avisos>\n")
 	}

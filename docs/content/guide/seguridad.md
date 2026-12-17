@@ -63,4 +63,4 @@ It shows on the run's page, under the copy's checks, and agents read it in the r
 
 ## Nothing external {#nothing-external}
 
-The advisories come from OSV. In the mode [«nothing external»](../environment/sin-nada-externo.md) with no mirror, or with `OSV_URL=off`, the dependencies are not reviewed, and the review says so under **Not looked at**; the rest of the review still runs. `OSV_URL` can point at a mirror of OSV inside. When the code itself cannot be read, the review says so and does not stop the run.
+The advisories come from OSV. In the mode [«nothing external»](../environment/sin-nada-externo.md) they come from the [mirror of OSV at home](../environment/espejo-osv.md), and each finding says the date of the dump it was checked against; an ecosystem with no dump, or `OSV_URL=off`, is not reviewed, and the review says so under **Not looked at**; the rest of the review still runs. `OSV_URL` can also point at a mirror of OSV of your own inside. When the code itself cannot be read, the review says so and does not stop the run.

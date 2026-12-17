@@ -41,6 +41,9 @@ type AlDiaAviso struct {
 	ID        string `json:"id"`
 	Resumen   string `json:"resumen,omitempty"`
 	Severidad string `json:"severidad,omitempty"`
+	// Espejo is the date of the dump of the mirror of OSV at home it was
+	// found in (encargo 169), empty against osv.dev.
+	Espejo string `json:"espejo,omitempty"`
 }
 
 // The risks a report gives.
