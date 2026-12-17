@@ -1,0 +1,1 @@
+- **Security review:** the secrets search no longer stops a run for code that only looks like an assignment (`token: map[…]{}`, `req.MaxTokens = min(…)`) in languages that quote their literals, nor for tokens made up by hand with eight characters in a row (`abcdefgh…`), such as the fake ones tests use. Passes given for those findings can be lifted.

@@ -8,6 +8,7 @@ import (
 	"math"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 
 	. "github.com/rendimiento-ai/rendimiento/internal/i18n" //nolint:revive // M marks messages for people
@@ -22,7 +23,8 @@ import (
 // history, and whoever reads the code has it.
 //
 // What is not a secret: a value that says it is a placeholder (example,
-// changeme, ${VAR}…), and, in a test file (a _test, test_, .spec. or
+// changeme, ${VAR}…) or is made up by hand (abcdefgh…), code where a
+// language would quote a literal (map[…]{}, &corev1.Secret{…}), and, in a test file (a _test, test_, .spec. or
 // .test. file, or one under test/, tests/, testdata/ or fixtures/), a line
 // that says example: a test needs a key's shape, never a real one.
 
@@ -49,7 +51,35 @@ var conocidos = []conocido{
 
 // asignado is a password, token or key given a literal value: NAME = "…",
 // NAME: "…", NAME=… (an .env file).
-var asignado = regexp.MustCompile(`(?i)\b([A-Za-z0-9_.-]*(?:password|passwd|pwd|secret|token|api[_-]?key|apikey|access[_-]?key|private[_-]?key|client[_-]?secret|auth[_-]?key)[A-Za-z0-9_]*)["']?\s*(?::=|=>|[:=])\s*["'\x60]?([^\s"'\x60,;)]{12,})["'\x60]?`)
+var asignado = regexp.MustCompile(`(?i)\b([A-Za-z0-9_.-]*(?:password|passwd|pwd|secret|token|api[_-]?key|apikey|access[_-]?key|private[_-]?key|client[_-]?secret|auth[_-]?key)[A-Za-z0-9_]*)["']?\s*(?::=|=>|[:=])\s*(["'\x60]?)([^\s"'\x60,;)]{12,})["'\x60]?`)
+
+// conComillas are the languages where a literal value always has quotes:
+// there, NAME = map[…]{}, &corev1.Secret{…} or min(…) is code, not a
+// value, and the assignment rule only counts a quoted one.
+var conComillas = []string{".go", ".py", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".rb", ".php", ".java", ".kt", ".cs", ".rs", ".swift", ".scala", ".dart", ".c", ".cc", ".cpp", ".h"}
+
+// inventado says whether a value is made up by hand: a run of 8 characters
+// one after the other (abcdefgh, 23456789, ABCDEFGH), which a generated
+// secret practically never has, and a test's fake token always does.
+func inventado(v string) bool {
+	run := 1
+	for i := 1; i < len(v); i++ {
+		if v[i] == v[i-1]+1 && alfanumerico(v[i-1]) && alfanumerico(v[i]) {
+			run++
+		} else {
+			run = 1
+		}
+		if run >= 8 {
+			return true
+		}
+	}
+	return false
+}
+
+// alfanumerico says whether a byte is an ASCII letter or digit.
+func alfanumerico(b byte) bool {
+	return b >= '0' && b <= '9' || b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z'
+}
 
 // relleno are words a placeholder says itself with.
 var relleno = []string{"example", "changeme", "change_me", "change-me", "placeholder", "dummy", "fake", "xxxx", "****", "redacted",
@@ -144,6 +174,7 @@ func secretos(files map[string][]byte) []Hallazgo {
 			continue
 		}
 		prueba := dePruebas(p)
+		comillas := slices.Contains(conComillas, strings.ToLower(path.Ext(p)))
 		for i, line := range strings.Split(string(raw), "\n") {
 			if len(line) > 4000 {
 				continue // minified or data, not code
@@ -155,7 +186,7 @@ func secretos(files map[string][]byte) []Hallazgo {
 			hallado := false
 			for _, k := range conocidos {
 				for _, v := range k.re.FindAllString(line, 3) {
-					if k.nombre != "private key" && esRelleno(v) {
+					if k.nombre != "private key" && (esRelleno(v) || inventado(v)) {
 						continue
 					}
 					if k.nombre == "private key" && prueba {
@@ -169,8 +200,8 @@ func secretos(files map[string][]byte) []Hallazgo {
 				continue
 			}
 			for _, m := range asignado.FindAllStringSubmatch(line, 3) {
-				nombre, v := m[1], m[2]
-				if esRelleno(v) || esRelleno(nombre) || !aleatorio(v) || prueba {
+				nombre, comilla, v := m[1], m[2], m[3]
+				if comilla == "" && comillas || esRelleno(v) || esRelleno(nombre) || inventado(v) || !aleatorio(v) || prueba {
 					continue
 				}
 				out = append(out, hallazgoSecreto(p, i+1, nombre, v))
