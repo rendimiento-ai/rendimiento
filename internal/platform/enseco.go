@@ -312,6 +312,7 @@ func (p *Platform) dryOnCopy(ctx context.Context, app *store.App, run *store.Run
 				c.Kind = kind
 			}
 			c.Note, c.Failed = msg, c.Failed || failed
+			c.PorSeguridad = c.PorSeguridad && !failed
 		})
 	}
 	// untested: a dependency update that could not be tested running is
@@ -405,6 +406,10 @@ func (p *Platform) dryOnCopy(ctx context.Context, app *store.App, run *store.Run
 	}
 	set(func(dc *store.DryCopy) { dc.Started = store.DryOK })
 
+	// It runs this commit: the security review looks at it from outside
+	// (seguridad_viva.go), only reading, before its checks.
+	p.revisarCopia(ctx, app, run, c, copySpec, copias, set)
+
 	// A dependency update's copy then passes the checks a release passes in
 	// its verification, before its own checks run.
 	if deps.on {
@@ -456,7 +461,10 @@ func (p *Platform) dryOnCopy(ctx context.Context, app *store.App, run *store.Run
 		}
 	}
 	results, failed := judged(raw, len(checks), save, deps.advisory...)
-	record(func(d *store.DryRun) { d.Copy.Tasks, d.Copy.Failed = results, d.Copy.Failed || failed })
+	record(func(d *store.DryRun) {
+		d.Copy.Tasks, d.Copy.Failed = results, d.Copy.Failed || failed
+		d.Copy.PorSeguridad = d.Copy.PorSeguridad && !failed
+	})
 	// The pull request's comment says how its tests went, as its copy's
 	// own run of them (testPreview) does, which waited for these.
 	if c.Number != 0 && testsLog != "" {
@@ -521,6 +529,9 @@ func dryFailedNames(run *store.Run) string {
 		if run.Dry.Copy != nil {
 			add(run.Dry.Copy.Tasks)
 		}
+	}
+	if c := dryCopyOf(run); c != nil && len(copyReviewStops(run)) > 0 && c.Failed {
+		names = append(names, "the security review of the running copy")
 	}
 	if len(names) == 0 {
 		if c := dryCopyOf(run); c != nil && c.Failed {

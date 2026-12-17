@@ -4645,4 +4645,11 @@ export const es: Record<string, string> = {
   "This app has no steps to test or build.": "Esta aplicación no tiene pasos que probar ni construir.",
   "It waits for a higher rung of the branch.": "Espera un peldaño más alto de la rama.",
   "Each step runs from a rung of the branch and on every rung above it. A step above the branch's rung waits, and runs in the same run when the branch climbs. Change it in rendimiento.yaml with": "Cada paso corre desde un peldaño de la rama y en todos los de arriba. Un paso más arriba que la rama espera, y corre en la misma ejecución cuando la rama sube. Se cambia en rendimiento.yaml con",
+  // The security review of the running copy (components/seguridad.tsx, encargo 168).
+  "Security review of the running copy: nothing found.": "Revisión de seguridad de la copia corriendo: no se encontró nada.",
+  "The security review of the running copy stops this branch": "La revisión de seguridad de la copia corriendo detiene esta rama",
+  "Security review of the running copy": "Revisión de seguridad de la copia corriendo",
+  "Anyone could see this at the copy's address without signing in. Fix it on the branch, or let it through saying why: it stays written, with who and when.": "Cualquiera podría ver esto en la dirección de la copia sin iniciar sesión. Arréglelo en la rama, o déjelo pasar diciendo por qué: queda escrito, con quién y cuándo.",
+  "What anyone could see of the copy from outside, with requests that only read. It only warns.": "Lo que cualquiera podría ver de la copia desde fuera, con peticiones que solo leen. Solo avisa.",
+  "Let through: the copy passes, and the branch may be merged.": "Se dejó pasar: la copia pasa, y la rama se puede integrar.",
 };

@@ -73,6 +73,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/registro"
 	"github.com/rendimiento-ai/rendimiento/internal/registrocentral"
 	"github.com/rendimiento-ai/rendimiento/internal/render"
+	"github.com/rendimiento-ai/rendimiento/internal/revision"
 	"github.com/rendimiento-ai/rendimiento/internal/renovate"
 	"github.com/rendimiento-ai/rendimiento/internal/restoredrill"
 	"github.com/rendimiento-ai/rendimiento/internal/ruta"
@@ -474,6 +475,11 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 		Config: platform.Config{InternalGitOrigins: internalGitOrigins, InternalGitRepositories: internalGitRepositories, Registry: env("REGISTRY", "registry.example.lan:5000"), BaseURL: baseURL, Zone: os.Getenv("DNS_ZONE"), Railpack: os.Getenv("RAILPACK_IMAGE") != ""},
 	}
 	p.LiveQuota = liveQuota(settings)
+	// The security review of a branch's running copy (encargo 168) looks
+	// at it from outside, and expects the platform's headers where the
+	// ingress puts them.
+	p.Config.Encabezados = renderOpts.Encabezados
+	p.RevisarCopia = revision.RevisarViva
 	// The security review of each run asks OSV about the dependencies
 	// (encargo 167): with it off, the review says it did not look.
 	if c, ok := avisosOSV(ctx, nada).(*osv.Client); ok && c != nil {

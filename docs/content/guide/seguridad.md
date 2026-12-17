@@ -12,7 +12,7 @@ The review reads the files of the run's commit (binaries and files over 8 MB are
 - **Insecure configuration in the code:** cookies without `Secure` or `HttpOnly`, `SameSite=None`, debugging left on, TLS certificates not checked, and CORS open to every origin with credentials.
 - **The configuration rendimiento renders:** from `rendimiento.yaml`, HTTPS not enforced on an ingress, CORS open with credentials, debugging turned on in `env`, and a secret written in `env` rather than loaded with `secretEnv`.
 
-The security headers each ingress sends (Seguridad 1) are not reviewed yet: they join the review once that work is on the default branch.
+The security headers each ingress sends (Seguridad 1) are checked on the running copy, below: [With the app running](#running-copy).
 
 ## Each finding {#each-finding}
 
@@ -47,6 +47,19 @@ The rules about cookies also skip a sentence that names a setting (`A cookie wit
 - **Agents:** `ejecucion_leer` gives the run's review (`seguridad`), and `app_estado` the latest one of the default branch with its run.
 
 Each finding offers **Send an agent to fix it**, with what it would cost priced as the [estimator](ai.md) prices an encargo; it opens an encargo with the finding's evidence, never the secret's value.
+
+## With the app running {#running-copy}
+
+When a branch's checks run [en seco against a copy of it](../future/previews.md#en-seco) (its pull request's copy, or a short copy made for them), the review also looks at that copy once it runs the commit, from outside, as anyone on the internet would see it. It only reads: every request is a `GET` or an `OPTIONS`, it goes to the copy's own address or its service inside the cluster, never to production, and nothing is written or deleted. It looks at:
+
+- **Security headers:** the ones the platform puts at the app's address (when the ingress lets them through, `ENCABEZADOS_INGRESS=1`) and the app's own. An app that sends none of its own still shows the platform's; one missing is a medium finding.
+- **TLS:** the version and certificate the address answers with, an old TLS version (1.0 or 1.1) accepted, a certificate about to expire, and whether plain HTTP is sent to HTTPS. A copy whose certificate is still being issued says so under **Not looked at**, not as a finding.
+- **What answers without signing in:** `/.env`, `.git`, a debugger's console (`/console`, `/debug`), Go's `pprof` and `expvar`, Spring's actuator, `/metrics` at the address, Apache's server status, `phpinfo()`, folder listings, the API's documentation, admin pages that ask for no password, and the routes the app's code puts behind a sign-in (`@login_required`, `requireAuth`, `[Authorize]`…). Before that it asks for a page that cannot exist, so an app that answers every path with the same page (a single-page app) gives no finding.
+- **Cookies** the copy really sets, without `Secure`, `HttpOnly` or `SameSite` (the cookie's name, never its value), **errors** that show a stack trace or the server's version, and **CORS** on the real answers: an origin echoed back with credentials.
+
+Each finding has its OWASP category, severity, reason and fix, like the others, and its evidence is the request and what came back, with no secret: an open `.env` shows how many variables it has and their names, never their values. An open `.env` or a debugger's console is **critical**: the copy fails, so the branch is not merged by itself (the GitHub check waits, as when a check fails en seco), and the run's page shows it under **The security review of the running copy stops this branch**. A person who may merge lets it through there, saying why, with a pass like any other; once nothing stops it, the copy passes and the check turns green. Everything else only warns.
+
+It shows on the run's page, under the copy's checks, and agents read it in the run (`dry.copy.seguridad` in `ejecucion_leer`).
 
 ## Nothing external {#nothing-external}
 
