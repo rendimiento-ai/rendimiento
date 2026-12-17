@@ -17,7 +17,7 @@ When the run passed and the notes ask nothing of the app, it says **No changes**
 Besides the notes and the run, the report weighs:
 
 - **What the lockfiles change:** each dependency whose version moves (`package-lock.json`, `package.json`, `requirements*.txt`, `poetry.lock`, `uv.lock`, `Pipfile.lock`, `go.mod`, `Cargo.lock`), the app's own first and then the dependencies of dependencies, from where the branch left the default one.
-- **Security advisories:** what [OSV](https://osv.dev) knows of the version kept and of the new one, for the app's own dependencies that move. In the mode [«nothing external»](../environment/sin-nada-externo.md), or with `OSV_URL=off`, they are not looked at, and the report says so; `OSV_URL` can point at a mirror inside.
+- **Security advisories:** what [OSV](https://osv.dev) knows of the version kept and of the new one, for the app's own dependencies that move. In the mode [«nothing external»](../environment/sin-nada-externo.md) they come from the [mirror of OSV at home](../environment/espejo-osv.md), and each says the date of its dump; an ecosystem with no dump, or `OSV_URL=off`, is not looked at, and the report says so.
 - **What the copy showed:** when the update was [tested running](renovate.md#tested-running), whether the copy came up, passed its checks, and what its pods showed when it did not.
 - **Whether it breaks the API** the app uses.
 

@@ -183,7 +183,7 @@ function HallazgoFila({ h, costo, app, name, runId }: { h: Hallazgo; costo?: num
       <div className="small">{h.reason}</div>
       {(where || h.evidencia.muestra || h.evidencia.respuesta) && (
         <div className="small muted">
-          {where && <code>{where}</code>}{h.evidencia.respuesta && <> → <code>{h.evidencia.respuesta}</code></>}{h.evidencia.aviso && <> · {h.evidencia.aviso}</>}{h.evidencia.muestra && <> · <code>{h.evidencia.muestra}</code></>}
+          {where && <code>{where}</code>}{h.evidencia.respuesta && <> → <code>{h.evidencia.respuesta}</code></>}{h.evidencia.aviso && <> · {h.evidencia.aviso}</>}{h.evidencia.espejo && <> · {t("checked against the mirror of {date}", { date: h.evidencia.espejo })}</>}{h.evidencia.muestra && <> · <code>{h.evidencia.muestra}</code></>}
         </div>
       )}
       <div className="small"><strong>{t("How to fix it")}:</strong> {h.fix}</div>

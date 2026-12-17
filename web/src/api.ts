@@ -1879,6 +1879,30 @@ export class ApiError extends Error {
 /**
  * Calls the API in the reader's language; an error answer becomes an ApiError with the server's message.
  */
+/** One piece of a file, sent as it is (the mirror of OSV's dumps, encargo 169): no JSON around it. */
+async function enviarPieza(path: string, pieza: Blob): Promise<void> {
+  if (sinConexion() && !(await probar(2500))) throw new ApiError(0, t("Without a connection: nothing was sent. Try again when it is back."));
+  const res = await fetch(path, {
+    method: "PUT",
+    headers: { "Accept-Language": lang, "Content-Type": "application/octet-stream" },
+    body: pieza,
+    credentials: "same-origin",
+  }).catch((e: unknown) => {
+    if (!(e instanceof DOMException && e.name === "AbortError")) falloDeRed();
+    throw e;
+  });
+  respuesta(res);
+  if (!res.ok) {
+    let msg = res.statusText;
+    try {
+      msg = (await res.json()).error ?? msg;
+    } catch {
+      /* not JSON */
+    }
+    throw new ApiError(res.status, msg);
+  }
+}
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   // Without a connection an order is not sent, and never kept to leave later (conexion.ts).
   if (method !== "GET" && sinConexion() && !(await probar(2500))) throw new ApiError(0, t("Without a connection: nothing was sent. Try again when it is back."));
@@ -3033,6 +3057,11 @@ export const envApi = {
   rotarTrampas: () => request<TrampasVista>("POST", "/api/environment/trampas/rotar"),
   externos: () => request<ExternosVista>("GET", "/api/environment/externos"),
   probarExternos: () => request<ExternosVista>("POST", "/api/environment/externos/probar"),
+  /** The mirror of OSV at home (encargo 169): its dumps, uploaded in pieces and then read by the control service. */
+  volcadosOSV: () => request<VolcadosOSV>("GET", "/api/osv/volcados"),
+  parteOSV: (eco: string, n: number, pieza: Blob) => enviarPieza(`/api/osv/volcados/${encodeURIComponent(eco)}/partes/${n}`, pieza),
+  cargarOSV: (eco: string, partes: number) => request<VolcadosOSV>("POST", `/api/osv/volcados/${encodeURIComponent(eco)}/cargar`, { partes }),
+  borrarOSV: (eco: string) => request<VolcadosOSV>("DELETE", `/api/osv/volcados/${encodeURIComponent(eco)}`),
   cifrasNodo: (node: string) => request<CifrasNodo>("GET", `/api/environment/nodes/${encodeURIComponent(node)}/cifras`),
   saveARatos: (node: string, a: ARatosNodo) => request<CapacityView>("PUT", `/api/environment/a-ratos/${encodeURIComponent(node)}`, a),
   settings: () => request<SettingsView>("GET", "/api/environment/settings"),
@@ -3600,14 +3629,14 @@ export interface PaseSeguridad {
 }
 export interface HallazgoSeguridad {
   huella: string; clase: ClaseHallazgo; owasp: string; gravedad: Gravedad; title: string; reason: string; fix: string;
-  evidencia: { archivo?: string; linea?: number; paquete?: string; version?: string; aviso?: string; muestra?: string; peticion?: string; respuesta?: string };
+  evidencia: { archivo?: string; linea?: number; paquete?: string; version?: string; aviso?: string; espejo?: string; muestra?: string; peticion?: string; respuesta?: string };
   detiene?: boolean; pase?: PaseSeguridad;
 }
 export interface RevisionSeguridad { hallazgos?: HallazgoSeguridad[] | null; revisado?: string[] | null; noRevisado?: string[] | null; detenida: boolean; cuando: string }
 export interface SeguridadVista { revision: RevisionSeguridad | null; runId?: number; pases: PaseSeguridad[]; costos: Partial<Record<ClaseHallazgo, number>> }
 export interface PaqueteCambio { paquete: string; ecosistema: string; antes?: string; despues?: string; archivo: string; directa?: boolean }
 /** A security advisory on a version an update changes: of the version kept (actual) or of the new one. */
-export interface AlDiaAviso { paquete: string; version: string; de: "actual" | "nueva"; id: string; resumen?: string; severidad?: string }
+export interface AlDiaAviso { paquete: string; version: string; de: "actual" | "nueva"; id: string; resumen?: string; severidad?: string; espejo?: string }
 export type AlDiaRiesgo = "bajo" | "medio" | "alto";
 export interface AlDiaCambio { archivo: string; mas: number; menos: number }
 export interface AlDiaInforme {
@@ -3800,6 +3829,28 @@ export interface DependenciaExterna {
   /** The book's page with the local option, under the book's address ("guide/ai/"). */
   libro?: string;
   note?: string;
+  /** The dumps of the mirror of OSV at home, on the row "avisos" when it answers (encargo 169). */
+  volcados?: { ecosistema: string; fecha: string; viejo?: boolean }[];
+}
+
+/** One dump of the mirror of OSV at home (encargo 169): listo is in use; a failed one keeps the previous in use. */
+export interface VolcadoOSV {
+  ecosistema: string;
+  fecha: string;
+  cargado: string;
+  por?: string;
+  avisos: number;
+  estado: "listo" | "pendiente" | "cargando" | "fallo";
+  error?: string;
+}
+
+export interface VolcadosOSV {
+  volcados: VolcadoOSV[];
+  ecosistemas: string[];
+  /** The largest piece one request takes, in bytes. */
+  pieza: number;
+  /** Days after which a dump is old. */
+  dias: number;
 }
 
 /** «Test»: what a pod like the builds' reached. */

@@ -91,8 +91,11 @@ type Server struct {
 	Fuera    func(ctx context.Context, id, address, variable string) error
 	Platform *platform.Platform
 	Store    *store.Store
-	Kube     client.Client
-	GitHub   *gh.Holder
+	// DiasOSV is how many days old a dump of the mirror of OSV at home is
+	// said old (OSV_ESPEJO_DIAS; osv.DiasViejo when 0, encargo 169).
+	DiasOSV int
+	Kube    client.Client
+	GitHub  *gh.Holder
 	// GitLab is GitLab's forja, for every GitLab connected on the
 	// Environment page (nil: GitLab cannot be connected here).
 	GitLab *gitlab.Forja
@@ -461,6 +464,11 @@ func (s *Server) Handler() http.Handler {
 	// «What leaves here» (encargo 110): the list, and the test from a pod.
 	plat(store.MemberAdmin, "GET /api/environment/externos", s.getExternos)
 	plat(store.MemberAdmin, "POST /api/environment/externos/probar", s.probarExternos)
+	// The mirror of OSV at home (encargo 169): one computer has it too.
+	plat(store.MemberAdmin, "GET /api/osv/volcados", s.getVolcadosOSV)
+	plat(store.MemberAdmin, "PUT /api/osv/volcados/{eco}/partes/{n}", s.putParteOSV)
+	plat(store.MemberAdmin, "POST /api/osv/volcados/{eco}/cargar", s.cargarVolcadoOSV)
+	plat(store.MemberAdmin, "DELETE /api/osv/volcados/{eco}", s.borrarVolcadoOSV)
 	// A node's drawer: what it did, and what a node «a ratos» does (nodos.go).
 	plat(store.MemberGuest, "GET /api/environment/nodes/{node}/cifras", s.cifrasNodo)
 	plat(store.MemberAdmin, "PUT /api/environment/a-ratos/{node}", s.putARatos)

@@ -482,7 +482,9 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	p.RevisarCopia = revision.RevisarViva
 	// The security review of each run asks OSV about the dependencies
 	// (encargo 167): with it off, the review says it did not look.
-	if c, ok := avisosOSV(ctx, nada).(*osv.Client); ok && c != nil {
+	// In the mode «nothing external» it asks the mirror at home (encargo 169).
+	avisos := avisosOSV(ctx, nada, st)
+	if c, ok := avisos.(*osv.Client); ok && c != nil {
 		p.OSV = c
 	}
 	// Live events (log lines, step changes, cancels) cross between processes
@@ -653,6 +655,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	rutaSrv := &ruta.Server{Store: st, Log: log.With("component", "ruta"), Lang: env("NOTIFY_LANG", "en")}
 	// Lo aprendido: lecciones_leer and leccion_proponer, and the lessons in ruta_inicio.
 	rutaSrv.Lecciones = st
+	srv.DiasOSV, _ = strconv.Atoi(os.Getenv("OSV_ESPEJO_DIAS"))
 	// externos_leer: srv.Externos is set further down, before anyone calls.
 	rutaSrv.Externos = func(ctx context.Context) externos.Vista { return srv.Externos.Ver(ctx) }
 	rutaSrv.Bitacora = func(ctx context.Context, org int64) (ancla.Estado, error) { return srv.Anclas.Comprobar(ctx, st, org) }
@@ -876,6 +879,10 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	entrada.Versiones, entrada.Archivo = env("GITHUB_API_URL", ""), os.Getenv("LOG_ARCHIVE_ENDPOINT")
 	entrada.Telemetria, entrada.Umami = os.Getenv("TELEMETRY_ENDPOINT"), os.Getenv("UMAMI_URL")
 	entrada.Avisos = env("OSV_URL", "")
+	if avisosEnCasa(avisos) {
+		entrada.AvisosEnCasa, entrada.EspejoOSV = true, st.VolcadosOSV
+		entrada.DiasOSV, _ = strconv.Atoi(os.Getenv("OSV_ESPEJO_DIAS"))
+	}
 	entrada.OpenBao = strings.TrimSpace(os.Getenv("OPENBAO_ADDR"))
 	entrada.NadaExterno = nada.Activa()
 	entrada.Espejos = mirrors
@@ -1022,8 +1029,12 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 		coder.Infra = platform.AgentInfra{P: p} // infra_read, copies, effects (each by its permission)
 		est := &agentes.Estimator{Store: st, Model: srv.IA, Lang: env("NOTIFY_LANG", "en"), Log: log.With("component", "agents"), SoloLocal: st.AppsSoloLocal}
 		// Each dependency update's report, and the encargo that puts the app up to date (decision 191).
-		alDia := &agentes.AlDia{Store: st, Model: srv.IA, Diag: diag, Est: est, OSV: avisosOSV(ctx, nada), Lang: env("NOTIFY_LANG", "en"),
+		alDia := &agentes.AlDia{Store: st, Model: srv.IA, Diag: diag, Est: est, OSV: avisos, Lang: env("NOTIFY_LANG", "en"),
 			Log: log.With("component", "agents")}
+		// The mirror of OSV at home reads the dumps people upload, and warns
+		// when one is old (encargo 169).
+		diasOSV, _ := strconv.Atoi(os.Getenv("OSV_ESPEJO_DIAS"))
+		cargadorOSV := &osv.Cargador{Store: st, Dias: diasOSV, Log: log.With("component", "osv-espejo")}
 		// Where comments are received (rendimiento.ai), the platform's AI
 		// sorts each one and drafts its answer, for a person to send.
 		var clas *agentes.Clasificador
@@ -1041,6 +1052,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 				go srv.Sembrador.Run(ctx) // one process seeds and checks them
 			}
 			go alDia.Run(ctx)
+			go cargadorOSV.Run(ctx)
 			// El Pregonero's summary of the day, by email, at the hours chosen
 			// on the inbox (encargo 127).
 			pregonTZ, err := time.LoadLocation(env("PUBLIC_STATS_TZ", "UTC"))

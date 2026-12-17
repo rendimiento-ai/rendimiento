@@ -43,15 +43,35 @@ func usar(ctx context.Context, g *externos.Guardia, id, address, variable string
 	return address
 }
 
-// avisosOSV is where the dependency updates' reports look up security
-// advisories (OSV, encargo 143), or nil when the mode «nothing external»
-// refuses it: OSV_URL may be a mirror inside, and OSV_URL=off turns it off.
-func avisosOSV(ctx context.Context, g *externos.Guardia) agentes.Avisador {
+// avisosOSV is where the dependency updates' reports and the security
+// review look up advisories (OSV, encargos 143 and 167), or nil when off
+// (OSV_URL=off). In the mode «nothing external», an OSV_URL outside is
+// refused and the mirror at home answers instead (encargo 169): the dumps
+// people upload, with the same API and no connection outside; an ecosystem
+// with no dump is said not looked at, never clean. OSV_URL=espejo asks for
+// the mirror at home with the mode off too, and OSV_URL may also be a
+// mirror of its own inside.
+func avisosOSV(ctx context.Context, g *externos.Guardia, st osv.EspejoStore) agentes.Avisador {
 	url := env("OSV_URL", osv.API)
-	if url == "off" || usar(ctx, g, "avisos", url, "OSV_URL") == "" {
+	switch {
+	case url == "off":
 		return nil
+	case url == osv.EspejoURL && st != nil:
+		return osv.EnCasa(&osv.Espejo{Store: st})
+	}
+	if usar(ctx, g, "avisos", url, "OSV_URL") == "" {
+		if st == nil {
+			return nil
+		}
+		return osv.EnCasa(&osv.Espejo{Store: st})
 	}
 	return &osv.Client{URL: url}
+}
+
+// avisosEnCasa says whether the advisories come from the mirror at home.
+func avisosEnCasa(a agentes.Avisador) bool {
+	c, ok := a.(*osv.Client)
+	return ok && c != nil && c.Casa
 }
 
 // nadaSinSenalesNiVersiones turns off, in the mode «nothing external», the

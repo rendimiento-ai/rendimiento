@@ -15,16 +15,33 @@ import (
 //
 // Every lockfile of the app (and the exact versions of a manifest with no
 // lockfile beside it: go.mod, requirements.txt with ==), looked up in OSV
-// at once. A critical advisory stops the deploy; the rest warn. Without
-// OSV (the mode «nothing external» and no mirror) the review says the
-// dependencies were not looked at, never that they are clean.
+// at once. A critical advisory stops the deploy; the rest warn. In the
+// mode «nothing external» the mirror of OSV at home answers (encargo 169);
+// an ecosystem it has no dump of, or OSV off, is said not looked at, never
+// clean.
 
 // maxVersiones bounds the versions one review looks up.
 const maxVersiones = 4000
 
-// dependencias are the advisories on the app's dependencies, how many
-// versions were looked up, and why they were not (empty when they were).
-func dependencias(ctx context.Context, files map[string][]byte, c Consultor) ([]Hallazgo, int, string) {
+// revisionDeps is what the dependencies' review found: the advisories, how
+// many versions were looked up, why some were not (one note each), and,
+// against the mirror of OSV at home, which dumps it answered with.
+type revisionDeps struct {
+	hallazgos []Hallazgo
+	n         int
+	notas     []string
+	espejo    string // "npm of 2026-12-01, Go of 2026-12-03"; empty: osv.dev or a mirror of its own
+}
+
+// ConsultorFuente is a Consultor that also says what answered (osv.Client):
+// the mirror at home answers with the date of each dump and the ecosystems
+// it has no dump of (encargo 169).
+type ConsultorFuente interface {
+	LoteFuente(ctx context.Context, qs []osv.Consulta) ([][]osv.AvisoLote, osv.Fuente, error)
+}
+
+// dependencias are the advisories on the app's dependencies.
+func dependencias(ctx context.Context, files map[string][]byte, c Consultor) revisionDeps {
 	type dep struct {
 		q       osv.Consulta
 		archivo string
@@ -67,20 +84,56 @@ func dependencias(ctx context.Context, files map[string][]byte, c Consultor) ([]
 		}
 	}
 	if len(deps) == 0 {
-		return nil, 0, ""
+		return revisionDeps{}
 	}
 	if c == nil {
-		return nil, 0, M("dependencies: the security advisories were not looked at, because OSV is off (the mode «nothing external» with no mirror, or OSV_URL=off)")
+		return revisionDeps{notas: []string{M("dependencies: the security advisories were not looked at, because OSV is off (OSV_URL=off)")}}
 	}
 	qs := make([]osv.Consulta, len(deps))
 	for i, d := range deps {
 		qs[i] = d.q
 	}
-	res, err := c.Lote(ctx, qs)
-	if err != nil {
-		return nil, 0, M("dependencies: the security advisories could not be looked at: %s", err.Error())
+	var (
+		res    [][]osv.AvisoLote
+		fuente osv.Fuente
+		err    error
+	)
+	if cf, ok := c.(ConsultorFuente); ok {
+		res, fuente, err = cf.LoteFuente(ctx, qs)
+	} else {
+		res, err = c.Lote(ctx, qs)
 	}
-	var out []Hallazgo
+	if err != nil {
+		return revisionDeps{notas: []string{M("dependencies: the security advisories could not be looked at: %s", err.Error())}}
+	}
+	// The mirror at home says which ecosystems it has no dump of: their
+	// dependencies were not looked at, never clean (encargo 169).
+	var r revisionDeps
+	faltan := map[string]bool{}
+	for _, e := range fuente.Faltan {
+		faltan[e] = true
+	}
+	usados := map[string]bool{}
+	for _, d := range deps {
+		e := d.q.Ecosistema
+		if faltan[e] {
+			if !usados[e] {
+				r.notas = append(r.notas, M("dependencies of %s: the security advisories were not looked at, because the mirror of OSV at home has no dump of %s yet (upload one on the Environment page)", e, e))
+			}
+		} else {
+			r.n++
+		}
+		usados[e] = true
+	}
+	if fuente.Espejo {
+		var fechas []string
+		for _, e := range ordenadosMapa(usados) {
+			if f := fuente.Fecha(e); f != "" {
+				fechas = append(fechas, M("%s of %s", e, f))
+			}
+		}
+		r.espejo = strings.Join(fechas, ", ")
+	}
 	for i, avisos := range res {
 		if i >= len(deps) {
 			break
@@ -99,16 +152,31 @@ func dependencias(ctx context.Context, files map[string][]byte, c Consultor) ([]
 			if a.Severidad == "" {
 				reason += " " + M("OSV gives it no severity: it is counted as medium.")
 			}
-			out = append(out, Hallazgo{
+			espejo := ""
+			if fuente.Espejo {
+				espejo = fuente.Fecha(d.q.Ecosistema)
+				reason += " " + M("Checked against the mirror of %s.", espejo)
+			}
+			r.hallazgos = append(r.hallazgos, Hallazgo{
 				Huella: huella("dep", d.q.Ecosistema, d.q.Paquete, d.q.Version, a.ID), Clase: Dependencia, OWASP: A06, Gravedad: g,
 				Detiene: g == Critica,
 				Title:   M("%s %s has a known vulnerability", d.q.Paquete, strings.TrimLeft(d.q.Version, "=^~")),
 				Reason:  reason, Fix: fix,
-				Evidencia: Evidencia{Archivo: d.archivo, Paquete: d.q.Paquete, Version: d.q.Version, Aviso: a.ID},
+				Evidencia: Evidencia{Archivo: d.archivo, Paquete: d.q.Paquete, Version: d.q.Version, Aviso: a.ID, Espejo: espejo},
 			})
 		}
 	}
-	return out, len(deps), ""
+	return r
+}
+
+// ordenadosMapa are a set's keys, sorted.
+func ordenadosMapa(m map[string]bool) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	slices.Sort(out)
+	return out
 }
 
 // noSeLeeDeps are lockfiles that are not the app's: installed or vendored

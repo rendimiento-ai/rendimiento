@@ -14,6 +14,7 @@ import { LoQueCorrio } from "../components/nodos";
 import { AgenteInfraSeccion } from "../components/agente_infra";
 import { Trampas } from "../components/trampas";
 import { Externos } from "../components/externos";
+import { EspejoOSV } from "../components/espejo-osv";
 import { RestoreDrills } from "../components/restore-drills";
 
 const tone: Record<EnvStatus, string> = { ok: "ok", warning: "warn", missing: "bad", error: "bad" };
@@ -202,6 +203,12 @@ function Entorno() {
         <details className="entorno-plegable" id="externos">
           <summary>{t("What leaves here")} <span className="small muted">· {t("what is external, and a test")}</span></summary>
           <Externos />
+        </details>
+      )}
+      {session.operator && (
+        <details className="entorno-plegable" id="espejo-osv">
+          <summary>{t("Mirror of OSV")} <span className="small muted">· {t("security advisories with nothing going out")}</span></summary>
+          <EspejoOSV />
         </details>
       )}
       {session.operator && (

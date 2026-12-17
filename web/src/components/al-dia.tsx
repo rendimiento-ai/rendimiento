@@ -258,7 +258,8 @@ function Analisis({ app, r, may, onChange }: { app: string; r: AlDiaInforme; may
               ))}
             </ul>
           )}
-          {r.avisosNota ? <p className="small muted">{r.avisosNota}</p> : avisos.length === 0 ? (
+          {r.avisosNota && <p className="small muted">{r.avisosNota}</p>}
+          {r.avisosNota && avisos.length === 0 ? null : avisos.length === 0 ? (
             <p className="small muted">{t("No security advisories on either version.")}</p>
           ) : (
             <ul className="al-dia-avisos">
@@ -267,6 +268,7 @@ function Analisis({ app, r, may, onChange }: { app: string; r: AlDiaInforme; may
                   <span className={`badge ${v.de === "actual" ? "warn" : "bad"}`}>{v.de === "actual" ? t("version kept") : t("new version")}</span>{" "}
                   <a href={`https://osv.dev/vulnerability/${encodeURIComponent(v.id)}`} target="_blank" rel="noreferrer">{v.id}</a>{" "}
                   <code>{v.paquete} {v.version}</code>{v.severidad ? ` · ${v.severidad}` : ""}{v.resumen ? ` · ${v.resumen}` : ""}
+                  {v.espejo && <span className="small muted"> · {t("checked against the mirror of {date}", { date: v.espejo })}</span>}
                 </li>
               ))}
             </ul>
