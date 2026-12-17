@@ -1448,6 +1448,11 @@ var catalog = map[string]string{
 	"the branch climbed to «In review»: running what waited for it":             "la rama subió a «En revisión»: corre lo que esperaba",
 	"the branch climbed to «Ready to integrate»: running what waited for it":    "la rama subió a «Lista para integrar»: corre lo que esperaba",
 
+	// Peldaños 3: suggestions, olfato and simulator (encargo 174).
+	"from must be push, review, ready or main": "from debe ser push, review, ready o main",
+	"the app has no step %s":                   "la aplicación no tiene el paso %s",
+	"the rung must be 1 to 4":                  "el peldaño debe ser del 1 al 4",
+
 	// Seguridad 3: the security review of the running copy (revision/viva.go, platform/seguridad_viva.go, encargo 168).
 	"%d variables: %s": "%d variables: %s",
 	"/actuator/env lists the app's properties and variables; whatever Spring does not mask is there.":        "/actuator/env lista las propiedades y variables de la aplicación; ahí está todo lo que Spring no oculta.",

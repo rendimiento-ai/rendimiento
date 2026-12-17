@@ -372,6 +372,84 @@ export interface Run {
   peldano?: number;
   /** Who climbed the branch to «Ready to integrate» without an approval (/rendimiento lista, or the button). */
   listaPor?: string;
+  /** The run's machine time, in seconds: what its steps took, and what running all of them would have (encargo 174). */
+  ahorro?: Ahorro;
+  /** The steps the olfato brought down to «Every push» on this branch, and why (encargo 174). */
+  olfato?: OlfatoPaso[];
+}
+
+/** A run's machine time in seconds: what ran, and what running every step would have taken. */
+export interface Ahorro {
+  corridos: number;
+  todo: number;
+}
+
+/** A folder whose changes preceded a step's failures: of the runs that changed it, how many failed it. */
+export interface RutaOlfato {
+  ruta: string;
+  fallas: number;
+  corridas: number;
+}
+
+/** A step the olfato brought down to «Every push» on a branch: from which rung, the folders it touched, or the step that waits for it. */
+export interface OlfatoPaso {
+  paso: string;
+  desde: number;
+  rutas?: RutaOlfato[];
+  por?: string;
+}
+
+/** What a step's history over the last days says (branch runs only, but the median). */
+export interface HistPaso {
+  paso: string;
+  corridas: number;
+  fallas: number;
+  ramas: number;
+  medianaSeg: number;
+  conArchivos: number;
+  rutas?: RutaOlfato[];
+}
+
+/** A change of rung the history suggests: subir to «Ready to integrate» (ahorroSeg saved) or bajar to «Every push» (what it costs). */
+export interface Sugerencia {
+  tipo: "subir" | "bajar";
+  paso: string;
+  desde: number;
+  hacia: number;
+  corridas: number;
+  fallas: number;
+  ramas: number;
+  medianaSeg: number;
+  ahorroSeg: number;
+  rutas?: RutaOlfato[];
+}
+
+/** The app's rungs in Settings: its settings (they win over rendimiento.yaml), its history and suggestions, and each step's rung. */
+export interface PeldanosVista {
+  ajustes: { olfato: boolean; ajustes?: Record<string, Rung>; por?: string; actualizado?: string };
+  historial: { dias: number; pasos: Record<string, HistPaso>; ejecuciones: number; ramas: number; sinArchivos: number };
+  sugerencias?: Sugerencia[];
+  desde: Record<string, number>;
+}
+
+/** One step in the simulator. */
+export interface FilaSimulada {
+  paso: string;
+  estado: "corre" | "espera" | "a_pedido" | "sin_cambios" | "se_reusa";
+  desde: number;
+  olfato?: RutaOlfato[];
+  por?: string;
+  seg: number;
+}
+
+/** What a change to some folders would run at a rung, and its minutes. */
+export interface Simulacion {
+  peldano: number;
+  carpetas: string[];
+  filas: FilaSimulada[];
+  segCorre: number;
+  segTodo: number;
+  sinDatos?: string[];
 }
 
 /**
@@ -2525,6 +2603,10 @@ export const api = {
   runStep: (id: number, step: string) => request<Run>("POST", `/api/runs/${id}/steps/${encodeURIComponent(step)}/run`),
   /** Climbs a branch's run to «Ready to integrate» without an approval. */
   readyRun: (id: number) => request<Run>("POST", `/api/runs/${id}/ready`),
+  peldanos: (app: string) => request<PeldanosVista>("GET", `/api/apps/${app}/peldanos`),
+  setOlfato: (app: string, on: boolean) => request<PeldanosVista>("PUT", `/api/apps/${app}/peldanos/olfato`, { on }),
+  setPeldano: (app: string, step: string, from: Rung | "") => request<PeldanosVista>("PUT", `/api/apps/${app}/peldanos/ajustes/${encodeURIComponent(step)}`, { from }),
+  simular: (app: string, carpetas: string[], peldano: number) => request<Simulacion>("POST", `/api/apps/${app}/peldanos/simular`, { carpetas, peldano }),
   approveMerge: (id: number) => request<Run>("POST", `/api/runs/${id}/merge`),
   integrationStatus: (id: number) => request<IntegrationStatus>("GET", `/api/runs/${id}/integration`),
   approveInternalPublication: (id: number, candidateId: number) => request<Run>("POST", `/api/runs/${id}/integration/publish`, { candidateId }),

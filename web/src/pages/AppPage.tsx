@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from "reac
 import { addonsApi, api, appSecretNames, duration, isLibrary, session, subscribe, timeAgo, universeApi, type App, type AppAccess, type AutoEncargo, type BranchKind, type DesvioCampo, type GitOpsMode, type GitOpsVista, type MemberRole, type PasoAmbiente, type PlanGit, type Release, type ReleasePolicy, type ReleaseSignature, type ReleaseTask, type ReleaseTest, type Run } from "../api";
 import { memberRoleLabel } from "./Members";
 import { autoEncargoName } from "./IA";
-import { TablaPeldanos } from "../components/peldanos";
+import { PeldanosAjustes } from "../components/peldanos";
 import { ErrorBox, PhaseBadge, ResourceTree, RunBadge, Switch, usePoll } from "../components/ui";
 import { Sello, selloDeVersion } from "../components/sello";
 import { fmtPct, ReliabilityTab } from "../components/reliability";
@@ -1311,7 +1311,7 @@ function Settings({ name, app, secrets }: { name: string; app: App; secrets: str
         <RepositorioProteccion name={name} />
       </div>
       <h2>{t("Rungs")}</h2>
-      <TablaPeldanos app={app} />
+      <PeldanosAjustes name={name} app={app} />
       <h2>{t("Merging")}</h2>
       <AutoMergeSetting app={app} />
       <SoloLocalSetting app={app} />

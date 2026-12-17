@@ -1,0 +1,4 @@
+- **Rung suggestions:** Settings → Rungs suggests, from each step's last 14 days (median, failures, pushes per branch), moving a slow step that almost never fails up to «Ready to integrate» with the machine time it saves, or a step that fails a lot down to «Every push». **Apply** sets it in the app's Settings, over `rendimiento.yaml`, until **Take it off**.
+- **Olfato:** rendimiento learns which folders a branch changed before each step failed; on a branch that changes them, a step waiting for «In review» or «Ready to integrate» runs from the first push, and the run says why. On by default; turned off per app in Settings → Rungs.
+- **Rung simulator:** in Settings → Rungs, the folders a branch would change and a rung show what would run and for how many minutes.
+- **Machine time saved:** a finished run says what its steps took against running every step.

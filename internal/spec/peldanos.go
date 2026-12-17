@@ -112,3 +112,66 @@ func validateManual(p, mode string, rung int) error {
 	}
 	return nil
 }
+
+// AjustarPeldanos is sp with the rungs a person set in the app's Settings
+// (Peldaños 3, encargo 174: «Apply» on a suggestion), by step id
+// ("web:test", "web:build", "job-x:build", "lint:task") to a from: value.
+// A setting wins over rendimiento.yaml's from: for that step; a step it
+// names that sp does not have, or a value that is not a rung, is left out.
+// sp is not changed: the result has copies of what it changes.
+func AjustarPeldanos(sp Spec, ajustes map[string]string) Spec {
+	if len(ajustes) == 0 {
+		return sp
+	}
+	from := func(id string) (string, bool) {
+		f, ok := ajustes[id]
+		return f, ok && RungFrom(f) > 0
+	}
+	if len(sp.Services) > 0 {
+		svcs := append([]Service(nil), sp.Services...)
+		for i := range svcs {
+			if f, ok := from(svcs[i].Name + ":build"); ok {
+				svcs[i].Build.From = f
+			}
+			if f, ok := from(svcs[i].Name + ":test"); ok && svcs[i].Test != nil {
+				t := *svcs[i].Test
+				t.From = f
+				svcs[i].Test = &t
+			}
+		}
+		sp.Services = svcs
+	}
+	if len(sp.Builds) > 0 {
+		bs := append([]ImageBuild(nil), sp.Builds...)
+		for i := range bs {
+			if f, ok := from(bs[i].Name + ":build"); ok {
+				bs[i].Build.From = f
+			}
+			if f, ok := from(bs[i].Name + ":test"); ok && bs[i].Test != nil {
+				t := *bs[i].Test
+				t.From = f
+				bs[i].Test = &t
+			}
+		}
+		sp.Builds = bs
+	}
+	if len(sp.Jobs) > 0 {
+		js := append([]Job(nil), sp.Jobs...)
+		for i := range js {
+			if f, ok := from("job-" + js[i].Name + ":build"); ok {
+				js[i].Build.From = f
+			}
+		}
+		sp.Jobs = js
+	}
+	if len(sp.Tasks) > 0 {
+		ts := append([]Task(nil), sp.Tasks...)
+		for i := range ts {
+			if f, ok := from(ts[i].Name + ":task"); ok && !ts[i].Deploys() {
+				ts[i].From = f
+			}
+		}
+		sp.Tasks = ts
+	}
+	return sp
+}
