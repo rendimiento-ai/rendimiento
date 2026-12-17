@@ -1316,6 +1316,18 @@ func (m plataformaMCP) LevantarRetencion(ctx context.Context, app *store.App, id
 // plataformaMCP holds what the agents do with retentions.
 var _ ruta.Retenedor = plataformaMCP{}
 
+// PedirPaso and ListaRama are the steps on request for the agents
+// (ruta.Pedidor, encargo 173): paso_pedir.
+func (m plataformaMCP) PedirPaso(ctx context.Context, runID int64, paso, por string) (*store.Run, error) {
+	return m.p.PedirPaso(ctx, runID, paso, por)
+}
+
+func (m plataformaMCP) ListaRama(ctx context.Context, runID int64, por string) (bool, error) {
+	return m.p.ListaRama(ctx, runID, por)
+}
+
+var _ ruta.Pedidor = plataformaMCP{}
+
 // AmbientesDe is the app's environments before production, for app_estado
 // (encargo 158).
 func (m plataformaMCP) AmbientesDe(ctx context.Context, a *store.App) ([]ruta.AmbienteOut, error) {

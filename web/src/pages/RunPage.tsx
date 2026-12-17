@@ -140,7 +140,7 @@ export function RunPage() {
         {run.message && ` · ${run.message}`}
         {!!run.retries && ` · ${tn(run.retries, "retried once", "retried {n} times")}`}
       </p>
-      <Escalera run={run} />
+      <Escalera run={run} app={app} onChange={(r) => setRun((cur) => ({ ...cur, ...r }))} />
 
       {run.status === "failed" && <WhyFailed run={run} d={diagnosis} setD={setDiagnosis} />}
       {run.status === "failed" && !run.deploy && app && run.branch !== app.defaultBranch && <StaleLockfile run={run} app={name} />}

@@ -34,6 +34,9 @@ func (p *Platform) peldanoDe(ctx context.Context, app *store.App, run *store.Run
 	switch {
 	case run.Deploy:
 		return spec.RungMain
+	case run.ListaPor != "":
+		// Someone who may merge it said it is ready (a_pedido.go).
+		return spec.RungReady
 	case run.Event == store.IntegrationCandidateEvent || run.Event == store.IntegrationPublicationEvent,
 		strings.HasPrefix(run.Branch, mergeQueuePrefix), run.Event == "manual":
 		return spec.RungReady
@@ -90,6 +93,12 @@ func subioMensaje(n int) string {
 		return M("the branch climbed to «In review»: running what waited for it")
 	}
 	return M("the branch climbed to «Ready to integrate»: running what waited for it")
+}
+
+// subioListaMensaje is the run's message when por climbed the branch to
+// «Lista para integrar» without an approval (a_pedido.go).
+func subioListaMensaje(por string) string {
+	return M("%s climbed the branch to «Ready to integrate»: running what waited for it", por)
 }
 
 // esperanAntesDeMain is the lowest rung below «Principal» that waiting
@@ -155,11 +164,18 @@ func (p *Platform) subir(ctx context.Context, app *store.App, run *store.Run) {
 	if run.Status != store.RunSucceeded || run.Peldano == 0 || run.Peldano >= spec.RungMain {
 		return
 	}
+	if fresh, err := p.Store.GetRun(ctx, run.ID); err == nil {
+		run.ListaPor = fresh.ListaPor // «/rendimiento lista» given while it ran
+	}
 	n := p.peldanoDe(ctx, app, run, spec.RungReady)
 	if n <= run.Peldano {
 		return
 	}
-	ok, err := p.Store.SubirRun(ctx, run.ID, n, subioMensaje(n))
+	msg := subioMensaje(n)
+	if n == spec.RungReady && run.ListaPor != "" {
+		msg = subioListaMensaje(run.ListaPor)
+	}
+	ok, err := p.Store.SubirRun(ctx, run.ID, n, msg)
 	if err != nil {
 		p.Log.Error("rungs: could not queue the run again", "app", app.Name, "run", run.ID, "err", err)
 		return

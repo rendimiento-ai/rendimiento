@@ -678,6 +678,8 @@ func (s *Server) Handler() http.Handler {
 	auth(store.MemberGuest, "GET /api/runs/{id}", s.getRun)
 	auth(store.MemberCollaborator, "POST /api/runs/{id}/cancel", s.cancelRun)
 	auth(store.MemberCollaborator, "POST /api/runs/{id}/retry", s.retryRun)
+	auth(store.MemberCollaborator, "POST /api/runs/{id}/steps/{step}/run", s.correrPaso)
+	auth(store.MemberCollaborator, "POST /api/runs/{id}/ready", s.listaRun)
 	auth(store.MemberCollaborator, "POST /api/runs/{id}/merge", s.approveMerge)
 	auth(store.MemberGuest, "GET /api/runs/{id}/integration", s.integrationStatus)
 	auth(store.MemberCollaborator, "POST /api/runs/{id}/integration", s.requestIntegrationTest)
@@ -1361,6 +1363,11 @@ func (s *Server) atenderEvento(ctx context.Context, f forja.Forja, ev forja.Even
 				go s.Platform.SubirRama(context.WithoutCancel(ctx), c.Repo, c.HeadRef, c.HeadRepo)
 			}
 		}
+	}
+	// «/rendimiento corre <step>» or «/rendimiento lista» on a pull request
+	// (encargo 173): rendimiento acts on it and answers there.
+	if c := ev.Comentario; c != nil && s.Platform != nil && f.Allows(strings.Split(c.Repo, "/")[0]) {
+		go s.Platform.ComentarioPR(context.WithoutCancel(ctx), *c)
 	}
 	if push == nil {
 		return 0, false, nil

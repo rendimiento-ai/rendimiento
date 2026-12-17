@@ -66,8 +66,9 @@ func manifest(name, baseURL string) map[string]any {
 		},
 		// pull_request: a preview copy is made when its pull request opens
 		// and removed when it closes; it and pull_request_review (an
-		// approval) climb a branch's rungs (decision 306).
-		"default_events": []string{"push", "pull_request", "pull_request_review"},
+		// approval) climb a branch's rungs (decision 306); issue_comment
+		// carries «/rendimiento corre» and «/rendimiento lista» (encargo 173).
+		"default_events": []string{"push", "pull_request", "pull_request_review", "issue_comment"},
 	}
 }
 

@@ -1,0 +1,18 @@
+# Pasos a pedido (encargo 173): the load test never runs by itself. On a
+# branch's run it waits until someone asks for it: «Run now» on the run's
+# page, «/rendimiento corre carga:task» on the pull request, or an agent's
+# paso_pedir. The service's slow tests run on request too, from the first
+# push; the image still builds on every push, since nothing waits for them.
+services:
+  - name: web
+    path: web
+    port: 3000
+    domain: a-pedido.example.com
+    test: { image: node:20, command: npm run test:lento, mode: manual }
+tasks:
+  - name: carga
+    image: grafana/k6:0.57.0
+    path: carga
+    command: k6 run carga.js
+    from: review
+    mode: manual

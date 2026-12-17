@@ -573,11 +573,13 @@ spec:
                         mode:
                           description: |-
                             Mode is always (run every time, even on main after the branch
-                            passed) or changes (on a branch, only when the push touches the
-                            service's folder). Without it, tests run on every branch push.
+                            passed), changes (on a branch, only when the push touches the
+                            service's folder) or manual (never by itself: someone asks for it on
+                            a branch's run). Without it, tests run on every branch push.
                           enum:
                           - always
                           - changes
+                          - manual
                           type: string
                         postgres:
                           description: |-

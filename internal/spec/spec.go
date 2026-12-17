@@ -186,10 +186,11 @@ type Task struct {
 	// +kubebuilder:validation:Enum=push;review;ready;main
 	From string `json:"from,omitempty"`
 	// Mode is how the task runs once its rung is reached: always (every
-	// time) or changes (only when the push touches path or watch). Without
-	// it, a task is skipped when nothing it watches changed since the last
-	// release.
-	// +kubebuilder:validation:Enum=always;changes
+	// time), changes (only when the push touches path or watch) or manual
+	// (never by itself: someone asks for it, with «Run now», a comment on
+	// the pull request or an agent). Without it, a task is skipped when
+	// nothing it watches changed since the last release.
+	// +kubebuilder:validation:Enum=always;changes;manual
 	Mode string `json:"mode,omitempty"`
 	// Optional tasks may fail without failing the run.
 	Optional bool `json:"optional,omitempty"`
@@ -768,9 +769,10 @@ type Test struct {
 	// +kubebuilder:validation:Enum=push;review;ready;main
 	From string `json:"from,omitempty"`
 	// Mode is always (run every time, even on main after the branch
-	// passed) or changes (on a branch, only when the push touches the
-	// service's folder). Without it, tests run on every branch push.
-	// +kubebuilder:validation:Enum=always;changes
+	// passed), changes (on a branch, only when the push touches the
+	// service's folder) or manual (never by itself: someone asks for it on
+	// a branch's run). Without it, tests run on every branch push.
+	// +kubebuilder:validation:Enum=always;changes;manual
 	Mode string `json:"mode,omitempty"`
 }
 
@@ -805,6 +807,8 @@ func (t Test) validate(p string) []error {
 		errs = append(errs, err)
 	}
 	if err := validateMode(p, t.Mode); err != nil {
+		errs = append(errs, err)
+	} else if err := validateManual(p, t.Mode, t.Rung()); err != nil {
 		errs = append(errs, err)
 	}
 	for k := range t.Env {
@@ -1346,6 +1350,10 @@ func (s *Spec) validateTasks() []error {
 		}
 		if err := validateMode(p, t.Mode); err != nil {
 			errs = append(errs, err)
+		} else if t.Stage == StageBuild || t.Stage == "" {
+			if err := validateManual(p, t.Mode, t.Rung()); err != nil {
+				errs = append(errs, err)
+			}
 		}
 		if t.Stage != StageBuild && t.Stage != "" && (t.Mode != "" || (t.From != "" && t.From != FromMain)) {
 			errs = append(errs, fmt.Errorf("%s: from and mode only apply to build tasks (%s tasks run with the release, on main)", p, t.Stage))

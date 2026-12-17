@@ -4692,3 +4692,5 @@ button.grande{min-height:48px;padding:0 20px;font-size:16px}
 .escalera-num { font-variant-numeric: tabular-nums; opacity: .7; }
 @media (max-width: 640px) { .escalera-peldanos { grid-template-columns: repeat(2, 1fr); } }
 .peldanos-tabla td.peldano-corre { color: var(--ok); }
+/* Pasos a pedido (encargo 173): «Run now» beside each waiting step. */
+.escalera-pedir { display: inline-flex; flex-wrap: wrap; gap: 6px; vertical-align: middle; }

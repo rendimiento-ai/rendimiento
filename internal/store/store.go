@@ -265,6 +265,10 @@ type Run struct {
 	// Peldano is the rung the run reached (1 Cada envío … 4 Principal; 0
 	// for a run from before rungs): steps from a higher rung wait.
 	Peldano int `json:"peldano,omitempty"`
+	// ListaPor is who climbed the branch to «Lista para integrar» for this
+	// commit, without an approval: «/rendimiento lista» on the pull
+	// request, or an agent with permission (encargo 173). "": nobody.
+	ListaPor string `json:"listaPor,omitempty"`
 	// Espera is the lowest rung below «Principal» that some step of the run
 	// waits for (0: none), while the run finishes: its check is then not
 	// green, since the branch has more to pass. Not stored.
@@ -365,6 +369,12 @@ type Step struct {
 	Lugares []pipeline.Lugar `json:"lugares,omitempty"`
 	// Desde is the rung the step runs from (0: not known).
 	Desde int `json:"desde,omitempty"`
+	// APedido: the step never runs by itself (mode: manual); it waits until
+	// someone asks for it (encargo 173).
+	APedido bool `json:"aPedido,omitempty"`
+	// PedidoPor is who asked for it to run now, while it waited ("": no
+	// one): it runs even though the branch has not reached its rung.
+	PedidoPor string `json:"pedidoPor,omitempty"`
 }
 
 const (
@@ -375,7 +385,7 @@ const (
 	RunCancelled = "cancelled"
 )
 
-const runCols = `id, app_id, sha, branch, event, deploy, status, message, check_run, created_at, started_at, finished_at, pull_number, merge_state, approved_by, retries, untested, dry_release, dry_note, dry_failed, peldano`
+const runCols = `id, app_id, sha, branch, event, deploy, status, message, check_run, created_at, started_at, finished_at, pull_number, merge_state, approved_by, retries, untested, dry_release, dry_note, dry_failed, peldano, lista_por`
 
 // scanRun reads a run row, without its steps.
 func scanRun(row pgx.Row) (*Run, error) {
@@ -384,7 +394,7 @@ func scanRun(row pgx.Row) (*Run, error) {
 	var dryNote string
 	var dryFailed bool
 	err := row.Scan(&r.ID, &r.AppID, &r.SHA, &r.Branch, &r.Event, &r.Deploy, &r.Status, &r.Message, &r.CheckRun, &r.CreatedAt, &r.StartedAt, &r.FinishedAt, &r.Pull, &r.Merge, &r.ApprovedBy, &r.Retries, &r.Untested,
-		&dryRelease, &dryNote, &dryFailed, &r.Peldano)
+		&dryRelease, &dryNote, &dryFailed, &r.Peldano, &r.ListaPor)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -418,11 +428,11 @@ func createRun(ctx context.Context, tx pgx.Tx, r *Run, steps []pipeline.Step) er
 			deps = []string{}
 		}
 		if _, err := tx.Exec(ctx,
-			`INSERT INTO steps (run_id, step_id, service, kind, depends_on, desde) VALUES ($1, $2, $3, $4, $5, $6)`,
-			r.ID, st.ID, st.Service, string(st.Kind), deps, st.Desde); err != nil {
+			`INSERT INTO steps (run_id, step_id, service, kind, depends_on, desde, a_pedido) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+			r.ID, st.ID, st.Service, string(st.Kind), deps, st.Desde, st.APedido); err != nil {
 			return err
 		}
-		r.Steps = append(r.Steps, Step{ID: st.ID, Service: st.Service, Kind: string(st.Kind), DependsOn: deps, Status: string(pipeline.StatusPending), Desde: st.Desde})
+		r.Steps = append(r.Steps, Step{ID: st.ID, Service: st.Service, Kind: string(st.Kind), DependsOn: deps, Status: string(pipeline.StatusPending), Desde: st.Desde, APedido: st.APedido})
 	}
 	return nil
 }
@@ -634,7 +644,7 @@ func (s *Store) GetRun(ctx context.Context, id int64) (*Run, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.pool.Query(ctx, `SELECT step_id, service, kind, depends_on, status, digest, message, started_at, finished_at, tries, lugares, desde
+	rows, err := s.pool.Query(ctx, `SELECT step_id, service, kind, depends_on, status, digest, message, started_at, finished_at, tries, lugares, desde, a_pedido, pedido_por
 		FROM steps WHERE run_id = $1 ORDER BY step_id`, id)
 	if err != nil {
 		return nil, err
@@ -643,7 +653,7 @@ func (s *Store) GetRun(ctx context.Context, id int64) (*Run, error) {
 	for rows.Next() {
 		var st Step
 		var lugares []byte
-		if err := rows.Scan(&st.ID, &st.Service, &st.Kind, &st.DependsOn, &st.Status, &st.Digest, &st.Message, &st.StartedAt, &st.FinishedAt, &st.Tries, &lugares, &st.Desde); err != nil {
+		if err := rows.Scan(&st.ID, &st.Service, &st.Kind, &st.DependsOn, &st.Status, &st.Digest, &st.Message, &st.StartedAt, &st.FinishedAt, &st.Tries, &lugares, &st.Desde, &st.APedido, &st.PedidoPor); err != nil {
 			return nil, err
 		}
 		_ = json.Unmarshal(lugares, &st.Lugares)
