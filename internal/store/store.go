@@ -19,6 +19,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/rendimiento-ai/rendimiento/internal/pipeline"
+	"github.com/rendimiento-ai/rendimiento/internal/revision"
 	"github.com/rendimiento-ai/rendimiento/internal/spec"
 )
 
@@ -317,6 +318,12 @@ type DryCopy struct {
 	Advisory []string `json:"advisory,omitempty"`
 	// Evidence is what the copy's pods showed when it failed.
 	Evidence *ReleaseEvidence `json:"evidence,omitempty"`
+	// Seguridad is the security review of the running copy, as an attacker
+	// sees it (encargo 168): nil when the copy never came to run.
+	Seguridad *revision.Revision `json:"seguridad,omitempty"`
+	// PorSeguridad: that review is the only reason the copy failed (a
+	// finding that stops it), so passes on its findings let it merge.
+	PorSeguridad bool `json:"porSeguridad,omitempty"`
 }
 
 // How a step of a copy en seco went (DryCopy.Started, DryCopy.Health).

@@ -28,9 +28,10 @@ const owaspNombre: Record<string, string> = {
 const gravedadTexto: Record<Gravedad, string> = { critica: "severity: critical", alta: "severity: high", media: "severity: medium", baja: "severity: low" };
 const gravedadTono: Record<Gravedad, string> = { critica: "bad", alta: "bad", media: "warn", baja: "idle" };
 
-/** Where a finding was seen: file:line, or package@version. */
+/** Where a finding was seen: the request to the running copy, file:line, or package@version. */
 function donde(h: Hallazgo): string {
   const e = h.evidencia;
+  if (e.peticion) return e.peticion;
   if (e.archivo && e.linea) return `${e.archivo}:${e.linea}`;
   if (e.paquete) return `${e.paquete}@${e.version ?? ""}`;
   return e.archivo ?? "";
@@ -72,6 +73,37 @@ export function SeguridadDeRun({ run, app, name }: { run: Run; app?: App; name: 
       {rev.detenida && !puede && app && (
         <p className="small muted">{run.deploy ? t("An administrator of the app can let it through.") : t("A person who may merge can let it through.")}</p>
       )}
+    </section>
+  );
+}
+
+/**
+ * The security review of the branch's running copy (encargo 168, Seguridad 3): what anyone could see of it from
+ * outside, with GET and OPTIONS only (headers, TLS, what answers without signing in, cookies, errors, CORS). A critical
+ * finding (an open .env, a debugger) keeps the branch from merging by itself; a pass, saying why, lets it.
+ */
+export function SeguridadDeCopia({ run, app, name, onHecho }: { run: Run; app?: App; name: string; onHecho: () => void }) {
+  const rev = run.dry?.copy?.seguridad;
+  if (!rev) return null;
+  const hallazgos = rev.hallazgos ?? [];
+  const vista: SeguridadVista = { revision: rev, pases: [], costos: {} };
+  const puede = !!app && mayActOnCopies(app);
+  if (!rev.detenida && hallazgos.length === 0 && !(rev.noRevisado ?? []).length) {
+    return <p className="small muted seguridad-limpia" id="seguridad-copia">{t("Security review of the running copy: nothing found.")} <Revisado revisado={rev.revisado} /></p>;
+  }
+  return (
+    <section className={`seguridad ${rev.detenida ? "alert bad" : "card"}`} id="seguridad-copia" aria-labelledby="seguridad-copia-titulo">
+      <h2 id="seguridad-copia-titulo">{rev.detenida ? t("The security review of the running copy stops this branch") : t("Security review of the running copy")}</h2>
+      <p className="small" style={{ margin: 0 }}>
+        {rev.detenida
+          ? t("Anyone could see this at the copy's address without signing in. Fix it on the branch, or let it through saying why: it stays written, with who and when.")
+          : t("What anyone could see of the copy from outside, with requests that only read. It only warns.")}
+      </p>
+      <Hallazgos hallazgos={hallazgos} vista={vista} app={app} name={name} runId={run.id} />
+      <NoRevisado lista={rev.noRevisado} />
+      <Revisado revisado={rev.revisado} />
+      {rev.detenida && puede && <DejarPasar name={name} runId={run.id} deploy={false} copia onHecho={onHecho} />}
+      {rev.detenida && !puede && app && <p className="small muted">{t("A person who may merge can let it through.")}</p>}
     </section>
   );
 }
@@ -149,9 +181,9 @@ function HallazgoFila({ h, costo, app, name, runId }: { h: Hallazgo; costo?: num
         <span className="small muted" title={owaspNombre[h.owasp]}>{h.owasp} {owaspNombre[h.owasp]}</span>
       </div>
       <div className="small">{h.reason}</div>
-      {(where || h.evidencia.muestra) && (
+      {(where || h.evidencia.muestra || h.evidencia.respuesta) && (
         <div className="small muted">
-          {where && <code>{where}</code>}{h.evidencia.aviso && <> · {h.evidencia.aviso}</>}{h.evidencia.muestra && <> · <code>{h.evidencia.muestra}</code></>}
+          {where && <code>{where}</code>}{h.evidencia.respuesta && <> → <code>{h.evidencia.respuesta}</code></>}{h.evidencia.aviso && <> · {h.evidencia.aviso}</>}{h.evidencia.muestra && <> · <code>{h.evidencia.muestra}</code></>}
         </div>
       )}
       <div className="small"><strong>{t("How to fix it")}:</strong> {h.fix}</div>
@@ -184,7 +216,7 @@ function Revisado({ revisado }: { revisado?: string[] | null }) {
 }
 
 /** Lets what stops the run through, saying why: the run goes again, and deploys. */
-function DejarPasar({ name, runId, deploy, onHecho }: { name: string; runId: number; deploy: boolean; onHecho: () => void }) {
+function DejarPasar({ name, runId, deploy, onHecho, copia }: { name: string; runId: number; deploy: boolean; onHecho: () => void; copia?: boolean }) {
   const conexion = useConexion();
   const [abierta, setAbierta] = useState(false);
   const [razon, setRazon] = useState("");
@@ -196,7 +228,7 @@ function DejarPasar({ name, runId, deploy, onHecho }: { name: string; runId: num
     setError(undefined);
     try {
       const r = await api.dejarPasar(name, { runId, razon: razon.trim() });
-      setNota(r.note ?? (r.run ? (deploy ? t("Let through: the run goes again, and deploys.") : t("Let through: the run goes again.")) : t("Let through.")));
+      setNota(r.note ?? (r.run ? (deploy ? t("Let through: the run goes again, and deploys.") : t("Let through: the run goes again.")) : copia ? t("Let through: the copy passes, and the branch may be merged.") : t("Let through.")));
       onHecho();
     } catch (e) {
       setError(e);
@@ -216,7 +248,7 @@ function DejarPasar({ name, runId, deploy, onHecho }: { name: string; runId: num
       </label>
       <div className="row" style={{ gap: 8 }}>
         <button type="button" className="primary" {...apagado(conexion, busy || !razon.trim())} onClick={dejar}>
-          {busy ? t("Saving…") : deploy ? t("Let it through and deploy") : t("Let it through")}
+          {busy ? t("Saving…") : deploy && !copia ? t("Let it through and deploy") : t("Let it through")}
         </button>
         <button type="button" className="link" onClick={() => setAbierta(false)}>{t("Cancel")}</button>
       </div>
