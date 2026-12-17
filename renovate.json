@@ -78,6 +78,13 @@
       "allowedVersions": "<=0.21.1"
     },
     {
+      "description": "rendimiento: retención #1 (esperar): kustomize 0.21.3 arrastra un kube-openapi que usa structured-merge-diff/v7, y k8s.io/apimachinery 0.37.4 usa la v6: no compila. Kubernetes 0.38 ya usa la v7, pero controller-runtime 0.25.3 es para 0.3…",
+      "matchPackageNames": [
+        "sigs.k8s.io/kustomize/api"
+      ],
+      "allowedVersions": "<=0.21.1"
+    },
+    {
       "description": "rendimiento: retención #2 (esperar): Va con kustomize/api (retención #1): kyaml 0.21.3 también arrastra el kube-openapi que usa structured-merge-diff/v7 y no compila con apimachinery 0.37.4. Se sube junto con Kubernetes 0.38 cuando salga…",
       "matchPackageNames": [
         "sigs.k8s.io/kustomize/kyaml"

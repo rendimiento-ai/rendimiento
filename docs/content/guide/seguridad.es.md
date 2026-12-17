@@ -63,4 +63,4 @@ Se ve en la página de la ejecución, debajo de las revisiones de la copia, y lo
 
 ## Nada externo {#nothing-external}
 
-Los avisos vienen de OSV. En el modo [«nada externo»](../environment/sin-nada-externo.md) sin espejo, o con `OSV_URL=off`, las dependencias no se revisan, y la revisión lo dice en **No se revisó**; el resto de la revisión sí corre. `OSV_URL` puede apuntar a un espejo de OSV dentro. Cuando no se puede leer el código mismo, la revisión lo dice y no detiene la ejecución.
+Los avisos vienen de OSV. En el modo [«nada externo»](../environment/sin-nada-externo.md) vienen del [espejo de OSV en casa](../environment/espejo-osv.md), y cada hallazgo dice la fecha del volcado contra el que se revisó; un ecosistema sin volcado, o `OSV_URL=off`, no se revisa, y la revisión lo dice en **No se revisó**; el resto de la revisión sí corre. `OSV_URL` también puede apuntar a un espejo de OSV propio dentro. Cuando no se puede leer el código mismo, la revisión lo dice y no detiene la ejecución.

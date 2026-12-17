@@ -27,7 +27,7 @@ Al arrancar, la plataforma revisa cada ajuste que apunta a algún lado. Una dire
 | Archivo de registros | S3 (`LOG_ARCHIVE_ENDPOINT`) | apagado cuando la dirección está fuera | Garage en el clúster |
 | Respaldos de los volúmenes | el destino de respaldos de Longhorn (su URL, y la dirección en su Secret de credenciales) | la plataforma no cambia Longhorn: **A dónde van los respaldos**, en la página Entorno, sale en error mientras un destino esté fuera | Garage en el clúster, o un NAS de su red ([A dónde van los respaldos](../guide/reliability.md#where-the-backups-go)) |
 | Telemetría y visitas | `TELEMETRY_ENDPOINT`, `UMAMI_URL`, `UMAMI_PUBLIC_URL` | cada uno se apaga cuando está fuera | un colector de OpenTelemetry y Umami en el clúster |
-| Avisos de seguridad (OSV) | `OSV_URL` | apagado: el informe de una actualización de dependencias dice que no se revisaron sus avisos | un espejo de OSV dentro |
+| Avisos de seguridad (OSV) | `OSV_URL` | contesta el [espejo de OSV en casa](espejo-osv.md), con los volcados que usted sube; de un ecosistema sin volcado se dice que no se revisó | el espejo en casa, o un espejo propio dentro |
 | Llaves de la página Entorno | Cloudflare, Resend, Anthropic, S3, Umami | **Cambiar su llave** no prueba ni guarda la llave de un servicio de fuera | — |
 
 ## Comprobarlo de verdad {#checking-it}

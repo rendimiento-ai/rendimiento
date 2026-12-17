@@ -17,6 +17,7 @@ import (
 
 	"github.com/rendimiento-ai/rendimiento/internal/espejos"
 	. "github.com/rendimiento-ai/rendimiento/internal/i18n" //nolint:revive // M marks messages for people
+	"github.com/rendimiento-ai/rendimiento/internal/osv"
 )
 
 // Estado is where one dependency goes.
@@ -47,6 +48,17 @@ type Dependencia struct {
 	// Note says more: why it counts as external, or which encargo brings
 	// the local option.
 	Note string `json:"note,omitempty"`
+	// Volcados are the dumps of the mirror of OSV at home (the row
+	// "avisos" when it answers, encargo 169): which ecosystems, of which
+	// date, and whether one is old.
+	Volcados []VolcadoOSV `json:"volcados,omitempty"`
+}
+
+// VolcadoOSV is one dump of the mirror of OSV at home, as the list shows it.
+type VolcadoOSV struct {
+	Ecosistema string `json:"ecosistema"`
+	Fecha      string `json:"fecha"` // 2006-01-02
+	Viejo      bool   `json:"viejo,omitempty"`
 }
 
 // Entrada is what the platform has set up now; main fills it from its
@@ -82,6 +94,12 @@ type Entrada struct {
 	// Avisos is where dependency updates' reports look up security
 	// advisories (OSV_URL; osv.dev when empty, off with "off").
 	Avisos string
+	// AvisosEnCasa: the mirror of OSV at home answers the advisories
+	// (encargo 169), with the dumps EspejoOSV says (nil: none yet); a dump
+	// older than DiasOSV days (osv.DiasViejo when 0) is said old.
+	AvisosEnCasa bool
+	EspejoOSV    func(ctx context.Context) ([]osv.Volcado, error)
+	DiasOSV      int
 	// Espejos are the cluster's package and image mirrors (ESPEJO_*,
 	// encargo 114): builds use them instead of the public registries.
 	Espejos espejos.Espejos
@@ -103,6 +121,29 @@ const (
 	cloudflare = "api.cloudflare.com"
 	osvAPI     = "https://api.osv.dev"
 )
+
+// volcadosOSV is what the mirror at home has, the ready dumps only.
+func volcadosOSV(ctx context.Context, e Entrada) []VolcadoOSV {
+	if e.EspejoOSV == nil {
+		return nil
+	}
+	vs, err := e.EspejoOSV(ctx)
+	if err != nil {
+		return nil
+	}
+	viejos := map[string]bool{}
+	for _, v := range osv.Viejos(vs, e.DiasOSV, time.Now()) {
+		viejos[v.Ecosistema] = true
+	}
+	var out []VolcadoOSV
+	for _, v := range vs {
+		if v.Fecha.IsZero() {
+			continue
+		}
+		out = append(out, VolcadoOSV{Ecosistema: v.Ecosistema, Fecha: v.Fecha.UTC().Format("2006-01-02"), Viejo: viejos[v.Ecosistema]})
+	}
+	return out
+}
 
 // Resolver looks a name up (net.DefaultResolver; tests use their own).
 type Resolver interface {
@@ -197,9 +238,19 @@ func Lista(ctx context.Context, e Entrada, r Resolver) []Dependencia {
 
 	avisos := Dependencia{ID: "avisos", Name: M("Security advisories (OSV)"), Summary: M("the advisories of the versions a dependency update changes, for its report"),
 		Host: hostDe(or(e.Avisos, osvAPI)), Variable: "OSV_URL", Libro: "guide/renovate/",
-		Note: M("NADA_EXTERNO=1 turns it off, unless OSV_URL is a local mirror")}
-	if e.Avisos == "off" {
+		Note: M("NADA_EXTERNO=1 has the mirror at home answer instead, with the dumps uploaded on this page")}
+	switch {
+	case e.Avisos == "off":
 		avisos.Estado, avisos.Host = Apagado, ""
+	case e.AvisosEnCasa:
+		// The mirror at home: nothing goes out (encargo 169).
+		avisos.Estado, avisos.Host, avisos.Libro = Local, "", "environment/espejo-osv/"
+		avisos.Volcados = volcadosOSV(ctx, e)
+		if len(avisos.Volcados) == 0 {
+			avisos.Note = M("the mirror at home answers, with no dump yet: the advisories are not looked at until one is uploaded")
+		} else {
+			avisos.Note = M("the mirror at home answers, with the dumps uploaded on this page; nothing goes out")
+		}
 	}
 	add(avisos)
 

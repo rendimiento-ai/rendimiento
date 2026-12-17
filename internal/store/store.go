@@ -274,6 +274,11 @@ type Run struct {
 	// waits for (0: none), while the run finishes: its check is then not
 	// green, since the branch has more to pass. Not stored.
 	Espera int `json:"-"`
+	// Ahorro is the run's machine time against running all of it, and
+	// Olfato the steps the olfato brought down to «Cada envío» on it, and
+	// why (Peldaños 3, encargo 174; filled in by GetRun).
+	Ahorro *Ahorro      `json:"ahorro,omitempty"`
+	Olfato []OlfatoPaso `json:"olfato,omitempty"`
 }
 
 // DryRun is what a branch's run checked en seco: its new post-deploy
@@ -670,6 +675,9 @@ func (s *Store) GetRun(ctx context.Context, id int64) (*Run, error) {
 		return nil, err
 	}
 	rows.Close()
+	if err := s.olfatoYAhorro(ctx, r); err != nil {
+		return nil, err
+	}
 	if r.Dry != nil {
 		if r.Dry.Tasks, err = s.RunDryTasks(ctx, id); err != nil {
 			return nil, err

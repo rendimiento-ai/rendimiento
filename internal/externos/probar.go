@@ -22,6 +22,7 @@ import (
 var Conocidos = []string{
 	"rendimiento.ai", "api.github.com", "github.com", "api.anthropic.com", "fonts.googleapis.com",
 	"registry-1.docker.io", "registry.npmjs.org", "proxy.golang.org", "api.resend.com", "api.cloudflare.com",
+	"api.osv.dev", // the advisories: with the mirror of OSV at home, nothing goes there (encargo 169)
 }
 
 // Resultado is what the test pod saw for one destination.

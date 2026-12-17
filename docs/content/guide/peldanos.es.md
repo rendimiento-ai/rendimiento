@@ -84,4 +84,31 @@ Una ejecución con un paso pedido dice quién lo pidió, y un reintento lo vuelv
 ## Dónde se ve {#where-to-see-it}
 
 - **Una ejecución** muestra la escalera: los cuatro peldaños, al que llegó la rama, lo que espera a cada peldaño de arriba y lo que corre a pedido, con **Correr ahora** junto a cada paso.
-- **Ajustes → Peldaños** lista cada paso con su modo y el peldaño desde el que corre, según el `rendimiento.yaml` de la rama principal. Se cambia en `rendimiento.yaml`.
+- **Ajustes → Peldaños** lista cada paso con su modo y el peldaño desde el que corre, según el `rendimiento.yaml` de la rama principal, o según se puso ahí con **Aplicar** ([Sugerencias](#suggestions)), que manda hasta que alguien presiona **Quitar**. Debajo están las sugerencias, el olfato y el simulador.
+- **Una ejecución que terminó** dice cuánto tiempo de máquina tomó contra correr todos los pasos: un paso que no corrió (esperó, era a pedido, se omitió o reusó su imagen) cuenta con su mediana.
+
+## Sugerencias {#suggestions}
+
+rendimiento lee el historial de cada paso de los últimos 14 días: cuánto tarda (la mediana de las corridas que pasaron), cuántas veces falló en ramas y cuántas veces envían las ramas. De ahí sugiere un peldaño:
+
+- **Subir a «Lista para integrar»** un paso lento que casi nunca falla, en una aplicación cuyas ramas envían varias veces: tardó al menos 5 minutos, falló a lo más 1 de cada 20 veces en al menos 10 corridas, y las ramas envían más de 1.5 veces en promedio. El ahorro es el tiempo de máquina de todos los envíos menos el último de cada rama: `(corridas − ramas) × mediana`. Por ejemplo, unas pruebas que tardan 13.8 minutos y fallaron 9 veces en 213 envíos de 110 ramas ahorran unas 24 horas cada 14 días.
+- **Bajar a «Cada envío»** un paso de «Lista para integrar» que falla al menos 1 de cada 5 veces: una falla encontrada tan tarde cuesta una vuelta. Dice cuánto costaría.
+
+Las construcciones no se sugieren, porque la vista previa de una rama necesita sus imágenes. **Aplicar** (colaboradores y administradores) pone el peldaño de ese paso en los Ajustes de la aplicación, por encima de `rendimiento.yaml`, y la siguiente ejecución lo usa. Para que se quede, escríbalo en `rendimiento.yaml` y quite el ajuste.
+
+## Olfato {#olfato}
+
+El olfato aprende qué carpetas cambió una rama antes de que fallara cada paso. De cada ejecución de una rama, rendimiento guarda los archivos que cambió contra la rama principal (de las ejecuciones de antes, los lee de la forja, unas cuantas a la vez, primero las que fallaron). Una carpeta (hasta tres niveles, como `web/src/i18n/`) cuenta para un paso cuando:
+
+- las ramas que la cambiaron hicieron fallar el paso al menos dos veces, en al menos 1 de cada 4 de sus corridas, y el doble de lo que falla el paso en general;
+- no todas las corridas la cambiaron (una carpeta que siempre está no distingue nada).
+
+Cuando una carpeta más honda explica las mismas fallas, solo se queda la más honda, y cada paso guarda a lo más cinco.
+
+En una rama que cambia una de esas carpetas, un paso que espera «En revisión» o «Lista para integrar» corre desde el primer envío, con los pasos que necesita. La ejecución dice por qué: «interfaz-es:task corre desde el primer envío en esta rama, no desde «Lista para integrar»: las ramas que cambiaron web/src/i18n/ (8 de 11 fallaron) lo rompieron antes». Los pasos a pedido y los de «Principal» se quedan como están.
+
+El olfato está encendido en todas las aplicaciones; se apaga en **Ajustes → Peldaños → Olfato**. Tarda hasta 10 minutos en aprender de las ejecuciones más nuevas.
+
+## Simulador {#simulator}
+
+En **Ajustes → Peldaños → Simulador**, escriba las carpetas que cambiaría una rama (separadas por comas o espacios) y elija un peldaño. Muestra, con los ajustes y el olfato de la aplicación, qué correría, qué esperaría, qué se omitiría porque su carpeta no cambió, qué corre a pedido o reúsa su imagen en la rama principal, y los minutos, con las medianas del historial. Un paso sin historial todavía no tiene minutos.

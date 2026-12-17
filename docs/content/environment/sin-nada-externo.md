@@ -27,7 +27,7 @@ At start the platform looks at each setting that points somewhere. An address is
 | Log archive | S3 (`LOG_ARCHIVE_ENDPOINT`) | off when the endpoint is outside | Garage in the cluster |
 | Volume backups | Longhorn's backup target (its URL, and the endpoint in its credential Secret) | the platform does not change Longhorn: **Where the backups go** on the Environment page is an error while a target is outside | Garage in the cluster, or a NAS on your network ([Where the backups go](../guide/reliability.md#where-the-backups-go)) |
 | Telemetry and visitor numbers | `TELEMETRY_ENDPOINT`, `UMAMI_URL`, `UMAMI_PUBLIC_URL` | each is off when it is outside | an OpenTelemetry collector and Umami in the cluster |
-| Security advisories (OSV) | `OSV_URL` | off: a dependency update's report says its advisories were not looked at | a mirror of OSV inside |
+| Security advisories (OSV) | `OSV_URL` | the [mirror of OSV at home](espejo-osv.md) answers, with the dumps you upload; an ecosystem with no dump is said not looked at | the mirror at home, or a mirror of your own inside |
 | Keys on the Environment page | Cloudflare, Resend, Anthropic, S3, Umami | **Change its key** does not try nor save a key for a service outside | — |
 
 ## Checking it for real {#checking-it}

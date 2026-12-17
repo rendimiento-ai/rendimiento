@@ -372,6 +372,84 @@ export interface Run {
   peldano?: number;
   /** Who climbed the branch to «Ready to integrate» without an approval (/rendimiento lista, or the button). */
   listaPor?: string;
+  /** The run's machine time, in seconds: what its steps took, and what running all of them would have (encargo 174). */
+  ahorro?: Ahorro;
+  /** The steps the olfato brought down to «Every push» on this branch, and why (encargo 174). */
+  olfato?: OlfatoPaso[];
+}
+
+/** A run's machine time in seconds: what ran, and what running every step would have taken. */
+export interface Ahorro {
+  corridos: number;
+  todo: number;
+}
+
+/** A folder whose changes preceded a step's failures: of the runs that changed it, how many failed it. */
+export interface RutaOlfato {
+  ruta: string;
+  fallas: number;
+  corridas: number;
+}
+
+/** A step the olfato brought down to «Every push» on a branch: from which rung, the folders it touched, or the step that waits for it. */
+export interface OlfatoPaso {
+  paso: string;
+  desde: number;
+  rutas?: RutaOlfato[];
+  por?: string;
+}
+
+/** What a step's history over the last days says (branch runs only, but the median). */
+export interface HistPaso {
+  paso: string;
+  corridas: number;
+  fallas: number;
+  ramas: number;
+  medianaSeg: number;
+  conArchivos: number;
+  rutas?: RutaOlfato[];
+}
+
+/** A change of rung the history suggests: subir to «Ready to integrate» (ahorroSeg saved) or bajar to «Every push» (what it costs). */
+export interface Sugerencia {
+  tipo: "subir" | "bajar";
+  paso: string;
+  desde: number;
+  hacia: number;
+  corridas: number;
+  fallas: number;
+  ramas: number;
+  medianaSeg: number;
+  ahorroSeg: number;
+  rutas?: RutaOlfato[];
+}
+
+/** The app's rungs in Settings: its settings (they win over rendimiento.yaml), its history and suggestions, and each step's rung. */
+export interface PeldanosVista {
+  ajustes: { olfato: boolean; ajustes?: Record<string, Rung>; por?: string; actualizado?: string };
+  historial: { dias: number; pasos: Record<string, HistPaso>; ejecuciones: number; ramas: number; sinArchivos: number };
+  sugerencias?: Sugerencia[];
+  desde: Record<string, number>;
+}
+
+/** One step in the simulator. */
+export interface FilaSimulada {
+  paso: string;
+  estado: "corre" | "espera" | "a_pedido" | "sin_cambios" | "se_reusa";
+  desde: number;
+  olfato?: RutaOlfato[];
+  por?: string;
+  seg: number;
+}
+
+/** What a change to some folders would run at a rung, and its minutes. */
+export interface Simulacion {
+  peldano: number;
+  carpetas: string[];
+  filas: FilaSimulada[];
+  segCorre: number;
+  segTodo: number;
+  sinDatos?: string[];
 }
 
 /**
@@ -1879,6 +1957,30 @@ export class ApiError extends Error {
 /**
  * Calls the API in the reader's language; an error answer becomes an ApiError with the server's message.
  */
+/** One piece of a file, sent as it is (the mirror of OSV's dumps, encargo 169): no JSON around it. */
+async function enviarPieza(path: string, pieza: Blob): Promise<void> {
+  if (sinConexion() && !(await probar(2500))) throw new ApiError(0, t("Without a connection: nothing was sent. Try again when it is back."));
+  const res = await fetch(path, {
+    method: "PUT",
+    headers: { "Accept-Language": lang, "Content-Type": "application/octet-stream" },
+    body: pieza,
+    credentials: "same-origin",
+  }).catch((e: unknown) => {
+    if (!(e instanceof DOMException && e.name === "AbortError")) falloDeRed();
+    throw e;
+  });
+  respuesta(res);
+  if (!res.ok) {
+    let msg = res.statusText;
+    try {
+      msg = (await res.json()).error ?? msg;
+    } catch {
+      /* not JSON */
+    }
+    throw new ApiError(res.status, msg);
+  }
+}
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   // Without a connection an order is not sent, and never kept to leave later (conexion.ts).
   if (method !== "GET" && sinConexion() && !(await probar(2500))) throw new ApiError(0, t("Without a connection: nothing was sent. Try again when it is back."));
@@ -2501,6 +2603,10 @@ export const api = {
   runStep: (id: number, step: string) => request<Run>("POST", `/api/runs/${id}/steps/${encodeURIComponent(step)}/run`),
   /** Climbs a branch's run to «Ready to integrate» without an approval. */
   readyRun: (id: number) => request<Run>("POST", `/api/runs/${id}/ready`),
+  peldanos: (app: string) => request<PeldanosVista>("GET", `/api/apps/${app}/peldanos`),
+  setOlfato: (app: string, on: boolean) => request<PeldanosVista>("PUT", `/api/apps/${app}/peldanos/olfato`, { on }),
+  setPeldano: (app: string, step: string, from: Rung | "") => request<PeldanosVista>("PUT", `/api/apps/${app}/peldanos/ajustes/${encodeURIComponent(step)}`, { from }),
+  simular: (app: string, carpetas: string[], peldano: number) => request<Simulacion>("POST", `/api/apps/${app}/peldanos/simular`, { carpetas, peldano }),
   approveMerge: (id: number) => request<Run>("POST", `/api/runs/${id}/merge`),
   integrationStatus: (id: number) => request<IntegrationStatus>("GET", `/api/runs/${id}/integration`),
   approveInternalPublication: (id: number, candidateId: number) => request<Run>("POST", `/api/runs/${id}/integration/publish`, { candidateId }),
@@ -3033,6 +3139,11 @@ export const envApi = {
   rotarTrampas: () => request<TrampasVista>("POST", "/api/environment/trampas/rotar"),
   externos: () => request<ExternosVista>("GET", "/api/environment/externos"),
   probarExternos: () => request<ExternosVista>("POST", "/api/environment/externos/probar"),
+  /** The mirror of OSV at home (encargo 169): its dumps, uploaded in pieces and then read by the control service. */
+  volcadosOSV: () => request<VolcadosOSV>("GET", "/api/osv/volcados"),
+  parteOSV: (eco: string, n: number, pieza: Blob) => enviarPieza(`/api/osv/volcados/${encodeURIComponent(eco)}/partes/${n}`, pieza),
+  cargarOSV: (eco: string, partes: number) => request<VolcadosOSV>("POST", `/api/osv/volcados/${encodeURIComponent(eco)}/cargar`, { partes }),
+  borrarOSV: (eco: string) => request<VolcadosOSV>("DELETE", `/api/osv/volcados/${encodeURIComponent(eco)}`),
   cifrasNodo: (node: string) => request<CifrasNodo>("GET", `/api/environment/nodes/${encodeURIComponent(node)}/cifras`),
   saveARatos: (node: string, a: ARatosNodo) => request<CapacityView>("PUT", `/api/environment/a-ratos/${encodeURIComponent(node)}`, a),
   settings: () => request<SettingsView>("GET", "/api/environment/settings"),
@@ -3600,14 +3711,14 @@ export interface PaseSeguridad {
 }
 export interface HallazgoSeguridad {
   huella: string; clase: ClaseHallazgo; owasp: string; gravedad: Gravedad; title: string; reason: string; fix: string;
-  evidencia: { archivo?: string; linea?: number; paquete?: string; version?: string; aviso?: string; muestra?: string; peticion?: string; respuesta?: string };
+  evidencia: { archivo?: string; linea?: number; paquete?: string; version?: string; aviso?: string; espejo?: string; muestra?: string; peticion?: string; respuesta?: string };
   detiene?: boolean; pase?: PaseSeguridad;
 }
 export interface RevisionSeguridad { hallazgos?: HallazgoSeguridad[] | null; revisado?: string[] | null; noRevisado?: string[] | null; detenida: boolean; cuando: string }
 export interface SeguridadVista { revision: RevisionSeguridad | null; runId?: number; pases: PaseSeguridad[]; costos: Partial<Record<ClaseHallazgo, number>> }
 export interface PaqueteCambio { paquete: string; ecosistema: string; antes?: string; despues?: string; archivo: string; directa?: boolean }
 /** A security advisory on a version an update changes: of the version kept (actual) or of the new one. */
-export interface AlDiaAviso { paquete: string; version: string; de: "actual" | "nueva"; id: string; resumen?: string; severidad?: string }
+export interface AlDiaAviso { paquete: string; version: string; de: "actual" | "nueva"; id: string; resumen?: string; severidad?: string; espejo?: string }
 export type AlDiaRiesgo = "bajo" | "medio" | "alto";
 export interface AlDiaCambio { archivo: string; mas: number; menos: number }
 export interface AlDiaInforme {
@@ -3800,6 +3911,28 @@ export interface DependenciaExterna {
   /** The book's page with the local option, under the book's address ("guide/ai/"). */
   libro?: string;
   note?: string;
+  /** The dumps of the mirror of OSV at home, on the row "avisos" when it answers (encargo 169). */
+  volcados?: { ecosistema: string; fecha: string; viejo?: boolean }[];
+}
+
+/** One dump of the mirror of OSV at home (encargo 169): listo is in use; a failed one keeps the previous in use. */
+export interface VolcadoOSV {
+  ecosistema: string;
+  fecha: string;
+  cargado: string;
+  por?: string;
+  avisos: number;
+  estado: "listo" | "pendiente" | "cargando" | "fallo";
+  error?: string;
+}
+
+export interface VolcadosOSV {
+  volcados: VolcadoOSV[];
+  ecosistemas: string[];
+  /** The largest piece one request takes, in bytes. */
+  pieza: number;
+  /** Days after which a dump is old. */
+  dias: number;
 }
 
 /** «Test»: what a pod like the builds' reached. */

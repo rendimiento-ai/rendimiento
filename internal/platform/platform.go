@@ -92,6 +92,8 @@ type Platform struct {
 	// branchPullsCache keeps what GitHub said of each app's pull requests,
 	// for the kinds of branch on the Runs tab.
 	branchPullsCache branchPullsCache
+	// historiales keeps each app's steps' history (olfato.go, Peldaños 3).
+	historiales historiales
 	// mesaInMain keeps whether each branch commit the work board asked
 	// about is in its app's default branch.
 	mesaInMain inMainCache
@@ -994,7 +996,13 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 			return
 		}
 	}
+	// The rungs set in the app's Settings win over rendimiento.yaml's
+	// (Peldaños 3, olfato.go).
+	sp, ajustes := p.conAjustes(ctx, app, sp)
 	steps := pipeline.Plan(app.Name, p.Config.Registry, sp)
+	// The olfato: a step that broke before when branches changed the
+	// folders this one changes runs from «Every push» (olfato.go).
+	steps, olfateados := p.olfatear(runCtx, app, run, steps, ajustes.Olfato)
 	// The rung the branch stands on (peldanos.go): steps from a higher one
 	// wait, and run when it climbs.
 	climbed := run.Peldano > 0 // back in the queue after the branch climbed, or a step was asked for
@@ -1016,6 +1024,9 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 	}
 	for id, why := range p.tareasSinTocar(ctx, app, run, sp, steps) {
 		skip[id] = why // a branch's tasks it does not touch (ya_probado.go)
+	}
+	for id := range olfateados {
+		delete(skip, id) // the olfato brought it down: it runs
 	}
 	// A retried run keeps what already passed: its steps are not run
 	// again, and their results (a build's digest) go on to the release.
@@ -1210,6 +1221,9 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 	}
 	if candidate && status == store.RunSucceeded && (!known || !complete) {
 		status, msg = store.RunFailed, M("the integration candidate diff could not be verified")
+	}
+	if status == store.RunSucceeded || status == store.RunFailed {
+		p.anotarAhorro(ctx, app, run.ID) // what it took against running all of it (olfato.go)
 	}
 	if err := p.Store.FinishRun(ctx, run.ID, status, msg); err != nil {
 		log.Error("finish run", "err", err)
