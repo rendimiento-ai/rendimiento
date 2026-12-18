@@ -1,0 +1,1 @@
+- **Dependencies:** Renovate keeps the Kubernetes libraries (`k8s.io/api`, `client-go`, `apimachinery`…) below 0.38 until controller-runtime 0.26 and a Helm that supports 0.38 are out; with 0.38 the platform does not compile.
