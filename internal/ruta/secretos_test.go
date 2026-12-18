@@ -57,6 +57,10 @@ func (f *infraConSecreto) CopiasTexto(context.Context, *store.App) (string, erro
 	return conSecreto, nil
 }
 
+func (f *infraConSecreto) CorreTexto(context.Context, *store.App) (string, error) {
+	return conSecreto, nil
+}
+
 // The tools that read what the platform saw (logs, events, messages) and
 // how to call them; every other tool reads only the Ruta, which refuses
 // secrets when they are written, or acts.
@@ -69,6 +73,7 @@ var leenPlataforma = map[string]map[string]any{
 	"solicitud_leer":     {"id": "t1"},
 	"infra_leer":         {"app": "shop", "que": []string{"logs", "eventos"}},
 	"copias_leer":        {"app": "shop"},
+	"corre_leer":         {"app": "shop"},
 	"mesa_leer":          {"app": "shop"},
 }
 

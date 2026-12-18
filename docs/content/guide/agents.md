@@ -40,7 +40,7 @@ All of it over one MCP server, at `https://<your rendimiento>/mcp`:
 | `encargos_listar`, `encargo_leer` | the work asked of agents, and one encargo with its history | reader |
 | `encargo_crear`, `encargo_tomar`, `encargo_avance`, `encargo_esperar`, `encargo_entregar`, `encargo_soltar` | leave work for later; take an encargo; tell how it goes; wait on its run; hand it over; let it go | collaborator, with a cargo |
 | `mercado_*` | read and edit [Mercado](mercado.md) pages | reader / collaborator |
-| `infra_leer`, `copias_leer` | [the app's infrastructure](#the-infrastructure-tool), read-only; its preview copies | reader, with the [permission](#permissions) |
+| `infra_leer`, `copias_leer`, `corre_leer` | [the app's infrastructure](#the-infrastructure-tool), read-only; its preview copies; [what runs there](gitops.md#what-runs-there) and is not in git | reader, with the [permission](#permissions) |
 | `servicio_reiniciar`, `copia_rehacer` | restart a service of the app; make a pull request's copy again: actions with effect, each one a person's yes | collaborator, with a cargo and the permission |
 | `permiso_pedir` | ask a person for a permission, or give the reason of a request a tool opened | reader |
 | `permiso_esperar` | wait for a person's answer to a request (up to 50 s a call); it returns as soon as they answer | reader |

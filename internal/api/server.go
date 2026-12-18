@@ -631,6 +631,10 @@ func (s *Server) Handler() http.Handler {
 	// Other forms of the repository (encargo 160).
 	auth(store.MemberCollaborator, "POST /api/apps/{app}/gitops/promover/{ambiente}", s.promoverEnGit)
 	auth(store.MemberGuest, "GET /api/apps/{app}/gitops/desvio-ramas", s.desvioRamas)
+	// What runs there and git does not describe (encargo 162).
+	auth(store.MemberGuest, "GET /api/apps/{app}/corre", s.getCorre)
+	auth(store.MemberCollaborator, "POST /api/apps/{app}/corre/adoptar", s.adoptarCorre)
+	plat(store.MemberAdmin, "POST /api/corre/contenedores/{nombre}/quitar", s.quitarSuelto)
 	auth(store.MemberAdmin, "PUT /api/apps/{app}/solo-local", s.putAppSoloLocal)
 	// How the app's default branch is protected on its forja (encargo 141).
 	auth(store.MemberGuest, "GET /api/apps/{app}/proteccion", s.getProteccion)

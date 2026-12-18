@@ -130,6 +130,10 @@ func (f *fakeInfra) CopiasTexto(context.Context, *store.App) (string, error) {
 	return "sin copias", nil
 }
 
+func (f *fakeInfra) CorreTexto(context.Context, *store.App) (string, error) {
+	return "nothing outside git", nil
+}
+
 // An MCP key's permissions (Ruta 184): off answers it is off and reads
 // nothing; ask asks a person (with the key's cargo, once for the same
 // thing; permiso_pedir adds why) and says so; given always for the app,

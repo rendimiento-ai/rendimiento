@@ -306,6 +306,64 @@ func (m *Motor) Nombres(ctx context.Context, etiqueta string) ([]string, error) 
 	return strings.Fields(out.String()), nil
 }
 
+// Todos lists every container of the engine, running or not, whoever made
+// it (encargo 162: the ones of no project).
+func (m *Motor) Todos(ctx context.Context) ([]string, error) {
+	var out bytes.Buffer
+	if err := m.run(ctx, []string{"ps", "-a", "--format", "{{.Names}}"}, &out); err != nil {
+		return nil, fmt.Errorf("%s ps: %v: %s", m.Bin, err, strings.TrimSpace(out.String()))
+	}
+	return strings.Fields(out.String()), nil
+}
+
+// Forma is how a container was made, to describe it in rendimiento.yaml:
+// its image, the ports it listens on inside, and the names of its
+// environment variables (never their values: one may be a password).
+type Forma struct {
+	Imagen    string
+	Puertos   []int
+	Variables []string
+}
+
+// FormaDe reads how a container was made.
+func (m *Motor) FormaDe(ctx context.Context, nombre string) (Forma, error) {
+	var out bytes.Buffer
+	if err := m.run(ctx, []string{"inspect", "--type", "container", "--format", "{{json .Config}}", nombre}, &out); err != nil {
+		return Forma{}, fmt.Errorf("%s inspect %s: %v", m.Bin, nombre, err)
+	}
+	var raw struct {
+		Image        string              `json:"Image"`
+		Env          []string            `json:"Env"`
+		ExposedPorts map[string]struct{} `json:"ExposedPorts"`
+	}
+	line := strings.TrimSpace(out.String())
+	if i := strings.IndexByte(line, '\n'); i >= 0 {
+		line = line[:i]
+	}
+	if err := json.Unmarshal([]byte(line), &raw); err != nil {
+		return Forma{}, fmt.Errorf("%s inspect %s: %v", m.Bin, nombre, err)
+	}
+	f := Forma{Imagen: raw.Image}
+	for p := range raw.ExposedPorts {
+		n, proto, _ := strings.Cut(p, "/")
+		if proto != "" && proto != "tcp" {
+			continue
+		}
+		if v, err := strconv.Atoi(n); err == nil {
+			f.Puertos = append(f.Puertos, v)
+		}
+	}
+	sort.Ints(f.Puertos)
+	for _, e := range raw.Env {
+		name, _, _ := strings.Cut(e, "=")
+		if name != "" && name != "PATH" && name != "HOME" && name != "HOSTNAME" {
+			f.Variables = append(f.Variables, name)
+		}
+	}
+	sort.Strings(f.Variables)
+	return f, nil
+}
+
 // Info is what the engine says of a container.
 type Info struct {
 	Nombre    string
