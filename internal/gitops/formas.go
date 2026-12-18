@@ -174,12 +174,20 @@ func filesSitio(app, amb string, sp spec.Spec, v Version, destino Destino, s Sit
 	if err != nil {
 		return nil, fmt.Errorf("destino: %w", err)
 	}
-	return map[string][]byte{
+	files := map[string][]byte{
 		path.Join(s.Dir, Readme): []byte(readmeSitio(app, amb, s.Forma)),
 		s.Base():                 append([]byte(head), sb...),
 		s.Version(amb):           append([]byte(head), ver...),
 		s.Destino(amb):           append([]byte(head), dest...),
-	}, nil
+	}
+	terc, err := tercerosFile(TercerosDe(sp))
+	if err != nil {
+		return nil, err
+	}
+	if terc != nil {
+		files[s.Terceros(amb)] = terc
+	}
+	return files, nil
 }
 
 func readmeSitio(app, amb, forma string) string {
@@ -193,7 +201,8 @@ func readmeSitio(app, amb, forma string) string {
 		"La configuración de " + app + ", escrita por rendimiento, en la forma " + donde + ".\n\n" +
 		"- `rendimiento.yaml`: la aplicación, con los ajustes propios de este ambiente.\n" +
 		"- `version.yaml`: qué versión corre aquí (número, commit e imágenes por digest).\n" +
-		"- `destino.yaml`: dónde corre.\n\n" +
+		"- `destino.yaml`: dónde corre.\n" +
+		"- `terceros.yaml`: las imágenes que rendimiento no construye (postgres, por ejemplo), cuando las hay.\n\n" +
 		promover + "\n\n" +
 		"En modo Espejo lo que corre lo decide rendimiento: un cambio aquí no se aplica. En modo Git manda lo integrado aquí es lo que corre.\n"
 }

@@ -23,7 +23,9 @@ import (
 // configuration, so Renovate stops proposing it; LevantarRetencion lifts it
 // and opens the branch that takes the rule out. The person merges those
 // branches. Each branch writes every live retention of the app, so the
-// newest one is enough.
+// newest one is enough. A retention of a third-party image of the app's
+// configuration repository, when Renovate covers it (encargo 161), is
+// written in that repository's renovate.json instead.
 
 // RetencionInvalida is what is wrong with a retention asked for.
 type RetencionInvalida string
@@ -137,7 +139,15 @@ func (p *Platform) reglasRetencion(ctx context.Context, app *store.App, r store.
 		return out
 	}
 	branch := ramaRetencion(r, levantar)
-	changed, err := p.escribirReglas(ctx, app, branch, msg, holds)
+	link := forja.NewPullURL(app.ForjaOf(), app.Repo, "", branch)
+	var changed bool
+	if g, ok := p.retencionEnGit(ctx, app, r); ok {
+		// One of the configuration repository's third-party images, with
+		// Renovate covering it (encargo 161): its rule goes there.
+		changed, link, err = p.escribirReglasGit(ctx, app, g, branch, msg, holds)
+	} else {
+		changed, err = p.escribirReglas(ctx, app, branch, msg, holds)
+	}
 	switch {
 	case errors.Is(err, renovate.ErrNoJSON) && levantar:
 		out.Nota = i18n.M("the Renovate configuration is not plain JSON: take the rule whose description starts with «%s%d» out of its packageRules by hand", renovate.ReglaPrefijo, r.ID)
@@ -159,7 +169,7 @@ func (p *Platform) reglasRetencion(ctx context.Context, app *store.App, r store.
 		} else {
 			out.Rama = branch
 		}
-		out.Enlace = forja.NewPullURL(app.ForjaOf(), app.Repo, "", branch)
+		out.Enlace = link
 	}
 	return out
 }

@@ -37,6 +37,13 @@ type Estado struct {
 	Specs map[string]*spec.Spec `json:"-"`
 	// Versiones are ambientes/<ambiente>/version.yaml, by environment.
 	Versiones map[string]*Version `json:"versiones"`
+	// Terceros are each environment's terceros.yaml (encargo 161), by
+	// environment; an environment without one is not there.
+	Terceros map[string]*Terceros `json:"-"`
+	// TercerosInvalidos are the environments whose terceros.yaml cannot be
+	// used: their settings are not applied until it is fixed, so an old
+	// image never replaces the one that runs.
+	TercerosInvalidos map[string]bool `json:"-"`
 	// Invalidos are the files that cannot be used, by their path (with
 	// the branch or repository in front when it is not production's).
 	Invalidos map[string]string `json:"invalidos,omitempty"`
@@ -50,6 +57,20 @@ func (e *Estado) SpecDe(amb string) *spec.Spec {
 		return s
 	}
 	return e.Base
+}
+
+// SpecAmb is the spec the environment amb should run: SpecDe with the
+// images of its terceros.yaml (encargo 161). nil when it cannot be used.
+func (e *Estado) SpecAmb(amb string) *spec.Spec {
+	s := e.SpecDe(amb)
+	if s == nil {
+		return nil
+	}
+	if t := e.Terceros[amb]; t != nil {
+		out := t.Aplicar(*s)
+		return &out
+	}
+	return s
 }
 
 // Archivos are the files of the repository Leer reads, under folder, in
@@ -87,7 +108,8 @@ func Leer(ctx context.Context, r Lector, installation int64, g store.AppGitOps, 
 	if err != nil {
 		return nil, err
 	}
-	e := &Estado{Commit: sha, Specs: map[string]*spec.Spec{}, Versiones: map[string]*Version{}, Invalidos: map[string]string{}}
+	e := &Estado{Commit: sha, Specs: map[string]*spec.Spec{}, Versiones: map[string]*Version{}, Invalidos: map[string]string{},
+		Terceros: map[string]*Terceros{}, TercerosInvalidos: map[string]bool{}}
 	baseFile := prod.Base()
 	ambientes := conocidos.EnvironmentNames()
 	sp, invalido, err := leerSpec(ctx, r, installation, prod.Repo, baseFile, sha)
@@ -124,6 +146,22 @@ func Leer(ctx context.Context, r Lector, installation int64, g store.AppGitOps, 
 				e.Invalidos[Etiqueta(g, amb, s.Base())] = invalido
 			}
 			e.Specs[amb] = own // nil when it cannot be used
+		}
+		// Its third-party images (encargo 161): none when it has no file.
+		tf := s.Terceros(amb)
+		tdata, err := r.FileAt(ctx, installation, repo, tf, ref)
+		switch {
+		case forja.IsNotFound(err):
+		case err != nil:
+			return nil, fmt.Errorf("read %s: %w", tf, err)
+		default:
+			t, err := LeerTerceros(tdata)
+			if err != nil {
+				e.Invalidos[Etiqueta(g, amb, tf)] = err.Error()
+				e.TercerosInvalidos[amb] = true
+			} else {
+				e.Terceros[amb] = t
+			}
 		}
 		file := s.Version(amb)
 		data, err := r.FileAt(ctx, installation, repo, file, ref)

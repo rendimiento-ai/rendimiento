@@ -251,7 +251,10 @@ func (p *Platform) planProduccion(ctx context.Context, app *store.App, est *gito
 	if gv != nil && cur != nil && !gitops.MismasImagenes(cur.Images, gv.Imagenes) {
 		return &Cambio{Ambiente: spec.Production, Corre: corre, Git: gv.Numero, Error: M("the images of #%d in git are not the ones it runs", gv.Numero)}
 	}
-	if est.Base != nil && cur != nil && !gitops.MismoSpec(*est.Base, cur.Spec) {
+	// Its settings: base/rendimiento.yaml with production's terceros.yaml
+	// (encargo 161). While that file cannot be used, nothing is applied, so
+	// an image it would have changed keeps running.
+	if want := est.SpecAmb(spec.Production); want != nil && cur != nil && !est.TercerosInvalidos[spec.Production] && !gitops.MismoSpec(*want, cur.Spec) {
 		return &Cambio{Ambiente: spec.Production, Tipo: CambioAjustes, Corre: corre, Git: corre}
 	}
 	return nil
@@ -280,12 +283,20 @@ func (p *Platform) planAmbiente(ctx context.Context, app *store.App, est *gitops
 	}
 	// Its settings: from base/rendimiento.yaml, or in ramas and repos from
 	// its own place's rendimiento.yaml (encargo 160).
-	if own := est.SpecDe(amb); own != nil && cur != nil {
+	if cur == nil || est.TercerosInvalidos[amb] {
+		return nil
+	}
+	if own := est.SpecDe(amb); own != nil {
 		want, ok := own.EnvironmentNamed(amb)
 		have, _ := cur.Spec.EnvironmentNamed(amb)
 		if ok && !mismoAmbiente(want, have) {
 			return &Cambio{Ambiente: amb, Tipo: CambioAjustes, Corre: corre, Git: corre}
 		}
+	}
+	// Its third-party images (encargo 161): Renovate's pull request against
+	// this environment's terceros.yaml, once merged.
+	if t := est.Terceros[amb]; t != nil && !gitops.MismoSpec(t.Aplicar(cur.Spec), cur.Spec) {
+		return &Cambio{Ambiente: amb, Tipo: CambioAjustes, Corre: corre, Git: corre}
 	}
 	return nil
 }
@@ -445,7 +456,8 @@ func (p *Platform) aplicarCambio(ctx context.Context, app *store.App, c *Cambio)
 }
 
 // ajustesProduccion releases production's images again with the settings
-// of base/rendimiento.yaml, as a new release with its verification.
+// of base/rendimiento.yaml and the images of its terceros.yaml, as a new
+// release with its verification.
 func (p *Platform) ajustesProduccion(ctx context.Context, app *store.App) error {
 	g, err := p.Store.AppGitOps(ctx, app.ID)
 	if err != nil {
@@ -459,10 +471,14 @@ func (p *Platform) ajustesProduccion(ctx context.Context, app *store.App) error 
 	if err != nil {
 		return err
 	}
-	if est.Base == nil {
+	want := est.SpecAmb(spec.Production) // with production's terceros.yaml (encargo 161)
+	if want == nil {
 		return errors.New(M("base/rendimiento.yaml cannot be used"))
 	}
-	rel := &store.Release{AppID: app.ID, RunID: cur.RunID, SHA: cur.SHA, Images: cur.Images, Spec: *est.Base}
+	if est.TercerosInvalidos[spec.Production] {
+		return errors.New(M("terceros.yaml of %s cannot be used", spec.Production))
+	}
+	rel := &store.Release{AppID: app.ID, RunID: cur.RunID, SHA: cur.SHA, Images: cur.Images, Spec: *want}
 	if err := p.Store.CreateRelease(ctx, rel); err != nil {
 		return err
 	}
@@ -482,7 +498,8 @@ func (p *Platform) ajustesProduccion(ctx context.Context, app *store.App) error 
 }
 
 // ajustesAmbiente gives the version an environment runs that environment's
-// settings from base/rendimiento.yaml, keeping its number and images.
+// settings from base/rendimiento.yaml, and the third-party images of its
+// terceros.yaml, keeping its number and the images rendimiento built.
 func (p *Platform) ajustesAmbiente(ctx context.Context, app *store.App, amb string) error {
 	g, err := p.Store.AppGitOps(ctx, app.ID)
 	if err != nil {
@@ -500,20 +517,29 @@ func (p *Platform) ajustesAmbiente(ctx context.Context, app *store.App, amb stri
 	if err != nil {
 		return err
 	}
+	if est.TercerosInvalidos[amb] {
+		return errors.New(M("terceros.yaml of %s cannot be used", amb))
+	}
 	own := est.SpecDe(amb) // its own place's in ramas and repos (encargo 160)
-	if own == nil {
+	t := est.Terceros[amb]
+	if own == nil && t == nil {
 		return errors.New(M("base/rendimiento.yaml cannot be used"))
 	}
-	want, ok := own.EnvironmentNamed(amb)
-	if !ok {
-		return ErrNoEnvironment
-	}
 	sp := v.Spec
-	sp.Environments = append([]spec.Environment(nil), v.Spec.Environments...)
-	for i := range sp.Environments {
-		if sp.Environments[i].Name == amb {
-			sp.Environments[i] = want
+	if own != nil {
+		want, ok := own.EnvironmentNamed(amb)
+		if !ok {
+			return ErrNoEnvironment
 		}
+		sp.Environments = append([]spec.Environment(nil), v.Spec.Environments...)
+		for i := range sp.Environments {
+			if sp.Environments[i].Name == amb {
+				sp.Environments[i] = want
+			}
+		}
+	}
+	if t != nil {
+		sp = t.Aplicar(sp) // its third-party images (encargo 161)
 	}
 	if err := p.Store.SetEnvironmentVersionSpec(ctx, v.ID, sp); err != nil {
 		return err

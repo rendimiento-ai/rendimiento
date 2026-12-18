@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { addonsApi, api, appSecretNames, duration, isLibrary, session, subscribe, timeAgo, universeApi, type App, type AppAccess, type AutoEncargo, type BranchKind, type DesvioCampo, type GitOpsForma, type GitOpsMode, type GitOpsVista, type LugarGitOps, type MemberRole, type PasoAmbiente, type PlanGit, type Release, type ReleasePolicy, type ReleaseSignature, type ReleaseTask, type ReleaseTest, type Run } from "../api";
+import { addonsApi, api, appSecretNames, duration, isLibrary, session, subscribe, timeAgo, universeApi, type App, type AppAccess, type AutoEncargo, type BranchKind, type DesvioCampo, type GitOpsForma, type GitOpsMode, type GitOpsVista, type LugarGitOps, type MemberRole, type PasoAmbiente, type PlanGit, type Release, type ReleasePolicy, type ReleaseSignature, type ReleaseTask, type ReleaseTest, type RenovateGitVista, type Run } from "../api";
 import { memberRoleLabel } from "./Members";
 import { autoEncargoName } from "./IA";
 import { PeldanosAjustes } from "../components/peldanos";
@@ -1180,9 +1180,63 @@ function GitOpsSetting({ app }: { app: App }) {
         {writer && manda && !changed && <button disabled={busy} onClick={sync}>{t("Sync now")}</button>}
       </div>
       {on && !changed && <PromoverGit app={app} forma={view.forma ?? "carpetas"} manda={manda} writer={writer} />}
+      {on && !changed && view.renovateGit && (
+        <RenovateGit app={app} view={view} r={view.renovateGit} manda={manda} admin={admin} busy={busy} set={(v) => act(api.setRenovateGit(app.name, v))} />
+      )}
       {form.mode === "git"
         ? <span className="small muted">{t("A repository of its own, not the app's. What is merged on its branch is what runs: ambientes/<environment>/version.yaml says which version runs there, and base/rendimiento.yaml its settings. rendimiento reads it on each push and every few minutes; a file that cannot be used is reported and left out. Changing a version here first commits it to git. Something changed by hand in the cluster is never overwritten silently: its environment shows it, to go back to git or save it to git.")}</span>
         : <span className="small muted">{t("A repository of its own, not the app's: writing there does not start a run. Each version that is left running writes base/rendimiento.yaml, ambientes/produccion/version.yaml (number, commit and images by digest) and ambientes/produccion/destino.yaml, only the files that changed. Secrets are never written, only their names. A change made in the repository is not applied: rendimiento still decides what runs.")}</span>}
+    </div>
+  );
+}
+
+/**
+ * «Renovate in this project» (encargo 161): in Git manda, Renovate can cover the configuration repository too. It
+ * updates the third-party images (postgres, redis, an image a service runs as is) in the first environment's
+ * terceros.yaml, so its pull request is tried there first and reaches production only by promotion; it never merges by
+ * itself. The images rendimiento builds are not its: they move by promotion. A retention on one of those third-party
+ * images becomes a Renovate rule in this repository.
+ */
+function RenovateGit({ app, view, r, manda, admin, busy, set }: {
+  app: App; view: GitOpsVista; r: RenovateGitVista; manda: boolean; admin: boolean; busy: boolean; set: (on: boolean) => void;
+}) {
+  const on = !!view.renovate;
+  const where = { forja: app.forja, repo: r.repo };
+  return (
+    <div className="stack" style={{ gap: 6, borderTop: "1px solid var(--border)", paddingTop: 10 }}>
+      <div className="row" style={{ gap: 10 }}>
+        <Switch
+          checked={on}
+          disabled={!admin || busy || (!manda && !on)}
+          label={on ? t("Switch Renovate in this repository off") : t("Switch Renovate in this repository on")}
+          onChange={set}
+        />
+        <strong>{t("Renovate in this project")}</strong>
+        {on && r.commit && <span className="badge ok">{t("renovate.json written")} · <code>{r.commit.slice(0, 7)}</code></span>}
+      </div>
+      {!manda
+        ? <span className="small muted">{t("Only in mode Git manda: in Espejo a change merged in the repository does not apply.")}</span>
+        : (
+          <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
+            <li>
+              {r.propias.length > 0
+                ? t("Its images ({names}) are not Renovate's: they move by promotion, from {first} to production.", { names: r.propias.join(", "), first: r.ambiente })
+                : t("The images rendimiento builds are not Renovate's: they move by promotion, from {first} to production.", { first: r.ambiente })}
+            </li>
+            <li>
+              {r.terceros.length > 0
+                ? <>{t("{images} in {file}: Renovate opens the pull request here, and it is tried first in {env}.", { images: r.terceros.join(", "), file: r.archivo, env: r.ambiente })}</>
+                : <>{t("No third-party images yet. When the app uses one (postgres, redis, an image as is), it goes in {file} and Renovate opens its pull requests there.", { file: r.archivo })}</>}
+              {" "}<a href={branchURL(where, r.rama)} target="_blank" rel="noreferrer"><code>{r.repo}</code> · <code>{r.rama}</code></a>
+            </li>
+            <li>{t("Retentions: what you decide to wait for becomes a Renovate rule in this repository.")}</li>
+          </ul>
+        )}
+      <span className="small muted">
+        {on
+          ? t("It never merges by itself, and production gets a change only when it is promoted. Switching it off leaves renovate.json in the repository: delete it there to stop Renovate.")
+          : t("Switching it on writes renovate.json and {file} to the repository.", { file: r.archivo })}
+      </span>
     </div>
   );
 }
