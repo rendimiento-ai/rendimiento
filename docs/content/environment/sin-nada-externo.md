@@ -23,6 +23,7 @@ At start the platform looks at each setting that points somewhere. An address is
 | DNS and certificates | Cloudflare (`CLOUDFLARE_API_TOKEN`); Let's Encrypt through DNS | DNS records are not touched: you make them by hand | local DNS, and `CLUSTER_ISSUER` set to an internal CA of cert-manager (the platform does not check the issuer) |
 | Signs of life | on, to rendimiento.ai (`SENALES_URL`) | off, unless `SENALES_URL` is inside | — |
 | New versions | GitHub's API (`GITHUB_API_URL`) | off, unless `GITHUB_API_URL` is a mirror inside; on one computer, updating by itself is off unless `RELEASES_URL` is inside too | a mirror inside |
+| Updating the platform | the images of its own builds, or ghcr.io | only from a signed package imported on the Environment page: [Updating without internet](importar.md) | the version's package, uploaded or put in `IMPORTAR_DIR` |
 | The web's fonts | — | nothing to do: the web serves its own fonts, from its image, always | — |
 | Log archive | S3 (`LOG_ARCHIVE_ENDPOINT`) | off when the endpoint is outside | Garage in the cluster |
 | Volume backups | Longhorn's backup target (its URL, and the endpoint in its credential Secret) | the platform does not change Longhorn: **Where the backups go** on the Environment page is an error while a target is outside | Garage in the cluster, or a NAS on your network ([Where the backups go](../guide/reliability.md#where-the-backups-go)) |

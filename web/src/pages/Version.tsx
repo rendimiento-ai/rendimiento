@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { NavLink } from "react-router-dom";
-import { envApi, session, timeAgo, type Published } from "../api";
+import { envApi, session, timeAgo, type PlatformRelease, type PlatformVersion, type Published } from "../api";
 import { usePoll } from "../components/ui";
 import { t } from "../i18n";
 import { useConexion } from "../conexion";
@@ -24,7 +24,7 @@ export function EnvironmentNavLink({ dibujo }: { dibujo?: ReactNode }) {
  */
 export function useActualizar() {
   const { data, error, setData } = usePoll(envApi.version, [], 60000);
-  const [target, setTarget] = useState<number | undefined>(() => leerEspera()?.n);
+  const [target, setTarget] = useState<Destino | undefined>(() => leerEspera());
   const [failed, setFailed] = useState<string>();
 
   // While it restarts the API stops answering; once it answers with the new
@@ -36,7 +36,7 @@ export function useActualizar() {
     if (!target) return;
     const id = setInterval(() => {
       envApi.version().then((v) => {
-        if ((v.status?.current?.release ?? 0) < target) return setData(v);
+        if (!llego(v, target)) return setData(v);
         const espera = leerEspera();
         if (espera && !espera.recargada) {
           guardarEspera({ ...espera, recargada: true });
@@ -51,13 +51,19 @@ export function useActualizar() {
     return () => clearInterval(id);
   }, [target, setData]);
 
-  const update = async (n: number) => {
-    if (!confirm(t("Update rendimiento to release #{n}? It restarts: for about a minute the page and webhooks do not answer, and runs in progress start again.", { n }))) return;
+  // A release of the platform's builds, or a version imported from its package (encargo 122).
+  const update = async (v: PlatformRelease) => {
+    const pregunta = v.importada
+      ? t("Update rendimiento to {v}, imported from its package? It restarts: for about a minute the page and webhooks do not answer, and runs in progress start again.", { v: v.version || t("this version") })
+      : t("Update rendimiento to release #{n}? It restarts: for about a minute the page and webhooks do not answer, and runs in progress start again.", { n: v.release ?? 0 });
+    if (!confirm(pregunta)) return;
     setFailed(undefined);
     try {
-      await envApi.update(n);
-      guardarEspera({ n, recargada: false, desde: Date.now() });
-      setTarget(n);
+      const destino: Destino = v.importada ? { n: 0, i: v.importada } : { n: v.release ?? 0 };
+      if (destino.i) await envApi.updateImportada(destino.i);
+      else await envApi.update(destino.n);
+      guardarEspera({ ...destino, recargada: false, desde: Date.now() });
+      setTarget(destino);
     } catch (e) {
       setFailed(e instanceof Error ? e.message : String(e));
     }
@@ -65,8 +71,16 @@ export function useActualizar() {
   return { data, error, target, failed, update };
 }
 
+/** What this tab is updating to: a release (n), or an imported version (i, its import's id). */
+type Destino = { n: number; i?: number };
+/** Whether the platform answers in the version it was updating to. */
+function llego(v: PlatformVersion, d: Destino): boolean {
+  const cur = v.status?.current;
+  return d.i ? cur?.importada === d.i : (cur?.release ?? 0) >= d.n;
+}
+
 /** The release this tab is updating to, kept across its reload (sessionStorage: this tab only; nothing when it is blocked). */
-type Espera = { n: number; recargada: boolean; desde: number };
+type Espera = Destino & { recargada: boolean; desde: number };
 // An update that did not answer in this long is not waited for any more: the button shows again.
 const ESPERA_MAXIMA_MS = 10 * 60000;
 const ESPERA = "rendimiento-actualizando";
@@ -96,7 +110,9 @@ export function BotonActualizar() {
   if (target) return <span className="badge warn">{t("Updating… the page reloads when the new version answers")}</span>;
   return (
     <>
-      <button className="primary pildora" {...apagado(conexion)} onClick={() => update(st.latest!.release)}>{t("Update to release #{n}", { n: st.latest.release })}</button>
+      <button className="primary pildora" {...apagado(conexion)} onClick={() => void update(st.latest!)}>
+        {st.latest.importada ? t("Update to {v}", { v: st.latest.version || t("this version") }) : t("Update to release #{n}", { n: st.latest.release ?? 0 })}
+      </button>
       {failed && <span className="small" style={{ color: "var(--bad)" }}>{failed}</span>}
     </>
   );
