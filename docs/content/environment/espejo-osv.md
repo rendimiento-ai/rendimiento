@@ -37,7 +37,7 @@ Upload the ecosystem's `all.zip` again: the new dump replaces the old one at onc
 
 A dump older than 7 days misses the newest advisories, so a review against it can look cleaner than it is. The platform warns about it in its log, which shows on the **Problems** page and in the bell, every few hours until a newer one is uploaded; the Environment page marks it **old**. `OSV_ESPEJO_DIAS` changes the 7 days.
 
-The dumps do not come with the platform's updates yet: updating without internet (decision 271, encargo 122) is not built. Until then, uploading them by hand is the way.
+The dumps also come with the platform's updates: each version publishes `rendimiento-<version>-osv.paquete`, with the dumps of npm, PyPI and Go of that day, signed like the version itself. Import it on the Environment page, under **Import version** ([Updating without internet](importar.md)), and each dump in it replaces its ecosystem's. For another ecosystem, or a newer dump, upload it by hand as above.
 
 ## Where it lives {#where}
 

@@ -634,14 +634,25 @@ func (p *Platform) MirrorEnvironment(ctx context.Context, app *store.App, v *sto
 	if d.Tipo == "kubernetes" {
 		d.Namespace = EnvironmentName(app.Name, v.Ambiente)
 	}
-	files, err := gitops.EnvironmentFiles(app.Name, v, d, g.Folder)
+	// The environment's place: its folder in carpetas, its own branch or
+	// repository in the other forms (encargo 160).
+	sitio := gitops.SitioDe(*g, v.Ambiente)
+	files, err := gitops.EnvironmentFilesEn(app.Name, v, d, sitio)
 	if err != nil {
 		return err
 	}
 	if g.Manda() {
 		files = gitops.GitManda(files)
+		if ctx.Value(desdeGitKey{}) != nil && sitio.Forma != store.FormaCarpetas {
+			// A version git asked for: the environment's rendimiento.yaml
+			// stays as the person wrote it.
+			delete(files, sitio.Base())
+		}
 	}
-	sha, err := gitops.Mirror(ctx, p.repos(app), app.InstallationID, g.Repo, g.Branch, gitops.EnvironmentMessage(app.Name, v), files)
+	if err := p.asegurarRama(ctx, app, *g, sitio); err != nil {
+		return err
+	}
+	sha, err := gitops.Mirror(ctx, p.repos(app), app.InstallationID, sitio.Repo, sitio.Rama, gitops.EnvironmentMessage(app.Name, v), files)
 	if err == nil && sha != "" {
 		p.Log.Info("gitops: environment's version written", "app", app.Name, "ambiente", v.Ambiente, "number", v.Number, "commit", sha)
 	}
