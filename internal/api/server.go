@@ -580,6 +580,11 @@ func (s *Server) Handler() http.Handler {
 	auth(store.MemberAdmin, "PUT /api/permisos/{sujeto}", s.putPermisos)
 	auth(store.MemberAdmin, "DELETE /api/permisos/dados/{id}", s.deletePermisoDado)
 	auth(store.MemberCollaborator, "POST /api/permisos/pedidos/{id}", s.answerPermiso)
+	// Rules finer than one mode (encargo 125), and «what may this key do?».
+	auth(store.MemberAdmin, "POST /api/permisos/reglas", s.postPermisoRegla)
+	auth(store.MemberAdmin, "PUT /api/permisos/reglas/{id}", s.putPermisoRegla)
+	auth(store.MemberAdmin, "DELETE /api/permisos/reglas/{id}", s.deletePermisoRegla)
+	auth(store.MemberGuest, "GET /api/permisos/simular", s.simularPermisos)
 	// What people say about agents' work (a cargo, an encargo), and agents'
 	// answers, which reach the person who commented in the bell.
 	auth(store.MemberGuest, "GET /api/comentarios", s.listComentarios)
