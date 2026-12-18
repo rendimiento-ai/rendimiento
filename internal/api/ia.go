@@ -168,6 +168,12 @@ type IAInput struct {
 	// AutoEncargo opens an encargo for each explained failure: off,
 	// branches or all (nil: unchanged).
 	AutoEncargo *string `json:"autoEncargo"`
+	// Relevo hands a comment its agent did not answer in time to the
+	// coding agent; RelevoActivaMin and RelevoPlazoMin are its minutes,
+	// 1 to store.MaxRelevoMin (nil: unchanged; encargo 177).
+	Relevo          *bool `json:"relevo"`
+	RelevoActivaMin *int  `json:"relevoActivaMin"`
+	RelevoPlazoMin  *int  `json:"relevoPlazoMin"`
 }
 
 // micros turns dollars into millionths of a dollar.
@@ -294,6 +300,31 @@ func (s *Server) putIA(w http.ResponseWriter, r *http.Request, login string) {
 	// so a save does not undo the sandbox's mode set on Permissions.
 	if was, err := s.Store.AISettingsOf(ctx, org); in.CodeRun != nil && err == nil && was.CodeRun != *in.CodeRun {
 		if err := s.Store.SetCodeRun(ctx, org, *in.CodeRun, login); err != nil {
+			httpError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+	}
+	if in.Relevo != nil || in.RelevoActivaMin != nil || in.RelevoPlazoMin != nil {
+		was, err := s.Store.AISettingsOf(ctx, org)
+		if err != nil {
+			httpError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		on, activa, plazo := was.Relevo, was.RelevoActivaMin, was.RelevoPlazoMin
+		if in.Relevo != nil {
+			on = *in.Relevo
+		}
+		if in.RelevoActivaMin != nil {
+			activa = *in.RelevoActivaMin
+		}
+		if in.RelevoPlazoMin != nil {
+			plazo = *in.RelevoPlazoMin
+		}
+		if activa < 1 || activa > store.MaxRelevoMin || plazo < 1 || plazo > store.MaxRelevoMin {
+			httpError(w, http.StatusBadRequest, "the hand-off's minutes go from 1 to 1440 (a day)")
+			return
+		}
+		if err := s.Store.SetRelevo(ctx, org, on, activa, plazo, login); err != nil {
 			httpError(w, http.StatusInternalServerError, err.Error())
 			return
 		}

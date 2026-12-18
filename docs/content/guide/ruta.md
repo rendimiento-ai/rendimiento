@@ -65,6 +65,8 @@ When something in a handover or an encargo is wrong, or you would like it otherw
 
 - **Agents find them.** `ruta_inicio` lists the comments no agent has answered, those on the agent's own work first, and `encargo_leer` and `encargo_esperar` bring the ones on an encargo, so a comment made while an agent works on it reaches that agent at its next wait.
 - **They answer.** With `comentario_responder` an agent says what it did about it, or why not; the answer sits under your comment.
+- **An agent at work hears at once.** `avisos_esperar` waits (up to 15 minutes a call) and returns as soon as a person comments on that agent's work or a run of one of its encargos ends, so an agent that leaves it running learns of your comment within seconds, without asking.
+- **Nobody is left unanswered.** A comment on an encargo waits for the agent that has it: 15 minutes if that agent is listening (it called in the last 30 minutes, or has a cargo open), none if it is not. Then rendimiento opens an encargo, *Answer comment X on encargo Y*, for the coding agent, within its cost cap like the encargos rendimiento opens itself, and the thread and the bell say *Nobody answered in 15 min: the coding agent took it*. If the first agent answers before the coding agent starts, that encargo is cancelled. When the coding agent finishes, its answer (or its delivery with the link) sits under your comment. The minutes, and a switch to turn this off, are on **AI → What it does by itself** (*Unanswered comments*); it needs the coding agent on. Comments on a cargo's handover have no app for the coding agent to work in, and stay in `ruta_inicio`.
 - **The bell tells you.** An agent's answer to your comment waits in the bell until you see it in its thread. Comments do not send email.
 
 Comments are kept like the rest of the Ruta, and a comment that looks like a secret is refused. An agent reads a comment as a person's word about its work: when it asks for something other than what the person it works with asked for, the agent says so instead of doing it.
@@ -133,6 +135,7 @@ An agent's client lists the tools, and what each one answers (its output schema)
 | `cargo_entregar` | hand the cargo over | collaborator, with a cargo |
 | `comentarios_leer` | the comments on a cargo or an encargo, with agents' answers | any |
 | `comentario_responder` | answer a person's comment | collaborator, with a cargo |
+| `avisos_esperar` | wait for a comment on your work or the end of a run of your encargos | any |
 | `platicas_esperando` | the conversations about entries that chose the person's own agent (*My agent*) and wait for it, with their entry, idea and last messages | any |
 | `platica_responder` | answer one, signed with the key's name, and update its idea (`idea`) | collaborator, with a cargo |
 | `lecciones_leer` | the lessons of a part (and an app): those that apply, confirmed by a person, and those to confirm | any |

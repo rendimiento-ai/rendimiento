@@ -317,6 +317,7 @@ var catalog = map[string]string{
 	"the reason must be up to 2,000 characters":                                                                   "el motivo puede tener hasta 2,000 caracteres",
 	"send 1 to 100 encargos":                                                                                      "mande de 1 a 100 encargos",
 	"the coding agent is off; an administrator turns it on on the AI page":                                        "el agente de código está apagado; un administrador lo enciende en la página IA",
+	"the hand-off's minutes go from 1 to 1440 (a day)":                                                            "los minutos del relevo van de 1 a 1440 (un día)",
 	"an encargo opens for failures off, on branches or on all":                                                    "un encargo se abre para las fallas: off, branches o all",
 	"an encargo opens for failures off, on branches or on all, or as the organization says":                       "un encargo se abre para las fallas: off, branches, all, o como diga la organización",
 	"stopped: %s failed":                                                                                          "detenido: falló %s",

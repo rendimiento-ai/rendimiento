@@ -65,6 +65,8 @@ Cuando algo de una entrega o de un encargo está mal, o le gustaría distinto, d
 
 - **Los agentes los encuentran.** `ruta_inicio` muestra los comentarios que ningún agente ha respondido, primero los del trabajo del propio agente, y `encargo_leer` y `encargo_esperar` traen los de un encargo, así que un comentario hecho mientras un agente trabaja en él le llega en su siguiente espera.
 - **Los responden.** Con `comentario_responder` un agente dice qué hizo con él, o por qué no; la respuesta queda debajo de su comentario.
+- **Un agente que trabaja se entera en seguida.** `avisos_esperar` espera (hasta 15 minutos por llamada) y regresa en cuanto una persona comenta el trabajo de ese agente o termina una ejecución de uno de sus encargos; así, un agente que la deja corriendo se entera de su comentario en segundos, sin preguntar.
+- **Nadie se queda sin respuesta.** Un comentario sobre un encargo espera al agente que lo tiene: 15 minutos si ese agente está escuchando (llamó en los últimos 30 minutos o tiene un cargo abierto), nada si no lo está. Luego rendimiento abre un encargo, *Atender el comentario X del encargo Y*, para el agente de código, con su tope de costo como los encargos que abre rendimiento, y el hilo y la campana dicen *Nadie respondió en 15 min: lo tomó el agente de código*. Si el primer agente responde antes de que empiece el agente de código, ese encargo se cancela. Cuando el agente de código termina, su respuesta (o su entrega con el enlace) queda debajo de su comentario. Los minutos, y un interruptor para apagarlo, están en **IA → Lo que hace solo** (*Comentarios sin respuesta*); necesita el agente de código encendido. Los comentarios sobre la entrega de un cargo no tienen una aplicación donde trabaje el agente de código, y se quedan en `ruta_inicio`.
 - **La campana le avisa.** La respuesta de un agente a su comentario espera en la campana hasta que usted la ve en su conversación. Los comentarios no mandan correo.
 
 Los comentarios se guardan como el resto de la Ruta, y uno que parece un secreto se rechaza. Un agente lee un comentario como la palabra de una persona sobre su trabajo: si pide algo distinto de lo que le pidió la persona con quien trabaja, el agente lo dice en vez de hacerlo.
@@ -132,6 +134,7 @@ El cliente de un agente lista las herramientas, y lo que responde cada una (su e
 | `ruta_actualizar` | cambia una entrada o su `app`, marca un pendiente como hecho, liga una rama más (`rama`) o la deja de lado con su porqué (`descartado`) | colaborador, con cargo |
 | `cargo_entregar` | entrega el cargo | colaborador, con cargo |
 | `comentarios_leer` | los comentarios de un cargo o un encargo, con las respuestas de los agentes | cualquiera |
+| `avisos_esperar` | esperar un comentario sobre su trabajo o el final de una ejecución de sus encargos | cualquiera |
 | `comentario_responder` | responde al comentario de una persona | colaborador, con cargo |
 | `platicas_esperando` | las pláticas sobre entradas que escogieron al propio agente de la persona (*Mi agente*) y lo esperan, con su entrada, su idea y sus últimos mensajes | cualquiera |
 | `platica_responder` | responde una, firmada con el nombre de la llave, y pone al día su idea (`idea`) | colaborador, con cargo |

@@ -288,6 +288,9 @@ func (j *job) moreTools() []ia.Tool {
 	if _, ok := j.c.asks(); ok {
 		out = append(out, askTool)
 	}
+	if j.answersComment() {
+		out = append(out, answerCommentTool)
+	}
 	for _, t := range seeTools {
 		if j.sees(t.Name) {
 			out = append(out, t)
@@ -314,6 +317,10 @@ func (j *job) sees(name string) bool {
 
 // moreTool runs one of moreTools; ok is false for any other name.
 func (j *job) moreTool(ctx context.Context, call ia.ToolCall) (out string, isErr, ok bool) {
+	if call.Name == "answer_comment" && j.answersComment() {
+		out, isErr = j.answerComment(ctx, call.Input)
+		return out, isErr, true
+	}
 	if call.Name == "ask" {
 		if _, can := j.c.asks(); can {
 			out, isErr = j.ask(ctx, call.Input)

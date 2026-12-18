@@ -1040,6 +1040,11 @@ export interface AISettings {
   /** The estimator corrects its table by what the coding agent spent (false: the fixed table). */
   estimateLearn: boolean;
   autoEncargo: AutoEncargo;
+  /** A comment its agent did not answer in time goes to the coding agent (encargo 177); absent from an older platform. */
+  relevo?: boolean;
+  /** A key that called in these minutes is in use, and gets relevoPlazoMin minutes to answer. */
+  relevoActivaMin?: number;
+  relevoPlazoMin?: number;
   updatedBy?: string;
   updatedAt: string;
 }
@@ -2347,7 +2352,7 @@ export const api = {
   fixLog: (run: number, fix: number) => request<string>("GET", `/api/runs/${run}/fixes/${fix}/log`),
   judgeDiagnosis: (run: number, useful: boolean, cause = "") =>
     request<{ feedback: string; rutaEntry: number }>("POST", `/api/runs/${run}/diagnosis/feedback`, { useful, cause }),
-  saveIA: (v: { provider: AIProvider; kind?: string; baseUrl?: string; model?: string; capDollars: number; key?: string; removeKey?: boolean; autoDiagnose?: boolean; escalateTo?: string; escalateLimit?: number; encargoAutoDollars?: number; codeAgent?: CodeAgent; codeConcurrency?: number; codeRun?: boolean; estimateLearn?: boolean; autoEncargo?: AutoEncargo }) =>
+  saveIA: (v: { provider: AIProvider; kind?: string; baseUrl?: string; model?: string; capDollars: number; key?: string; removeKey?: boolean; autoDiagnose?: boolean; escalateTo?: string; escalateLimit?: number; encargoAutoDollars?: number; codeAgent?: CodeAgent; codeConcurrency?: number; codeRun?: boolean; estimateLearn?: boolean; autoEncargo?: AutoEncargo; relevo?: boolean; relevoActivaMin?: number; relevoPlazoMin?: number }) =>
     request<IAView>("PUT", "/api/ia", v),
   testIA: (prompt: string) => request<IAAnswer>("POST", "/api/ia/test", { prompt }),
   iaOrgs: () => request<IAOrgs>("GET", "/api/ia/orgs"),
