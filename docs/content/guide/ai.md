@@ -60,6 +60,7 @@ The page is in tabs, each one a single question; the address follows the tab (`/
     - **Conversations:** the cap per conversation. **The lookout** (operators): its weekly review.
 
     Administrators change them; before saving, a bar lists every change from what is saved, to save or discard. The address opens a drawer: `/ia?tab=agentes&agente=coder`.
+- **Permission rules:** rules finer or wider than each agent's modes, in the order they are tried, and **What may this key do?** ([below](#permission-rules)).
 - **Spending and calls:** what was spent of each cap, and every call: who asked (a feature or an agent), the model, tokens, cost, and any error.
 - **Platform**, for operators: every organization's allowance of the platform's AI, what each spent of it, and the platform's bill against its total; they change the total and each allowance there, each with its own Save. Saved, the total wins over `AI_PLATFORM_CAP` in every process within seconds, without a restart. Where an organization's own monthly cap is below its allowance, its row says that cap stops it first. The local model is connected there too, and the lookout's settings.
 
@@ -68,6 +69,12 @@ The page is in tabs, each one a single question; the address follows the tab (`/
 Each agent's drawer ends with **What it may do** ([how they work](agents.md#permissions)): a row per permission, with what it covers, its mode (**Off**, **Ask**, **Always**; reading the code and the Ruta is always on, and an action with effect never goes *always*) and its apps (**All**, or **choose** some). Three cards say what each mode means. Under them, the permissions people gave that still hold (once, while an encargo or a key's cargo lasts, always for an app), each with **Take it back**. A change shows in the bar with what is saved and what it becomes, to **Save** or **Discard**; each agent saves on its own. Members see it; only administrators change it. Another page links to one agent's with `/ia#permisos-<id>` (`#permisos-coder`, `#permisos-mcp:12`), which opens its drawer.
 
 The API: `GET /api/permisos` (every subject with its permissions, the grants and the apps, in one call), `PUT /api/permisos/{subject}` with `{"permisos":[{"permiso":"infra_read","modo":"ask","apps":[]}]}` (administrators), `DELETE /api/permisos/dados/{id}`, and `POST /api/permisos/pedidos/{id}` with `{"answer":"once"|"encargo"|"always"|"no"}` to answer a request (a *no* from a collaborator; the rest from an administrator).
+
+### Permission rules {#permission-rules}
+
+The tab **Permission rules** lists the [rules](agents.md#permission-rules), in the order they are tried: each with what happens (**Allow**, **Ask**, with *two people* when it asks two, **Deny**), its name, who, which actions, where and when, and its why. Administrators **Add a rule** or **change** one (and delete it); a rule can be turned off without deleting it. With no rules, the modes in each agent's drawer decide everything, as before.
+
+Under it, **What may this key do?**: choose an agent or a key, an app and, if you want, a branch, and **See** lists every action with what would happen now (**Allow**, **Ask**, **Deny**, or *allowed: a person gave it*) and the rule that decides, a written one by its name or the default rule (*{permission} is «ask»*). It only reads.
 
 ### How the coding agent is doing {#how-the-coding-agent-is-doing}
 
