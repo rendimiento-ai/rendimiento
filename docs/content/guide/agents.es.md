@@ -82,6 +82,8 @@ Todo lo que le pasa a un encargo queda en su **historia**. Por ahora un encargo 
 
 ## Para integrar: una sola bandeja {#ready-to-merge}
 
+Revise primero los conflictos y el orden sugerido. Si falta alguna aplicación, la bandeja avisa que la lectura es parcial aunque no se vean ramas.
+
 Los agentes entregan más rápido de lo que una persona revisa: un fin de semana puede dejar cuarenta ramas a la vez. **Para integrar** (en la barra de arriba) junta lo que está listo en todas las apps que usted ve, para no ir de las ejecuciones a la Ruta y a los PR con cada rama:
 
 - **Una lista, en orden.** Una rama está lista cuando su última ejecución pasó en su último commit. Primero van las que entran limpias: los encargos entregados de cada app en el orden de sus [choques](#encargos), y luego las demás; al final, las que chocan, diciendo con qué.
@@ -186,6 +188,8 @@ Cada permiso tiene uno de tres **modos**, y se puede limitar a algunas aplicacio
 Una llamada de una llave MCP contesta **necesita permiso; se le pidió a &lt;quien hizo la llave&gt;** con el número del pedido, y el pedido sale en Para usted. El agente da su motivo con `permiso_pedir` (el número del pedido y `por_que`), o pide antes de llamar; ya dado, su siguiente llamada funciona. Se entera solo de la respuesta, así que la persona no tiene que avisarle: `permiso_esperar` (el número del pedido) vuelve en menos de un segundo después de la respuesta, diciendo que sí (y por cuánto) o que no, y un `encargo_esperar` que espera una ejecución también despierta y pone el pedido respondido en `pedidos_respondidos`. Una acción con efecto la pide su herramienta, nunca a mano: el sí es para esa acción exacta (reintentar la ejecución 2404, por ejemplo), y `permiso_pedir` sin número de pedido rechaza `effects`. Solo una persona con su sesión contesta (`POST /api/permisos/pedidos/{id}`): la llave de un agente nunca llega a las rutas de los permisos, así que no se puede dar permiso a sí misma.
 
 ### Lo que deja cada uso {#permission-audit}
+
+En el teléfono cada acción aparece en una tarjeta. Filtre por persona o agente, acción y aplicación. **Limpiar filtros** vuelve a la lista completa. La exportación JSONL solo incluye los renglones cargados para la consulta actual.
 
 Cada uso de un permiso, cada pedido y cada respuesta quedan en la **historia del encargo** (*infraestructura · leyó los eventos de la versión 71*, *pidió permiso*, *ana dio permiso, mientras dure el encargo*) y en la [bitácora](../architecture/security.md#the-bitacora): quién (el agente o la llave), la herramienta, la aplicación, qué leyó o hizo, y cuándo. Solo un resumen: nunca los valores que leyó.
 

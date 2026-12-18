@@ -1,6 +1,8 @@
 // «Para integrar» (Ruta 272): what is ready to merge in every app, in one place and in the order to merge it, so a
 // person does not go from the runs to the Ruta to the pull requests for each branch. The clean ones merge from here,
 // one by one or all in order; Renovate's go together; each app's deliveries waiting are shown against its limit.
+import { CabeceraCotija } from "../components/cotija";
+import "./plaza.css";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, session, type BandejaItem, type BandejaTope, type Pregon } from "../api";
@@ -232,15 +234,26 @@ export function Bandeja() {
   const hechas = limpias.filter((it) => resultados[clave(it)]?.ok).length;
   return (
     <div className="bandeja">
-      <div className="bandeja-cabeza">
-        <h1>{t("To merge")}</h1>
-        {data && <span className="bandeja-cuenta">{items.length}</span>}
-        <span className="muted">{t("in every app, in the suggested order")}</span>
-      </div>
+      <CabeceraCotija title={t("To merge")} scene={
+        <g stroke="#653528" strokeWidth="2" fill="#ffedc8">
+          <path d="M144 72h52V39h-52z" />
+          <path d="M155 47h29m-29 8h20m-20 8h24" />
+          <g className={items.length ? "plaza-carta" : undefined}>
+            <rect x="170" y="51" width="35" height="24" rx="3" fill="#f9c05b" />
+            <path d="m171 53 16 12 17-12" fill="none" />
+          </g>
+        </g>
+      }>
+        <p>{t("Review what each branch changes and any conflicts before you merge.")}</p>
+        <div className="bandeja-cabeza">
+          {data && <span className="bandeja-cuenta">{items.length}</span>}
+          <span className="muted">{t("in every app, in the suggested order")}</span>
+        </div>
+      </CabeceraCotija>
       <ErrorBox error={error} />
       {!data && !error && <EsqBandeja />}
       {data?.partial && <p className="small muted">{t("Some app's branches could not be read now; they show on the next look.")}</p>}
-      {data && items.length === 0 && <p className="bandeja-vacia">{t("Nothing is waiting for you: no branch has passed and waits to be merged.")}</p>}
+      {data && !data.partial && items.length === 0 && <p className="bandeja-vacia">{t("Nothing is waiting for you: no branch has passed and waits to be merged.")}</p>}
       {data?.pregon && items.length > 0 && <Pregonero p={data.pregon} />}
       {limpias.length > 0 && (
         <section className="bandeja-pregon" aria-label={t("Merge the clean ones")}>
