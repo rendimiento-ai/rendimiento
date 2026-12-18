@@ -63,8 +63,8 @@ func mergeAddOnly(base, ours, theirs []byte) ([]byte, bool) {
 			emit(ho[i])
 			i, j = i+1, j+1
 		case ho[i].from == ho[i].to && ht[j].from == ht[j].to && ho[i].from == ht[j].from:
-			// Both only added lines at the same place: keep both.
-			emit(hunk{from: ht[j].from, to: ht[j].to, lines: append(append([]string{}, ht[j].lines...), ho[i].lines...)})
+			// Both only added lines at the same place: keep both, once.
+			emit(hunk{from: ht[j].from, to: ht[j].to, lines: joinAdded(ht[j].lines, ho[i].lines)})
 			i, j = i+1, j+1
 		default:
 			return nil, false
@@ -72,6 +72,35 @@ func mergeAddOnly(base, ours, theirs []byte) ([]byte, bool) {
 	}
 	out = append(out, b[pos:]...)
 	return []byte(strings.Join(out, "")), true
+}
+
+// joinAdded joins what both sides added at the same place, theirs (the
+// default branch's) first. When one side's lines already hold all the
+// other's, in a row (a branch made after the default branch added a block
+// writes that block again with its own, as the Renovate rules of the
+// retentions do), they are kept once: the side that holds both, as it
+// placed them.
+func joinAdded(theirs, ours []string) []string {
+	switch {
+	case holds(ours, theirs):
+		return append([]string{}, ours...)
+	case holds(theirs, ours):
+		return append([]string{}, theirs...)
+	}
+	return append(append([]string{}, theirs...), ours...)
+}
+
+// holds says whether lines has all of part, in a row.
+func holds(lines, part []string) bool {
+	if len(part) == 0 {
+		return true
+	}
+	for i := 0; i+len(part) <= len(lines); i++ {
+		if strings.Join(lines[i:i+len(part)], "") == strings.Join(part, "") {
+			return true
+		}
+	}
+	return false
 }
 
 // before says change a ends before change b starts, with at least one
