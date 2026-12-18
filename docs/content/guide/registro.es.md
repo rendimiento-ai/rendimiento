@@ -20,6 +20,12 @@ Los secretos nunca llegan al registro. Antes de guardar una línea:
 
 ## Cómo leer la página {#reading-the-page}
 
+Para investigar un error 503, escriba `503` en **Buscar en los mensajes**. Si el código aparece solo en los atributos, busque `request failed` y abra el mensaje para revisar la ruta y el estado. En el teléfono cada línea ocupa una tarjeta. Puede abrir el mensaje con la flecha y seguir el enlace a la ejecución cuando lo haya.
+
+**Limpiar filtros** borra la búsqueda y la hora de corte. Vuelve a mostrar todos los procesos, aplicaciones y niveles de las últimas 24 horas. Si falla la consulta, **Intentar de nuevo** conserva los filtros. Si falla la carga de líneas anteriores, vuelva a pulsar **Ver líneas anteriores**.
+
+Abra **¿Qué se guarda durante 30 días?** para consultar qué información se conserva y cómo se protegen los secretos.
+
 - Las líneas más recientes van primero; **Ver líneas anteriores** trae las siguientes.
 - Filtre por **proceso**, **aplicación**, **nivel** (todo, avisos y errores, o solo errores) y **periodo** (la última hora, 24 horas, 7 o 30 días, **hasta** el momento que elija), y busque en los mensajes.
 - Una línea con valores se abre con un clic: sus atributos y un enlace a su ejecución.

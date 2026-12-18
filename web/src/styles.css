@@ -4696,3 +4696,34 @@ button.grande{min-height:48px;padding:0 20px;font-size:16px}
 .peldanos-tabla td.peldano-corre { color: var(--ok); }
 /* Pasos a pedido (encargo 173): «Run now» beside each waiting step. */
 .escalera-pedir { display: inline-flex; flex-wrap: wrap; gap: 6px; vertical-align: middle; }
+
+/* The log keeps a single reading order in its table and on a phone. */
+.registro-hoja { transform-origin: 170px 82px; }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="off"]) .registro-hoja { animation: registro-llegada 1.4s ease-out; }
+}
+@keyframes registro-llegada {
+  from { transform: translateY(24px) scale(.45); opacity: 0; }
+  to { transform: translateY(0) scale(1); opacity: 1; }
+}
+.registro-info { margin: 12px 0 18px; color: var(--muted); }
+.registro-info summary { cursor: pointer; color: var(--link); font-weight: 700; padding: 6px 0; }
+.registro-filtros { display: grid; gap: 12px; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(210px, 1.5fr); align-items: end; }
+.registro-filtros label { display: grid; gap: 6px; min-width: 0; }
+.registro-filtros label select, .registro-filtros input { min-width: 0; width: 100%; min-height: 42px; box-sizing: border-box; }
+.registro-filtros .registro-buscar { grid-column: 1 / -2; }
+.registro-filtros button { min-height: 42px; }
+.registro-tabla th { color: var(--muted); }
+.registro-tabla td { padding-block: 12px; }
+.registro-tabla .registro-abrir { min-height: 32px; max-width: 100%; overflow-wrap: anywhere; }
+@media (max-width: 960px) {
+  .registro-filtros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .registro-filtros label:last-of-type, .registro-filtros .registro-buscar { grid-column: 1 / -1; }
+  .registro-tabla, .registro-tabla tbody { display: block; }
+  .registro-tabla thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .registro-tabla .registro-fila { display: grid; grid-template-columns: 1fr 1fr; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; margin-top: 10px; }
+  .registro-tabla .registro-fila td { padding: 8px 12px; white-space: normal; overflow-wrap: anywhere; min-width: 0; border: 0; }
+  .registro-tabla .registro-fila td.registro-mensaje { grid-column: 1 / -1; width: auto; border-top: 1px solid var(--border); }
+  .registro-tabla .registro-abrir { display: block; min-height: 40px; }
+  .registro-tabla .registro-detalle, .registro-tabla .registro-detalle td { display: block; }
+}

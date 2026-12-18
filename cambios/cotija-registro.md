@@ -1,0 +1,1 @@
+- **Log:** Read each line as a card on a phone, clear all filters in one step and retry a failed query without losing the search. The helper and both editions of the book explain the controls.
