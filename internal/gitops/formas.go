@@ -134,10 +134,7 @@ func FilesEn(app string, rel *store.Release, destino Destino, s Sitio) (map[stri
 	if s.Forma == store.FormaCarpetas || s.Forma == "" {
 		return Files(app, rel, destino, s.Dir)
 	}
-	imgs := rel.Images
-	if imgs == nil {
-		imgs = map[string]string{}
-	}
+	imgs := Fijadas(rel.Images) // a ready-made image by its tag is a setting, not a pin
 	return filesSitio(app, Ambiente, rel.Spec, Version{
 		App: app, Numero: rel.Number, Commit: rel.SHA, Imagenes: imgs,
 		Desplegada: rel.CreatedAt.UTC(), Verificacion: rel.VerifyStatus, RegresoA: rel.RollbackOf, PromovidaDe: rel.PromovidaDe,
@@ -152,10 +149,7 @@ func EnvironmentFilesEn(app string, v *store.EnvironmentVersion, destino Destino
 	if s.Forma == store.FormaCarpetas || s.Forma == "" {
 		return EnvironmentFiles(app, v, destino, s.Dir)
 	}
-	imgs := v.Images
-	if imgs == nil {
-		imgs = map[string]string{}
-	}
+	imgs := Fijadas(v.Images) // a ready-made image by its tag is a setting, not a pin
 	return filesSitio(app, v.Ambiente, v.Spec, Version{
 		App: app, Numero: v.Number, Commit: v.SHA, Imagenes: imgs, Desplegada: v.CreatedAt.UTC(), PromovidaDe: v.PromovidaDe,
 	}, destino, s)

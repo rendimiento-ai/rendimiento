@@ -81,10 +81,7 @@ func Files(app string, rel *store.Release, destino Destino, folder string) (map[
 	if err != nil {
 		return nil, fmt.Errorf("spec: %w", err)
 	}
-	imgs := rel.Images
-	if imgs == nil {
-		imgs = map[string]string{}
-	}
+	imgs := Fijadas(rel.Images) // a ready-made image by its tag is a setting, not a pin
 	files, err := environmentFiles(Ambiente, rel.Spec, Version{
 		App: app, Numero: rel.Number, Commit: rel.SHA, Imagenes: imgs,
 		Desplegada: rel.CreatedAt.UTC(), Verificacion: rel.VerifyStatus, RegresoA: rel.RollbackOf, PromovidaDe: rel.PromovidaDe,
@@ -102,10 +99,7 @@ func Files(app string, rel *store.Release, destino Destino, folder string) (map[
 // version.yaml and destino.yaml, and terceros.yaml when it runs third-party
 // images. base/rendimiento.yaml stays production's.
 func EnvironmentFiles(app string, v *store.EnvironmentVersion, destino Destino, folder string) (map[string][]byte, error) {
-	imgs := v.Images
-	if imgs == nil {
-		imgs = map[string]string{}
-	}
+	imgs := Fijadas(v.Images) // a ready-made image by its tag is a setting, not a pin
 	files, err := environmentFiles(v.Ambiente, v.Spec, Version{
 		App: app, Numero: v.Number, Commit: v.SHA, Imagenes: imgs, Desplegada: v.CreatedAt.UTC(), PromovidaDe: v.PromovidaDe,
 	}, destino)

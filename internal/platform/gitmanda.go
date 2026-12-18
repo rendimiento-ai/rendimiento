@@ -478,7 +478,7 @@ func (p *Platform) ajustesProduccion(ctx context.Context, app *store.App) error 
 	if est.TercerosInvalidos[spec.Production] {
 		return errors.New(M("terceros.yaml of %s cannot be used", spec.Production))
 	}
-	rel := &store.Release{AppID: app.ID, RunID: cur.RunID, SHA: cur.SHA, Images: cur.Images, Spec: *want}
+	rel := &store.Release{AppID: app.ID, RunID: cur.RunID, SHA: cur.SHA, Images: gitops.ConListas(cur.Images, *want), Spec: *want}
 	if err := p.Store.CreateRelease(ctx, rel); err != nil {
 		return err
 	}
@@ -541,10 +541,11 @@ func (p *Platform) ajustesAmbiente(ctx context.Context, app *store.App, amb stri
 	if t != nil {
 		sp = t.Aplicar(sp) // its third-party images (encargo 161)
 	}
-	if err := p.Store.SetEnvironmentVersionSpec(ctx, v.ID, sp); err != nil {
+	imgs := gitops.ConListas(v.Images, sp)
+	if err := p.Store.SetEnvironmentVersionSpec(ctx, v.ID, imgs, sp); err != nil {
 		return err
 	}
-	v.Spec = sp
+	v.Spec, v.Images = sp, imgs
 	return p.pointEnvironment(ctx, app, v)
 }
 

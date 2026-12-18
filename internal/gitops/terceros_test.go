@@ -221,3 +221,24 @@ func TestConfigRenovate(t *testing.T) {
 		t.Fatalf("production only: %+v", h)
 	}
 }
+
+// A ready-made image by its tag is a setting: version.yaml holds only the
+// images pinned by digest, and comparing versions ignores the rest; a
+// change of settings runs the ready-made image the new spec names.
+func TestImagenesListas(t *testing.T) {
+	web := "registry.example.lan/shop/web@sha256:" + strings.Repeat("a", 64)
+	imgs := map[string]string{"web": web, "proxy": "nginx:1.27"}
+	if f := Fijadas(imgs); len(f) != 1 || f["web"] != web {
+		t.Fatalf("Fijadas = %v", f)
+	}
+	if !MismasImagenes(imgs, map[string]string{"web": web}) {
+		t.Fatal("a ready-made image by its tag made two versions differ")
+	}
+	if MismasImagenes(imgs, map[string]string{"web": web + "0"}) {
+		t.Fatal("different digests compared the same")
+	}
+	sp := spec.Spec{Services: []spec.Service{{Name: "web"}, {Name: "proxy", Image: "nginx:1.28"}}}
+	if c := ConListas(imgs, sp); c["proxy"] != "nginx:1.28" || c["web"] != web || imgs["proxy"] != "nginx:1.27" {
+		t.Fatalf("ConListas = %v (from %v)", c, imgs)
+	}
+}

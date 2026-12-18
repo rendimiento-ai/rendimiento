@@ -247,8 +247,11 @@ func MismoSpec(a, b spec.Spec) bool {
 	return string(x) == string(y)
 }
 
-// MismasImagenes reports whether two versions run the same images.
+// MismasImagenes reports whether two versions run the same images pinned by
+// digest. A ready-made image named by its tag (nginx:1.27) is a setting, in
+// base/rendimiento.yaml or terceros.yaml, not part of version.yaml.
 func MismasImagenes(a, b map[string]string) bool {
+	a, b = Fijadas(a), Fijadas(b)
 	if len(a) != len(b) {
 		return false
 	}
@@ -258,4 +261,31 @@ func MismasImagenes(a, b map[string]string) bool {
 		}
 	}
 	return true
+}
+
+// Fijadas are the images of imgs pinned by digest: what version.yaml holds.
+func Fijadas(imgs map[string]string) map[string]string {
+	out := make(map[string]string, len(imgs))
+	for k, v := range imgs {
+		if digest.MatchString(v) {
+			out[k] = v
+		}
+	}
+	return out
+}
+
+// ConListas is imgs with the ready-made images sp names (a service with
+// image:), as a release runs them: a change of settings that changes one
+// (Renovate's, in terceros.yaml) runs the new image.
+func ConListas(imgs map[string]string, sp spec.Spec) map[string]string {
+	out := make(map[string]string, len(imgs))
+	for k, v := range imgs {
+		out[k] = v
+	}
+	for _, svc := range sp.Services {
+		if svc.Image != "" {
+			out[svc.Name] = svc.Image
+		}
+	}
+	return out
 }
