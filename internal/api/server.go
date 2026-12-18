@@ -622,6 +622,7 @@ func (s *Server) Handler() http.Handler {
 	// Where the app keeps its configuration in git (GitOps, encargo 157).
 	auth(store.MemberGuest, "GET /api/apps/{app}/gitops", s.getGitOps)
 	auth(store.MemberAdmin, "PUT /api/apps/{app}/gitops", s.putGitOps)
+	auth(store.MemberAdmin, "PUT /api/apps/{app}/gitops/renovate", s.putRenovateGit)
 	auth(store.MemberCollaborator, "POST /api/apps/{app}/gitops/export", s.exportGitOps)
 	auth(store.MemberGuest, "GET /api/apps/{app}/gitops/vista-previa", s.vistaPreviaGit)
 	auth(store.MemberCollaborator, "POST /api/apps/{app}/gitops/sincronizar", s.sincronizarGit)

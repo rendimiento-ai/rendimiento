@@ -59,6 +59,9 @@ type AppGitOps struct {
 	SyncCommit string     `json:"syncCommit,omitempty"`
 	SyncError  string     `json:"syncError,omitempty"`
 	SyncAt     *time.Time `json:"syncAt,omitempty"`
+	// Renovate: Renovate also covers the configuration repository, for
+	// the third-party images of each environment (encargo 161).
+	Renovate bool `json:"renovate"`
 }
 
 // On reports whether rendimiento writes to the repository.
@@ -69,11 +72,11 @@ func (g AppGitOps) On() bool {
 // Manda reports whether the repository decides what runs (mode Git).
 func (g AppGitOps) Manda() bool { return g.Mode == GitOpsGit && g.Repo != "" }
 
-const gitopsCols = `app_id, mode, repo, branch, folder, last_release, last_commit, last_error, last_at, updated_by, sync_commit, sync_error, sync_at, forma, lugares`
+const gitopsCols = `app_id, mode, repo, branch, folder, last_release, last_commit, last_error, last_at, updated_by, sync_commit, sync_error, sync_at, forma, lugares, renovate`
 
 func scanGitOps(row pgx.Row) (*AppGitOps, error) {
 	var g AppGitOps
-	err := row.Scan(&g.AppID, &g.Mode, &g.Repo, &g.Branch, &g.Folder, &g.LastRelease, &g.LastCommit, &g.LastError, &g.LastAt, &g.UpdatedBy, &g.SyncCommit, &g.SyncError, &g.SyncAt, &g.Forma, &g.Lugares)
+	err := row.Scan(&g.AppID, &g.Mode, &g.Repo, &g.Branch, &g.Folder, &g.LastRelease, &g.LastCommit, &g.LastError, &g.LastAt, &g.UpdatedBy, &g.SyncCommit, &g.SyncError, &g.SyncAt, &g.Forma, &g.Lugares, &g.Renovate)
 	if g.Forma == "" {
 		g.Forma = FormaCarpetas
 	}
@@ -110,6 +113,35 @@ func (s *Store) AppsGitManda(ctx context.Context) ([]*AppGitOps, error) {
 		out = append(out, g)
 	}
 	return out, rows.Err()
+}
+
+// AppsGitOpsRenovate are the settings of the apps in mode Git whose
+// configuration repository Renovate covers (encargo 161).
+func (s *Store) AppsGitOpsRenovate(ctx context.Context) ([]*AppGitOps, error) {
+	rows, err := s.pool.Query(ctx, `SELECT `+gitopsCols+` FROM app_gitops WHERE mode = $1 AND repo <> '' AND renovate ORDER BY app_id`, GitOpsGit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*AppGitOps
+	for rows.Next() {
+		g, err := scanGitOps(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, g)
+	}
+	return out, rows.Err()
+}
+
+// SetAppGitOpsRenovate switches Renovate in the configuration repository
+// on or off (encargo 161). The app must have a setting already.
+func (s *Store) SetAppGitOpsRenovate(ctx context.Context, appID int64, on bool, by string) error {
+	tag, err := s.pool.Exec(ctx, `UPDATE app_gitops SET renovate = $2, updated_by = $3, updated_at = now() WHERE app_id = $1`, appID, on, by)
+	if err == nil && tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return err
 }
 
 // RecordGitSync keeps how a read of the repository went in mode Git: the

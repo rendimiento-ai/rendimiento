@@ -164,3 +164,50 @@ func TestAppGitOpsForma(t *testing.T) {
 		t.Fatal("a form the database does not know")
 	}
 }
+
+// Renovate in the configuration repository (encargo 161): off until set,
+// kept, and listed only for apps in mode Git.
+func TestAppGitOpsRenovate(t *testing.T) {
+	s := open(t)
+	ctx := context.Background()
+	app := &App{Name: "gitops-renovate", Repo: "o/gitops-renovate", InstallationID: 1, DefaultBranch: "main", Spec: spec.Spec{Services: []spec.Service{{Name: "web", Port: 8080}}}}
+	if err := s.CreateApp(ctx, app); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetAppGitOpsRenovate(ctx, app.ID, true, "ana"); err != ErrNotFound {
+		t.Fatalf("without a setting: %v", err)
+	}
+	if err := s.SetAppGitOps(ctx, app.ID, GitOpsEspejo, "o/gitops-renovate-config", "main", "", "ana"); err != nil {
+		t.Fatal(err)
+	}
+	if g, _ := s.AppGitOps(ctx, app.ID); g.Renovate {
+		t.Fatal("on before anyone switched it on")
+	}
+	if err := s.SetAppGitOpsRenovate(ctx, app.ID, true, "ana"); err != nil {
+		t.Fatal(err)
+	}
+	if g, _ := s.AppGitOps(ctx, app.ID); !g.Renovate {
+		t.Fatal("not kept")
+	}
+	listed := func() bool {
+		gs, err := s.AppsGitOpsRenovate(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, g := range gs {
+			if g.AppID == app.ID {
+				return true
+			}
+		}
+		return false
+	}
+	if listed() {
+		t.Fatal("listed in mode Espejo")
+	}
+	if err := s.SetAppGitOps(ctx, app.ID, GitOpsGit, "o/gitops-renovate-config", "main", "", "ana"); err != nil {
+		t.Fatal(err)
+	}
+	if !listed() {
+		t.Fatal("not listed in mode Git")
+	}
+}
