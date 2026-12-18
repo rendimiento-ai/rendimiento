@@ -27,6 +27,12 @@ The person you work with merges and deploys; you prepare.
 - **What changed, for whoever runs rendimiento**, goes in a file of the change's own: `cambios/<branch>.md`, with one or more lines like `- **Capacity:** what is different now.` Never add lines to `CHANGELOG.md`: every branch would write the same line and each merge would make the others conflict. A release gathers the files there (`hack/registro-cambios.sh`).
 - **Commits** end with the attribution line your tool adds, without links to your session.
 
+## Cotija, one screen at a time (Ruta 319)
+
+- Start with the task, the evidence a person needs and their next action. Preserve URLs, permissions, real API data, filters, deep links and operator details. Keep prototype fixtures out of the application.
+- Use the existing theme tokens and `web/src/components/cotija.tsx` for a town header. Give each page a scene tied to its purpose. The scene is decorative, culturally rooted and free of religious symbols. Keep every status readable without color or movement. Respect the motion switch and reduced motion.
+- In the same branch, update both languages of the relevant guide and the matching `Lugares` entry in `internal/agentes/ayudante.go` (page, actions, search terms and book link). The book build regenerates the separate code map. Check both languages, phone and desktop layouts, day and night, keyboard access, loading, empty results and recovery. Keep a browser test for the task.
+
 ## Working in this repository
 
 - Tests: `make test-remote` (runs on a worker node). Don't run the full `make test` on the control-plane machine; a single light package (`go test ./internal/render`) is fine.
