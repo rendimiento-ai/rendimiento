@@ -226,6 +226,44 @@ func accionOf(call ia.ToolCall) string {
 	return ""
 }
 
+// ramaOf is the branch an effects call is about, for the rules about
+// branches (encargo 125): rerun_branch names it.
+func ramaOf(call ia.ToolCall) string {
+	if call.Name != "rerun_branch" {
+		return ""
+	}
+	var in struct{ Branch string }
+	_ = json.Unmarshal(call.Input, &in)
+	return strings.TrimSpace(in.Branch)
+}
+
+// decidirPermiso asks the permissions with the whole question when the store
+// answers it (store.Store does); a store that does not, as before.
+func decidirPermiso(ctx context.Context, ps PermisoStore, c store.PermisoConsulta) (store.Decision, error) {
+	if pc, ok := ps.(interface {
+		PermisoDecideCon(context.Context, store.PermisoConsulta) (store.Decision, error)
+	}); ok {
+		return pc.PermisoDecideCon(ctx, c)
+	}
+	return ps.PermisoDecide(ctx, c.OrgID, c.Sujeto, c.Permiso, c.App, c.Accion, c.EncargoID)
+}
+
+// reglaEn says which rule decided, in English, for the model.
+func reglaEn(d store.Decision) string {
+	if d.Regla == nil {
+		return "the default rule"
+	}
+	return d.Regla.En()
+}
+
+// reglaNombre is the rule's name for a request ("" for the default).
+func reglaNombre(d store.Decision) string {
+	if d.Regla == nil || d.Regla.Omision {
+		return ""
+	}
+	return d.Regla.Nombre
+}
+
 // queOf is what a call reads or does, in the person's language: a summary
 // for the history and the request, never values.
 func (j *job) queOf(call ia.ToolCall) (que, ventana string) {
@@ -299,11 +337,13 @@ func (j *job) gate(ctx context.Context, call ia.ToolCall, perm string) (string, 
 	if perm == store.PermEffects {
 		accion = accionOf(call)
 	}
-	d, err := ps.PermisoDecide(ctx, j.e.OrgID, store.SujetoCoder, perm, j.app.Name, accion, j.e.ID)
+	d, err := decidirPermiso(ctx, ps, store.PermisoConsulta{OrgID: j.e.OrgID, Sujeto: store.SujetoCoder, Permiso: perm, App: j.app.Name, Accion: accion, EncargoID: j.e.ID, Rama: ramaOf(call)})
 	if err != nil {
 		return "could not read your permissions: " + err.Error(), true, false
 	}
 	switch {
+	case d.Modo == store.ModoOff && d.Regla != nil && !d.Regla.Omision:
+		return fmt.Sprintf("%s is not allowed for you: %s. Go on without it, and say in your delivery what it would have needed.", call.Name, d.Regla.En()), true, false
 	case d.Modo == store.ModoOff:
 		return fmt.Sprintf("%s is turned off for you (%s, on the AI page, Permissions): go on without it, and say in your delivery what it would have needed.", call.Name, permName[perm]), true, false
 	case d.Modo == store.ModoAlways:
@@ -323,15 +363,15 @@ func (j *job) gate(ctx context.Context, call ia.ToolCall, perm string) (string, 
 	_ = json.Unmarshal(call.Input, &in)
 	why := strings.TrimSpace(in.Why)
 	if why == "" {
-		return fmt.Sprintf("%s needs a person's permission (%s). To ask, call %s again with why: your reason, short, for the person, in their language. You then stop without spending until they answer.", call.Name, permName[perm], call.Name), true, false
+		return fmt.Sprintf("%s needs a person's permission (%s; %s decided it). To ask, call %s again with why: your reason, short, for the person, in their language. You then stop without spending until they answer.", call.Name, permName[perm], reglaEn(d), call.Name), true, false
 	}
-	out, isErr := j.askPermission(ctx, ps, call, perm, accion, truncate(why, 2000))
+	out, isErr := j.askPermission(ctx, ps, call, perm, accion, truncate(why, 2000), d)
 	return out, isErr, false
 }
 
 // askPermission stops the work to ask a person for a permission: what
 // changed is committed, as for ask, and the encargo asks with the request.
-func (j *job) askPermission(ctx context.Context, ps PermisoStore, call ia.ToolCall, perm, accion, why string) (string, bool) {
+func (j *job) askPermission(ctx context.Context, ps PermisoStore, call ia.ToolCall, perm, accion, why string, d store.Decision) (string, bool) {
 	c := j.c
 	st, ok := c.asks()
 	if !ok {
@@ -344,7 +384,8 @@ func (j *job) askPermission(ctx context.Context, ps PermisoStore, call ia.ToolCa
 	que, ventana := j.queOf(call)
 	enc := j.e.ID
 	p, err := ps.PedirPermiso(context.WithoutCancel(ctx), store.PermisoPedido{OrgID: j.e.OrgID, Sujeto: store.SujetoCoder, Permiso: perm, App: j.app.Name,
-		Tool: call.Name, Accion: accion, Que: que, PorQue: why, Ventana: ventana, EncargoID: &enc, AskedBy: CoderName})
+		Tool: call.Name, Accion: accion, Que: que, PorQue: why, Ventana: ventana, EncargoID: &enc, AskedBy: CoderName,
+		Personas: d.Personas, Regla: reglaNombre(d)})
 	if err != nil {
 		return "could not ask for the permission: " + err.Error(), true
 	}

@@ -370,6 +370,11 @@ func (s *Server) ssoSignIn(w http.ResponseWriter, r *http.Request, c *store.SSOC
 		return "", false
 	}
 	s.Log.Info("SSO sign-in", "login", login, "id", c.ID, "groupRole", role, "role", now)
+	// The groups the provider says, for the permission rules about a group
+	// (encargo 125): what an agent's key may do follows who made it.
+	if err := s.Store.GuardarGrupos(ctx, c.OrgID, login, p.Groups); err != nil {
+		s.Log.Warn("SSO sign-in: groups not kept", "login", login, "err", err)
+	}
 	if !linked {
 		if member, err := s.Store.IsMemberAnywhere(ctx, login); err == nil && member {
 			err := s.Store.LinkIdentity(ctx, store.Identity{Login: login, Forja: c.Kind, BaseURL: address, ExternalID: p.ID, Username: p.Username})

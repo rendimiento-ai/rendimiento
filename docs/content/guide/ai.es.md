@@ -60,6 +60,7 @@ La página va en pestañas, cada una una sola pregunta; la dirección sigue a la
     - **Pláticas:** el tope por plática. **El vigía** (operadores): su revisión de cada semana.
 
     Los administradores los cambian; antes de guardar, una barra enumera cada cambio respecto a lo guardado, para guardarlo o descartarlo. La dirección abre un cajón: `/ia?tab=agentes&agente=coder`.
+- **Reglas de permisos:** reglas más finas o más amplias que los modos de cada agente, en el orden en que se prueban, y **¿Qué puede hacer esta llave?** ([abajo](#permission-rules)).
 - **Gasto y llamadas:** lo gastado de cada tope, y cada llamada: quién preguntó (una función o un agente), el modelo, los tokens, el costo y cualquier error.
 - **Plataforma**, para los operadores: la asignación de cada organización de la IA de la plataforma, lo que gastó cada una y la cuenta de la plataforma contra su total; ahí cambian el total y cada asignación, cada uno con su botón Guardar. Ya guardado, el total manda sobre `AI_PLATFORM_CAP` en todos los procesos en segundos, sin reiniciar. Cuando el tope mensual propio de una organización es menor que su asignación, su renglón dice que ese tope la detiene antes. Ahí también se conecta el modelo local, y están los ajustes del vigía.
 
@@ -68,6 +69,12 @@ La página va en pestañas, cada una una sola pregunta; la dirección sigue a la
 El cajón de cada agente termina con **Lo que puede hacer** ([cómo funcionan](agents.md#permissions)): una fila por permiso, con lo que cubre, su modo (**Apagado**, **Preguntar**, **Siempre**; leer el código y la Ruta siempre está encendido, y una acción con efecto nunca va en *siempre*) y sus apps (**Todas**, o **escoger** algunas). Tres tarjetas dicen qué significa cada modo. Debajo, los permisos que dieron las personas y que siguen en pie (una vez, mientras dure un encargo o el cargo de una llave, siempre para una app), cada uno con **Quitarlo**. Un cambio sale en la barra con lo guardado y en qué se convierte, para **Guardar** o **Descartar**; cada agente se guarda por su cuenta. Las personas miembro lo ven; solo las administradoras lo cambian. Otra página enlaza a los de un agente con `/ia#permisos-<id>` (`#permisos-coder`, `#permisos-mcp:12`), que abre su cajón.
 
 La API: `GET /api/permisos` (cada sujeto con sus permisos, los permisos dados y las apps, en una sola llamada), `PUT /api/permisos/{sujeto}` con `{"permisos":[{"permiso":"infra_read","modo":"ask","apps":[]}]}` (administradoras), `DELETE /api/permisos/dados/{id}`, y `POST /api/permisos/pedidos/{id}` con `{"answer":"once"|"encargo"|"always"|"no"}` para contestar un pedido (un *no* lo puede dar una colaboradora; lo demás, una administradora).
+
+### Reglas de permisos {#permission-rules}
+
+La pestaña **Reglas de permisos** enumera las [reglas](agents.md#permission-rules), en el orden en que se prueban: cada una con qué pasa (**Permitir**, **Pedir**, con *dos personas* cuando le pide a dos, **Negar**), su nombre, quién, qué acciones, dónde y cuándo, y su porqué. Los administradores **Agregan una regla** o la **cambian** (y la borran); una regla se puede apagar sin borrarla. Sin reglas, los modos del cajón de cada agente deciden todo, como antes.
+
+Debajo, **¿Qué puede hacer esta llave?**: elija un agente o una llave, una app y, si quiere, una rama, y **Ver** enumera cada acción con lo que pasaría ahora (**Permitir**, **Pedir**, **Negar**, o *permitido: una persona lo dio*) y la regla que decide, una escrita por su nombre o la regla por omisión (*{permiso} está en «ask»*). Solo lee.
 
 ### Cómo le va al agente {#how-the-coding-agent-is-doing}
 
