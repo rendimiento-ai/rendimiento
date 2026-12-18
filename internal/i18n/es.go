@@ -1576,4 +1576,15 @@ var catalog = map[string]string{
 	"@%s climbed the branch to «Ready to integrate»; nothing in run #%d waited for it.":             "@%s subió la rama a «Lista para integrar»; nada en la ejecución #%d la esperaba.",
 	"Run #%d runs now, on @%s's word: %s.":                                                          "La ejecución #%d corre ahora, a pedido de @%s: %s.",
 	"Not run: %s.":                                                                                  "No se corrió: %s.",
+	// Seguridad 5 (encargo 170).
+	"A vulnerability affects %d apps": "Una vulnerabilidad afecta %d aplicaciones",
+	"%s in %s affects %d apps":        "%s en %s afecta %d aplicaciones",
+	"One button sends an agent to fix them all, each on its own branch; you decide when to deploy.": "Un botón manda un agente a arreglarlas todas, cada una en su propia rama; usted decide cuándo desplegar.",
+	"Severity":                              "Gravedad",
+	"Apps":                                  "Aplicaciones",
+	"See the vulnerability":                 "Ver la vulnerabilidad",
+	"The fix of %s in %s failed every time": "El arreglo de %s en %s falló todas las veces",
+	"Three agents tried it and none passed: a person looks at it.": "Tres agentes lo intentaron y ninguno pasó: lo revisa una persona.",
+	"this vulnerability is closed or set aside":                    "esta vulnerabilidad está cerrada o descartada",
+	"say why it does not apply":                                    "diga por qué no aplica",
 }

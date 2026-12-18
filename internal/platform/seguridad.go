@@ -44,6 +44,13 @@ func (p *Platform) revisarSeguridad(ctx context.Context, app *store.App, run *st
 			osv = p.OSV
 		}
 		rev = revision.Revisar(ctx, revision.Entrada{Archivos: files, Spec: sp, OSV: osv, Pases: pases, Hoy: time.Now()})
+		// What the default branch runs is what the security agent crosses
+		// with each new advisory (encargo 170).
+		if run.Branch == app.DefaultBranch {
+			if err := p.Store.GuardarInventario(ctx, app.ID, run.ID, run.SHA, revision.Inventario(files, sp)); err != nil {
+				p.Log.Warn("security review: keeping what the app runs", "app", app.Name, "run", run.ID, "err", err)
+			}
+		}
 	}
 	if err := p.Store.GuardarRevision(ctx, run.ID, app.ID, rev); err != nil {
 		p.Log.Warn("security review: keeping it", "app", app.Name, "run", run.ID, "err", err)

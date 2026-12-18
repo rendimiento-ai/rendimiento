@@ -163,6 +163,10 @@ type Server struct {
 	// Bitacora adds bitacora_verificar: whether the key's organization's
 	// bitácora holds, and against its signed tip (encargo 119; nil: off).
 	Bitacora func(ctx context.Context, org int64) (ancla.Estado, error)
+	// Seguridad adds seguridad_sugerir: an agent suggests an update for a
+	// vulnerability, the platform crosses it with what its apps run, and a
+	// person decides (encargo 170; nil: off).
+	Seguridad Sugeridor
 	// Lang is the language of the tools' descriptions and the instructions
 	// when the agent's /mcp address does not ask (?lang=en or ?lang=es):
 	// "en", or Spanish by default. Tool names and the answers' fields stay

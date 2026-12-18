@@ -40,12 +40,15 @@ type ConsultorFuente interface {
 	LoteFuente(ctx context.Context, qs []osv.Consulta) ([][]osv.AvisoLote, osv.Fuente, error)
 }
 
-// dependencias are the advisories on the app's dependencies.
-func dependencias(ctx context.Context, files map[string][]byte, c Consultor) revisionDeps {
-	type dep struct {
-		q       osv.Consulta
-		archivo string
-	}
+// dep is one version of a package the app uses, and the file that says so.
+type dep struct {
+	q       osv.Consulta
+	archivo string
+}
+
+// depsDe are the versions the app's lockfiles (and exact manifests with no
+// lockfile beside them) name, at most maxVersiones.
+func depsDe(files map[string][]byte) []dep {
 	// A folder's lockfile wins over its manifest: the manifest has ranges.
 	conLock := map[string]bool{}
 	for _, p := range ordenados(files) {
@@ -83,6 +86,12 @@ func dependencias(ctx context.Context, files map[string][]byte, c Consultor) rev
 			deps = append(deps, dep{q: osv.Consulta{Ecosistema: eco, Paquete: n, Version: v}, archivo: p})
 		}
 	}
+	return deps
+}
+
+// dependencias are the advisories on the app's dependencies.
+func dependencias(ctx context.Context, files map[string][]byte, c Consultor) revisionDeps {
+	deps := depsDe(files)
 	if len(deps) == 0 {
 		return revisionDeps{}
 	}

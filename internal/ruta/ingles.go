@@ -38,6 +38,8 @@ Rules:
 
 // toolsEN are the tools' descriptions in English, by tool name.
 var toolsEN = map[string]string{
+	// Seguridad 5 (encargo 170).
+	"seguridad_sugerir": "Suggests an update for a vulnerability: which package (or language, with ecosystem runtime), which versions are affected, what to update to, in which applications, why and how urgently. It is a suggestion, not an order: the platform crosses it with what each app runs, marks the affected ones with the cost of fixing them all, and a person decides on the security page. Needs an open cargo, and permission to see the platform in each app it names.",
 	// Retenciones (encargo 143).
 	"retencion_dejar": "Holds back an update of a dependency the app decided to wait for or not to take, with its reason: rendimiento keeps it and opens a branch that puts its rule in the Renovate configuration (so Renovate stops proposing it); give the link to the person to merge it. Use it instead of reverting or pinning the version on the main branch. Needs an open cargo, and the person gives permission (an action with effect).",
 	// Retenciones (encargo 143).
@@ -97,6 +99,15 @@ var toolsEN = map[string]string{
 
 // camposEN are the arguments' descriptions in English, by their Spanish.
 var camposEN = map[string]string{
+	// Seguridad 5 (encargo 170).
+	"npm, PyPI, Go, crates.io, o runtime para un lenguaje o imagen (java, python, node, golang, ruby, php, postgres)": "npm, PyPI, Go, crates.io, or runtime for a language or image (java, python, node, golang, ruby, php, postgres)",
+	"el paquete (log4j-core, lodash) o, con runtime, el lenguaje (java)":                                              "the package (log4j-core, lodash) or, with runtime, the language (java)",
+	"las versiones afectadas: 10 (esa y sus parches), <2.17.1, >=1.4,<1.4.9; vacío: todas":                            "the affected versions: 10 (it and its patches), <2.17.1, >=1.4,<1.4.9; empty: all",
+	"a qué versión actualizar (2.17.1, 21)":                                                                           "what version to update to (2.17.1, 21)",
+	"en qué aplicaciones; vacío: en todas las que lo corran":                                                          "in which applications; empty: in every one that runs it",
+	"por qué: el aviso (CVE, GHSA), qué permite y de dónde lo sabe":                                                   "why: the advisory (CVE, GHSA), what it allows and where you know it from",
+	"critica, alta, media o baja":                                                                                     "critica, alta, media or baja (critical, high, medium or low)",
+	"el identificador del aviso, si hay uno (CVE-2021-44228, GHSA-...)":                                               "the advisory's identifier, if there is one (CVE-2021-44228, GHSA-...)",
 	// Retenciones (encargo 143).
 	"el nombre de la dependencia como lo ve Renovate (pandas, @types/node, golang.org/x/net)": "the dependency's name as Renovate sees it (pandas, @types/node, golang.org/x/net)",
 	// Retenciones (encargo 143).

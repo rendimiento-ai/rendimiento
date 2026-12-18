@@ -335,12 +335,13 @@ func (s *Store) ReestimateEncargo(ctx context.Context, id int64, who string) (En
 // (route platform): in system mode only those about a run (fixing a
 // failed run, resolving a conflict: rendimiento opens them, by itself or
 // with a run page's button), in auto mode every one. coderOrder is the
-// queue's order: as a person ordered it, then the ones sent, the oldest
-// first.
+// queue's order: a fix of a vulnerability first (the security agent's,
+// encargo 170: before any other update), then as a person ordered it,
+// then the ones sent, the oldest first.
 const (
 	coderWhere = `e.status = 'pending' AND e.app <> '' AND a.code_agent <> 'off'
 			AND (e.do_now OR (e.route = 'platform' AND (a.code_agent = 'auto' OR (a.code_agent = 'system' AND e.run_id IS NOT NULL))))`
-	coderOrder = `e.queue_pos NULLS LAST, e.do_now DESC, e.id`
+	coderOrder = `EXISTS (SELECT 1 FROM seguridad_apps sa WHERE sa.encargo_id = e.id) DESC, e.queue_pos NULLS LAST, e.do_now DESC, e.id`
 )
 
 // EncargoForCoder is the first encargo of the coding agent's queue, in any

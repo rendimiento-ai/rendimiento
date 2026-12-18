@@ -643,6 +643,13 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	// The lookout reads the week's log, runs and use and proposes a few
 	// findings; a review an administrator asks for runs where it is asked.
 	srv.Vigia = &agentes.Vigia{Store: st, Model: srv.IA, Lang: env("NOTIFY_LANG", "en"), Log: log.With("component", "lookout")}
+	// The security agent (encargo 170): it crosses the advisories with
+	// what each app runs, and follows the fixes it sends.
+	srv.Seguridad = &agentes.Seguridad{Store: st, Est: &agentes.Estimator{Store: st, Model: srv.IA, Lang: env("NOTIFY_LANG", "en")},
+		BaseURL: env("BASE_URL", "http://localhost:8080"), Lang: env("NOTIFY_LANG", "en"), Log: log.With("component", "security-agent")}
+	if p.OSV != nil {
+		srv.Seguridad.OSV = p.OSV
+	}
 	// The infrastructure agent (Ruta 203) reads the nodes, their memory and
 	// disks (node-exporter's, in METRICS_URL's store) and the BuildKit pool,
 	// every hour on the control service; the page's look and yes run here.
@@ -661,6 +668,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	rutaSrv.Bitacora = func(ctx context.Context, org int64) (ancla.Estado, error) { return srv.Anclas.Comprobar(ctx, st, org) }
 	// The platform's tools for agents: apps, runs, logs, kept requests, CI.
 	rutaSrv.Plataforma = plataformaMCP{Store: st, p: p, srv: srv}
+	rutaSrv.Seguridad = srv.Seguridad // seguridad_sugerir (encargo 170)
 	// Each key's permissions (Ruta 184), and what infra_leer, copias_leer
 	// and the effects tools read and do (only the asked app's).
 	rutaSrv.Permisos, rutaSrv.Infra = st, platform.AgentInfra{P: p}
@@ -745,6 +753,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 		}
 	}
 	p.Notify = notifier
+	srv.Seguridad.Notify = notifier
 	if prober != nil {
 		prober.Notify, prober.BaseURL = notifier, baseURL
 	}
@@ -1077,6 +1086,8 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 				go clas.Run(ctx)
 			}
 			go srv.Vigia.Run(ctx) // the weekly review
+			// The security agent: it reads the advisories and follows the fixes.
+			go srv.Seguridad.Run(ctx)
 			diag.Run(ctx)
 		}
 		go conCandado(ctx, log, "agents", st.LockAgents, correrAgentes)

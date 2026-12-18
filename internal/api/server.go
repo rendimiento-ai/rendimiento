@@ -157,7 +157,13 @@ type Server struct {
 	// Infra is the infrastructure agent (Ruta 203), for a look, a yes or a
 	// «not now» an administrator gives on the Environment page (nil: no
 	// cluster to read).
-	Infra      *infra.Agente
+	Infra *infra.Agente
+	// Seguridad is the platform's security agent (encargo 170), for its
+	// advisories' page, «Send an agent» and «Deploy to all now» (nil: one
+	// is made that crosses only what is kept); Integrar merges a branch
+	// that passed (nil: the platform's Integrar; tests put their own).
+	Seguridad  *agentes.Seguridad
+	Integrar   agentes.Integrar
 	AgentLang  string
 	routes     []route     // authenticated routes and their roles (see Handler)
 	fallas     ritmoFallas // reports of the UI's error pages, per session (fallas.go)
@@ -655,6 +661,7 @@ func (s *Server) Handler() http.Handler {
 	s.retencionesRoutes(auth)
 	// The security review of each run, and its passes (seguridad.go, encargo 167).
 	s.seguridadRoutes(auth)
+	s.seguridadAgenteRoutes(auth)
 	// The rungs in its Settings: suggestions, olfato and simulator (peldanos.go, encargo 174).
 	s.peldanosRoutes(auth)
 	auth(store.MemberGuest, "GET /api/apps/{app}/libreta", s.appLibreta)
