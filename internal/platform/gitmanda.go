@@ -166,13 +166,13 @@ func (p *Platform) PlanGit(ctx context.Context, app *store.App) (*PlanGit, error
 	if !g.On() {
 		return nil, ErrGitOpsOff
 	}
-	return p.PlanGitDe(ctx, app, g.Repo, g.Branch, g.Folder)
+	return p.PlanGitDe(ctx, app, *g)
 }
 
 // PlanGitDe is PlanGit for a configuration repository that is not saved
-// yet: the preview before choosing Git manda.
-func (p *Platform) PlanGitDe(ctx context.Context, app *store.App, repo, branch, folder string) (*PlanGit, error) {
-	g := &store.AppGitOps{Repo: repo, Branch: branch, Folder: folder}
+// yet: the preview before choosing Git manda. Only g's repository, branch,
+// folder, form and places count.
+func (p *Platform) PlanGitDe(ctx context.Context, app *store.App, g store.AppGitOps) (*PlanGit, error) {
 	cur, err := p.running(ctx, app)
 	if err != nil {
 		return nil, err
@@ -181,7 +181,7 @@ func (p *Platform) PlanGitDe(ctx context.Context, app *store.App, repo, branch, 
 	if cur != nil {
 		conocidos = cur.Spec
 	}
-	est, err := gitops.Leer(ctx, p.repos(app), app.InstallationID, g.Repo, g.Branch, g.Folder, app.Name, conocidos)
+	est, err := gitops.Leer(ctx, p.repos(app), app.InstallationID, g, app.Name, conocidos)
 	if err != nil {
 		return nil, err
 	}
@@ -192,7 +192,7 @@ func (p *Platform) PlanGitDe(ctx context.Context, app *store.App, repo, branch, 
 	if cur == nil {
 		// Before production's first version the repository has no
 		// base/rendimiento.yaml yet, and that is fine.
-		if baseFile, _ := gitops.Archivos(g.Folder, spec.Production); est.Base == nil && est.Invalidos[baseFile] == M("the file is missing") {
+		if baseFile := gitops.SitioDe(g, spec.Production).Base(); est.Base == nil && est.Invalidos[baseFile] == M("the file is missing") {
 			delete(est.Invalidos, baseFile)
 		}
 	}
@@ -278,8 +278,10 @@ func (p *Platform) planAmbiente(ctx context.Context, app *store.App, est *gitops
 	if gv != nil && cur != nil && !gitops.MismasImagenes(cur.Images, gv.Imagenes) {
 		return &Cambio{Ambiente: amb, Corre: corre, Git: gv.Numero, Error: M("the images of #%d in git are not the ones it runs", gv.Numero)}
 	}
-	if est.Base != nil && cur != nil {
-		want, ok := est.Base.EnvironmentNamed(amb)
+	// Its settings: from base/rendimiento.yaml, or in ramas and repos from
+	// its own place's rendimiento.yaml (encargo 160).
+	if own := est.SpecDe(amb); own != nil && cur != nil {
+		want, ok := own.EnvironmentNamed(amb)
 		have, _ := cur.Spec.EnvironmentNamed(amb)
 		if ok && !mismoAmbiente(want, have) {
 			return &Cambio{Ambiente: amb, Tipo: CambioAjustes, Corre: corre, Git: corre}
@@ -453,7 +455,7 @@ func (p *Platform) ajustesProduccion(ctx context.Context, app *store.App) error 
 	if err != nil || cur == nil {
 		return ErrNoLiveRelease
 	}
-	est, err := gitops.Leer(ctx, p.repos(app), app.InstallationID, g.Repo, g.Branch, g.Folder, app.Name, cur.Spec)
+	est, err := gitops.Leer(ctx, p.repos(app), app.InstallationID, *g, app.Name, cur.Spec)
 	if err != nil {
 		return err
 	}
@@ -494,14 +496,15 @@ func (p *Platform) ajustesAmbiente(ctx context.Context, app *store.App, amb stri
 	if v == nil {
 		return store.ErrNotFound
 	}
-	est, err := gitops.Leer(ctx, p.repos(app), app.InstallationID, g.Repo, g.Branch, g.Folder, app.Name, v.Spec)
+	est, err := gitops.Leer(ctx, p.repos(app), app.InstallationID, *g, app.Name, v.Spec)
 	if err != nil {
 		return err
 	}
-	if est.Base == nil {
+	own := est.SpecDe(amb) // its own place's in ramas and repos (encargo 160)
+	if own == nil {
 		return errors.New(M("base/rendimiento.yaml cannot be used"))
 	}
-	want, ok := est.Base.EnvironmentNamed(amb)
+	want, ok := own.EnvironmentNamed(amb)
 	if !ok {
 		return ErrNoEnvironment
 	}
@@ -581,7 +584,7 @@ func (p *Platform) gitMandaRonda(ctx context.Context, repo string) {
 		if ctx.Err() != nil {
 			return
 		}
-		if repo != "" && !strings.EqualFold(repo, g.Repo) {
+		if repo != "" && !gitops.UsaRepo(*g, repo) {
 			continue
 		}
 		app, err := p.Store.GetAppByID(ctx, g.AppID)
@@ -589,7 +592,12 @@ func (p *Platform) gitMandaRonda(ctx context.Context, repo string) {
 			continue
 		}
 		rctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
-		if sha, err := p.repos(app).BranchSHA(rctx, app.InstallationID, g.Repo, g.Branch); err == nil && gitMandaAlDia(*g, sha) {
+		// In ramas and repos the head is every environment's (encargo 160).
+		conocidos := app.Spec
+		if cur, err := p.running(rctx, app); err == nil && cur != nil {
+			conocidos = cur.Spec
+		}
+		if sha, err := gitops.Cabeza(rctx, p.repos(app), app.InstallationID, *g, conocidos.EnvironmentNames()); err == nil && gitMandaAlDia(*g, sha) {
 			cancel()
 			continue
 		}

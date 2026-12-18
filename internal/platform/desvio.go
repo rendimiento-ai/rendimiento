@@ -157,14 +157,18 @@ func (p *Platform) GuardarEnGit(ctx context.Context, app *store.App, ambiente, b
 	if cur != nil {
 		conocidos = cur.Spec
 	}
-	est, err := gitops.Leer(ctx, p.repos(app), app.InstallationID, g.Repo, g.Branch, g.Folder, app.Name, conocidos)
+	est, err := gitops.Leer(ctx, p.repos(app), app.InstallationID, *g, app.Name, conocidos)
 	if err != nil {
 		return "", err
 	}
-	if est.Base == nil {
+	// The file to change: base/rendimiento.yaml, or in ramas and repos the
+	// environment's own place's rendimiento.yaml (encargo 160).
+	sitio := gitops.SitioDe(*g, ambiente)
+	own := est.SpecDe(ambiente)
+	if own == nil {
 		return "", errors.New(M("base/rendimiento.yaml cannot be used: fix it in the repository first"))
 	}
-	base := *est.Base
+	base := *own
 	var cambios []string
 	if ambiente == spec.Production {
 		base.Services = append([]spec.Service(nil), base.Services...)
@@ -204,11 +208,11 @@ func (p *Platform) GuardarEnGit(ctx context.Context, app *store.App, ambiente, b
 	if err != nil {
 		return "", err
 	}
-	baseFile, _ := gitops.Archivos(g.Folder, spec.Production)
+	baseFile := sitio.Base()
 	branch := fmt.Sprintf("rendimiento/guardar-%s-%s-%d", app.Name, ambiente, time.Now().Unix())
 	title := M("Keep in git what was changed by hand in %s", ambiente)
 	body := M("In %s someone changed by hand: %s. Merging this keeps it in git; closing it leaves git as it is, and the change by hand stays reported until someone goes back to git.\n\nOpened from rendimiento by %s.", ambiente, strings.Join(cambios, ", "), by)
-	opened, err := p.repos(app).OpenPR(ctx, app.InstallationID, g.Repo, g.Branch, branch, title, body, map[string]string{baseFile: string(data)})
+	opened, err := p.repos(app).OpenPR(ctx, app.InstallationID, sitio.Repo, sitio.Rama, branch, title, body, map[string]string{baseFile: string(data)})
 	if err != nil {
 		return "", err
 	}

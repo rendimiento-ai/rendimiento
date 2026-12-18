@@ -105,7 +105,10 @@ func (p *Platform) writeGitOps(ctx context.Context, app *store.App, rel *store.R
 	if d.Tipo == "kubernetes" {
 		d.Namespace = app.Name
 	}
-	files, err := gitops.Files(app.Name, rel, d, g.Folder)
+	// Production's place: the folder in carpetas, its own branch or
+	// repository in the other forms (encargo 160).
+	sitio := gitops.SitioDe(*g, spec.Production)
+	files, err := gitops.FilesEn(app.Name, rel, d, sitio)
 	if err != nil {
 		return "", err
 	}
@@ -114,12 +117,11 @@ func (p *Platform) writeGitOps(ctx context.Context, app *store.App, rel *store.R
 		if ctx.Value(desdeGitKey{}) != nil {
 			// A version git asked for: git's base/rendimiento.yaml stays as
 			// the person wrote it, and its settings follow as their own change.
-			base, _ := gitops.Archivos(g.Folder, spec.Production)
-			delete(files, base)
+			delete(files, sitio.Base())
 			delete(files, "base/rendimiento.yaml")
 		}
 	}
-	return gitops.Mirror(ctx, p.repos(app), app.InstallationID, g.Repo, g.Branch, gitops.Message(app.Name, rel), files)
+	return gitops.Mirror(ctx, p.repos(app), app.InstallationID, sitio.Repo, sitio.Rama, gitops.Message(app.Name, rel), files)
 }
 
 // LiveRelease is the version the app runs: its newest release that passed

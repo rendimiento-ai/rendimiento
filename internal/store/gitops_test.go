@@ -106,3 +106,61 @@ func TestAppGitManda(t *testing.T) {
 		t.Fatalf("back to Espejo in the same place: %+v", g)
 	}
 }
+
+// Other forms of the repository (encargo 160): carpetas until set; a form
+// and its places are kept, and changing them forgets the last write and
+// read, which were somewhere else.
+func TestAppGitOpsForma(t *testing.T) {
+	s := open(t)
+	ctx := context.Background()
+	app := &App{Name: "gitops-formas", Repo: "o/gitops-formas", InstallationID: 1, DefaultBranch: "main", Spec: spec.Spec{Services: []spec.Service{{Name: "web", Port: 8080}}}}
+	if err := s.CreateApp(ctx, app); err != nil {
+		t.Fatal(err)
+	}
+	if g, err := s.AppGitOps(ctx, app.ID); err != nil || g.Forma != FormaCarpetas {
+		t.Fatalf("before setting it: %+v %v", g, err)
+	}
+	if err := s.SetAppGitOps(ctx, app.ID, GitOpsGit, "o/config", "main", "", "ana"); err != nil {
+		t.Fatal(err)
+	}
+	if g, _ := s.AppGitOps(ctx, app.ID); g.Forma != FormaCarpetas || len(g.Lugares) != 0 {
+		t.Fatalf("a setting without a form: %+v", g)
+	}
+	if err := s.RecordGitOpsWrite(ctx, app.ID, 3, "abc1234", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RecordGitSync(ctx, app.ID, "abc1234", ""); err != nil {
+		t.Fatal(err)
+	}
+	lugares := map[string]LugarGitOps{"pruebas": {Repo: "o/config-qa", Rama: "estable"}}
+	if err := s.SetAppGitOpsForma(ctx, app.ID, FormaRepos, lugares); err != nil {
+		t.Fatal(err)
+	}
+	g, err := s.AppGitOps(ctx, app.ID)
+	if err != nil || g.Forma != FormaRepos || g.Lugares["pruebas"] != lugares["pruebas"] || g.LastCommit != "" || g.SyncCommit != "" || g.LastRelease != nil {
+		t.Fatalf("after a new form: %+v %v", g, err)
+	}
+	// The same form and places again: nothing forgotten.
+	if err := s.RecordGitOpsWrite(ctx, app.ID, 4, "def5678", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetAppGitOpsForma(ctx, app.ID, FormaRepos, lugares); err != nil {
+		t.Fatal(err)
+	}
+	if g, _ = s.AppGitOps(ctx, app.ID); g.LastCommit != "def5678" {
+		t.Fatalf("the same form forgot the last write: %+v", g)
+	}
+	// Mode Git keeps listing it with its form.
+	apps, err := s.AppsGitManda(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range apps {
+		if a.AppID == app.ID && a.Forma != FormaRepos {
+			t.Fatalf("listed without its form: %+v", a)
+		}
+	}
+	if err := s.SetAppGitOpsForma(ctx, app.ID, "monorepo", nil); err == nil {
+		t.Fatal("a form the database does not know")
+	}
+}
