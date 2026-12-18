@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { LoQueCorre } from "../components/lo-que-corre";
 import { addonsApi, api, appSecretNames, duration, isLibrary, session, subscribe, timeAgo, universeApi, type App, type AppAccess, type AutoEncargo, type BranchKind, type DesvioCampo, type GitOpsForma, type GitOpsMode, type GitOpsVista, type LugarGitOps, type MemberRole, type PasoAmbiente, type PlanGit, type Release, type ReleasePolicy, type ReleaseSignature, type ReleaseTask, type ReleaseTest, type Run } from "../api";
 import { memberRoleLabel } from "./Members";
 import { autoEncargoName } from "./IA";
@@ -175,6 +176,7 @@ export function AppPage() {
       {tab === "abiertas" && <AbiertasTab app={app} />}
       {tab === "libreta" && <LibretaTab app={app} />}
       {tab === "releases" && (app.spec.environments?.length ?? 0) > 0 && <Ambientes app={app} />}
+      {tab === "releases" && !isLibrary(app.spec) && <LoQueCorre app={app} role={app.role ?? session.role} />}
       {tab === "releases" && <Releases name={name} current={app.status.release} />}
       {tab === "reliability" && <ReliabilityTab app={app} />}
       {tab === "visits" && <VisitsTab app={app} />}

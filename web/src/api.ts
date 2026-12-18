@@ -1521,6 +1521,85 @@ export interface GitOpsVista {
   desvio?: Record<string, DesvioCampo[]>;
 }
 
+/** One object where an environment deploys that no file in git describes (destino.Ajeno, encargo 162). */
+export interface CorreAjeno {
+  /** Its Kubernetes kind: CronJob, Deployment, ConfigMap… */
+  tipo: string;
+  nombre: string;
+  imagenes?: string[];
+  creado?: string;
+  /** A word on what it is: a CronJob's schedule, a Deployment's replicas. Never a value of its variables. */
+  detalle?: string;
+}
+
+/** What runs in one environment's namespace (platform.CorreAmbiente). */
+export interface CorreAmbiente {
+  ambiente: string;
+  donde: string;
+  espacio?: string;
+  /** How many objects there are rendimiento's. */
+  nuestros: number;
+  ajenos?: CorreAjeno[];
+  imagenes?: string[];
+  notas?: string[];
+  /** What its pods ask for, beside what the cluster has. */
+  uso?: { cpu: string; memoria: string; pctCpu: number; pctMemoria: number; pods: number };
+}
+
+/** A container on this computer that belongs to no project (destino.Suelto). */
+export interface CorreSuelto {
+  nombre: string;
+  imagen: string;
+  corriendo: boolean;
+  estado?: string;
+  /** The app it was made for, when that app is gone. */
+  de?: string;
+}
+
+/** An adoption whose pull request is open (store.Adopcion). */
+export interface CorreAdopcion {
+  id: number;
+  ambiente: string;
+  tipo: string;
+  nombre: string;
+  /** The entry it adds to rendimiento.yaml. */
+  entrada: string;
+  numero: number;
+  url: string;
+  por: string;
+  creada: string;
+}
+
+/** One thing that asks for attention (platform.AvisoCorre). */
+export interface CorreAviso {
+  tipo: "seguridad" | "sin-revisar" | "certificado";
+  nivel: "ok" | "atencion" | "urgente";
+  imagen?: string;
+  paquete?: string;
+  version?: string;
+  ambientes?: string[];
+  avisos?: { id: string; resumen?: string; severidad?: string }[];
+  /** For sin-revisar: sin-version, consulta, apagado or propias (the images rendimiento built). */
+  motivo?: string;
+  vence?: string;
+  dias?: number;
+  k3s?: boolean;
+  propias?: number;
+}
+
+/** «What runs there» (platform.CorreVista, encargo 162). */
+export interface CorreVista {
+  /** cluster, computer, or "" where rendimiento deploys nowhere it can read. */
+  donde: "cluster" | "computer" | "";
+  ambientes?: CorreAmbiente[];
+  sueltos?: CorreSuelto[];
+  nuestros?: number;
+  adopciones?: CorreAdopcion[];
+  avisos?: CorreAviso[];
+  destino: string;
+  notas?: string[];
+}
+
 /** How an app's default branch is protected on its forja, at its last look (api.ProteccionVista, encargo 141). */
 export interface ProteccionVista {
   /**
@@ -2629,6 +2708,12 @@ export const api = {
   sincronizarGit: (app: string) => request<PlanGit>("POST", `/api/apps/${app}/gitops/sincronizar`),
   regresarDesvio: (app: string, amb: string) => request<void>("POST", `/api/apps/${app}/gitops/desvio/${encodeURIComponent(amb)}/regresar`),
   guardarDesvio: (app: string, amb: string) => request<{ url: string }>("POST", `/api/apps/${app}/gitops/desvio/${encodeURIComponent(amb)}/guardar`),
+  /** What runs where the app deploys, beside what git describes (encargo 162). Read only. */
+  corre: (app: string) => request<CorreVista>("GET", `/api/apps/${app}/corre`),
+  /** Opens the pull request that adds one object found outside git to the app's rendimiento.yaml. */
+  adoptarCorre: (app: string, ambiente: string, tipo: string, nombre: string) => request<CorreAdopcion>("POST", `/api/apps/${app}/corre/adoptar`, { ambiente, tipo, nombre }),
+  /** Removes a container that belongs to no project; confirmar is its name, typed. Platform administrators. */
+  quitarSuelto: (nombre: string, confirmar: string) => request<void>("POST", `/api/corre/contenedores/${encodeURIComponent(nombre)}/quitar`, { confirmar }),
   setAppSoloLocal: (app: string, on: boolean) => request<void>("PUT", `/api/apps/${app}/solo-local`, { on }),
   setIAAgentes: (agentes: Record<string, string>) => request<void>("PUT", "/api/ia/agentes", { agentes }),
   proteccion: (app: string) => request<ProteccionVista>("GET", `/api/apps/${app}/proteccion`),

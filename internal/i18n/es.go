@@ -5,6 +5,25 @@ package i18n
 // problems, statuses). Formal (usted); technical terms in Spanish.
 // Keys are the English formats; TestCatalog checks the two stay in step.
 var catalog = map[string]string{
+	// Lo que corre ahí (platform/corre.go, encargo 162).
+	"%s already has an entry named %s: rename one of them first": "%s ya tiene una entrada llamada %s: primero cambie el nombre de una de ellas",
+	"%s belongs to a project: it goes with the project":          "%s es de un proyecto: se va con el proyecto",
+	"%s could not be read: %s":                                   "no se pudo leer %s: %s",
+	"Adopt the %s %s into rendimiento":                           "Adoptar el %s %s en rendimiento",
+	"It was found in %s, and rendimiento.yaml describes every environment: if it should run only there, change it before merging.": "Se encontró en %s, y rendimiento.yaml describe todos los ambientes: si solo debe correr ahí, cámbielo antes de unir la solicitud.",
+	"Left out, for a person to finish:": "Quedó fuera, para que una persona lo termine:",
+	"Opened from rendimiento by %s.":    "Abierta desde rendimiento por %s.",
+	"The %s %s runs in %s and no file described it. This adds it to %s; once it is merged, the release that follows takes it over in place, without starting it again.": "El %s %s corre en %s y ningún archivo lo describía. Esto lo agrega a %s; al unirla, la versión que sigue lo toma tal como está, sin volver a arrancarlo.",
+	"a pull request to adopt it is open already":                                                       "ya hay una solicitud de cambios abierta para adoptarlo",
+	"only a container of no project on this computer can be removed from here":                         "desde aquí solo se puede quitar un contenedor sin proyecto de esta computadora",
+	"rendimiento.yaml can describe a CronJob, a Deployment or a container; this is shown, not adopted": "rendimiento.yaml puede describir un CronJob, un Deployment o un contenedor; esto se muestra, pero no se adopta",
+	"that object is rendimiento's already, or it is no longer there":                                   "ese objeto ya es de rendimiento, o ya no está",
+	"the namespace %s": "el espacio de nombres %s",
+	"this computer":    "esta computadora",
+	"say which object to adopt: its kind and its name": "diga qué objeto adoptar: su tipo y su nombre",
+	"type the container's name, %s, to confirm":        "escriba el nombre del contenedor, %s, para confirmar",
+	"this computer's containers could not be read: %s": "no se pudieron leer los contenedores de esta computadora: %s",
+
 	"a candidate run is required":                                                             "se requiere una ejecución candidata",
 	"the integration candidate is no longer ready for publication":                            "el candidato de integración ya no está listo para publicarse",
 	"the internal Git publication could not be completed":                                     "no se pudo completar la publicación en Git interno",

@@ -96,6 +96,25 @@ The branch or the repository of each environment can be changed by hand under th
 
 **Changing form** writes the files of what runs now in the new form, in a pull request per place, and does not delete the old ones. A branch for an environment that does not exist yet is created from production's; a missing repository is reported, to create it and save again. In Git manda, merge those pull requests before relying on the new form: until then git has nothing there to say what runs, and the preview shows it. The old files can be deleted by hand once the new ones are merged.
 
+## What runs there {#what-runs-there}
+
+Under the environments, on the app's Releases tab, **What runs there** reads, read only, what runs where each environment deploys and sets it beside what git describes. It works with GitOps on or off.
+
+- **In a cluster:** the objects in the app's namespaces (one per environment, and the app's own for production) that rendimiento did not make: Deployments, StatefulSets, DaemonSets, CronJobs, Jobs, Pods, Services, Ingresses, ConfigMaps and volume claims. A CronJob made with `kubectl create` shows as *outside git*. It never reads Secrets, and it never shows a variable's value.
+- **On a computer:** the containers of the container engine that belong to no project.
+
+**Adopt into the project** (collaborators) opens a pull request that adds the object to the app's `rendimiento.yaml`: a CronJob becomes a `jobs` entry, a Deployment or a container a `services` entry, with its image, schedule or port and replicas. A variable with a plain value goes in by name and value unless its name or value looks like a secret; one that comes from a Secret stays a reference to that Secret; anything it cannot carry is listed in the pull request's description to finish by hand. Comments in the file stay. Merging it is what adopts: with the same name, rendimiento takes over the object in place on its next deploy, without a second copy. Closing it changes nothing. Kinds `rendimiento.yaml` cannot describe (a ConfigMap, a lone Pod) are shown but not adopted.
+
+On a computer, **Adopt or remove** opens two choices: adopt it into this app as above (the old container stays until someone removes it, so the two do not fight over a port), or remove it with its volumes, which the platform's administrators confirm by typing its name. Nothing else here changes anything.
+
+Below come what asks for attention:
+
+- **Security:** the versions of known images (Postgres, Redis, nginx, MySQL, MongoDB and others) looked up in [OSV](https://osv.dev), as in the [review of each run](seguridad.md), at most every six hours. Images rendimiento built are counted, not looked up: each run's review looks at them.
+- **Certificate:** when the cluster's certificate expires. It turns amber at 90 days and urgent at 30. On k3s, which issues certificates for a year, **How to renew it** gives the steps: `sudo k3s certificate check` on the control plane, `sudo systemctl restart k3s` (it renews what expires within 90 days, or `sudo k3s certificate rotate` before restarting to force it), and copying the kubeconfig again with `sudo cat /etc/rancher/k3s/k3s.yaml > ~/.kube/config && chmod 600 ~/.kube/config`. From another machine, put the control plane's address in place of `127.0.0.1`.
+- **Use:** what each environment's pods ask for, CPU and memory, beside what the cluster has.
+
+Agents read the same with `corre_leer`, with the permission to see the infrastructure.
+
 ## What it does not do yet {#what-it-does-not-do-yet}
 
-In Espejo a change made in the repository is not applied: rendimiento decides what runs. Promotion by pull request is only in Git manda. The advice on what runs that is not in git comes in the next steps.
+In Espejo a change made in the repository is not applied: rendimiento decides what runs. Promotion by pull request is only in Git manda. Adopting covers CronJobs, Deployments and containers; other kinds are only shown.

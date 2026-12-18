@@ -40,7 +40,7 @@ Todo por un mismo servidor MCP, en `https://<su rendimiento>/mcp`:
 | `encargos_listar`, `encargo_leer` | el trabajo que se les pidió a los agentes, y un encargo con su historia | lector |
 | `encargo_crear`, `encargo_tomar`, `encargo_avance`, `encargo_esperar`, `encargo_entregar`, `encargo_soltar` | dejar trabajo para después; tomar un encargo; contar cómo va; esperar su ejecución; entregarlo; soltarlo | colaborador, con un cargo |
 | `mercado_*` | leer y editar páginas del [Mercado](mercado.md) | lector / colaborador |
-| `infra_leer`, `copias_leer` | [la infraestructura de la aplicación](#the-infrastructure-tool), solo lectura; sus copias de vista previa | lector, con el [permiso](#permissions) |
+| `infra_leer`, `copias_leer`, `corre_leer` | [la infraestructura de la aplicación](#the-infrastructure-tool), solo lectura; sus copias de vista previa; [lo que corre ahí](gitops.md#what-runs-there) y no está en git | lector, con el [permiso](#permissions) |
 | `servicio_reiniciar`, `copia_rehacer` | reiniciar un servicio de la aplicación; volver a hacer la copia de una solicitud de cambios: acciones con efecto, cada una el «sí» de una persona | colaborador, con un cargo y el permiso |
 | `permiso_pedir` | pedirle un permiso a una persona, o dar el motivo de un pedido que abrió una herramienta | lector |
 | `permiso_esperar` | esperar la respuesta de una persona a un pedido (hasta 50 s por llamada); vuelve en cuanto responde | lector |

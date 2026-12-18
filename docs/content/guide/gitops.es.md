@@ -96,6 +96,25 @@ La rama o el repositorio de cada ambiente se puede cambiar a mano debajo del ár
 
 **Cambiar de forma** escribe los archivos de lo que corre ahora en la nueva forma, en una solicitud por lugar, y no borra los anteriores. La rama de un ambiente que todavía no existe se crea desde la de producción; un repositorio que falta se reporta, para crearlo y guardar otra vez. En Git manda, fusione esas solicitudes antes de confiar en la nueva forma: mientras tanto git no tiene ahí nada que diga qué corre, y la vista previa lo muestra. Los archivos anteriores se pueden borrar a mano cuando los nuevos ya estén fusionados.
 
+## Lo que corre ahí {#what-runs-there}
+
+Bajo los ambientes, en la pestaña Versiones de la aplicación, **Lo que corre ahí** lee, solo lectura, lo que corre donde despliega cada ambiente y lo pone junto a lo que describe git. Funciona con GitOps encendido o apagado.
+
+- **En un clúster:** los objetos de los espacios de nombres de la aplicación (uno por ambiente, y el propio de la aplicación para producción) que rendimiento no hizo: Deployments, StatefulSets, DaemonSets, CronJobs, Jobs, Pods, Services, Ingresses, ConfigMaps y reclamos de volumen. Un CronJob hecho con `kubectl create` sale *fuera de git*. Nunca lee Secrets y nunca muestra el valor de una variable.
+- **En una computadora:** los contenedores del motor de contenedores que no son de ningún proyecto.
+
+**Adoptar al proyecto** (colaboradores) abre una solicitud de cambios que agrega el objeto al `rendimiento.yaml` de la aplicación: un CronJob queda como entrada de `jobs`, un Deployment o un contenedor como entrada de `services`, con su imagen, su horario o su puerto y sus réplicas. Una variable con valor simple entra con nombre y valor, salvo que su nombre o su valor parezcan un secreto; una que viene de un Secret queda como referencia a ese Secret; lo que no puede llevar se lista en la descripción de la solicitud para terminarlo a mano. Los comentarios del archivo se quedan. Integrarla es lo que adopta: con el mismo nombre, rendimiento toma el objeto en su lugar en el siguiente despliegue, sin una segunda copia. Cerrarla no cambia nada. Los tipos que `rendimiento.yaml` no puede describir (un ConfigMap, un Pod suelto) se muestran pero no se adoptan.
+
+En una computadora, **Adoptar o quitar** abre dos opciones: adoptarlo a esta aplicación como arriba (el contenedor viejo sigue hasta que alguien lo quite, para que los dos no se peleen un puerto) o quitarlo con sus volúmenes, que los administradores de la plataforma confirman escribiendo su nombre. Nada más aquí cambia algo.
+
+Abajo sale lo que pide atención:
+
+- **Seguridad:** las versiones de imágenes conocidas (Postgres, Redis, nginx, MySQL, MongoDB y otras) consultadas en [OSV](https://osv.dev), como en la [revisión de cada ejecución](seguridad.md), a lo más cada seis horas. Las imágenes que construyó rendimiento se cuentan, no se consultan: las revisa la revisión de cada ejecución.
+- **Certificado:** cuándo vence el certificado del clúster. Se pone ámbar a los 90 días y urgente a los 30. En k3s, que emite certificados por un año, **Cómo renovarlo** da los pasos: `sudo k3s certificate check` en el plano de control, `sudo systemctl restart k3s` (renueva lo que vence en menos de 90 días; `sudo k3s certificate rotate` antes de reiniciar lo fuerza) y copiar otra vez el kubeconfig con `sudo cat /etc/rancher/k3s/k3s.yaml > ~/.kube/config && chmod 600 ~/.kube/config`. Desde otra máquina, ponga la dirección del plano de control en lugar de `127.0.0.1`.
+- **Uso:** lo que piden los pods de cada ambiente, CPU y memoria, junto a lo que tiene el clúster.
+
+Los agentes leen lo mismo con `corre_leer`, con el permiso de ver la infraestructura.
+
 ## Lo que todavía no hace {#what-it-does-not-do-yet}
 
-En Espejo un cambio hecho en el repositorio no se aplica: rendimiento decide lo que corre. La promoción con una solicitud solo está en Git manda. El consejo sobre lo que corre y no está en git viene en los siguientes pasos.
+En Espejo un cambio hecho en el repositorio no se aplica: rendimiento decide lo que corre. La promoción con una solicitud solo está en Git manda. Adoptar cubre CronJobs, Deployments y contenedores; los demás tipos solo se muestran.

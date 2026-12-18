@@ -41,6 +41,9 @@ type Infra interface {
 	ReiniciarServicio(ctx context.Context, app *store.App, servicio string) error
 	RehacerCopia(ctx context.Context, app *store.App, number int, who string) (string, error)
 	CopiasTexto(ctx context.Context, app *store.App) (string, error)
+	// CorreTexto is what runs where the app deploys and git does not
+	// describe, and what asks for attention (encargo 162).
+	CorreTexto(ctx context.Context, app *store.App) (string, error)
 }
 
 // nombrePermiso is a permission in the agents' words.
@@ -124,7 +127,7 @@ func (s *Server) permitir(ctx context.Context, k store.AgentKey, permiso string,
 var toolPermiso = map[string]string{
 	"app_estado": store.PermPlatformRead, "mesa_leer": store.PermPlatformRead, "ejecucion_leer": store.PermPlatformRead,
 	"paso_registro": store.PermPlatformRead, "externos_leer": store.PermPlatformRead, "solicitudes_listar": store.PermPlatformRead, "solicitud_leer": store.PermPlatformRead,
-	"infra_leer": store.PermInfraRead, "copias_leer": store.PermCopiesRead,
+	"infra_leer": store.PermInfraRead, "corre_leer": store.PermInfraRead, "copias_leer": store.PermCopiesRead,
 	"ejecucion_lanzar": store.PermEffects, "ejecucion_reintentar": store.PermEffects, "servicio_reiniciar": store.PermEffects, "copia_rehacer": store.PermEffects,
 	"retencion_dejar": store.PermEffects, "retencion_levantar": store.PermEffects, "paso_pedir": store.PermEffects,
 }
@@ -242,6 +245,7 @@ func (s *Server) addPermisoTools(srv herramientas, write bool) {
 		return
 	}
 	addTool(s, srv, &mcp.Tool{Name: "infra_leer", Description: "La infraestructura de una aplicación, solo lectura: en el clúster sus pods (estado, condiciones, contenedores con su razón, reinicios), sus eventos recientes, el final de sus registros (también del contenedor anterior) y el rollout; en una computadora sus contenedores (estado, código de salida, reinicios) y sus registros. Solo esa aplicación, nunca secretos. Necesita el permiso de ver la infraestructura."}, s.infraLeer)
+	addTool(s, srv, &mcp.Tool{Name: "corre_leer", Description: "Lo que corre donde despliega cada ambiente de una aplicación y ningún archivo de git describe, solo lectura: en el clúster los objetos de sus espacios de nombres que rendimiento no hizo (un CronJob hecho a mano); en una computadora los contenedores sin proyecto; y lo que pide atención: imágenes con avisos de seguridad, el certificado del clúster y el uso de cada ambiente. Nunca secretos ni valores de variables. Adoptar o quitar lo hace una persona desde la página de la aplicación. Necesita el permiso de ver la infraestructura."}, s.correLeer)
 	addTool(s, srv, &mcp.Tool{Name: "copias_leer", Description: "Las copias de vista previa de una aplicación: la de cada solicitud de cambios, su rama, su salud, su dirección, sus pruebas y cuándo se va. Necesita el permiso de ver las copias."}, s.copiasLeer)
 	if write {
 		addTool(s, srv, &mcp.Tool{Name: "servicio_reiniciar", Description: "Reinicia un servicio de una aplicación (como kubectl rollout restart). Una acción con efecto: una persona la permite cada vez. Necesita un cargo abierto."}, s.servicioReiniciar)
@@ -437,6 +441,23 @@ func (s *Server) infraLeer(ctx context.Context, k store.AgentKey, in infraIn) (i
 		return infraOut{}, err
 	}
 	return infraOut{App: a.Name, Donde: m.Donde, Texto: redactar(m.Texto())}, nil
+}
+
+// correLeer (corre_leer) is what runs where the app deploys and git does
+// not describe, read-only.
+func (s *Server) correLeer(ctx context.Context, k store.AgentKey, in appIn) (copiasOut, error) {
+	a, err := s.appFor(ctx, k, in.App)
+	if err != nil {
+		return copiasOut{}, err
+	}
+	if err := s.permitir(ctx, k, store.PermInfraRead, a, "", "lo que corre donde despliega y no está en git"); err != nil {
+		return copiasOut{}, err
+	}
+	t, err := s.Infra.CorreTexto(ctx, a)
+	if err != nil {
+		return copiasOut{}, err
+	}
+	return copiasOut{App: a.Name, Texto: redactar(t)}, nil
 }
 
 // copiasLeer (copias_leer) is an app's preview copies.
