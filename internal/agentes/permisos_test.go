@@ -97,6 +97,10 @@ func (f *infraFake) CopiasTexto(context.Context, *store.App) (string, error) {
 	return "- pull request #3: Healthy", nil
 }
 
+func (f *infraFake) CorreTexto(context.Context, *store.App) (string, error) {
+	return "nothing outside git", nil
+}
+
 // Off hides: a permission turned off leaves its tools out, and the model
 // is told so; called anyway, the tool answers it is off and runs nothing.
 func TestPermisoOffHidesTheTools(t *testing.T) {

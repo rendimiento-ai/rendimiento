@@ -1,0 +1,14 @@
+.cotija-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(200px, 34%);
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.cotija-head p { color: var(--muted); margin: 8px 0 14px; }
+.cotija-town { width: 100%; max-width: 380px; align-self: end; justify-self: end; }
+@media (max-width: 620px) {
+  .cotija-head { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .cotija-town { max-width: 260px; justify-self: center; }
+}

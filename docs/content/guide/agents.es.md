@@ -41,7 +41,7 @@ Todo por un mismo servidor MCP, en `https://<su rendimiento>/mcp`:
 | `encargos_listar`, `encargo_leer` | el trabajo que se les pidió a los agentes, y un encargo con su historia | lector |
 | `encargo_crear`, `encargo_tomar`, `encargo_avance`, `encargo_esperar`, `encargo_entregar`, `encargo_soltar` | dejar trabajo para después; tomar un encargo; contar cómo va; esperar su ejecución; entregarlo; soltarlo | colaborador, con un cargo |
 | `mercado_*` | leer y editar páginas del [Mercado](mercado.md) | lector / colaborador |
-| `infra_leer`, `copias_leer` | [la infraestructura de la aplicación](#the-infrastructure-tool), solo lectura; sus copias de vista previa | lector, con el [permiso](#permissions) |
+| `infra_leer`, `copias_leer`, `corre_leer` | [la infraestructura de la aplicación](#the-infrastructure-tool), solo lectura; sus copias de vista previa; [lo que corre ahí](gitops.md#what-runs-there) y no está en git | lector, con el [permiso](#permissions) |
 | `servicio_reiniciar`, `copia_rehacer` | reiniciar un servicio de la aplicación; volver a hacer la copia de una solicitud de cambios: acciones con efecto, cada una el «sí» de una persona | colaborador, con un cargo y el permiso |
 | `permiso_pedir` | pedirle un permiso a una persona, o dar el motivo de un pedido que abrió una herramienta | lector |
 | `permiso_esperar` | esperar la respuesta de una persona a un pedido (hasta 50 s por llamada); vuelve en cuanto responde | lector |
@@ -189,6 +189,24 @@ Una llamada de una llave MCP contesta **necesita permiso; se le pidió a &lt;qui
 ### Lo que deja cada uso {#permission-audit}
 
 Cada uso de un permiso, cada pedido y cada respuesta quedan en la **historia del encargo** (*infraestructura · leyó los eventos de la versión 71*, *pidió permiso*, *ana dio permiso, mientras dure el encargo*) y en la [bitácora](../architecture/security.md#the-bitacora): quién (el agente o la llave), la herramienta, la aplicación, qué leyó o hizo, y cuándo. Solo un resumen: nunca los valores que leyó.
+
+### Reglas: más finas o más amplias {#permission-rules}
+
+Un modo es por permiso; una **regla** dice más. Cada regla, en la [página IA → Reglas de permisos](ai.md#permission-rules), tiene:
+
+- **quién:** todos, los agentes de la plataforma, las llaves MCP, un agente o una llave, las llaves que hizo una persona, o las que hizo alguien de un grupo del proveedor de inicio de sesión (OIDC o LDAP; los grupos se guardan en cada inicio de sesión);
+- **qué:** una o más acciones (leer ejecuciones y registros de pasos, leer la infraestructura, leer copias, correr comandos en el entorno aislado, correr una rama, reintentar una ejecución, reiniciar un servicio, rehacer una copia, retener una dependencia, correr un paso a pedido, cualquier otra acción con efecto), o toda lectura, o toda acción con efecto; si no se elige ninguna, todas;
+- **dónde:** apps y ramas por patrón (`blog-*`, `feature/**`; una rama solo para correr o reintentar);
+- **condiciones:** solo con un cargo abierto, solo la rama de su propio encargo (el encargo para el que se hizo la rama, tomado por esa misma llave; para el agente de código, su encargo), solo algunos días y horas en una zona horaria (las horas pueden cruzar la medianoche);
+- **qué pasa:** **permitir**, **pedir** a una persona o a **dos personas distintas**, o **negar**.
+
+Las reglas se prueban en orden (primero el menor, luego la más antigua); **decide la primera que coincide**. Si ninguna coincide, decide el modo de cada permiso, como antes: esa es **la regla por omisión**, así que nada cambia al actualizar hasta que alguien escribe una regla. Una regla puede permitir una acción con efecto sin preguntar (para eso sirve `reintentar su propia rama: permitir`); integrar, desplegar y pedir producción siguen bajo las [políticas](spec.md#policies) del repositorio y una persona.
+
+**Cada «no» y cada pedido dicen qué regla lo decidió**: la respuesta a la llave MCP (*Lo decidió la regla «Nada de reinicios» (4), porque «es viernes».*, o *la regla por omisión (el modo «ask» de effects …)*), la respuesta de la herramienta del agente de código, y el pedido en Para usted, que muestra la regla. Un pedido que una regla le hace a dos personas espera **el sí de dos personas distintas**: el primer sí cuenta y el pedido sigue abierto (*falta una persona más*); la misma persona no puede decir que sí dos veces; un solo *No* lo termina. El permiso que se da es la más corta de las dos respuestas.
+
+Ejemplo: reintentar una ejecución de la rama del propio encargo de la llave pedía permiso (pedido 31). Con la regla *Reintentar su propia rama* (quién: las llaves MCP; qué: reintentar una ejecución; solo la rama de su propio encargo; permitir), `ejecucion_reintentar` en esa rama pasa sin pedir, y `servicio_reiniciar` sigue pidiendo.
+
+La API: las reglas vienen en `GET /api/permisos` (`reglas`, y `acciones`, las acciones que puede nombrar una regla); `POST /api/permisos/reglas`, `PUT` y `DELETE /api/permisos/reglas/{id}` (administradoras); `GET /api/permisos/simular?sujeto=mcp:12&app=shop&rama=feature/encargo-7-cart` contesta *¿qué puede hacer esta llave?*, cada acción con `efecto` (`permitir`, `pedir`, `negar`) y `regla`, la regla que decide. Solo lee: no se le pregunta a nadie ni se usa ningún permiso dado.
 
 ### La herramienta de infraestructura {#the-infrastructure-tool}
 

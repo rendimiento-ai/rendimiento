@@ -1,0 +1,1 @@
+- **Problems:** Read the severity in each row, jump back to the selected problem on mobile and clear an empty counter filter without losing the selected app.

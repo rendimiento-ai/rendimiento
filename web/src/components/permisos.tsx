@@ -215,10 +215,15 @@ export function PidePermiso({ p, onDone }: { p: PermisoPedido; onDone: (msg: str
   const quien = llave ? t("Key {name} (MCP)", { name: p.keyName || p.sujeto.slice(4) }) : t("Encargo {n}", { n: p.encargoId ?? 0 });
   const opcionName = (o: PermisoRespuesta) => o === "once" ? t("Only this time") : o === "always" ? t("Always, for {app}", { app: p.app })
     : llave ? t("While its cargo lasts") : t("While this encargo lasts");
+  const dos = (p.personas ?? 1) >= 2;
   const responder = async (a: PermisoRespuesta) => {
     setBusy(true); setError(undefined);
     try {
-      await api.answerPermiso(p.id, a);
+      const r = await api.answerPermiso(p.id, a);
+      if (a !== "no" && r.faltan) {
+        onDone(t("Your yes counts: it still needs another person's."));
+        return;
+      }
       onDone(a === "no" ? t("Said no: the agent goes on without it.") : t("Permission given: the agent goes on."));
     } catch (e) {
       setError(e);
@@ -238,6 +243,13 @@ export function PidePermiso({ p, onDone }: { p: PermisoPedido; onDone: (msg: str
       </div>
       <p className="pu-pregunta-texto"><strong>{t("It wants:")}</strong> {t(permisoName[p.permiso])} · {p.app}</p>
       {p.que && <p className="small" style={{ margin: 0 }}>{p.que}{p.ventana ? ` · ${p.ventana}` : ""}</p>}
+      {p.regla && <p className="small" style={{ margin: 0 }}><strong>{t("Rule:")}</strong> «{p.regla}»</p>}
+      {dos && (
+        <p className="small" style={{ margin: 0 }}>
+          <strong>{t("It needs two different people's yes.")}</strong>{" "}
+          {(p.sies ?? []).length ? t("{who} said yes; one more is missing.", { who: (p.sies ?? []).join(", ") }) : t("Nobody said yes yet.")}
+        </p>
+      )}
       <p className="small" style={{ margin: 0 }}><strong>{t("Why:")}</strong> {p.porQue ? `«${p.porQue}»` : <span className="muted">{t("it did not say yet")}</span>}</p>
       {!efecto && (
         <div className="pu-opciones" role="radiogroup" aria-label={t("Give it permission")}>
