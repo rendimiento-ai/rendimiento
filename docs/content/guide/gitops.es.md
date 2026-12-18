@@ -2,7 +2,7 @@
 
 Una aplicación puede guardar su configuración en un repositorio de git propio. En modo **Espejo** rendimiento escribe ahí cada versión que deja corriendo: con qué corrió la aplicación, qué versión e imágenes, y dónde. Lo que corre lo sigue decidiendo rendimiento; el repositorio es el registro que cualquiera puede leer, comparar y usar para restaurar. En modo **Git manda** es al revés: lo que se fusiona en el repositorio es lo que corre.
 
-Este es el primero de siete pasos; [ambientes y promoción](ambientes.md) es el segundo, y [Git manda](#git-manda) el tercero. Renovate en el repositorio de configuración viene después.
+Este es el primero de siete pasos; [ambientes y promoción](ambientes.md) es el segundo, [Git manda](#git-manda) el tercero, y [las formas del repositorio](#forms-of-the-repository) el cuarto. Renovate en el repositorio de configuración viene después.
 
 ## Encenderlo {#turning-it-on}
 
@@ -77,6 +77,25 @@ En Git manda, rendimiento nunca sobrescribe en silencio lo que alguien cambió a
 
 `app_estado` les muestra lo mismo a los agentes: el commit aplicado, sus problemas y lo que se cambió a mano, por ambiente.
 
+## Formas del repositorio {#forms-of-the-repository}
+
+**Forma del repositorio**, en los Ajustes de la aplicación, dice dónde viven los archivos de cada ambiente. El árbol de abajo muestra los archivos de la forma elegida, cuál escribe rendimiento y cuál toca Renovate, y el aviso de esa forma.
+
+| | Una carpeta por ambiente (recomendada) | Una rama por ambiente | Un repositorio por ambiente |
+|---|---|---|---|
+| Dónde | una rama, `ambientes/<ambiente>/` dentro de la carpeta de la aplicación | la rama de producción, y una rama por ambiente con su nombre | el repositorio de producción, y un repositorio por ambiente, `<repositorio>-<ambiente>` |
+| Archivos | `base/rendimiento.yaml`, y `version.yaml` y `destino.yaml` por ambiente | `rendimiento.yaml`, `version.yaml` y `destino.yaml` en la raíz de cada rama | lo mismo, en la raíz de cada repositorio |
+| Promover | una solicitud que copia un `version.yaml` | una solicitud de la rama de un ambiente a la del siguiente | una solicitud en el repositorio del siguiente ambiente |
+| Cuidado con | nada más | integrar se lleva todas las líneas en que difieren las ramas | cada repositorio necesita la instalación y sus propios revisores |
+
+La rama o el repositorio de cada ambiente se puede cambiar a mano debajo del árbol; producción siempre usa el repositorio y la rama de arriba. Dos ambientes no pueden compartir un lugar, y se rechaza un repositorio que ya usa otra aplicación.
+
+**Por qué se recomienda una carpeta por ambiente.** Todo lo que corre está en una rama: con ver `main` se sabe qué corre dónde, una promoción es un cambio de un archivo que cualquiera puede revisar, y nada más viaja con ella. Es lo que recomiendan Flux y Argo CD. Una rama por ambiente parece sencilla, pero integrar una rama en otra se lleva todo lo demás en que difieren (una variable que se probó en pruebas, un dominio); rendimiento muestra esas líneas en **Ver qué se lleva integrar**, ambiente por ambiente, antes de que alguien integre. Un repositorio por ambiente sirve para cerrar producción a pocas personas: quien puede fusionar en el repositorio de producción decide lo que corre ahí.
+
+**Promover a … con una solicitud** (Git manda) abre la solicitud para el siguiente ambiente: el `version.yaml` copiado en las formas de carpetas y de repositorios, la integración de las ramas en la forma de ramas. Al fusionarla se promueve; al cerrarla no cambia nada.
+
+**Cambiar de forma** escribe los archivos de lo que corre ahora en la nueva forma, en una solicitud por lugar, y no borra los anteriores. La rama de un ambiente que todavía no existe se crea desde la de producción; un repositorio que falta se reporta, para crearlo y guardar otra vez. En Git manda, fusione esas solicitudes antes de confiar en la nueva forma: mientras tanto git no tiene ahí nada que diga qué corre, y la vista previa lo muestra. Los archivos anteriores se pueden borrar a mano cuando los nuevos ya estén fusionados.
+
 ## Lo que todavía no hace {#what-it-does-not-do-yet}
 
-En Espejo un cambio hecho en el repositorio no se aplica: rendimiento decide lo que corre. La promoción como solicitud en el repositorio, y el consejo sobre lo que corre y no está en git, vienen en los siguientes pasos.
+En Espejo un cambio hecho en el repositorio no se aplica: rendimiento decide lo que corre. La promoción con una solicitud solo está en Git manda. El consejo sobre lo que corre y no está en git viene en los siguientes pasos.

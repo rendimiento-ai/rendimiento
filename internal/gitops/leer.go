@@ -3,7 +3,6 @@ package gitops
 import (
 	"context"
 	"fmt"
-	"path"
 	"regexp"
 	"sort"
 
@@ -12,6 +11,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/forja"
 	"github.com/rendimiento-ai/rendimiento/internal/i18n"
 	"github.com/rendimiento-ai/rendimiento/internal/spec"
+	"github.com/rendimiento-ai/rendimiento/internal/store"
 )
 
 // Lector is what Leer needs of a forja.
@@ -26,51 +26,107 @@ type Lector interface {
 // used is in Invalidos with why, and left out of the rest: it is reported
 // and ignored, never applied in part.
 type Estado struct {
+	// Commit is production's commit, and in ramas and repos each other
+	// environment's after it (see Cabeza).
 	Commit string `json:"commit"`
 	// Base is base/rendimiento.yaml; nil when it is missing or invalid.
 	Base *spec.Spec `json:"-"`
+	// Specs are, in ramas and repos, the rendimiento.yaml of each
+	// environment that lives elsewhere than production (encargo 160): its
+	// own settings are read from there.
+	Specs map[string]*spec.Spec `json:"-"`
 	// Versiones are ambientes/<ambiente>/version.yaml, by environment.
 	Versiones map[string]*Version `json:"versiones"`
-	// Invalidos are the files that cannot be used, by their path.
+	// Invalidos are the files that cannot be used, by their path (with
+	// the branch or repository in front when it is not production's).
 	Invalidos map[string]string `json:"invalidos,omitempty"`
 }
 
-// Archivos are the files of the repository Leer reads, under folder.
+// SpecDe is the spec the environment amb is read from: its own place's
+// in ramas and repos, base/rendimiento.yaml otherwise. nil when it cannot
+// be used.
+func (e *Estado) SpecDe(amb string) *spec.Spec {
+	if s, ok := e.Specs[amb]; ok {
+		return s
+	}
+	return e.Base
+}
+
+// Archivos are the files of the repository Leer reads, under folder, in
+// the form carpetas.
 func Archivos(folder, ambiente string) (base, version string) {
-	return path.Join(folder, "base/rendimiento.yaml"), path.Join(folder, "ambientes", ambiente, "version.yaml")
+	s := Sitio{Forma: "carpetas", Dir: folder}
+	return s.Base(), s.Version(ambiente)
+}
+
+// Etiqueta names file of place s for a person: the path, with the branch
+// (ramas) or repository (repos) in front when s is not production's.
+func Etiqueta(g store.AppGitOps, amb, file string) string {
+	s := SitioDe(g, amb)
+	switch {
+	case amb == Ambiente || s.Forma == store.FormaCarpetas:
+		return file
+	case s.Forma == store.FormaRepos:
+		return s.Repo + ":" + file
+	}
+	return s.Rama + ":" + file
 }
 
 var digest = regexp.MustCompile(`@sha256:[0-9a-f]+$`)
 
-// Leer reads the configuration repository at the head of branch: the app's
-// spec and the version of each of its environments, production last. The
-// environments are the ones base/rendimiento.yaml declares; while it cannot
-// be read, the ones of conocidos (the spec that runs).
-func Leer(ctx context.Context, r Lector, installation int64, repo, branch, folder, app string, conocidos spec.Spec) (*Estado, error) {
-	sha, err := r.BranchSHA(ctx, installation, repo, branch)
+// Leer reads the configuration repository of g at the head of its branch:
+// the app's spec and the version of each of its environments, production
+// last. The environments are the ones base/rendimiento.yaml declares;
+// while it cannot be read, the ones of conocidos (the spec that runs). In
+// ramas and repos each environment is read from its own branch or
+// repository; one whose branch or repository does not exist yet is left
+// out, like an environment never written.
+func Leer(ctx context.Context, r Lector, installation int64, g store.AppGitOps, app string, conocidos spec.Spec) (*Estado, error) {
+	prod := SitioDe(g, Ambiente)
+	sha, err := r.BranchSHA(ctx, installation, prod.Repo, prod.Rama)
 	if err != nil {
 		return nil, err
 	}
-	e := &Estado{Commit: sha, Versiones: map[string]*Version{}, Invalidos: map[string]string{}}
-	baseFile, _ := Archivos(folder, Ambiente)
+	e := &Estado{Commit: sha, Specs: map[string]*spec.Spec{}, Versiones: map[string]*Version{}, Invalidos: map[string]string{}}
+	baseFile := prod.Base()
 	ambientes := conocidos.EnvironmentNames()
-	switch data, err := r.FileAt(ctx, installation, repo, baseFile, sha); {
-	case forja.IsNotFound(err):
-		e.Invalidos[baseFile] = i18n.M("the file is missing")
+	sp, invalido, err := leerSpec(ctx, r, installation, prod.Repo, baseFile, sha)
+	switch {
 	case err != nil:
-		return nil, fmt.Errorf("read %s: %w", baseFile, err)
+		return nil, err
+	case invalido != "":
+		e.Invalidos[baseFile] = invalido
 	default:
-		s, err := spec.Parse(data)
-		if err != nil {
-			e.Invalidos[baseFile] = err.Error()
-			break
-		}
-		e.Base = s
-		ambientes = s.EnvironmentNames()
+		e.Base = sp
+		ambientes = sp.EnvironmentNames()
 	}
 	for _, amb := range ambientes {
-		_, file := Archivos(folder, amb)
-		data, err := r.FileAt(ctx, installation, repo, file, sha)
+		s := SitioDe(g, amb)
+		repo, ref := prod.Repo, sha
+		if amb != Ambiente && !s.Mismo(prod) {
+			head, err := r.BranchSHA(ctx, installation, s.Repo, s.Rama)
+			if forja.IsNotFound(err) {
+				// Its branch or repository does not exist yet: like an
+				// environment never written.
+				e.Commit += " " + amb + ":-"
+				continue
+			}
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", amb, err)
+			}
+			e.Commit += " " + amb + ":" + head
+			repo, ref = s.Repo, head
+			own, invalido, err := leerSpec(ctx, r, installation, repo, s.Base(), ref)
+			if err != nil {
+				return nil, err
+			}
+			if invalido != "" {
+				e.Invalidos[Etiqueta(g, amb, s.Base())] = invalido
+			}
+			e.Specs[amb] = own // nil when it cannot be used
+		}
+		file := s.Version(amb)
+		data, err := r.FileAt(ctx, installation, repo, file, ref)
 		if forja.IsNotFound(err) {
 			// An environment never written yet (a new one): nothing to do
 			// there until a version is promoted or deployed to it.
@@ -81,7 +137,7 @@ func Leer(ctx context.Context, r Lector, installation int64, repo, branch, folde
 		}
 		v, err := LeerVersion(data, app)
 		if err != nil {
-			e.Invalidos[file] = err.Error()
+			e.Invalidos[Etiqueta(g, amb, file)] = err.Error()
 			continue
 		}
 		e.Versiones[amb] = v
@@ -90,6 +146,23 @@ func Leer(ctx context.Context, r Lector, installation int64, repo, branch, folde
 		e.Invalidos = nil
 	}
 	return e, nil
+}
+
+// leerSpec reads the spec in file at ref: why it cannot be used when it
+// cannot (missing or invalid), an error when it cannot be read.
+func leerSpec(ctx context.Context, r Lector, installation int64, repo, file, ref string) (*spec.Spec, string, error) {
+	data, err := r.FileAt(ctx, installation, repo, file, ref)
+	switch {
+	case forja.IsNotFound(err):
+		return nil, i18n.M("the file is missing"), nil
+	case err != nil:
+		return nil, "", fmt.Errorf("read %s: %w", file, err)
+	}
+	s, err := spec.Parse(data)
+	if err != nil {
+		return nil, err.Error(), nil
+	}
+	return s, "", nil
 }
 
 // LeerVersion reads one version.yaml of app: unknown fields, a missing

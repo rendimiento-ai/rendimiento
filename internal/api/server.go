@@ -46,6 +46,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/fresco"
 	gh "github.com/rendimiento-ai/rendimiento/internal/github"
 	"github.com/rendimiento-ai/rendimiento/internal/gitlab"
+	"github.com/rendimiento-ai/rendimiento/internal/gitops"
 	"github.com/rendimiento-ai/rendimiento/internal/i18n"
 	"github.com/rendimiento-ai/rendimiento/internal/ia"
 	"github.com/rendimiento-ai/rendimiento/internal/infra"
@@ -615,6 +616,9 @@ func (s *Server) Handler() http.Handler {
 	auth(store.MemberCollaborator, "POST /api/apps/{app}/gitops/sincronizar", s.sincronizarGit)
 	auth(store.MemberAdmin, "POST /api/apps/{app}/gitops/desvio/{ambiente}/regresar", s.regresarDesvio)
 	auth(store.MemberAdmin, "POST /api/apps/{app}/gitops/desvio/{ambiente}/guardar", s.guardarDesvio)
+	// Other forms of the repository (encargo 160).
+	auth(store.MemberCollaborator, "POST /api/apps/{app}/gitops/promover/{ambiente}", s.promoverEnGit)
+	auth(store.MemberGuest, "GET /api/apps/{app}/gitops/desvio-ramas", s.desvioRamas)
 	auth(store.MemberAdmin, "PUT /api/apps/{app}/solo-local", s.putAppSoloLocal)
 	// How the app's default branch is protected on its forja (encargo 141).
 	auth(store.MemberGuest, "GET /api/apps/{app}/proteccion", s.getProteccion)
@@ -1396,8 +1400,10 @@ func (s *Server) atenderEvento(ctx context.Context, f forja.Forja, ev forja.Even
 	if s.Platform != nil {
 		if apps, err := s.Store.AppsGitManda(ctx); err == nil {
 			for _, g := range apps {
-				if strings.EqualFold(push.Repo, g.Repo) {
-					s.Platform.LeerGitManda(g.Repo)
+				// In repos each environment has its own repository
+				// (encargo 160): a push to any of them is read.
+				if gitops.UsaRepo(*g, push.Repo) {
+					s.Platform.LeerGitManda(push.Repo)
 					break
 				}
 			}

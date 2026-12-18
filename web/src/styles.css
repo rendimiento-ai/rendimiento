@@ -267,6 +267,8 @@ tr.clickable:hover td { background: var(--surface-2); }
 
 .alert { border-radius: 8px; padding: 10px 14px; background: var(--bad-bg); color: var(--bad); }
 .alert.info { background: var(--idle-bg); color: var(--text); }
+.alert.ok { background: var(--ok-bg); color: var(--ok); }
+.alert.warn { background: var(--warn-bg); color: var(--warn); }
 /* En seco (RunPage): a branch's checks against the published release, in a dashed section of their own. */
 .en-seco { --c: var(--seco); border: 1.5px dashed var(--c); border-radius: var(--radius); background: var(--surface); overflow: hidden; margin-top: 16px; }
 .en-seco.bad { --c: var(--bad); }

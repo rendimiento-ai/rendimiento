@@ -1446,8 +1446,59 @@ export interface PlanGit {
   /** How many changes it would make: 0 means git and what runs are the same. */
   porActualizar: number;
 }
+/** The form of the configuration repository (encargo 160): a folder per environment on one branch (the recommended
+ *  one), a branch per environment, or a repository per environment. */
+export type GitOpsForma = "carpetas" | "ramas" | "repos";
+/** Where one environment lives when the default does not fit (store.LugarGitOps): its repository (repos) and branch. */
+export interface LugarGitOps {
+  repo?: string;
+  rama?: string;
+}
+/** One environment's place in the app's form, and its files (api.SitioVista). */
+export interface SitioGitOps {
+  ambiente: string;
+  forma: GitOpsForma;
+  repo: string;
+  rama: string;
+  dir?: string;
+  /** The files: the app's spec, which version runs there (rendimiento writes it) and where it runs. */
+  base: string;
+  version: string;
+  destino: string;
+}
+/** A pull request rendimiento opened in a configuration repository (gitops.Solicitud). */
+export interface SolicitudGit {
+  repo: string;
+  base: string;
+  rama: string;
+  numero?: number;
+  url?: string;
+  /** Why it could not be opened. */
+  error?: string;
+}
+/** One line two branches differ in: "+" only in the branch promoted from, "-" only in the one promoted to. */
+export interface LineaDesvio {
+  tipo: "+" | "-";
+  texto: string;
+}
+/** What merging one environment's branch into the next one's takes along besides version.yaml (gitops.DesvioRama). */
+export interface DesvioRama {
+  de: string;
+  a: string;
+  ramaDe: string;
+  ramaA: string;
+  archivos: { archivo: string; solo?: "de" | "a"; lineas: LineaDesvio[]; total: number }[];
+  lineas: number;
+}
 export interface GitOpsVista {
   mode: GitOpsMode;
+  /** The form of the repository, and where each environment lives when it is not the default (encargo 160). */
+  forma: GitOpsForma;
+  lugares?: Record<string, LugarGitOps>;
+  /** Where each environment's files are in that form, production last. */
+  sitios?: SitioGitOps[];
+  /** The pull requests a change of form opened (only in the answer to the change). */
+  solicitudes?: SolicitudGit[];
   /** owner/name on the app's forja, never the app's own repository. */
   repo: string;
   branch: string;
@@ -2557,11 +2608,24 @@ export const api = {
   setAppAutoEncargo: (app: string, mode: AutoEncargo | "") => request<void>("PUT", `/api/apps/${app}/auto-encargo`, { mode }),
   setAppAutoMerge: (app: string, on: boolean, any: boolean) => request<void>("PUT", `/api/apps/${app}/auto-merge`, { on, any }),
   gitops: (app: string) => request<GitOpsVista>("GET", `/api/apps/${app}/gitops`),
-  setGitOps: (app: string, g: { mode: GitOpsMode; repo: string; branch: string; folder: string }) => request<GitOpsVista>("PUT", `/api/apps/${app}/gitops`, g),
+  setGitOps: (
+    app: string,
+    g: { mode: GitOpsMode; repo: string; branch: string; folder: string; forma: GitOpsForma; lugares: Record<string, LugarGitOps> },
+  ) => request<GitOpsVista>("PUT", `/api/apps/${app}/gitops`, g),
   exportGitOps: (app: string) => request<GitOpsVista>("POST", `/api/apps/${app}/gitops/export`),
   /** What Git manda would change: with a repository not saved yet, or the saved one. */
-  vistaPreviaGit: (app: string, g?: { repo: string; branch: string; folder: string }) =>
-    request<PlanGit>("GET", `/api/apps/${app}/gitops/vista-previa` + (g ? `?${new URLSearchParams(g)}` : "")),
+  vistaPreviaGit: (app: string, g?: { repo: string; branch: string; folder: string; forma?: GitOpsForma; lugares?: Record<string, LugarGitOps> }) =>
+    request<PlanGit>(
+      "GET",
+      `/api/apps/${app}/gitops/vista-previa` +
+        (g
+          ? `?${new URLSearchParams({ repo: g.repo, branch: g.branch, folder: g.folder, forma: g.forma ?? "", lugares: JSON.stringify(g.lugares ?? {}) })}`
+          : ""),
+    ),
+  /** Opens the pull request that promotes to amb the version of the environment before it (encargo 160). */
+  promoverEnGit: (app: string, amb: string) => request<SolicitudGit>("POST", `/api/apps/${app}/gitops/promover/${encodeURIComponent(amb)}`),
+  /** What merging each environment's branch into the next one's takes along, for the form ramas. */
+  desvioRamas: (app: string) => request<DesvioRama[]>("GET", `/api/apps/${app}/gitops/desvio-ramas`),
   sincronizarGit: (app: string) => request<PlanGit>("POST", `/api/apps/${app}/gitops/sincronizar`),
   regresarDesvio: (app: string, amb: string) => request<void>("POST", `/api/apps/${app}/gitops/desvio/${encodeURIComponent(amb)}/regresar`),
   guardarDesvio: (app: string, amb: string) => request<{ url: string }>("POST", `/api/apps/${app}/gitops/desvio/${encodeURIComponent(amb)}/guardar`),
