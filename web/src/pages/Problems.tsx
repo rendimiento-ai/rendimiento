@@ -2,8 +2,10 @@
 // days, repeats grouped: the list on the left (open ones first), the one
 // chosen on the right, with what happened and what to do. Problems about an
 // app also show as a banner on its page (AppProblems).
+import { CabeceraCotija } from "../components/cotija";
+import "./problemas.css";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { api, session, timeAgo, type Problem, type SeRepara } from "../api";
 import { ErrorBox, usePoll } from "../components/ui";
 import { locale, t, tn } from "../i18n";
@@ -211,7 +213,12 @@ function ProblemDetail({ p, open, appKnown, onDismiss, seRepara, onSeRepara }: {
   const tone = toneOf(p);
   const hint = hintFor(p.message);
   return (
-    <main className="ld-detalle problema-detalle" id="problema-elegido">
+    <main className="ld-detalle problema-detalle" id="problema-elegido" tabIndex={-1} aria-labelledby="problema-nombre">
+      <button className="link plaza-volver" onClick={() => {
+        const row = document.querySelector<HTMLButtonElement>('.problema-fila[aria-current="true"]');
+        row?.focus({ preventScroll: true });
+        row?.scrollIntoView({ block: "center" });
+      }}>↑ {t("Back to the problem list")}</button>
       <div>
         <div className="row" style={{ alignItems: "baseline", flexWrap: "wrap", gap: 8 }}>
           <span className={`badge ${tone}`}>{p.resolvedAt ? t("Resolved") : p.level === "ERROR" ? t("Error") : t("Warning")}</span>
@@ -221,7 +228,7 @@ function ProblemDetail({ p, open, appKnown, onDismiss, seRepara, onSeRepara }: {
               : p.dismissedAt ? <> · {t("dismissed {when}", { when: timeAgo(p.dismissedAt) })}</> : null}
           </span>
         </div>
-        <h2 className="ld-titulo problema-titulo">{t(p.message)}</h2>
+        <h2 id="problema-nombre" className="ld-titulo problema-titulo">{t(p.message)}</h2>
       </div>
       <section className="ld-sec">
         <h3>{t("What happened")}</h3>
@@ -283,7 +290,7 @@ function ProblemRow({ p, on, pick }: { p: Problem; on: boolean; pick: () => void
       <span className="ld-punto" style={{ background: c, margin: "6px 0 0" }} aria-hidden="true" />
       <span className="problema-fila-texto">
         {t(p.message)}
-        <span className="ld-sub"><Where p={p} /> · {tn(p.count, "{n} time", "{n} times")}</span>
+        <span className="ld-sub">{p.resolvedAt ? t("Resolved") : p.level === "ERROR" ? t("Error") : t("Warning")} · <Where p={p} /> · {tn(p.count, "{n} time", "{n} times")}</span>
       </span>
     </button>
   );
@@ -307,10 +314,10 @@ export function Problems() {
   const all = data?.problems ?? [];
   const isOpenP = (p: Problem) => !!data && isOpen(p, data.openForHours);
   const filtros: { id: Ver; label: string; color: string; test: (p: Problem) => boolean }[] = [
-    { id: "abiertos", label: "Open", color: "var(--bad)", test: isOpenP },
-    { id: "errores", label: "Errors", color: "var(--bad)", test: (p) => p.level === "ERROR" },
-    { id: "avisos", label: "Warnings", color: "var(--warn)", test: (p) => p.level === "WARN" },
-    { id: "resueltos", label: "Resolved", color: "var(--ok)", test: (p) => !!p.resolvedAt },
+    { id: "abiertos", label: t("Open"), color: "var(--bad)", test: isOpenP },
+    { id: "errores", label: t("Errors"), color: "var(--bad)", test: (p) => p.level === "ERROR" },
+    { id: "avisos", label: t("Warnings"), color: "var(--warn)", test: (p) => p.level === "WARN" },
+    { id: "resueltos", label: t("Resolved"), color: "var(--ok)", test: (p) => !!p.resolvedAt },
   ];
   const filtro = filtros.find((f) => f.id === ver);
   const shown = filtro ? all.filter(filtro.test) : all;
@@ -328,30 +335,50 @@ export function Problems() {
   const chosenID = Number(params.get("p"));
   const chosen = shown.find((p) => p.id === chosenID) ?? open[0] ?? shown[0];
   // On a phone the one chosen is below the list: bring it into view.
+  const [focusID, setFocusID] = useState<number>();
   const elegir = (id: number) => {
     poner("p", String(id));
-    if (window.matchMedia("(max-width: 760px)").matches) requestAnimationFrame(() => document.getElementById("problema-elegido")?.scrollIntoView({ block: "start" }));
+    if (window.matchMedia("(max-width: 760px)").matches) setFocusID(id);
   };
+  useLayoutEffect(() => {
+    if (focusID === undefined || chosen?.id !== focusID) return;
+    const panel = document.getElementById("problema-elegido");
+    panel?.focus({ preventScroll: true });
+    panel?.scrollIntoView({ block: "start" });
+    setFocusID(undefined);
+  }, [focusID, chosen?.id]);
 
   return (
     <>
-      <h1>{t("Problems")}</h1>
-      <p className="sub">
-        {t("Warnings and errors from rendimiento itself in the last 30 days: configs it rejected, emails it could not send, DNS or GitHub calls that failed. Repeats are grouped. A problem stays open for {n} hours after it last happened, until rendimiento sees it fixed (a later push accepted, a later email sent, or, for work it retries by itself, 30 minutes without failing again), or until dismissed; it reopens if it happens again. Outages of your apps are on each app's Reliability tab.", { n: data?.openForHours ?? 24 })}
-        {session.operator && <>{" "}<Link to="/registro" className="registro-enlace">{t("The platform's whole log")}</Link></>}
-      </p>
+      <CabeceraCotija title={t("Problems")} scene={
+        <g className={data && all.some(isOpenP) ? "plaza-aviso" : undefined} stroke="#643322" strokeWidth="2.5" strokeLinecap="round">
+          <path d="M170 31v8" />
+          <circle cx="170" cy="72" r="5" fill="#f59b24" />
+          <path d="M148 69q7-6 7-16a15 15 0 0 1 30 0q0 10 7 16Z" fill="#ffd168" />
+          <path d="M156 61h28" stroke="var(--grana)" />
+        </g>
+      }>
+        <p>{t("Choose a warning or error to see what happened, where and how often in the last 30 days.")}</p>
+        <details className="plaza-ayuda">
+          <summary>{t("When does a problem close?")}</summary>
+          <p>
+            {t("Warnings and errors from rendimiento itself in the last 30 days: configs it rejected, emails it could not send, DNS or GitHub calls that failed. Repeats are grouped. A problem stays open for {n} hours after it last happened, until rendimiento sees it fixed (a later push accepted, a later email sent, or, for work it retries by itself, 30 minutes without failing again), or until dismissed; it reopens if it happens again. Outages of your apps are on each app's Reliability tab.", { n: data?.openForHours ?? 24 })}
+          </p>
+        </details>
+        {session.operator && <Link to="/registro" className="registro-enlace">{t("The platform's whole log")}</Link>}
+      </CabeceraCotija>
       {!data && !error && <Esqueleto><div className="problema-cuentas">{Array.from({ length: 4 }, (_, i) => <Hueso key={i} className="esq-cuenta" />)}</div></Esqueleto>}
       {data && (
         <div className="problema-cuentas" role="group" aria-label={t("Filter problems")}>
           {filtros.map((f) => (
             <button key={f.id} className="problema-cuenta" aria-pressed={ver === f.id} onClick={() => poner("ver", ver === f.id ? "" : f.id)}>
-              <span>{t(f.label)}</span>
+              <span>{f.label}</span>
               <b style={{ color: f.color }}>{all.filter(f.test).length}</b>
             </button>
           ))}
         </div>
       )}
-      <div className="rel-filters">
+      <div className="rel-filters plaza-filtros">
         <label className="small">{t("App")}{" "}
           <select value={app} onChange={(e) => poner("app", e.target.value)}>
             <option value="">{t("All apps and the platform")}</option>
@@ -367,7 +394,9 @@ export function Problems() {
       {data && all.length === 0 && (
         <div className="card empty"><p>{app ? t("No problems in the last 30 days for {app}.", { app }) : t("No problems in the last 30 days.")}</p></div>
       )}
-      {data && all.length > 0 && shown.length === 0 && <div className="card empty"><p>{t("Nothing here.")}</p></div>}
+      {data && all.length > 0 && shown.length === 0 && <div className="card empty" role="status"><p>{t("Nothing here.")}</p>
+        <button onClick={() => poner("ver", "")}>{t("Remove this filter")}</button>
+      </div>}
       {chosen && (
         <div className="lista-detalle problemas">
           <aside className="ld-lista" aria-label={t("Problems")}>
