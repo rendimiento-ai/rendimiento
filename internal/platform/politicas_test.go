@@ -103,6 +103,16 @@ policies:
 		}
 		return r
 	}
+	// decisionOf waits for the policies' decision of a run: the run says
+	// it passed a moment before rendimiento keeps what they decided.
+	decisionOf := func(r *store.Run) (store.RunPolitica, bool) {
+		t.Helper()
+		for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(50 * time.Millisecond) {
+			if rp, ok, err := p.Store.PoliticaDeRun(ctx, r.ID); err == nil && ok || time.Now().After(deadline) {
+				return rp, ok
+			}
+		}
+	}
 	merged := func() []int {
 		fake.mu.Lock()
 		defer fake.mu.Unlock()
@@ -117,7 +127,7 @@ policies:
 
 	// An agent's migration waits for two people.
 	mig := push("encargo-9-migracion", sha('2'))
-	if rp, ok, _ := p.Store.PoliticaDeRun(ctx, mig.ID); !ok || rp.Policy != "lo-delicado" || rp.People != 2 || rp.Auto {
+	if rp, ok := decisionOf(mig); !ok || rp.Policy != "lo-delicado" || rp.People != 2 || rp.Auto {
 		t.Fatalf("the migration's decision: %+v %v", rp, ok)
 	}
 	if _, err := p.ApproveMerge(ctx, mig.ID, "ana"); err != nil {
