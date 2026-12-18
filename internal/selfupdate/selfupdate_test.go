@@ -14,6 +14,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
+	"github.com/rendimiento-ai/rendimiento/internal/importar"
 	"github.com/rendimiento-ai/rendimiento/internal/store"
 )
 
@@ -231,5 +232,64 @@ func TestStatusIsKept(t *testing.T) {
 	}
 	if st, _ := u.Status(ctx); st.Available {
 		t.Errorf("after an update, Status still says %+v", st)
+	}
+}
+
+// importadas is a fake store of imported packages.
+type importadas []importar.Importacion
+
+func (i importadas) VersionesImportadas(context.Context) ([]importar.Importacion, error) {
+	return i, nil
+}
+
+const imp = "registry.example.lan:5000/rendimiento@sha256:cccc"
+
+// An imported package is offered like a release; in the mode «nothing
+// external» it is the only way to update (encargo 122).
+func TestImportadas(t *testing.T) {
+	ctx := context.Background()
+	u := updater(t, old)
+	u.Importadas = importadas{{
+		ID: 7, Estado: importar.Lista, Imagen: imp, Hecha: time.Now(),
+		Resumen: &importar.Resumen{Version: importar.Version{Version: "0.3.0", SHA: "c9", Fecha: time.Now().Add(time.Hour)}},
+	}}
+	st, err := u.Status(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Latest == nil || st.Latest.Importada != 7 || st.Latest.Version != "0.3.0" || !st.Available || st.Manifests != nil {
+		t.Errorf("latest %+v available %v manifests %+v, want import 7 available", st.Latest, st.Available, st.Manifests)
+	}
+	if _, err := u.UpdateImportada(ctx, 8, "ana"); err == nil {
+		t.Error("import 8 is not ready: want an error")
+	}
+	v, err := u.UpdateImportada(ctx, 7, "ana")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var d appsv1.Deployment
+	if err := u.Kube.Get(ctx, client.ObjectKey{Namespace: "rendimiento-system", Name: "rendimiento"}, &d); err != nil {
+		t.Fatal(err)
+	}
+	if got := d.Spec.Template.Spec.Containers[0].Image; got != imp || v.Image != imp {
+		t.Errorf("deployment image %s, want %s", got, imp)
+	}
+	if a := d.Spec.Template.Annotations; a["rendimiento.ai/release"] != "importada-0.3.0" {
+		t.Errorf("annotations %v", a)
+	}
+
+	// Nothing external: no build releases, and no app needed.
+	u = updater(t, old)
+	u.App, u.SoloImportadas = "", true
+	u.Importadas = importadas{{ID: 7, Estado: importar.Lista, Imagen: imp, Hecha: time.Now()}}
+	if _, err := u.Update(ctx, 2, "ana"); err == nil {
+		t.Error("a build release in the mode «nothing external»: want an error")
+	}
+	st, err = u.status(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Latest == nil || st.Latest.Importada != 7 || st.Current != nil {
+		t.Errorf("nothing external: latest %+v current %+v", st.Latest, st.Current)
 	}
 }

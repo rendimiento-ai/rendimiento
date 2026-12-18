@@ -7,7 +7,8 @@
 # checks it against SHA256SUMS and imports it. The Helm
 # chart goes with it, its version and appVersion set to the tag's (so it
 # installs that release's image), attached to the release and pushed to
-# oci://ghcr.io/rendimiento-ai/charts. rendimiento tested the change before
+# oci://ghcr.io/rendimiento-ai/charts. So do the signed packages a cluster
+# without internet imports to update (encargo 122). rendimiento tested the change before
 # it was merged; this only builds and publishes.
 name: binarios
 
@@ -66,6 +67,34 @@ jobs:
             exit 0
           fi
           go run ./hack/firmar dist/SHA256SUMS
+      # Updating without internet (encargo 122, decisión 271): the image for
+      # both processors (the same Dockerfile as imagen.yml), the platform's
+      # manifests, the migrations and the notes, in one package signed with
+      # the same key; and the dumps of OSV for the mirror at home in another,
+      # so a cluster with nothing external updates both from Environment →
+      # Import version (or its folder IMPORTAR_DIR).
+      - name: The packages, to update without internet
+        env:
+          FIRMA_VERSIONES: ${{ secrets.FIRMA_VERSIONES }}
+        run: |
+          if [ -z "$FIRMA_VERSIONES" ]; then
+            echo "::warning title=No packages::the secret FIRMA_VERSIONES is not set: this release has no packages to update without internet"
+            exit 0
+          fi
+          version=${GITHUB_REF_NAME#v}
+          docker buildx build --platform linux/amd64,linux/arm64 --provenance=false --sbom=false \
+            --build-arg GIT_SHA="$GITHUB_SHA" --build-arg VERSION="$version" \
+            --output type=oci,dest=dist/imagen.tar .
+          mkdir -p dist/imagen && tar -xf dist/imagen.tar -C dist/imagen && rm dist/imagen.tar
+          cat cambios/*.md > dist/NOTAS.md 2>/dev/null || true
+          go run ./hack/paquete -version "$version" -sha "$GITHUB_SHA" -imagen dist/imagen -deploy deploy \
+            -migraciones internal/store/migrations -notas dist/NOTAS.md -o "dist/rendimiento-$version.paquete"
+          mkdir -p dist/osv
+          for eco in npm PyPI Go; do
+            curl -fsSL --retry 3 -o "dist/osv/$eco.zip" "https://osv-vulnerabilities.storage.googleapis.com/$eco/all.zip"
+          done
+          go run ./hack/paquete -version "$version" -osv dist/osv -o "dist/rendimiento-$version-osv.paquete"
+          rm -rf dist/imagen dist/osv dist/NOTAS.md
       - name: The Helm chart, with this release's version
         if: startsWith(github.ref, 'refs/tags/')
         run: |
@@ -86,6 +115,7 @@ jobs:
             dist/rendimiento-wsl-amd64.tar.gz
             dist/rendimiento-windows-amd64.exe
             dist/rendimiento-*.tgz
+            dist/rendimiento-*.paquete
           generate_release_notes: true
 
   # After a release: the notes in cambios/ and the changelog's "Unreleased"

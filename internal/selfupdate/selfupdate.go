@@ -20,6 +20,7 @@ import (
 
 	"github.com/rendimiento-ai/rendimiento/internal/fresco"
 	"github.com/rendimiento-ai/rendimiento/internal/i18n"
+	"github.com/rendimiento-ai/rendimiento/internal/importar"
 	"github.com/rendimiento-ai/rendimiento/internal/store"
 )
 
@@ -47,12 +48,25 @@ type Updater struct {
 	// repository (GitHub's compare). With it, Status says when the
 	// manifests changed since the last `make deploy`; nil skips that check.
 	Changes Changes
+	// Importadas, when set, adds the versions imported from packages (the
+	// Environment page's «Import version») to those offered.
+	Importadas Importadas
+	// SoloImportadas is the mode «nothing external» (encargo 111): the
+	// platform only updates from imported packages, never from its own
+	// builds (whose images come from outside).
+	SoloImportadas bool
 
 	mu      sync.Mutex
 	changed map[[2]string][]string // two commits never change: compare once
 
 	once     sync.Once
 	statuses fresco.Cache[struct{}, *Status]
+}
+
+// Importadas are the versions imported by hand, from a signed package
+// (encargo 122): the store's imports that are ready.
+type Importadas interface {
+	VersionesImportadas(ctx context.Context) ([]importar.Importacion, error)
 }
 
 // Changes is the part of the GitHub client the manifest check uses.
@@ -77,12 +91,15 @@ type Manifests struct {
 	Changed []string `json:"changed,omitempty"`
 }
 
-// Version is one release of the platform.
+// Version is one release of the platform: a release of its own builds, or
+// an imported package (Importada, its import's id; Release is 0).
 type Version struct {
-	Release int64     `json:"release"`
-	SHA     string    `json:"sha"`
-	Image   string    `json:"image"`
-	At      time.Time `json:"at"`
+	Release   int64     `json:"release,omitempty"`
+	Importada int64     `json:"importada,omitempty"`
+	Version   string    `json:"version,omitempty"` // the package's version name
+	SHA       string    `json:"sha"`
+	Image     string    `json:"image"`
+	At        time.Time `json:"at"`
 }
 
 type Status struct {
@@ -138,7 +155,9 @@ func (u *Updater) status(ctx context.Context) (*Status, error) {
 	if len(versions) > 0 {
 		st.Latest = &versions[0]
 		st.Available = digest(st.Latest.Image) != st.Running
-		st.Manifests = u.manifests(ctx, app, st.Latest.SHA)
+		if app != nil && st.Latest.Release > 0 {
+			st.Manifests = u.manifests(ctx, app, st.Latest.SHA)
+		}
 	}
 	return st, nil
 }
@@ -191,13 +210,16 @@ func isManifest(path string) bool {
 // over (the new pods start, migrate the database and take over, then the old
 // ones stop) within a minute or two; the request answers before that.
 func (u *Updater) Update(ctx context.Context, release int64, login string) (*Version, error) {
+	if u.SoloImportadas {
+		return nil, errors.New(M("in the mode «nothing external» the platform only updates from imported packages"))
+	}
 	_, versions, err := u.versions(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var v *Version
 	for i := range versions {
-		if versions[i].Release == release {
+		if versions[i].Release == release && release > 0 {
 			v = &versions[i]
 			break
 		}
@@ -205,6 +227,26 @@ func (u *Updater) Update(ctx context.Context, release int64, login string) (*Ver
 	if v == nil {
 		return nil, fmt.Errorf(M("release %d of %s has no image of rendimiento"), release, u.App)
 	}
+	return u.apply(ctx, v, login)
+}
+
+// UpdateImportada points the platform's Deployments at an imported
+// package's image (its import's id), like Update.
+func (u *Updater) UpdateImportada(ctx context.Context, id int64, login string) (*Version, error) {
+	_, versions, err := u.versions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for i := range versions {
+		if versions[i].Importada == id && id > 0 {
+			return u.apply(ctx, &versions[i], login)
+		}
+	}
+	return nil, fmt.Errorf(M("import %d is not a version ready to update to"), id)
+}
+
+// apply patches every Deployment to v's image.
+func (u *Updater) apply(ctx context.Context, v *Version, login string) (*Version, error) {
 	// The other services first: the one answering this request goes last.
 	for _, name := range u.Also {
 		if err := u.patch(ctx, name, v, login); err != nil && !apierrors.IsNotFound(err) {
@@ -237,13 +279,54 @@ func (u *Updater) patch(ctx context.Context, name string, v *Version, login stri
 	if d.Spec.Template.Annotations == nil {
 		d.Spec.Template.Annotations = map[string]string{}
 	}
-	d.Spec.Template.Annotations["rendimiento.ai/release"] = fmt.Sprint(v.Release)
+	if v.Importada > 0 {
+		d.Spec.Template.Annotations["rendimiento.ai/release"] = importar.Etiqueta(v.Version)
+	} else {
+		d.Spec.Template.Annotations["rendimiento.ai/release"] = fmt.Sprint(v.Release)
+	}
 	d.Spec.Template.Annotations["rendimiento.ai/updated-by"] = login
 	return u.Kube.Patch(ctx, &d, client.StrategicMergeFrom(before))
 }
 
-// versions are the app's releases that hold a platform image, newest first.
+// versions are the versions offered, newest first: the app's releases
+// that hold a platform image (none in SoloImportadas, or with no App) and
+// the imported packages.
 func (u *Updater) versions(ctx context.Context) (*store.App, []Version, error) {
+	var app *store.App
+	var out []Version
+	if u.App != "" && !u.SoloImportadas {
+		var err error
+		app, out, err = u.builds(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+	}
+	if u.Importadas != nil {
+		imps, err := u.Importadas.VersionesImportadas(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		for _, imp := range imps {
+			if imp.Imagen == "" || digest(imp.Imagen) == "" {
+				continue
+			}
+			v := Version{Importada: imp.ID, Image: imp.Imagen, At: imp.Hecha}
+			if imp.Resumen != nil {
+				v.Version, v.SHA = imp.Resumen.Version.Version, imp.Resumen.Version.SHA
+				if !imp.Resumen.Version.Fecha.IsZero() {
+					v.At = imp.Resumen.Version.Fecha
+				}
+			}
+			out = append(out, v)
+		}
+		// Newest first by the version's date; the same date keeps the order.
+		slices.SortStableFunc(out, func(a, b Version) int { return b.At.Compare(a.At) })
+	}
+	return app, out, nil
+}
+
+// builds are the app's releases that hold a platform image, newest first.
+func (u *Updater) builds(ctx context.Context) (*store.App, []Version, error) {
 	app, err := u.Releases.GetApp(ctx, u.App)
 	if errors.Is(err, store.ErrNotFound) {
 		return nil, nil, fmt.Errorf(M("%s is not an app here: rendimiento updates itself from its own repository's releases"), u.App)

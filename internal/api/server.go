@@ -209,8 +209,14 @@ type Server struct {
 	TrackerSite string
 	// Mercado opens and keeps pages made from a form (nil: off).
 	Mercado *mercado.Mercado
-	// Update moves rendimiento to an image it built itself (nil: off).
+	// Update moves rendimiento to an image it built itself, or to one
+	// imported from a signed package (nil: off).
 	Update *selfupdate.Updater
+	// ImportarCarpeta says the control service imports the packages put in
+	// IMPORTAR_DIR; ImportarRegistro is the registry their images go to
+	// (encargo 122).
+	ImportarCarpeta  bool
+	ImportarRegistro string
 	// Publicadas says which rendimiento is published (nil: not asked), and
 	// Version and Modo which one runs here, and how it was installed
 	// ("local": a computer; "kubernetes": a cluster).
@@ -498,6 +504,11 @@ func (s *Server) Handler() http.Handler {
 	plat(store.MemberAdmin, "POST /api/platform/back", s.platformBack)
 	plat(store.MemberAdmin, "PUT /api/platform/auto-update", s.platformAutoUpdate)
 	plat(store.MemberAdmin, "POST /api/platform/update", s.updatePlatform)
+	// Updating without internet (encargo 122): a signed package, uploaded
+	// in pieces or put in IMPORTAR_DIR (importar.go).
+	plat(store.MemberAdmin, "GET /api/platform/importar", s.getImportar)
+	plat(store.MemberAdmin, "PUT /api/platform/importar/partes/{n}", s.putParteImportar)
+	plat(store.MemberAdmin, "POST /api/platform/importar", s.pedirImportar)
 	// Dormir and Despertar, on a computer (internal/api/dormir.go).
 	plat(store.MemberGuest, "GET /api/dormir", s.getDormir)
 	plat(store.MemberAdmin, "POST /api/dormir", s.postDormir)

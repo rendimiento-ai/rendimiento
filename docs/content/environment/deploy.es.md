@@ -351,6 +351,8 @@ Con `SELF_APP` puesto en el nombre de la aplicación con la que está incorporad
 
 Para regresar a una imagen construida a mano: `kubectl -n rendimiento-system set image deploy --all rendimiento=registry.example.lan:5000/rendimiento:latest`.
 
+Sin internet, o con `NADA_EXTERNO=1`, una versión llega en cambio como un paquete firmado, que se importa en la misma página: [Actualizar sin internet](importar.md). Su botón hace lo mismo que este, con o sin `SELF_APP`.
+
 !!! note "De un Deployment a tres"
     Una plataforma que corría como un solo Deployment pasa a tres en dos pasos, en este orden: **Actualizar** a una versión que conoce `ROLE` (todavía corre todo en un proceso) y luego `make deploy`, que agrega `rendimiento-control` y `rendimiento-worker` con la imagen que está corriendo y convierte `rendimiento` en la API. Al revés, los Deployments nuevos arrancarían una imagen que no conoce su función.
 

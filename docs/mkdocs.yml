@@ -74,6 +74,7 @@ plugins:
             Nothing external: Sin nada externo
             Mirrors for builds: Espejos para las construcciones
             The mirror of OSV: El espejo de OSV
+            Updating without internet: Actualizar sin internet
             Signed provenance and admission: Procedencia firmada y admisión
             Architecture: Arquitectura
             Big picture: Panorama general
@@ -192,6 +193,7 @@ nav:
       - Nothing external: environment/sin-nada-externo.md
       - Mirrors for builds: environment/espejos.md
       - The mirror of OSV: environment/espejo-osv.md
+      - Updating without internet: environment/importar.md
       - Signed provenance and admission: environment/procedencia.md
   - Architecture:
       - architecture/index.md

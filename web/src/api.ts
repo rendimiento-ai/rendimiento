@@ -3192,6 +3192,11 @@ export const envApi = {
   autoUpdate: (on: boolean) => request<void>("PUT", "/api/platform/auto-update", { on }),
   published: (refresh = false) => request<Published>("GET", `/api/platform/published${refresh ? "?refresh=1" : ""}`),
   update: (release: number) => request<PlatformRelease>("POST", "/api/platform/update", { release }),
+  /** Updates to a version imported from its signed package (encargo 122). */
+  updateImportada: (importada: number) => request<PlatformRelease>("POST", "/api/platform/update", { importada }),
+  importaciones: () => request<VistaImportar>("GET", "/api/platform/importar"),
+  parteImportar: (n: number, pieza: Blob) => enviarPieza(`/api/platform/importar/partes/${n}`, pieza),
+  pedirImportar: (partes: number) => request<VistaImportar>("POST", "/api/platform/importar", { partes }),
   capacity: () => request<CapacityView>("GET", "/api/environment/capacity"),
   // The nodes «a ratos» are left out: their drawers set them.
   saveCapacity: (c: Capacity) => request<CapacityView>("PUT", "/api/environment/capacity", { ...c, aRatos: undefined }),
@@ -3325,10 +3330,53 @@ export interface LlaveResultado {
 
 // rendimiento's own versions: the images its repository's builds made.
 export interface PlatformRelease {
-  release: number;
+  /** A release of the platform's own builds; 0 or absent for an imported package. */
+  release?: number;
+  /** The import's id, for a version imported from its signed package (encargo 122). */
+  importada?: number;
+  /** The imported package's version name. */
+  version?: string;
   sha: string;
   image: string;
   at: string;
+}
+
+/** What an imported package brought (importar.Resumen). */
+export interface ResumenImportado {
+  version: string;
+  sha?: string;
+  fecha?: string;
+  notas?: string;
+  digest?: string;
+  plataformas?: string[];
+  deploy?: string[];
+  migraciones?: string[];
+  osv?: { ecosistema: string; avisos: number }[];
+  archivos: number;
+  bytes: number;
+}
+
+/** One package of a version, imported or being imported (importar.Importacion). */
+export interface Importacion {
+  id: number;
+  origen: "subida" | "carpeta";
+  archivo?: string;
+  por?: string;
+  estado: "pendiente" | "importando" | "lista" | "fallo";
+  error?: string;
+  imagen?: string;
+  creada: string;
+  hecha?: string;
+  resumen?: ResumenImportado;
+}
+
+/** The Environment page's «Import version» (api.VistaImportar). */
+export interface VistaImportar {
+  importaciones: Importacion[];
+  pieza: number;
+  carpeta: boolean;
+  registro?: string;
+  nadaExterno: boolean;
 }
 
 /** Which rendimiento is published (api.Published), for the platform's administrators. */
