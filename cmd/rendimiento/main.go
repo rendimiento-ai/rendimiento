@@ -697,7 +697,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 		Store: st, Dir: os.Getenv("IMPORTAR_DIR"), Log: log.With("component", "importar"),
 		CargarOSV: func(ctx context.Context, eco, por string, r io.Reader) (int, error) {
 			if !osv.EcosistemaValido(eco) {
-				return 0, fmt.Errorf(i18n.M("the mirror of OSV does not take the ecosystem %s"), eco)
+				return 0, errors.New(i18n.M("the mirror of OSV does not take the ecosystem %s", eco))
 			}
 			v, err := st.CargarVolcadoOSV(ctx, eco, por, func(fila func(osv.Fila) error) (time.Time, int, error) {
 				fecha, n, err := osv.LeerVolcado(r, eco, fila)
