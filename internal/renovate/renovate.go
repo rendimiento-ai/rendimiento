@@ -31,6 +31,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/events"
 	"github.com/rendimiento-ai/rendimiento/internal/forja"
 	gh "github.com/rendimiento-ai/rendimiento/internal/github"
+	"github.com/rendimiento-ai/rendimiento/internal/gitops"
 	"github.com/rendimiento-ai/rendimiento/internal/store"
 )
 
@@ -234,8 +235,9 @@ type target struct {
 	repos        []string
 }
 
-// Repos lists what a run would cover: apps with Renovate switched on, plus
-// the extra repositories.
+// Repos lists what a run would cover: apps with Renovate switched on, the
+// extra repositories, and the configuration repositories Renovate covers
+// (encargo 161).
 func (r *Runner) Repos(ctx context.Context, s Settings) ([]string, error) {
 	apps, err := r.Store.AppsWithAddon(ctx, Name)
 	if err != nil {
@@ -255,7 +257,50 @@ func (r *Runner) Repos(ctx context.Context, s Settings) ([]string, error) {
 			out = append(out, repo)
 		}
 	}
+	confs, err := r.configRepos(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range confs {
+		if !seen[strings.ToLower(c.repo)] {
+			seen[strings.ToLower(c.repo)] = true
+			out = append(out, c.repo)
+		}
+	}
 	sort.Strings(out)
+	return out, nil
+}
+
+// configRepo is an app's configuration repository that Renovate covers
+// (encargo 161), with the app it belongs to.
+type configRepo struct {
+	app  *store.App
+	repo string
+}
+
+// configRepos are the configuration repositories of the apps in Git manda
+// with Renovate switched on there: the repository that holds the
+// renovate.json rendimiento wrote.
+func (r *Runner) configRepos(ctx context.Context) ([]configRepo, error) {
+	if r.Store == nil {
+		return nil, nil
+	}
+	gs, err := r.Store.AppsGitOpsRenovate(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []configRepo
+	for _, g := range gs {
+		app, err := r.Store.GetAppByID(ctx, g.AppID)
+		if errors.Is(err, store.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		h := gitops.HogarDe(*g, gitops.PrimerAmbiente(app.Spec))
+		out = append(out, configRepo{app: app, repo: h.Repo})
+	}
 	return out, nil
 }
 
@@ -365,6 +410,27 @@ func (r *Runner) otherTargets(ctx context.Context) ([]target, error) {
 			out = append(out, target{forja: name, installation: a.InstallationID})
 		}
 		out[i].repos = append(out[i].repos, a.Repo)
+	}
+	// Their configuration repositories, through the same connection
+	// (encargo 161).
+	confs, err := r.configRepos(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range confs {
+		name := c.app.ForjaOf()
+		if name == store.ForjaGitHub || seen[strings.ToLower(c.repo)] {
+			continue
+		}
+		seen[strings.ToLower(c.repo)] = true
+		key := fmt.Sprintf("%s/%d", name, c.app.InstallationID)
+		i, ok := at[key]
+		if !ok {
+			i = len(out)
+			at[key] = i
+			out = append(out, target{forja: name, installation: c.app.InstallationID})
+		}
+		out[i].repos = append(out[i].repos, c.repo)
 	}
 	for i := range out {
 		sort.Strings(out[i].repos)

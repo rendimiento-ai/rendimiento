@@ -46,6 +46,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/fresco"
 	gh "github.com/rendimiento-ai/rendimiento/internal/github"
 	"github.com/rendimiento-ai/rendimiento/internal/gitlab"
+	"github.com/rendimiento-ai/rendimiento/internal/gitops"
 	"github.com/rendimiento-ai/rendimiento/internal/i18n"
 	"github.com/rendimiento-ai/rendimiento/internal/ia"
 	"github.com/rendimiento-ai/rendimiento/internal/infra"
@@ -208,8 +209,14 @@ type Server struct {
 	TrackerSite string
 	// Mercado opens and keeps pages made from a form (nil: off).
 	Mercado *mercado.Mercado
-	// Update moves rendimiento to an image it built itself (nil: off).
+	// Update moves rendimiento to an image it built itself, or to one
+	// imported from a signed package (nil: off).
 	Update *selfupdate.Updater
+	// ImportarCarpeta says the control service imports the packages put in
+	// IMPORTAR_DIR; ImportarRegistro is the registry their images go to
+	// (encargo 122).
+	ImportarCarpeta  bool
+	ImportarRegistro string
 	// Publicadas says which rendimiento is published (nil: not asked), and
 	// Version and Modo which one runs here, and how it was installed
 	// ("local": a computer; "kubernetes": a cluster).
@@ -497,6 +504,11 @@ func (s *Server) Handler() http.Handler {
 	plat(store.MemberAdmin, "POST /api/platform/back", s.platformBack)
 	plat(store.MemberAdmin, "PUT /api/platform/auto-update", s.platformAutoUpdate)
 	plat(store.MemberAdmin, "POST /api/platform/update", s.updatePlatform)
+	// Updating without internet (encargo 122): a signed package, uploaded
+	// in pieces or put in IMPORTAR_DIR (importar.go).
+	plat(store.MemberAdmin, "GET /api/platform/importar", s.getImportar)
+	plat(store.MemberAdmin, "PUT /api/platform/importar/partes/{n}", s.putParteImportar)
+	plat(store.MemberAdmin, "POST /api/platform/importar", s.pedirImportar)
 	// Dormir and Despertar, on a computer (internal/api/dormir.go).
 	plat(store.MemberGuest, "GET /api/dormir", s.getDormir)
 	plat(store.MemberAdmin, "POST /api/dormir", s.postDormir)
@@ -615,11 +627,15 @@ func (s *Server) Handler() http.Handler {
 	// Where the app keeps its configuration in git (GitOps, encargo 157).
 	auth(store.MemberGuest, "GET /api/apps/{app}/gitops", s.getGitOps)
 	auth(store.MemberAdmin, "PUT /api/apps/{app}/gitops", s.putGitOps)
+	auth(store.MemberAdmin, "PUT /api/apps/{app}/gitops/renovate", s.putRenovateGit)
 	auth(store.MemberCollaborator, "POST /api/apps/{app}/gitops/export", s.exportGitOps)
 	auth(store.MemberGuest, "GET /api/apps/{app}/gitops/vista-previa", s.vistaPreviaGit)
 	auth(store.MemberCollaborator, "POST /api/apps/{app}/gitops/sincronizar", s.sincronizarGit)
 	auth(store.MemberAdmin, "POST /api/apps/{app}/gitops/desvio/{ambiente}/regresar", s.regresarDesvio)
 	auth(store.MemberAdmin, "POST /api/apps/{app}/gitops/desvio/{ambiente}/guardar", s.guardarDesvio)
+	// Other forms of the repository (encargo 160).
+	auth(store.MemberCollaborator, "POST /api/apps/{app}/gitops/promover/{ambiente}", s.promoverEnGit)
+	auth(store.MemberGuest, "GET /api/apps/{app}/gitops/desvio-ramas", s.desvioRamas)
 	auth(store.MemberAdmin, "PUT /api/apps/{app}/solo-local", s.putAppSoloLocal)
 	// How the app's default branch is protected on its forja (encargo 141).
 	auth(store.MemberGuest, "GET /api/apps/{app}/proteccion", s.getProteccion)
@@ -1401,8 +1417,10 @@ func (s *Server) atenderEvento(ctx context.Context, f forja.Forja, ev forja.Even
 	if s.Platform != nil {
 		if apps, err := s.Store.AppsGitManda(ctx); err == nil {
 			for _, g := range apps {
-				if strings.EqualFold(push.Repo, g.Repo) {
-					s.Platform.LeerGitManda(g.Repo)
+				// In repos each environment has its own repository
+				// (encargo 160): a push to any of them is read.
+				if gitops.UsaRepo(*g, push.Repo) {
+					s.Platform.LeerGitManda(push.Repo)
 					break
 				}
 			}

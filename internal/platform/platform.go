@@ -1160,6 +1160,11 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 			status, msg = store.RunFailed, mensajeDetenida(*rev, run.Deploy)
 		}
 	}
+	if status == store.RunSucceeded && run.Deploy {
+		// Renovate in the configuration repository (encargo 161): a push
+		// keeps the third-party images git has for where it deploys.
+		sp = p.tercerosDeGit(ctx, app, sp)
+	}
 	if status == store.RunSucceeded && run.Deploy && len(sp.Services) == 0 && len(sp.Builds) == 0 {
 		msg = M("tested; there is nothing to deploy") // a library: its tasks are its checks
 	} else if status == store.RunSucceeded && run.Deploy && sp.FirstEnvironment() != "" {

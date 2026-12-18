@@ -1464,8 +1464,77 @@ export interface PlanGit {
   /** How many changes it would make: 0 means git and what runs are the same. */
   porActualizar: number;
 }
+/** The form of the configuration repository (encargo 160): a folder per environment on one branch (the recommended
+ *  one), a branch per environment, or a repository per environment. */
+export type GitOpsForma = "carpetas" | "ramas" | "repos";
+/** Where one environment lives when the default does not fit (store.LugarGitOps): its repository (repos) and branch. */
+export interface LugarGitOps {
+  repo?: string;
+  rama?: string;
+}
+/** One environment's place in the app's form, and its files (api.SitioVista). */
+export interface SitioGitOps {
+  ambiente: string;
+  forma: GitOpsForma;
+  repo: string;
+  rama: string;
+  dir?: string;
+  /** The files: the app's spec, which version runs there (rendimiento writes it) and where it runs. */
+  base: string;
+  version: string;
+  destino: string;
+  /** The third-party images of that environment, which Renovate updates (encargo 161). */
+  terceros?: string;
+}
+/** Renovate in the configuration repository (api.RenovateGitVista, encargo 161). */
+export interface RenovateGitVista {
+  /** Where renovate.json lives: the repository and branch Renovate opens its pull requests against. */
+  forma: GitOpsForma;
+  repo: string;
+  rama: string;
+  /** The first environment, and the file Renovate changes there (its terceros.yaml). */
+  ambiente: string;
+  archivo: string;
+  base: string;
+  /** The third-party images it updates, and the services whose images rendimiento builds (those move by promotion). */
+  terceros: string[];
+  propias: string[];
+  /** The commit that wrote renovate.json, in the answer to switching it on. */
+  commit?: string;
+}
+/** A pull request rendimiento opened in a configuration repository (gitops.Solicitud). */
+export interface SolicitudGit {
+  repo: string;
+  base: string;
+  rama: string;
+  numero?: number;
+  url?: string;
+  /** Why it could not be opened. */
+  error?: string;
+}
+/** One line two branches differ in: "+" only in the branch promoted from, "-" only in the one promoted to. */
+export interface LineaDesvio {
+  tipo: "+" | "-";
+  texto: string;
+}
+/** What merging one environment's branch into the next one's takes along besides version.yaml (gitops.DesvioRama). */
+export interface DesvioRama {
+  de: string;
+  a: string;
+  ramaDe: string;
+  ramaA: string;
+  archivos: { archivo: string; solo?: "de" | "a"; lineas: LineaDesvio[]; total: number }[];
+  lineas: number;
+}
 export interface GitOpsVista {
   mode: GitOpsMode;
+  /** The form of the repository, and where each environment lives when it is not the default (encargo 160). */
+  forma: GitOpsForma;
+  lugares?: Record<string, LugarGitOps>;
+  /** Where each environment's files are in that form, production last. */
+  sitios?: SitioGitOps[];
+  /** The pull requests a change of form opened (only in the answer to the change). */
+  solicitudes?: SolicitudGit[];
   /** owner/name on the app's forja, never the app's own repository. */
   repo: string;
   branch: string;
@@ -1486,6 +1555,9 @@ export interface GitOpsVista {
   syncAt?: string;
   /** In Git manda: the fields changed by hand, by environment. */
   desvio?: Record<string, DesvioCampo[]>;
+  /** Whether Renovate covers the configuration repository (only in Git manda), and what it covers (encargo 161). */
+  renovate?: boolean;
+  renovateGit?: RenovateGitVista;
 }
 
 /** How an app's default branch is protected on its forja, at its last look (api.ProteccionVista, encargo 141). */
@@ -2581,11 +2653,26 @@ export const api = {
   setAppAutoEncargo: (app: string, mode: AutoEncargo | "") => request<void>("PUT", `/api/apps/${app}/auto-encargo`, { mode }),
   setAppAutoMerge: (app: string, on: boolean, any: boolean) => request<void>("PUT", `/api/apps/${app}/auto-merge`, { on, any }),
   gitops: (app: string) => request<GitOpsVista>("GET", `/api/apps/${app}/gitops`),
-  setGitOps: (app: string, g: { mode: GitOpsMode; repo: string; branch: string; folder: string }) => request<GitOpsVista>("PUT", `/api/apps/${app}/gitops`, g),
+  setGitOps: (
+    app: string,
+    g: { mode: GitOpsMode; repo: string; branch: string; folder: string; forma: GitOpsForma; lugares: Record<string, LugarGitOps> },
+  ) => request<GitOpsVista>("PUT", `/api/apps/${app}/gitops`, g),
   exportGitOps: (app: string) => request<GitOpsVista>("POST", `/api/apps/${app}/gitops/export`),
+  /** Switches Renovate in the configuration repository (encargo 161): on writes renovate.json there. */
+  setRenovateGit: (app: string, renovate: boolean) => request<GitOpsVista>("PUT", `/api/apps/${app}/gitops/renovate`, { renovate }),
   /** What Git manda would change: with a repository not saved yet, or the saved one. */
-  vistaPreviaGit: (app: string, g?: { repo: string; branch: string; folder: string }) =>
-    request<PlanGit>("GET", `/api/apps/${app}/gitops/vista-previa` + (g ? `?${new URLSearchParams(g)}` : "")),
+  vistaPreviaGit: (app: string, g?: { repo: string; branch: string; folder: string; forma?: GitOpsForma; lugares?: Record<string, LugarGitOps> }) =>
+    request<PlanGit>(
+      "GET",
+      `/api/apps/${app}/gitops/vista-previa` +
+        (g
+          ? `?${new URLSearchParams({ repo: g.repo, branch: g.branch, folder: g.folder, forma: g.forma ?? "", lugares: JSON.stringify(g.lugares ?? {}) })}`
+          : ""),
+    ),
+  /** Opens the pull request that promotes to amb the version of the environment before it (encargo 160). */
+  promoverEnGit: (app: string, amb: string) => request<SolicitudGit>("POST", `/api/apps/${app}/gitops/promover/${encodeURIComponent(amb)}`),
+  /** What merging each environment's branch into the next one's takes along, for the form ramas. */
+  desvioRamas: (app: string) => request<DesvioRama[]>("GET", `/api/apps/${app}/gitops/desvio-ramas`),
   sincronizarGit: (app: string) => request<PlanGit>("POST", `/api/apps/${app}/gitops/sincronizar`),
   regresarDesvio: (app: string, amb: string) => request<void>("POST", `/api/apps/${app}/gitops/desvio/${encodeURIComponent(amb)}/regresar`),
   guardarDesvio: (app: string, amb: string) => request<{ url: string }>("POST", `/api/apps/${app}/gitops/desvio/${encodeURIComponent(amb)}/guardar`),
@@ -3152,6 +3239,11 @@ export const envApi = {
   autoUpdate: (on: boolean) => request<void>("PUT", "/api/platform/auto-update", { on }),
   published: (refresh = false) => request<Published>("GET", `/api/platform/published${refresh ? "?refresh=1" : ""}`),
   update: (release: number) => request<PlatformRelease>("POST", "/api/platform/update", { release }),
+  /** Updates to a version imported from its signed package (encargo 122). */
+  updateImportada: (importada: number) => request<PlatformRelease>("POST", "/api/platform/update", { importada }),
+  importaciones: () => request<VistaImportar>("GET", "/api/platform/importar"),
+  parteImportar: (n: number, pieza: Blob) => enviarPieza(`/api/platform/importar/partes/${n}`, pieza),
+  pedirImportar: (partes: number) => request<VistaImportar>("POST", "/api/platform/importar", { partes }),
   capacity: () => request<CapacityView>("GET", "/api/environment/capacity"),
   // The nodes «a ratos» are left out: their drawers set them.
   saveCapacity: (c: Capacity) => request<CapacityView>("PUT", "/api/environment/capacity", { ...c, aRatos: undefined }),
@@ -3285,10 +3377,53 @@ export interface LlaveResultado {
 
 // rendimiento's own versions: the images its repository's builds made.
 export interface PlatformRelease {
-  release: number;
+  /** A release of the platform's own builds; 0 or absent for an imported package. */
+  release?: number;
+  /** The import's id, for a version imported from its signed package (encargo 122). */
+  importada?: number;
+  /** The imported package's version name. */
+  version?: string;
   sha: string;
   image: string;
   at: string;
+}
+
+/** What an imported package brought (importar.Resumen). */
+export interface ResumenImportado {
+  version: string;
+  sha?: string;
+  fecha?: string;
+  notas?: string;
+  digest?: string;
+  plataformas?: string[];
+  deploy?: string[];
+  migraciones?: string[];
+  osv?: { ecosistema: string; avisos: number }[];
+  archivos: number;
+  bytes: number;
+}
+
+/** One package of a version, imported or being imported (importar.Importacion). */
+export interface Importacion {
+  id: number;
+  origen: "subida" | "carpeta";
+  archivo?: string;
+  por?: string;
+  estado: "pendiente" | "importando" | "lista" | "fallo";
+  error?: string;
+  imagen?: string;
+  creada: string;
+  hecha?: string;
+  resumen?: ResumenImportado;
+}
+
+/** The Environment page's «Import version» (api.VistaImportar). */
+export interface VistaImportar {
+  importaciones: Importacion[];
+  pieza: number;
+  carpeta: boolean;
+  registro?: string;
+  nadaExterno: boolean;
 }
 
 /** Which rendimiento is published (api.Published), for the platform's administrators. */

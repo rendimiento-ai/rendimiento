@@ -7,6 +7,7 @@ import (
 
 	"github.com/rendimiento-ai/rendimiento/internal/forja"
 	"github.com/rendimiento-ai/rendimiento/internal/spec"
+	"github.com/rendimiento-ai/rendimiento/internal/store"
 )
 
 // lectorFijo is a configuration repository with fixed files at one commit.
@@ -39,7 +40,7 @@ func TestLeer(t *testing.T) {
 		"tienda/ambientes/pruebas/version.yaml":    "app: tienda\nnumero: 7\ncommit: 5e2f90b\nimagenes:\n  web: registry.example.lan/tienda/web@sha256:aaaa\ndesplegada: \"2026-12-09T14:00:00Z\"\n",
 		"tienda/ambientes/produccion/version.yaml": "app: tienda\nnumero: 6\nimagenes:\n  web: registry.example.lan/tienda/web:latest\n",
 	}
-	e, err := Leer(ctx, repo, 1, "equipo/configuracion", "main", "tienda", "tienda", spec.Spec{})
+	e, err := Leer(ctx, repo, 1, store.AppGitOps{Repo: "equipo/configuracion", Branch: "main", Folder: "tienda"}, "tienda", spec.Spec{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +64,7 @@ func TestLeer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, err = Leer(ctx, repo, 1, "equipo/configuracion", "main", "tienda", "tienda", *corre)
+	e, err = Leer(ctx, repo, 1, store.AppGitOps{Repo: "equipo/configuracion", Branch: "main", Folder: "tienda"}, "tienda", *corre)
 	if err != nil {
 		t.Fatal(err)
 	}

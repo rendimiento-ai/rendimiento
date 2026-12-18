@@ -23,6 +23,7 @@ Al arrancar, la plataforma revisa cada ajuste que apunta a algún lado. Una dire
 | DNS y certificados | Cloudflare (`CLOUDFLARE_API_TOKEN`); Let's Encrypt por DNS | no se tocan los registros DNS: los hace usted a mano | un DNS local, y `CLUSTER_ISSUER` con una CA interna de cert-manager (la plataforma no revisa el emisor) |
 | Señales de vida | prendidas, a rendimiento.ai (`SENALES_URL`) | apagadas, salvo que `SENALES_URL` esté dentro | — |
 | Versiones nuevas | la API de GitHub (`GITHUB_API_URL`) | apagada, salvo que `GITHUB_API_URL` sea un espejo de dentro; en una computadora, actualizarse sola queda apagado salvo que `RELEASES_URL` también esté dentro | un espejo de dentro |
+| Actualizar la plataforma | las imágenes de sus propias construcciones, o ghcr.io | solo desde un paquete firmado que se importa en la página Entorno: [Actualizar sin internet](importar.md) | el paquete de la versión, subido o dejado en `IMPORTAR_DIR` |
 | Las fuentes de la web | — | nada que hacer: la web sirve sus propias fuentes, desde su imagen, siempre | — |
 | Archivo de registros | S3 (`LOG_ARCHIVE_ENDPOINT`) | apagado cuando la dirección está fuera | Garage en el clúster |
 | Respaldos de los volúmenes | el destino de respaldos de Longhorn (su URL, y la dirección en su Secret de credenciales) | la plataforma no cambia Longhorn: **A dónde van los respaldos**, en la página Entorno, sale en error mientras un destino esté fuera | Garage en el clúster, o un NAS de su red ([A dónde van los respaldos](../guide/reliability.md#where-the-backups-go)) |
