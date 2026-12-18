@@ -2,7 +2,7 @@
 
 An app can keep its configuration in a git repository of its own. In **Espejo** mode rendimiento writes there each version it leaves running: what the app ran with, which version and images, and where. What runs is still decided by rendimiento; the repository is the record anyone can read, compare and restore from. In **Git manda** mode it is the other way around: what is merged in the repository is what runs.
 
-This is the first of seven steps; [environments and promotion](ambientes.md) is the second, [Git manda](#git-manda) the third, and [the forms of the repository](#forms-of-the-repository) the fourth. Renovate in the configuration repository comes later.
+This is the first of seven steps; [environments and promotion](ambientes.md) is the second, [Git manda](#git-manda) the third, and [the forms of the repository](#forms-of-the-repository) the fourth, and [Renovate in the configuration repository](#renovate-in-this-project) the fifth.
 
 ## Turning it on {#turning-it-on}
 
@@ -24,6 +24,7 @@ README.md
 base/rendimiento.yaml               the app as it was deployed
 ambientes/produccion/version.yaml   which version runs there
 ambientes/produccion/destino.yaml   where it runs
+ambientes/produccion/terceros.yaml  its third-party images (only with some)
 ```
 
 An app with [environments](ambientes.md) before production gets a folder for each, `ambientes/pruebas/`, with the same two files.
@@ -61,6 +62,7 @@ rendimiento reads the branch on each push to the repository (its webhook) and ev
 - `ambientes/<environment>/version.yaml` with a higher number promotes that version from the environment before it, with the same images. It must be the version that environment ran, by number and by digest. New versions still reach the first environment from a push to the app's repository, as always.
 - `ambientes/produccion/version.yaml` with a lower number rolls production back to that version, with its images and its settings, as a new release.
 - A change to `base/rendimiento.yaml` (replicas, variables, domains, the services' settings) deploys the same images with the new settings: a new release in production, the same version with its new settings in an environment before it. A commit that changes a version and the base too applies the version first and the settings right after.
+- A change to `ambientes/<environment>/terceros.yaml` (a [third-party image](#renovate-in-this-project), say the one Renovate updated) deploys the same version there with that image.
 
 A file that cannot be used (it does not parse, names another app, or an image is not pinned by digest) is reported on the app's Settings and in `app_estado`, and left out: what it would touch keeps running as it is. A change that could not be applied (say, a pre-deploy task failed) is reported there too, and rendimiento does not try it again on every read: it waits for a new commit or **Sync now**. Going back to an older version in an environment before production is not done from git yet.
 
@@ -95,6 +97,24 @@ The branch or the repository of each environment can be changed by hand under th
 **Promote to … by pull request** (Git manda) opens the pull request for the next environment: the copied `version.yaml` in the folders and repositories forms, the merge of the branches in the branches form. Merging it is what promotes; closing it changes nothing.
 
 **Changing form** writes the files of what runs now in the new form, in a pull request per place, and does not delete the old ones. A branch for an environment that does not exist yet is created from production's; a missing repository is reported, to create it and save again. In Git manda, merge those pull requests before relying on the new form: until then git has nothing there to say what runs, and the preview shows it. The old files can be deleted by hand once the new ones are merged.
+
+## Renovate in this project {#renovate-in-this-project}
+
+In Git manda, **Renovate in this project** (under the configuration's card in Settings) has Renovate cover the configuration repository too, besides the app's own. It is for the images rendimiento does not build: a database, a cache, an image a service runs as is.
+
+- Those images live in `terceros.yaml`, one per environment, next to its `version.yaml`. Renovate changes only the first environment's (`ambientes/pruebas/terceros.yaml` in the recommended form), so its pull request is tried there first. Production gets the new image only when the version is promoted; rendimiento then writes production's `terceros.yaml`. Renovate never merges by itself.
+- The images rendimiento builds are not Renovate's: they move by promotion, from the first environment to production.
+- A [retention](renovate.md#holding-back) on one of those images becomes a Renovate rule in this repository, as it does in the app's.
+
+```yaml
+# ambientes/pruebas/terceros.yaml
+servicios:
+  proxy: nginx:1.27
+necesidades:
+  postgres: postgres:17-alpine
+```
+
+Switching it on writes `renovate.json` (where production lives; in the form with a repository per environment, in the first environment's repository) and the first environment's `terceros.yaml`. Each push writes that environment's `terceros.yaml` again from what the app's `rendimiento.yaml` says, keeping a newer image Renovate merged there. A major update of postgres opens its pull request with a note: its data needs migrating, not only a new image. Switching it off leaves `renovate.json` in the repository; delete it there to stop Renovate. In Espejo it cannot be switched on, since a change merged in the repository would not apply.
 
 ## What runs there {#what-runs-there}
 

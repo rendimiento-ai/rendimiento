@@ -1465,6 +1465,24 @@ export interface SitioGitOps {
   base: string;
   version: string;
   destino: string;
+  /** The third-party images of that environment, which Renovate updates (encargo 161). */
+  terceros?: string;
+}
+/** Renovate in the configuration repository (api.RenovateGitVista, encargo 161). */
+export interface RenovateGitVista {
+  /** Where renovate.json lives: the repository and branch Renovate opens its pull requests against. */
+  forma: GitOpsForma;
+  repo: string;
+  rama: string;
+  /** The first environment, and the file Renovate changes there (its terceros.yaml). */
+  ambiente: string;
+  archivo: string;
+  base: string;
+  /** The third-party images it updates, and the services whose images rendimiento builds (those move by promotion). */
+  terceros: string[];
+  propias: string[];
+  /** The commit that wrote renovate.json, in the answer to switching it on. */
+  commit?: string;
 }
 /** A pull request rendimiento opened in a configuration repository (gitops.Solicitud). */
 export interface SolicitudGit {
@@ -1519,6 +1537,9 @@ export interface GitOpsVista {
   syncAt?: string;
   /** In Git manda: the fields changed by hand, by environment. */
   desvio?: Record<string, DesvioCampo[]>;
+  /** Whether Renovate covers the configuration repository (only in Git manda), and what it covers (encargo 161). */
+  renovate?: boolean;
+  renovateGit?: RenovateGitVista;
 }
 
 /** One object where an environment deploys that no file in git describes (destino.Ajeno, encargo 162). */
@@ -2692,6 +2713,8 @@ export const api = {
     g: { mode: GitOpsMode; repo: string; branch: string; folder: string; forma: GitOpsForma; lugares: Record<string, LugarGitOps> },
   ) => request<GitOpsVista>("PUT", `/api/apps/${app}/gitops`, g),
   exportGitOps: (app: string) => request<GitOpsVista>("POST", `/api/apps/${app}/gitops/export`),
+  /** Switches Renovate in the configuration repository (encargo 161): on writes renovate.json there. */
+  setRenovateGit: (app: string, renovate: boolean) => request<GitOpsVista>("PUT", `/api/apps/${app}/gitops/renovate`, { renovate }),
   /** What Git manda would change: with a repository not saved yet, or the saved one. */
   vistaPreviaGit: (app: string, g?: { repo: string; branch: string; folder: string; forma?: GitOpsForma; lugares?: Record<string, LugarGitOps> }) =>
     request<PlanGit>(

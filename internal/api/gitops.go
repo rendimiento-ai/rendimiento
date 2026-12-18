@@ -29,15 +29,48 @@ type GitOpsVista struct {
 	// Solicitudes are the pull requests a change of form opened, in the
 	// answer to the change (encargo 160).
 	Solicitudes []gitops.Solicitud `json:"solicitudes,omitempty"`
+	// RenovateGit is what Renovate covers in the repository (encargo 161),
+	// whether or not it is switched on.
+	RenovateGit *RenovateGitVista `json:"renovateGit,omitempty"`
+}
+
+// RenovateGitVista is Renovate in the configuration repository: where its
+// renovate.json lives, the file its pull requests change (the first
+// environment's terceros.yaml), the third-party images it updates, and the
+// services whose images rendimiento builds (those move by promotion).
+type RenovateGitVista struct {
+	gitops.HogarRenovate
+	Terceros []string `json:"terceros"`
+	Propias  []string `json:"propias"`
+	// Commit is the commit that wrote renovate.json, in the answer to
+	// switching it on ("" when it already said the same).
+	Commit string `json:"commit,omitempty"`
+}
+
+func renovateGitDe(g store.AppGitOps, a *store.App) *RenovateGitVista {
+	if g.Repo == "" {
+		return nil
+	}
+	v := &RenovateGitVista{HogarRenovate: platform.HogarRenovate(a, g), Terceros: gitops.TercerosDe(a.Spec).Imagenes(), Propias: []string{}}
+	if v.Terceros == nil {
+		v.Terceros = []string{}
+	}
+	for _, svc := range a.Spec.Services {
+		if svc.Image == "" {
+			v.Propias = append(v.Propias, svc.Name)
+		}
+	}
+	return v
 }
 
 // SitioVista is one environment's place and its files.
 type SitioVista struct {
 	Ambiente string `json:"ambiente"`
 	gitops.Sitio
-	Base    string `json:"base"`
-	Version string `json:"version"`
-	Destino string `json:"destino"`
+	Base     string `json:"base"`
+	Version  string `json:"version"`
+	Destino  string `json:"destino"`
+	Terceros string `json:"terceros"`
 }
 
 func sitiosDe(g store.AppGitOps, a *store.App) []SitioVista {
@@ -47,7 +80,7 @@ func sitiosDe(g store.AppGitOps, a *store.App) []SitioVista {
 	var out []SitioVista
 	for _, amb := range a.Spec.EnvironmentNames() {
 		st := gitops.SitioDe(g, amb)
-		out = append(out, SitioVista{Ambiente: amb, Sitio: st, Base: st.Base(), Version: st.Version(amb), Destino: st.Destino(amb)})
+		out = append(out, SitioVista{Ambiente: amb, Sitio: st, Base: st.Base(), Version: st.Version(amb), Destino: st.Destino(amb), Terceros: st.Terceros(amb)})
 	}
 	return out
 }
@@ -57,7 +90,7 @@ func (s *Server) gitopsVista(r *http.Request, a *store.App) (*GitOpsVista, error
 	if err != nil {
 		return nil, err
 	}
-	v := &GitOpsVista{AppGitOps: *g, Sitios: sitiosDe(*g, a)}
+	v := &GitOpsVista{AppGitOps: *g, Sitios: sitiosDe(*g, a), RenovateGit: renovateGitDe(*g, a)}
 	if s.Platform != nil {
 		if rel, err := s.Platform.LiveRelease(r.Context(), a); err == nil {
 			v.Live = rel.Number
@@ -169,6 +202,41 @@ func (s *Server) putGitOps(w http.ResponseWriter, r *http.Request, login string)
 		return
 	}
 	v.Solicitudes = solicitudes
+	writeJSON(w, v)
+}
+
+// putRenovateGit switches Renovate in the app's configuration repository
+// on or off (encargo 161). On, rendimiento writes its renovate.json there.
+func (s *Server) putRenovateGit(w http.ResponseWriter, r *http.Request, login string) {
+	a := s.app(w, r)
+	if a == nil || !s.platformHere(w) {
+		return
+	}
+	var in struct {
+		Renovate bool `json:"renovate"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	sha, err := s.Platform.RenovateEnGit(r.Context(), a, in.Renovate, login)
+	switch {
+	case errors.Is(err, platform.ErrRenovateSoloGit), errors.Is(err, store.ErrNotFound):
+		httpError(w, http.StatusConflict, M("Renovate covers the configuration repository only in mode Git manda: in Espejo a merged change there would not apply"))
+		return
+	case err != nil:
+		s.Log.Warn("gitops: renovate", "app", a.Name, "on", in.Renovate, "by", login, "err", err)
+		httpError(w, http.StatusBadGateway, M("Renovate was switched on, but renovate.json could not be written to the configuration repository: %s", err.Error()))
+		return
+	}
+	s.Log.Info("gitops: renovate set", "app", a.Name, "on", in.Renovate, "by", login, "commit", sha)
+	v, err := s.gitopsVista(r, a)
+	if err != nil {
+		httpError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if v.RenovateGit != nil {
+		v.RenovateGit.Commit = sha
+	}
 	writeJSON(w, v)
 }
 

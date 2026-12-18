@@ -39,6 +39,7 @@ export function sitioGit(f: FormaGit, amb: string) {
     base: dir + (plano ? "rendimiento.yaml" : "base/rendimiento.yaml"),
     version: dir + (plano ? "version.yaml" : `ambientes/${amb}/version.yaml`),
     destino: dir + (plano ? "destino.yaml" : `ambientes/${amb}/destino.yaml`),
+    terceros: dir + (plano ? "terceros.yaml" : `ambientes/${amb}/terceros.yaml`),
   };
 }
 
@@ -108,9 +109,16 @@ export function ArbolGit({ app, form }: { app: App; form: FormaGit }) {
       g = { repo: s.repo, rama: s.rama, archivos: [] };
       grupos.push(g);
     }
-    if (!g.archivos.some((a) => a.ruta === s.base)) g.archivos.push({ ruta: s.base, nota: t("the app and its settings · Renovate updates its third-party images") });
+    if (!g.archivos.some((a) => a.ruta === s.base)) g.archivos.push({ ruta: s.base, nota: t("the app and its settings") });
     g.archivos.push({ ruta: s.version, nota: t("which version runs in {env} · rendimiento writes it", { env: amb }) });
     g.archivos.push({ ruta: s.destino, nota: t("where {env} runs", { env: amb }) });
+    // Its third-party images (encargo 161): Renovate changes only the first environment's; the rest get them by promotion.
+    g.archivos.push({
+      ruta: s.terceros,
+      nota: amb === ambs[0]
+        ? t("third-party images in {env} · Renovate updates them here", { env: amb })
+        : t("third-party images in {env} · they arrive by promotion", { env: amb }),
+    });
   }
   const aviso: Record<GitOpsForma, { cls: string; texto: string }> = {
     carpetas: { cls: "ok", texto: t("Recommended: everything that runs is seen on one branch, and promoting is copying one file with a pull request. It is what Flux and Argo CD recommend.") },
