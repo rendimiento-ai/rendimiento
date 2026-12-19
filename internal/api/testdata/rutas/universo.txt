@@ -1,0 +1,5 @@
+# The routes of universo (rutas_universo.go); TestRutas says what each word means.
+GET /api/universe org guest
+GET /api/universe/spans org guest
+GET /api/universe/traces org guest
+GET /api/universe/traces/{id} org guest

@@ -1,0 +1,9 @@
+# The routes of retenciones (rutas_retenciones.go); TestRutas says what each word means.
+GET /api/apps/{app}/al-dia org guest
+POST /api/apps/{app}/al-dia/{id}/poner org collaborator
+GET /api/apps/{app}/retenciones org guest
+POST /api/apps/{app}/retenciones org collaborator
+POST /api/apps/{app}/retenciones/{id}/levantar org collaborator
+GET /api/ia/al-dia org guest
+PUT /api/ia/al-dia org admin
+GET /api/runs/{id}/fijadas org guest

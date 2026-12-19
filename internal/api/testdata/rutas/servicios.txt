@@ -1,0 +1,2 @@
+# The routes of servicios (rutas_servicios.go); TestRutas says what each word means.
+GET /api/services platform guest cluster

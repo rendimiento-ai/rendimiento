@@ -1,0 +1,8 @@
+# The routes of problemas (rutas_problemas.go); TestRutas says what each word means.
+POST /api/fallas org guest no-bitacora
+GET /api/problems platform guest
+GET /api/problems/count platform guest
+GET /api/problems/se-reparan platform guest
+PUT /api/problems/se-reparan platform admin
+POST /api/problems/{id}/dismiss platform collaborator
+GET /api/registro platform admin

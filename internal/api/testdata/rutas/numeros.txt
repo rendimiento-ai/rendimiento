@@ -1,0 +1,15 @@
+# The routes of numeros (rutas_numeros.go); TestRutas says what each word means.
+GET /api/apps/{app}/reliability org guest
+GET /api/apps/{app}/visits org guest
+GET /api/apps/{app}/visits/{site}/sessions/{session} org guest
+POST /api/senales public
+GET /api/senales/estado platform admin
+PUT /api/senales/estado platform admin
+GET /api/senales/instalaciones platform admin
+PUT /api/senales/instalaciones/{id}/equipo platform admin
+GET /api/stats/delivery platform guest
+GET /api/stats/visits org guest
+GET /api/uso platform admin
+POST /api/uso org guest no-bitacora
+PUT /api/uso platform admin
+GET /api/uso/etapas platform admin

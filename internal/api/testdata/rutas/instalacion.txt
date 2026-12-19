@@ -1,0 +1,9 @@
+# The routes of instalacion (rutas_instalacion.go); TestRutas says what each word means.
+POST /api/setup/bitbucket public
+POST /api/setup/forgejo public
+GET /api/setup/github public
+GET /api/setup/github/callback public
+POST /api/setup/gitlab public
+GET /api/setup/status public
+POST /api/setup/token public
+GET /instalar public
