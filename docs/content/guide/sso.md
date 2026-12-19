@@ -66,6 +66,8 @@ A directory with a certificate from a private CA takes that CA in PEM. Plain `ld
 
 ## Second factor {#second-factor}
 
+In **Your accounts**, use **Linked accounts** or **Second factor** to jump to that section. If the list fails to load, choose **Try again**. This reloads the list without changing sign-in settings.
+
 A password alone is not much for someone who can deploy or roll back. Each connection says how a second factor is asked for.
 
 **OpenID Connect.** The provider asks for it, on its own page, with whatever it supports (an app's code, a security key). Tick **Require that the provider asked for a second factor** (on by default for a new connection) and rendimiento lets nobody in whose ID token does not say they used one: the `amr` claim with `otp`, `mfa`, `hwk`, `swk` or `webauthn`, or an `acr` level you write. Someone refused lands on the sign-in page with *Your second factor is missing*.
