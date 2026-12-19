@@ -365,6 +365,7 @@ export default {
   "imported": "importada",
   "update without internet, from a signed package": "actualizar sin internet, desde un paquete firmado",
   // The Environment by sections.
+  "Nodes": "Nodos",
   "Nothing is known of it yet.": "Aún no se sabe nada de esto.",
   "See the backups": "Ver los respaldos",
   "Details of {name}": "Detalles de {name}",

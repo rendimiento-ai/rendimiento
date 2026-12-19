@@ -46,6 +46,10 @@
   background: var(--sand24);
   color: var(--muted);
 }
+.sello-entorno24 svg {
+  width: 17px;
+  height: 17px;
+}
 .ficha-entorno24 .glifo24 {
   width: 15px;
   height: 15px;
@@ -186,7 +190,7 @@
   font-weight: 800;
   overflow-wrap: anywhere;
 }
-.cifras-entorno24 .sello-entorno24 .glifo24 {
+.cifras-entorno24 .sello-entorno24 svg {
   width: 21px;
   height: 21px;
 }
@@ -847,7 +851,7 @@
     height: 31px;
     border-radius: 9px;
   }
-  .cifras-entorno24 .sello-entorno24 .glifo24 {
+  .cifras-entorno24 .sello-entorno24 svg {
     width: 17px;
     height: 17px;
   }
