@@ -14,7 +14,7 @@ WORKDIR /src
 COPY . .
 RUN go run ./hack/codemap > /code-map.md
 
-FROM python:3.12-slim AS site
+FROM python:3.15-slim AS site
 WORKDIR /src
 # Dependencies first: this layer is reused until requirements.txt changes.
 COPY docs/requirements.txt docs/requirements.txt
