@@ -60,9 +60,16 @@ type AISettings struct {
 	EstimateLearn bool `json:"estimateLearn"`
 	// AutoEncargo opens an encargo for each failed run once it is
 	// explained: off, branches (not the default branch) or all.
-	AutoEncargo string    `json:"autoEncargo"`
-	UpdatedBy   string    `json:"updatedBy,omitempty"`
-	UpdatedAt   time.Time `json:"updatedAt"`
+	AutoEncargo string `json:"autoEncargo"`
+	// Relevo hands a person's comment that its agent did not answer to
+	// the coding agent (encargo 177): at once when the agent's key is not
+	// in use (no call in RelevoActivaMin minutes, no open cargo), after
+	// RelevoPlazoMin minutes when it is.
+	Relevo          bool      `json:"relevo"`
+	RelevoActivaMin int       `json:"relevoActivaMin"`
+	RelevoPlazoMin  int       `json:"relevoPlazoMin"`
+	UpdatedBy       string    `json:"updatedBy,omitempty"`
+	UpdatedAt       time.Time `json:"updatedAt"`
 }
 
 // AIUsage is one measured call to a model.
@@ -84,11 +91,14 @@ type AIUsage struct {
 // none yet: the local model, a $1 cap, no allowance).
 func (s *Store) AISettingsOf(ctx context.Context, orgID int64) (AISettings, error) {
 	a := AISettings{OrgID: orgID}
-	err := s.pool.QueryRow(ctx, `SELECT provider, kind, base_url, model, cap_micros, allowance_micros, auto_diagnose, escalate_to, escalate_limit, encargo_auto_micros, code_agent, code_concurrency, code_run, auto_encargo, estimate_learn, updated_by, updated_at, agentes
+	err := s.pool.QueryRow(ctx, `SELECT provider, kind, base_url, model, cap_micros, allowance_micros, auto_diagnose, escalate_to, escalate_limit, encargo_auto_micros, code_agent, code_concurrency, code_run, auto_encargo, estimate_learn, updated_by, updated_at, agentes,
+			relevo_comentarios, relevo_activa_min, relevo_plazo_min
 		FROM ai_settings WHERE org_id = $1`, orgID).Scan(&a.Provider, &a.Kind, &a.BaseURL, &a.Model, &a.CapMicros, &a.AllowanceMicros, &a.AutoDiagnose,
-		&a.EscalateTo, &a.EscalateLimit, &a.EncargoAutoMicros, &a.CodeAgent, &a.CodeConcurrency, &a.CodeRun, &a.AutoEncargo, &a.EstimateLearn, &a.UpdatedBy, &a.UpdatedAt, &a.Agentes)
+		&a.EscalateTo, &a.EscalateLimit, &a.EncargoAutoMicros, &a.CodeAgent, &a.CodeConcurrency, &a.CodeRun, &a.AutoEncargo, &a.EstimateLearn, &a.UpdatedBy, &a.UpdatedAt, &a.Agentes,
+		&a.Relevo, &a.RelevoActivaMin, &a.RelevoPlazoMin)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return AISettings{OrgID: orgID, Provider: AILocal, CapMicros: 1_000_000, AutoDiagnose: true, EscalateLimit: 10, EncargoAutoMicros: DefaultEncargoAuto, CodeAgent: CodeAgentOff, CodeConcurrency: 1, CodeRun: true, AutoEncargo: AutoEncargoOff, EstimateLearn: true}, nil
+		return AISettings{OrgID: orgID, Provider: AILocal, CapMicros: 1_000_000, AutoDiagnose: true, EscalateLimit: 10, EncargoAutoMicros: DefaultEncargoAuto, CodeAgent: CodeAgentOff, CodeConcurrency: 1, CodeRun: true, AutoEncargo: AutoEncargoOff, EstimateLearn: true,
+			Relevo: true, RelevoActivaMin: DefaultRelevoActivaMin, RelevoPlazoMin: DefaultRelevoPlazoMin}, nil
 	}
 	return a, err
 }
@@ -249,5 +259,23 @@ const (
 func (s *Store) SetAutoEncargo(ctx context.Context, orgID int64, mode, by string) error {
 	_, err := s.pool.Exec(ctx, `INSERT INTO ai_settings (org_id, auto_encargo, updated_by, updated_at) VALUES ($1, $2, $3, now())
 		ON CONFLICT (org_id) DO UPDATE SET auto_encargo = $2, updated_by = $3, updated_at = now()`, orgID, mode, by)
+	return err
+}
+
+// The hand-off of unanswered comments (encargo 177): by default a key is
+// in use if it called in the last 30 minutes, and then has 15 to answer.
+const (
+	DefaultRelevoActivaMin = 30
+	DefaultRelevoPlazoMin  = 15
+	MaxRelevoMin           = 24 * 60
+)
+
+// SetRelevo turns the hand-off of unanswered comments on or off, with
+// how recent a key's call makes it in use and how long it then has to
+// answer (minutes, 1 to MaxRelevoMin).
+func (s *Store) SetRelevo(ctx context.Context, orgID int64, on bool, activaMin, plazoMin int, by string) error {
+	_, err := s.pool.Exec(ctx, `INSERT INTO ai_settings (org_id, relevo_comentarios, relevo_activa_min, relevo_plazo_min, updated_by, updated_at) VALUES ($1, $2, $3, $4, $5, now())
+		ON CONFLICT (org_id) DO UPDATE SET relevo_comentarios = $2, relevo_activa_min = $3, relevo_plazo_min = $4, updated_by = $5, updated_at = now()`,
+		orgID, on, activaMin, plazoMin, by)
 	return err
 }

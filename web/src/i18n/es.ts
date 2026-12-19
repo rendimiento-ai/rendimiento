@@ -4762,6 +4762,13 @@ export const es: Record<string, string> = {
   "Anyone could see this at the copy's address without signing in. Fix it on the branch, or let it through saying why: it stays written, with who and when.": "Cualquiera podría ver esto en la dirección de la copia sin iniciar sesión. Arréglelo en la rama, o déjelo pasar diciendo por qué: queda escrito, con quién y cuándo.",
   "What anyone could see of the copy from outside, with requests that only read. It only warns.": "Lo que cualquiera podría ver de la copia desde fuera, con peticiones que solo leen. Solo avisa.",
   "Let through: the copy passes, and the branch may be merged.": "Se dejó pasar: la copia pasa, y la rama se puede integrar.",
+  // Comments that are always answered (encargo 177).
+  "Unanswered comments": "Comentarios sin respuesta",
+  "Pass a comment its agent did not answer to the coding agent": "Pasarle al agente de código un comentario que su agente no respondió",
+  "A comment on an agent's encargo waits for that agent: {plazo} minutes if it is listening (it called in the last {activa} minutes or has a cargo open), none if it is not. Then rendimiento opens an encargo for the coding agent to answer it, which is cancelled if the agent answers before it starts; the thread and the bell say who has it. It needs the coding agent on.": "Un comentario sobre el encargo de un agente espera a ese agente: {plazo} minutos si está escuchando (llamó en los últimos {activa} minutos o tiene un cargo abierto), nada si no lo está. Luego rendimiento abre un encargo para que el agente de código lo atienda, que se cancela si el agente responde antes de que empiece; el hilo y la campana dicen quién lo tiene. Necesita el agente de código encendido.",
+  "An agent is listening if it called in": "Un agente escucha si llamó en los últimos",
+  "Time to answer": "Plazo para responder",
+  "minutes": "minutos",
   // Seguridad 5 (encargo 170): the security agent's page, the bell and Today.
   "Send an agent to fix the {n} affected app, total cost ~{cost}": "Mandar un agente a arreglar la {n} app afectada, costo total ~{cost}",
   "Send an agent to fix the {n} affected apps, total cost ~{cost}": "Mandar un agente a arreglar las {n} apps afectadas, costo total ~{cost}",
