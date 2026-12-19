@@ -1,0 +1,983 @@
+/* The Universe and a request's way in Cotija v24: one card with the map, its panel and when the delay began. */
+.universo24 .t24,
+.universo24 .u24-rastro svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.universo24 > .alert {
+  margin-top: 18px;
+}
+.pagina24 .universo24 .u24 {
+  margin-top: 19px;
+  padding: 0;
+  overflow: hidden;
+  scroll-margin-top: 12px;
+}
+.pagina24 .universo24 :is(h3, h4) {
+  font: 800 16px/1.3 "Nunito Sans", sans-serif;
+  letter-spacing: -0.01em;
+}
+.pagina24 .universo24 .u-h {
+  font-size: 13px;
+  color: var(--muted);
+  text-transform: none;
+  margin-bottom: 8px;
+}
+.universo24 small {
+  color: var(--muted);
+}
+.universo24 .u24-fila {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px 10px;
+}
+.universo24 .u24-nota {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.u24-nota b {
+  color: var(--text);
+}
+.universo24 button.u24-enlace,
+.u24-liga,
+.u24-salidas a {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  height: auto;
+  min-height: 24px;
+  white-space: normal;
+  text-align: left;
+  color: var(--red24);
+  font: 800 14px/1.4 "Nunito Sans", sans-serif;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.universo24 button.u24-enlace:hover,
+:is(.u24-liga, .u24-salidas a):hover {
+  text-decoration: underline;
+}
+.universo24 button.u24-enlace.mal {
+  color: var(--bad);
+}
+
+/* The card's head: what is shown, how, and over which period. */
+.u24-cab {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line24);
+}
+.u24-cab small {
+  display: block;
+  margin-top: 6px;
+  font-size: 13px;
+}
+.pagina24 .universo24 .u24-cab h2 {
+  font-size: 25px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.u24-modos {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+.u24-seg {
+  display: flex;
+  background: var(--sand24);
+  border-radius: 10px;
+  padding: 3px;
+  gap: 2px;
+}
+.universo24 .u24-seg button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 35px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  box-shadow: none;
+  color: var(--text);
+  font: 800 14px/1 "Nunito Sans", sans-serif;
+}
+.universo24 .u24-seg button[aria-pressed="true"] {
+  background: var(--card);
+  color: var(--red24);
+  box-shadow: 0 1px 3px #2b1b1226;
+}
+.universo24 .u24-modos select {
+  width: auto;
+  max-width: 100%;
+  height: 40px;
+  padding: 0 10px 0 13px;
+  border: 1px solid var(--line24);
+  border-radius: 8px;
+  background-color: var(--card);
+  color: var(--text);
+  font: 750 14px/1 "Nunito Sans", sans-serif;
+}
+
+.u24-cuerpo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 344px;
+}
+.u24-izq {
+  min-width: 0;
+}
+.u24-linea {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px 10px;
+  min-height: 50px;
+  padding: 9px 15px;
+}
+.u24-rastro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  min-width: 0;
+  font-size: 14px;
+}
+.universo24 .u24-rastro :is(button, a, b) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--red24);
+  font: 800 14px/1.35 "Nunito Sans", sans-serif;
+  text-align: left;
+  text-decoration: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.universo24 .u24-rastro b {
+  color: var(--text);
+  font-weight: 700;
+}
+.u24-rastro > svg {
+  color: var(--text);
+}
+.u24-zoom {
+  display: flex;
+  gap: 3px;
+  flex: none;
+}
+.universo24 .u24-zoom button {
+  width: 33px;
+  height: 32px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line24);
+  border-radius: 8px;
+  background: var(--card);
+  box-shadow: none;
+  color: var(--text);
+  font: 750 18px/1 "Nunito Sans", sans-serif;
+}
+.universo24 .u24-zoom .u24-cien {
+  width: 48px;
+  font-size: 12px;
+}
+.u24-mapa {
+  position: relative;
+  height: 552px;
+  background: var(--sand24);
+  overflow: hidden;
+}
+.u24-mapa :is(.u-3d-labels, .u-canvas) {
+  outline-offset: -3px;
+}
+.u24-espera {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  text-align: center;
+}
+.u24-espera p,
+.u24-espera:not(:has(p)) {
+  color: #3d2616;
+  font-size: 14px;
+}
+.u24-espera p {
+  background: #fffbec;
+  border-radius: 12px;
+  padding: 12px 16px;
+  margin: 0 16px;
+}
+.u24-pie {
+  display: grid;
+  gap: 10px;
+  padding: 14px 18px;
+}
+.u24-gente {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+}
+.u24-gente small {
+  font-size: 13px;
+}
+.u24-filtros,
+.u24-filtros > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.universo24 .u24-ficha {
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line24);
+  border-radius: 9px;
+  background: var(--card);
+  box-shadow: none;
+  color: var(--text);
+  font: 750 13px/1 "Nunito Sans", sans-serif;
+}
+.universo24 .u24-ficha[aria-pressed="true"] {
+  background: var(--sand24);
+  border-color: var(--red24);
+  color: var(--red24);
+}
+.u24-busca {
+  position: relative;
+  display: block;
+}
+.u24-busca svg {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.universo24 .u24-busca input {
+  width: 170px;
+  height: 36px;
+  padding: 0 8px 0 33px;
+  border: 1px solid var(--line24);
+  border-radius: 9px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 14px;
+}
+.universo24 .u24-otra {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line24);
+  border-radius: 9px;
+  background: var(--card);
+  box-shadow: none;
+  color: var(--text);
+}
+
+/* The same as a list. */
+.u24-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0 20px 24px;
+  max-height: 620px;
+  overflow-y: auto;
+}
+.u24-lista li {
+  border-bottom: 1px solid var(--line24);
+}
+.universo24 .u24-lista button {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) auto;
+  justify-items: start;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 56px;
+  height: auto;
+  padding: 8px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--text);
+  text-align: left;
+  white-space: normal;
+  font: 400 15px/1.35 "Nunito Sans", sans-serif;
+}
+.universo24 .u24-lista button:is(:hover, [aria-pressed="true"]) {
+  background: var(--sand24);
+}
+.universo24 .u24-lista button[aria-pressed="true"] :is(b, span) {
+  color: var(--red24);
+}
+.u24-lista :is(b, span) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.u24-lista small {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.u24-lista span i,
+.u24-camino strong .t24,
+.u24-paso strong i {
+  display: inline-flex;
+}
+
+/* The panel: what is picked. */
+.u24-lado {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  min-width: 0;
+  padding: 18px;
+  border-left: 1px solid var(--line24);
+  overflow-wrap: anywhere;
+}
+.u24-que {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.pagina24 .universo24 .u24-lado h2 {
+  font-size: 26px;
+  line-height: 1.22;
+  margin: 12px 0 5px;
+}
+.u24-lado h3 {
+  margin: 0 0 2px;
+}
+.u24-lado .u-ticks h3 {
+  margin: 0;
+}
+.u24-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 30px;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 18px;
+  background: var(--idle-bg);
+  color: var(--text);
+}
+.universo24 .u24-chip .t24 {
+  width: 15px;
+  height: 15px;
+}
+.u24-chip.ok {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+.u24-chip.slow {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+.u24-chip.bad {
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+.u24-lectura {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  min-height: 57px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--sand24);
+}
+.u24-lectura b {
+  font: 700 27px/1.2 Fraunces, Georgia, serif;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.u24-lectura span,
+.u24-lectura.nada {
+  font-size: 12px;
+  color: var(--muted);
+}
+.u24-lectura.nada {
+  font-size: 13px;
+}
+.u24-entrar {
+  display: grid;
+  gap: 5px;
+  justify-items: start;
+}
+.u24-entrar small {
+  font-size: 13px;
+}
+.universo24 .u24-boton {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 43px;
+  height: auto;
+  padding: 8px 13px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--accent);
+  box-shadow: none;
+  color: var(--accent-text);
+  font: 750 14px/1.3 "Nunito Sans", sans-serif;
+  text-decoration: none;
+  white-space: normal;
+}
+.universo24 .u24-boton.claro {
+  width: auto;
+  justify-content: flex-start;
+  border-color: var(--line24);
+  background: var(--card);
+  color: var(--text);
+}
+.universo24 .u24-boton:hover {
+  filter: brightness(1.08);
+}
+.u24-camino {
+  border-bottom: 1px solid var(--line24);
+}
+.pagina24 .u24-camino > summary {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto 16px;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 0;
+  list-style: none;
+  color: var(--red24);
+  font-weight: 400;
+}
+.u24-camino > summary::-webkit-details-marker {
+  display: none;
+}
+.u24-camino > summary :is(b, small) {
+  display: block;
+  font-size: 13px;
+  color: var(--text);
+}
+.universo24 .u24-camino > summary small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.u24-camino > summary strong {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--text);
+}
+.u24-camino.u-slow > summary strong {
+  color: var(--warn);
+}
+.u24-camino.u-bad > summary strong {
+  color: var(--bad);
+}
+.u24-camino[open] > summary > :last-child {
+  transform: rotate(180deg);
+}
+.u24-camino[open] {
+  padding-bottom: 12px;
+}
+.u24-camino .u-tick,
+.u24-camino .u24-nota {
+  color: var(--text);
+}
+.pagina24 .u24-pliegue > summary {
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 800;
+  list-style: none;
+}
+.u24-pliegue > summary::-webkit-details-marker {
+  display: none;
+}
+.u24-pliegue > summary:hover {
+  color: var(--red24);
+}
+.u24-pliegue > summary::after {
+  content: "";
+  float: right;
+  width: 7px;
+  height: 7px;
+  margin: 6px 4px 0 0;
+  border: solid var(--muted);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.u24-pliegue[open] > summary::after {
+  transform: translateY(4px) rotate(225deg);
+}
+.u24-pliegue[open] > summary {
+  margin-bottom: 8px;
+}
+.u24-pliegue ul {
+  margin: 0 0 8px;
+  padding-left: 18px;
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.u24-caja {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--sand24);
+  font-size: 13px;
+}
+.u24-caja p {
+  margin: 0;
+}
+.u24-salidas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+.u24-lado .u-figures > div,
+.u24-region .u-figures > div {
+  background: var(--sand24);
+}
+.universo24 .u-figures b {
+  font: 800 17px/1.3 "Nunito Sans", sans-serif;
+}
+.universo24 .u-figures small {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 12px;
+}
+.universo24 .u-tick {
+  height: auto;
+  min-height: 40px;
+  box-shadow: none;
+  white-space: normal;
+  font: 400 14px/1.35 "Nunito Sans", sans-serif;
+}
+.u24-lado .u-tick {
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  padding: 6px 0;
+}
+.u24-lado .u-tick > :nth-child(3) {
+  display: none;
+}
+.universo24 .u-tv {
+  font: 750 13px/1.3 "Nunito Sans", sans-serif;
+}
+.u24-lado .u-pick {
+  background: var(--sand24);
+  border-radius: 8px;
+  padding: 6px;
+}
+.u24-lado .u-req {
+  grid-template-columns: auto minmax(0, 1fr);
+  background: none;
+  border-radius: 10px;
+}
+.u24-lado .u-req > :last-child {
+  grid-column: 1 / -1;
+}
+.u24-lado label.small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* When the delay began. */
+.u24-demora {
+  padding: 18px 20px;
+  border-top: 1px solid var(--line24);
+}
+.u24-demora .u24-nota {
+  margin: 4px 0 5px;
+}
+.u24-barras {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 4px;
+  height: 65px;
+}
+.universo24 .u24-barras button {
+  display: flex;
+  align-items: flex-end;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 5px 5px 0 0;
+  background: none;
+  box-shadow: none;
+  min-width: 0;
+}
+.u24-barras button i {
+  width: 100%;
+  border-radius: 4px 4px 0 0;
+  background: var(--ok);
+  opacity: 0.65;
+}
+.u24-barras button i.alta {
+  background: var(--bad);
+}
+.universo24 .u24-barras button[aria-pressed="true"] {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+.u24-barras button:is(:hover, [aria-pressed="true"]) i {
+  opacity: 1;
+}
+.u24-tope {
+  position: absolute;
+  inset-inline: 0;
+  border-top: 1.5px dashed var(--bad);
+  z-index: 1;
+  pointer-events: none;
+}
+.u24-eje {
+  margin-top: 7px;
+  font-size: 13px;
+}
+.u24-eje small {
+  font-size: 13px;
+}
+
+/* The whole region, folded. */
+.universo24 .u24-region {
+  margin-top: 18px;
+}
+.pagina24 .u24-region > summary {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text);
+}
+.u24-region > summary small {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+}
+.u24-dos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 26px;
+  margin-top: 16px;
+}
+
+/* A request's way. */
+.u24-suelto {
+  margin: 20px 0 17px;
+}
+.u24-solicitud {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 396px;
+  gap: 20px;
+  align-items: start;
+}
+.u24-solicitud > .esq-hueso,
+.universo24 > .esq.u24-solicitud {
+  margin-top: 20px;
+}
+.pagina24 .u24-solicitud h2 {
+  font-size: 25px;
+  line-height: 1.2;
+  margin: 12px 0 10px;
+  overflow-wrap: anywhere;
+}
+.u24-pasos {
+  margin: 16px 0 24px;
+}
+.u24-escala {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  padding: 10px 88px 8px 150px;
+  border-block: 1px solid var(--line24);
+  font-size: 13px;
+}
+.u24-pasos > div + div {
+  border-bottom: 1px solid var(--line24);
+}
+.universo24 .u24-paso {
+  display: grid;
+  grid-template-columns: 138px minmax(0, 1fr) 76px;
+  align-items: center;
+  gap: 6px 12px;
+  width: 100%;
+  min-height: 62px;
+  height: auto;
+  padding: 8px 6px;
+  border: 0;
+  border-left: 3px solid transparent;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--text);
+  text-align: left;
+  white-space: normal;
+  font: 400 15px/1.3 "Nunito Sans", sans-serif;
+}
+.universo24 .u24-paso:is(:hover, [aria-pressed="true"]) {
+  background: var(--sand24);
+}
+.universo24 .u24-paso[aria-pressed="true"] {
+  border-left-color: var(--red24);
+}
+.u24-paso > span:first-child {
+  min-width: 0;
+}
+.u24-paso b {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.u24-paso small {
+  display: block;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.u24-paso strong {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.u24-pista {
+  position: relative;
+  height: 20px;
+  border-radius: 6px;
+  background: var(--sand24);
+  overflow: hidden;
+}
+.u24-paso:is(:hover, [aria-pressed="true"]) .u24-pista {
+  background: color-mix(in srgb, var(--sand24) 92%, var(--text));
+}
+.u24-pista i {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  border-radius: 5px;
+  min-width: 3px;
+}
+.u24-aqui {
+  padding: 12px;
+  border-left: 3px solid var(--red24);
+  background: var(--sand24);
+}
+.u24-aqui h2 {
+  display: none;
+}
+.u24-aviso {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 18px;
+  padding: 13px 14px;
+  border-radius: 12px;
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-size: 14px;
+}
+.u24-solicitud section > .u24-liga {
+  display: inline-block;
+  margin-top: 14px;
+}
+.u24-paso-lado {
+  position: sticky;
+  top: 12px;
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+}
+.u24-escena {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 26px;
+  height: 78px;
+  border-radius: 12px;
+  background: var(--sand24);
+}
+.u24-aqui .u24-escena {
+  display: none;
+}
+.u24-escena > svg:first-child {
+  width: 48px;
+  height: 48px;
+}
+.universo24 .u24-escena .t24:last-child {
+  width: 30px;
+  height: 30px;
+  color: var(--red24);
+}
+.u24-datos {
+  margin: 14px 0;
+}
+.u24-datos > div {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line24);
+  font-size: 14px;
+}
+.u24-datos dt {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.u24-datos dd {
+  margin: 0;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+.u24-datos.notas > div {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1px;
+  font-size: 13px;
+}
+.u24-paso-lado .u24-pliegue,
+.u24-aqui .u24-pliegue {
+  margin: 12px 0;
+}
+.universo24 .u24-pliegue pre {
+  margin: 4px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+
+@media (max-width: 1100px) {
+  .u24-cuerpo {
+    grid-template-columns: minmax(0, 1fr) 306px;
+  }
+  .u24-solicitud {
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
+}
+@media (max-width: 900px) {
+  .u24-cuerpo,
+  .u24-solicitud {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .u24-lado {
+    border-left: 0;
+    border-top: 1px solid var(--line24);
+  }
+}
+@media (max-width: 650px) {
+  .pagina24 .universo24 .u24 {
+    margin-top: 12px;
+    padding: 0;
+  }
+  .u24-cab {
+    display: block;
+    padding: 13px;
+  }
+  .pagina24 .universo24 .u24-cab h2 {
+    font-size: 23px;
+  }
+  .u24-modos {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    margin-top: 10px;
+  }
+  .universo24 .u24-seg button {
+    padding: 0 7px;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .universo24 .u24-modos select {
+    width: 124px;
+    padding: 0 6px 0 9px;
+    font-size: 13px;
+  }
+  .u24-linea {
+    display: grid;
+    justify-items: start;
+    padding: 8px 9px;
+  }
+  .u24-mapa {
+    height: 620px;
+    max-height: 82vh;
+  }
+  .u24-pie {
+    padding: 12px;
+  }
+  .u24-filtros > div:last-child {
+    width: 100%;
+  }
+  .u24-busca {
+    flex: 1;
+  }
+  .universo24 .u24-busca input {
+    width: 100%;
+    font-size: 16px;
+  }
+  .u24-demora {
+    padding: 15px;
+  }
+  .u24-lista {
+    padding: 0 10px 12px;
+  }
+  .universo24 .u24-lista button {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .u24-lista button small {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    padding-left: 25px;
+  }
+  .u24-dos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .u24-escala {
+    padding-inline: 8px;
+  }
+  .universo24 .u24-paso {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .u24-paso .u24-pista {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    height: 14px;
+  }
+  .u24-paso > span:first-child {
+    padding-left: 0 !important;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="off"]) .u24-otra.girando svg {
+    animation: u-gira 1s linear infinite;
+  }
+  :root:not([data-motion="off"]) .u24-barras button i {
+    transition: height 0.3s ease;
+  }
+}

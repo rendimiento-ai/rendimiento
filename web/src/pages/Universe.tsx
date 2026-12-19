@@ -1,23 +1,29 @@
-// The Universe page: every app from above, as a model village. Apps are
-// pueblos grouped in barrios (rendimiento.yaml's barrio:, or found from
-// what they call); from afar only the barrios and the big roads between
-// them show, a barrio shows its pueblos and what goes in and out of them,
-// and inside a pueblo every service is a house. The panel beside the map
-// reads like a market board: calls per minute, a small trend, latency.
+// The Universe page: every app from above, as a valley of pueblos with the
+// roads between them and people walking each road, as many as its calls. A
+// pueblo shows its latency; inside it every service is a house. The panel
+// beside the map tells about what is picked, and under both, when its delay
+// began. The map is drawn flat or in 3D, and the same is there as a list.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { envApi, session, timeAgo, universeApi, type KeptTrace, type Universe as UniverseData, type UniverseBarda, type UniverseBarrio, type UniverseEdge, type UniverseNode, type UniverseSpan, type UniverseSystem, type UniverseWindow } from "../api";
-import { Maqueta, ms, rate, worst, type Engine, type MapBarda, type MapModel, type MapRoad, type MapView, type Pick, type Status } from "../components/maqueta";
+import { api, envApi, session, timeAgo, universeApi, type KeptTrace, type Release, type Universe as UniverseData, type UniverseBarda, type UniverseBarrio, type UniverseEdge, type UniverseNode, type UniverseSpan, type UniverseSystem, type UniverseWindow } from "../api";
+import { crowd, ms, rate, riders, roadsOf, still, travelers, worst, type Engine, type MapBarda, type MapModel, type MapRoad, type MapView, type Pick, type Status } from "../components/maqueta";
+import { Maqueta } from "../components/maqueta2d";
 import { outsideWhy } from "../components/barda";
 import { ErrorBox, usePoll } from "../components/ui";
-import { t, tn } from "../i18n";
-import { EsqPueblo, EsqRenglones, Esqueleto, Hueso } from "../components/esqueleto";
+import { lang, t, tn } from "../i18n";
+import { EsqRenglones, Esqueleto, Hueso } from "../components/esqueleto";
+import { iconos } from "../cotija/Arte";
+import { Encabezado24 } from "../cotija/Metricas24";
+import { trazos } from "../components/universo-trazos";
+import "../cotija/universo24.css";
 
-const windows: { id: UniverseWindow; label: string; short: string }[] = [
-  { id: "15m", label: "Last 15 minutes", short: "15 min" },
-  { id: "1h", label: "Last hour", short: "1 hour" },
-  { id: "24h", label: "Last 24 hours", short: "24 h" },
+const windows: { id: UniverseWindow; label: string; minutes: number }[] = [
+  { id: "15m", label: "Last 15 minutes", minutes: 15 },
+  { id: "1h", label: "Last hour", minutes: 60 },
+  { id: "24h", label: "Last 24 hours", minutes: 1440 },
 ];
+/** A call is slow when the slowest 5% take this long or more. */
+const SLOW_MS = 500;
 
 const kindLabel: Record<UniverseNode["kind"], string> = {
   service: "Service", workload: "Job or worker", postgres: "PostgreSQL", redis: "Redis", external: "Outside the cluster", internet: "Internet",
@@ -25,14 +31,14 @@ const kindLabel: Record<UniverseNode["kind"], string> = {
 const sourceLabel: Record<UniverseEdge["sources"][number], string> = {
   declared: "declared in rendimiento.yaml", env: "found in its environment", ingress: "public address", traced: "seen in traces",
 };
-/** The way the map is drawn, remembered on this device: flat at an angle (2.5D) or in 3D. */
-type Mode = "2.5d" | "3d";
+/** How the village is shown, remembered on this device: flat, in 3D or as a list. */
+type Mode = "2d" | "3d" | "list";
 const MODE_KEY = "rendimiento.universe.mode";
 function savedMode(): Mode {
-  try { return localStorage.getItem(MODE_KEY) === "3d" ? "3d" : "2.5d"; } catch { return "2.5d"; }
+  try { const m = localStorage.getItem(MODE_KEY); return m === "3d" || m === "list" ? m : "2d"; } catch { return "2d"; }
 }
 
-const statusLabel: Record<Status, string> = { none: "Not measured", ok: "Normal", slow: "Slow", bad: "Failing" };
+const statusLabel: Record<Status, string> = { none: "Not measured", ok: "Normal", slow: "High latency", bad: "Failing" };
 
 /** Numbers for anything on the map: its calls, how they went, and their trends. */
 interface Numbers { perMinute: number; errors: number; p50?: number; p95?: number; trend?: number[]; p50Trend?: number[]; p95Trend?: number[]; status: Status }
@@ -46,7 +52,7 @@ function edgeStatus(e: UniverseEdge): Status {
   const m = e.metrics;
   if (!m) return "none";
   if (m.errors >= 0.05) return "bad";
-  if ((m.p95Ms ?? 0) >= 500) return "slow";
+  if ((m.p95Ms ?? 0) >= SLOW_MS) return "slow";
   return "ok";
 }
 
@@ -163,7 +169,7 @@ function build(u: UniverseData, showOther: boolean, showInfra: boolean): World {
     barrios: [...barrios.values()].map((b) => ({
       id: b.id, title: barrioTitle(b), tone: b.tone, status: b.status, perMinute: b.perMinute,
       pueblos: b.systems.map((s) => ({
-        id: s.id, title: systemTitle(s), status: s.status, perMinute: s.perMinute, p95: s.p95,
+        id: s.id, title: systemTitle(s), status: s.status, perMinute: s.perMinute, p95: s.p95, sub: systemSays(s),
         nodes: s.nodes.map((n) => ({ id: n.id, name: n.name, kind: n.kind, lang: n.language, status: nodes.get(n.id)!.status })),
       })),
     })),
@@ -197,21 +203,36 @@ function barrioTitle(b: UniverseBarrio) {
 }
 const systemTitle = (s: UniverseSystem) => (s.id === "outside" ? t("Outside the cluster") : s.title);
 
+/** What a pueblo's label says under its name: what is wrong, or else its latency or its calls. */
+function systemSays(s: Numbers) {
+  if (s.status === "bad") return s.errors >= 0.05 ? t("{pct} failing", { pct: pct(s.errors) }) : t("Down");
+  return s.p95 ? ms(s.p95) : s.perMinute ? rate(s.perMinute) : undefined;
+}
+
 /** The Universe page. */
 export function Universe() {
   const [win, setWin] = useState<UniverseWindow>("1h");
-  const { data, error, setData } = usePoll(() => universeApi.get(win), [win], 60000);
+  const { data, error, setData, reload } = usePoll(() => universeApi.get(win), [win], 60000);
   const [showOther, setShowOther] = useState(true);
   const [showInfra, setShowInfra] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [sel, setSel] = useState<Pick>();
+  const [loose, setLoose] = useState<Pick>(); // what is picked, unless it is a house: that one is in the address
   const [search, setSearch] = useState("");
-  // Where the map is (?barrio=…&pueblo=…), so a view can be shared.
+  const [percent, setPercent] = useState(100);
+  // Where the map is (?barrio=…&pueblo=…&casa=…), so a view can be shared.
   const [params, setParams] = useSearchParams();
-  const barrio = params.get("barrio") ?? undefined, pueblo = params.get("pueblo") ?? undefined;
-  const level = pueblo ? "pueblo" : barrio ? "barrio" : "region";
+  const barrio = params.get("barrio") ?? undefined, asked = params.get("pueblo") ?? undefined;
 
   const world = useMemo(() => (data ? build(data, showOther, showInfra) : undefined), [data, showOther, showInfra]);
+  // A pueblo that is not here (its app was deleted, or is hidden) shows the whole valley.
+  const pueblo = asked && (!world || world.systems.has(asked)) ? asked : undefined;
+  // A house by its name in the pueblo; one that is not there leaves the pueblo alone.
+  const casa = params.get("casa"), house = pueblo && casa ? world?.systems.get(pueblo)?.nodes.find((n) => n.name === casa || n.id === casa)?.id : undefined;
+  const sel = useMemo<Pick | undefined>(() => loose ?? (house ? { kind: "node", id: house } : undefined), [loose, house]);
+  const level = pueblo ? "pueblo" : barrio ? "barrio" : "region";
+  // From above one pueblo is always picked: the one that needs attention most.
+  const first = useMemo(() => world && neediest(world), [world]);
+  const shownSel = useMemo<Pick | undefined>(() => sel ?? (level === "region" && first ? { kind: "pueblo", id: first } : undefined), [sel, level, first]);
 
   const go = (to: { barrio?: string; pueblo?: string; sel?: Pick }) => {
     const next = new URLSearchParams(params);
@@ -219,17 +240,27 @@ export function Universe() {
       if (to[k]) next.set(k, to[k]!);
       else next.delete(k);
     }
-    setParams(next, { replace: false });
-    setSel(to.sel);
+    const node = to.pueblo && to.sel?.kind === "node" ? world?.systems.get(to.pueblo)?.nodes.find((n) => n.id === to.sel!.id) : undefined;
+    if (node) next.set("casa", node.name);
+    else next.delete("casa");
+    if (next.toString() !== params.toString()) setParams(next, { replace: false });
+    setLoose(node ? undefined : to.sel);
   };
-  const goApp = (id: string) => {
-    const s = world?.systems.get(id);
-    if (s) go({ barrio: s.barrio, sel: { kind: "pueblo", id } });
-  };
-  const goRef = useRef(go);
-  goRef.current = go;
+  const setSel = (p?: Pick) => go({ barrio, pueblo, sel: p });
+  // Going back or forward, the address says what is picked.
+  useEffect(() => {
+    const back = () => setLoose(undefined);
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+  }, []);
+  const goApp = (id: string) => { if (world?.systems.has(id)) go({ barrio: level === "region" ? undefined : world.systems.get(id)!.barrio, sel: { kind: "pueblo", id } }); };
+  const enter = (id: string, inside?: Pick) => go({ barrio, pueblo: id, sel: inside });
+  const leave = () => go({ barrio, sel: pueblo ? { kind: "pueblo", id: pueblo } : undefined });
+  // Esc goes up a level.
+  const up = useRef(() => {});
+  up.current = () => { if (sel) setSel(undefined); else if (pueblo) leave(); else if (barrio) go({}); };
 
-  // The canvas: the 2.5D maqueta, or the 3D one (loaded only when chosen, with three.js).
+  // The canvas: flat, or the 3D one (loaded only when chosen, with three.js).
   const [mode, setModeState] = useState<Mode>(savedMode);
   const [no3d, setNo3d] = useState(false);
   const [loading3d, setLoading3d] = useState(false);
@@ -239,60 +270,57 @@ export function Universe() {
   };
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLElement>(null);
   const maqueta = useRef<Engine>(null);
   const shown = useRef<{ model: MapModel; view: MapView }>(null);
   const onPick = useRef<(p: Pick | null, twice: boolean) => void>(() => {});
   onPick.current = (p, twice) => {
     if (!p) return setSel(undefined);
-    if (level === "region") {
-      if (p.kind === "barrio") return go({ barrio: p.id });
-      if (p.kind === "pueblo") return goApp(p.id);
-      return setSel(p);
-    }
-    if (level === "barrio") {
-      if (p.kind === "pueblo") return twice ? go({ barrio, pueblo: p.id }) : setSel(p);
-      if (p.kind === "barrio") return p.id === barrio ? setSel(undefined) : go({ barrio: p.id });
-      return setSel(p);
-    }
+    if (p.kind === "pueblo" && (twice || (shownSel?.kind === "pueblo" && shownSel.id === p.id))) return enter(p.id);
     setSel(p);
   };
   useEffect(() => {
     let gone = false, engine: Engine | undefined;
     const pick = (p: Pick | null, twice: boolean) => onPick.current(p, twice);
+    const zoomed = (n: number) => { if (!gone) setPercent(n); };
     const ready = (e: Engine) => {
       if (gone) return e.destroy();
       engine = e;
       maqueta.current = e;
       if (shown.current) e.set(shown.current.model, shown.current.view);
     };
-    const flat = () => { setNo3d(true); setMode("2.5d"); };
+    const flat = () => { setNo3d(true); setMode("2d"); };
     if (mode === "3d" && hostRef.current) {
       const host = hostRef.current;
       setLoading3d(true);
       import("../components/maqueta3d")
-        .then(({ Maqueta3D }) => { if (!gone) ready(new Maqueta3D(host, pick)); })
+        .then(({ Maqueta3D }) => { if (!gone) ready(new Maqueta3D(host, pick, zoomed)); })
         .catch(flat) // no WebGL here, or the file did not load
         .finally(() => setLoading3d(false));
-    } else if (mode === "2.5d" && canvasRef.current) ready(new Maqueta(canvasRef.current, pick));
+    } else if (mode === "2d" && canvasRef.current) ready(new Maqueta(canvasRef.current, pick, zoomed));
     return () => { gone = true; engine?.destroy(); maqueta.current = null; };
   }, [world !== undefined, mode]); // eslint-disable-line react-hooks/exhaustive-deps
+  const view = useMemo<MapView>(() => ({ level, barrio, pueblo, sel: shownSel }), [level, barrio, pueblo, shownSel]);
   useEffect(() => {
     if (!world) return;
-    shown.current = { model: world.model, view: { level, barrio, pueblo, sel } };
-    maqueta.current?.set(world.model, shown.current.view);
-  }, [world, level, barrio, pueblo, sel]);
+    shown.current = { model: world.model, view };
+    maqueta.current?.set(world.model, view);
+  }, [world, view]);
 
-  // Esc goes up a level.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || (e.target as HTMLElement).matches?.("input, select, textarea")) return;
-      if (sel) return setSel(undefined);
-      if (pueblo) return goRef.current({ barrio, sel: { kind: "pueblo", id: pueblo } });
-      if (barrio) return goRef.current({});
+      if (e.key === "Escape" && !(e.target as HTMLElement).matches?.("input, select, textarea")) up.current();
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [sel, barrio, pueblo]);
+  }, []);
+  // An address that names a house comes for what happens in it: its requests come into view.
+  const arrived = useRef(!casa);
+  useEffect(() => {
+    if (arrived.current || !world) return;
+    arrived.current = true;
+    if (house) cardRef.current?.querySelector(".u24-solicitudes")?.scrollIntoView({ block: "center" });
+  }, [world, house]);
 
   // The cluster was slow to answer: what runs there, or parts of the wall, are still being read. Ask again shortly.
   const pending = !!data?.catalogPending || !!data?.barda?.outsidePending || !!data?.barda?.callersPending;
@@ -302,105 +330,258 @@ export function Universe() {
     return () => clearTimeout(id);
   }, [pending, data, win]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (error && !data) return <ErrorBox error={error} />;
-  if (!data || !world) return <EsqPueblo />;
+  const top = (
+    <Encabezado24 motivo="estrellas" icon={iconos.orbit} trail={<>{t("Apps")} · {t("Universe")}</>} title={t("Universe")} flags={Math.min(5, world?.systems.size ?? 0)}>
+      <p>{t("Follow the travelers along the roads and go into each pueblo to know its services.")}</p>
+    </Encabezado24>
+  );
+  if (!data || !world) {
+    return (
+      <div className="universo24">
+        {top}
+        {error ? <><ErrorBox error={error} /><button className="n24-retry" onClick={reload}>{t("Try again")}</button></> : <Silueta />}
+      </div>
+    );
+  }
 
-  const apps = data.systems.filter((s) => s.kind === "app").length;
   const here = barrio ? world.barrios.get(barrio) : undefined;
   const town = pueblo ? world.systems.get(pueblo) : undefined;
-  const hint = level === "region" ? t("Tap a barrio to come closer.")
-    : level === "barrio" ? t("Tap a pueblo to see what comes in and goes out; tap it twice to go in.")
-    : t("Tap a house, the well or a road. Esc to leave the pueblo.");
-  const label = t("Map of every app as a village");
+  const picked = shownSel?.kind === "pueblo" ? world.systems.get(shownSel.id) : undefined;
+  const roads = roadsOf(world.model, view), people = crowd(roads);
+  const walking = [...people.values()], total = walking.reduce((a, n) => a + n, 0), onHorse = walking.reduce((a, n) => a + riders(n), 0);
+  const hint = no3d ? t("3D needs WebGL, which this browser does not have; the map stays in 2D.")
+    : mode === "3d" ? t("Drag to move; with the right button or two fingers, turn it.")
+    : level === "pueblo" ? t("Pick a house or a road") : t("Tap the picked pueblo to go in");
+  const nTowns = world.systems.size, nServices = town?.nodes.filter((n) => n.kind === "service" || n.kind === "workload").length ?? 0;
+  const pickFar = (p: Pick) => {
+    go({ sel: p });
+    cardRef.current?.scrollIntoView({ block: "start", behavior: still() ? "auto" : "smooth" });
+  };
+  const measured = historyOf(shownSel, town, world);
 
   return (
-    <div className="stack">
-      <div className="u-head">
-        <h1 data-listo="">{t("Universe")}</h1>
-        <p className="muted" style={{ margin: 0 }}>
-          {t("{apps} apps in {barrios} barrios, seen from the hill.", { apps, barrios: world.barrios.size })}
-        </p>
-      </div>
-
+    <div className="universo24">
+      {top}
       {data.metricsError && <div className="alert small">{t("Latency could not be read from the metrics store: {error}", { error: data.metricsError })}</div>}
 
-      <div className="universe">
-        <div className="u-stage">
-          {mode === "3d"
-            ? <div ref={hostRef} key="3d" className="u-canvas u-host" role="img" aria-label={label} />
-            : <canvas ref={canvasRef} key="2.5d" className="u-canvas" role="img" aria-label={label} />}
-          {/* The controls float over the map: how it is drawn and what shows on the left, where to go on the right. */}
-          <div className="u-bar u-bar-left">
-            <div className="u-seg" role="group" aria-label={t("How the map is drawn")}>
-              <button aria-pressed={mode === "2.5d"} onClick={() => setMode("2.5d")} title={t("Flat, seen at an angle")}>2.5D</button>
-              <button aria-pressed={mode === "3d"} onClick={() => { setNo3d(false); setMode("3d"); }} title={t("In 3D: turn it and tilt it")}>3D</button>
+      <section className="panel24 u24" ref={cardRef} data-listo="">
+        <header className="u24-cab">
+          <div>
+            <h2>{town ? t("Inside {name}", { name: systemTitle(town) }) : t("The village from the hill")}</h2>
+            <small>
+              {town ? tn(nServices, "{n} service", "{n} services") : tn(nTowns, "{n} pueblo", "{n} pueblos")} · {tn(town ? roads.length : world.model.puebloRoads.length, "{n} road", "{n} roads")}
+              {data.catalogPending && <> · {t("reading the cluster…")}</>}
+            </small>
+          </div>
+          <div className="u24-modos">
+            <div className="u24-seg" role="group" aria-label={t("How the map is drawn")}>
+              <button aria-pressed={mode === "2d"} onClick={() => setMode("2d")}>{trazos.capas}2D</button>
+              <button aria-pressed={mode === "3d"} onClick={() => { setNo3d(false); setMode("3d"); }}>{trazos.cubo}3D</button>
+              <button aria-pressed={mode === "list"} onClick={() => setMode("list")}>{trazos.lista}{t("List")}</button>
             </div>
             {data.traces && (
-              <div className="u-seg" role="group" aria-label={t("Period")}>
-                {windows.map((w) => <button key={w.id} aria-pressed={win === w.id} onClick={() => setWin(w.id)} title={t(w.label)}>{t(w.short)}</button>)}
-              </div>
+              <select aria-label={t("Period")} value={win} onChange={(e) => setWin(e.target.value as UniverseWindow)}>
+                {windows.map((w) => <option key={w.id} value={w.id}>{t(w.label)}</option>)}
+              </select>
             )}
-            <button className="u-toggle" aria-pressed={showOther} onClick={() => setShowOther(!showOther)}>{t("Deployed another way")}</button>
-            <button className="u-toggle" aria-pressed={showInfra} onClick={() => setShowInfra(!showInfra)}>{t("Cluster internals")}</button>
           </div>
-          <div className="u-bar u-bar-right">
-            <label className="u-find">
-              <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21" /></svg>
-              <input list="u-apps" value={search} placeholder={t("Go to an app")} aria-label={t("Go to an app")} onChange={(e) => {
-                const v = e.target.value;
-                setSearch(v);
-                const s = [...world.systems.values()].find((x) => x.id === v.trim().toLowerCase());
-                if (s) { goApp(s.id); setSearch(""); }
-              }} />
-              <datalist id="u-apps">{[...world.systems.keys()].sort().map((id) => <option key={id} value={id} />)}</datalist>
-            </label>
-            <button className={`u-icon${refreshing ? " u-turning" : ""}`} disabled={refreshing} title={t("Refresh")} aria-label={refreshing ? t("Refreshing…") : t("Refresh")}
-              onClick={() => { setRefreshing(true); universeApi.get(win, true).then(setData).finally(() => setRefreshing(false)); }}>
-              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5" /></svg>
-            </button>
-          </div>
-          <div className="u-zoom" role="group" aria-label={t("Zoom")}>
-            <button onClick={() => maqueta.current?.zoom(1.3)} title={t("Zoom in")} aria-label={t("Zoom in")}>+</button>
-            <button onClick={() => maqueta.current?.zoom(1 / 1.3)} title={t("Zoom out")} aria-label={t("Zoom out")}>−</button>
-            <button onClick={() => maqueta.current?.fit()} title={t("Fit")} aria-label={t("Fit")}>⤢</button>
-            {mode === "3d" && <>
-              <button onClick={() => maqueta.current?.turn?.(-45)} title={t("Turn left")} aria-label={t("Turn left")}>⟲</button>
-              <button onClick={() => maqueta.current?.turn?.(45)} title={t("Turn right")} aria-label={t("Turn right")}>⟳</button>
-            </>}
-          </div>
-          {loading3d && <div className="u-loading small">{t("Building the village in 3D…")}</div>}
-          <div className="u-where">
-            <nav className="u-crumbs" aria-label={t("Where you are")}>
-              {level === "region" ? <span>{t("Region")}</span> : <button className="link" onClick={() => go({})}>{t("Region")}</button>}
-              {here && <><span className="muted">›</span>{level === "barrio" && !sel ? <span>{barrioTitle(here)}</span> : <button className="link" onClick={() => go({ barrio })}>{barrioTitle(here)}</button>}</>}
-              {town && <><span className="muted">›</span>{sel ? <button className="link" onClick={() => setSel(undefined)}>{systemTitle(town)}</button> : <span>{systemTitle(town)}</span>}</>}
-            </nav>
-            {data.catalogPending && <Esqueleto><Hueso className="esq-renglon" w={160} /></Esqueleto>}
-            <span className="u-hint small">{no3d ? t("3D needs WebGL, which this browser does not have; the map stays in 2.5D.") : hint}</span>
-          </div>
-        </div>
-        <aside className="universe-side card stack" aria-live="polite">
-          <Panel world={world} data={data} win={win} level={level} barrio={here} town={town} sel={sel} setSel={setSel} go={go} goApp={goApp}
-            reload={() => universeApi.get(win).then(setData, () => undefined)} />
-        </aside>
-      </div>
+        </header>
 
-      <details className="card u-legend">
-        <summary><strong>{t("How to read it")}</strong></summary>
-        <ul className="small">
-          <li>{t("Barrio: the apps of one team or domain (barrio: in rendimiento.yaml), or grouped by what they call. From afar you see the barrios and the big roads between them.")}</li>
-          <li>{t("Pueblo: an app. More houses, more services; the ring on the ground is its health (green up, red down or failing, amber slow, gray not checked).")}</li>
-          <li>{t("Road: a connection. Wider, more calls. Fireflies go from the caller to the callee; the faster they move, the lower the latency. A dashed footpath is a connection nobody measured.")}</li>
-          <li>{t("Red: 5% or more of the calls fail; amber: the slowest 5% take half a second or more.")}</li>
-          <li>{t("Inside a pueblo: houses are services, the well is the database and the jar the cache. Calls from outside come in through the arch; calls to other apps leave by the signposts.")}</li>
-          <li>{t("The laurels, benches, fountain, flower beds, the presidencia with its clock (it tells the real time) and the people strolling round the plaza are there for life: they mean nothing.")}</li>
-          <li>{t("Scroll or pinch to zoom, drag to move, Esc to go up a level.")}</li>
-          <li>{t("2.5D or 3D, at the map's top left: the same village. In 3D, drag with the right button or two fingers to turn it and tilt it, or use ⟲ ⟳; the choice is kept on this device.")}</li>
-        </ul>
-        {!data.traces && <p className="small muted">{t("For latency on each road, the platform needs METRICS_URL and the OpenTelemetry collector add-on.")}</p>}
-        <p className="small muted" style={{ margin: 0 }}>{t("Updated {when}", { when: timeAgo(data.generated) })} · <Link to="/services">{t("Services")}</Link></p>
+        <div className="u24-cuerpo">
+          <div className="u24-izq">
+            <div className="u24-linea">
+              <nav className="u24-rastro" aria-label={t("Where you are")}>
+                {town ? <button onClick={() => go({ sel: { kind: "pueblo", id: town.id } })}>{trazos.vuelve}{t("All the pueblos")}</button>
+                  : here ? <button onClick={() => go({})}>{iconos.compass}{t("From the hill")}</button>
+                  : <b>{iconos.compass}{t("From the hill")}</b>}
+                {here && <>{trazos.sigue}{town || sel ? <button onClick={() => go({ barrio })}>{barrioTitle(here)}</button> : <b>{barrioTitle(here)}</b>}</>}
+                {town ? <>{trazos.sigue}{sel ? <button onClick={() => setSel(undefined)}>{systemTitle(town)}</button> : <b>{systemTitle(town)}</b>}</>
+                  : picked && <>{trazos.sigue}<button onClick={() => enter(picked.id)}>{systemTitle(picked)} · {t("Go in")}</button></>}
+              </nav>
+              {mode !== "list" && (
+                <div className="u24-zoom" role="group" aria-label={t("Zoom")}>
+                  {mode === "3d" && <>
+                    <button onClick={() => maqueta.current?.turn?.(-45)} title={t("Turn left")} aria-label={t("Turn left")}>⟲</button>
+                    <button onClick={() => maqueta.current?.turn?.(45)} title={t("Turn right")} aria-label={t("Turn right")}>⟳</button>
+                  </>}
+                  <button onClick={() => maqueta.current?.zoom(1 / 1.3)} title={t("Zoom out")} aria-label={t("Zoom out")}>−</button>
+                  <button className="u24-cien" onClick={() => maqueta.current?.fit()} title={t("Fit")} aria-label={`${t("Fit")} (${percent} %)`}>{percent}%</button>
+                  <button onClick={() => maqueta.current?.zoom(1.3)} title={t("Zoom in")} aria-label={t("Zoom in")}>+</button>
+                </div>
+              )}
+            </div>
+            {mode === "list" ? <Lista world={world} town={town} barrio={here} sel={shownSel} pick={(p) => onPick.current(p, false)} />
+              : (
+                <div className="u24-mapa">
+                  {mode === "3d"
+                    ? <div ref={hostRef} key="3d" className="u-canvas u-host" role="img" aria-label={t("Map of every app as a village")} />
+                    : <canvas ref={canvasRef} key="2d" className="u-canvas" role="img" aria-label={t("Map of every app as a village")} />}
+                  {loading3d && <div className="u24-espera">{t("Building the village in 3D…")}</div>}
+                  {!nTowns && <div className="u24-espera"><p><b>{t("No pueblos yet")}</b><br />{t("Each app you deploy builds its own here.")}</p></div>}
+                </div>
+              )}
+            <div className="u24-pie">
+              <div className="u24-gente">
+                <b>{total ? <>{tn(total, "{n} traveler", "{n} travelers")} · {t("{n} on horseback", { n: onHorse })}</> : t("Nobody on the roads")}</b>
+                <small>{hint}</small>
+              </div>
+              <div className="u24-filtros">
+                <div role="group" aria-label={t("What the map shows")}>
+                  <button className="u24-ficha" aria-pressed={showOther} onClick={() => setShowOther(!showOther)}>{t("Deployed another way")}</button>
+                  <button className="u24-ficha" aria-pressed={showInfra} onClick={() => setShowInfra(!showInfra)}>{t("Cluster internals")}</button>
+                  {data.barda && <button className="u24-ficha" aria-pressed={sel?.kind === "barda"} onClick={() => setSel(sel?.kind === "barda" ? undefined : { kind: "barda", id: "barda" })}>{t("The wall")}</button>}
+                </div>
+                <div>
+                  <label className="u24-busca">
+                    {trazos.busca}
+                    <input list="u-apps" value={search} placeholder={t("Go to an app")} aria-label={t("Go to an app")} onChange={(e) => {
+                      const v = e.target.value;
+                      setSearch(v);
+                      const s = world.systems.get(v.trim().toLowerCase());
+                      if (s) { goApp(s.id); setSearch(""); }
+                    }} />
+                    <datalist id="u-apps">{[...world.systems.keys()].sort().map((id) => <option key={id} value={id} />)}</datalist>
+                  </label>
+                  <button className={`u24-otra${refreshing ? " girando" : ""}`} disabled={refreshing} title={t("Refresh")} aria-label={refreshing ? t("Refreshing…") : t("Refresh")}
+                    onClick={() => { setRefreshing(true); universeApi.get(win, true).then(setData, () => undefined).finally(() => setRefreshing(false)); }}>{trazos.otraVez}</button>
+                </div>
+              </div>
+              <p className="u24-nota">{data.traces ? t("More calls bring more people. A longer latency makes the travelers take longer on the road.")
+                : t("For travelers on the roads and their latency, the platform needs METRICS_URL and the OpenTelemetry collector add-on.")}</p>
+            </div>
+          </div>
+
+          <aside className="u24-lado" aria-live="polite">
+            <Panel world={world} data={data} win={win} level={level} barrio={here} town={town} sel={shownSel} setSel={setSel} goApp={goApp} enter={enter} people={people}
+              reload={() => universeApi.get(win).then(setData, () => undefined)} />
+            <ComoLeer data={data} />
+          </aside>
+        </div>
+
+        {measured && data.traces && (
+          <Demora key={`${measured.name} ${win}`} name={measured.name} n={measured.n} win={win}
+            to={measured.system && !town ? { label: t("Go into {name}", { name: measured.name }), go: () => enter(measured.system!) } : undefined} />
+        )}
+      </section>
+
+      <details className="panel24 u24-region" open={[...world.systems.values()].filter((s) => s.status === "slow" || s.status === "bad").length > 1}>
+        <summary>{t("The whole region")}<small>{t("Barrios, what needs attention and the roads between them")}</small></summary>
+        <RegionPanel world={world} data={data} go={go} pick={pickFar} />
       </details>
     </div>
+  );
+}
+
+/** What to look at first: what fails, then the slowest; with everything fine, the busiest app. */
+function neediest(w: World): string | undefined {
+  const rank: Record<Status, number> = { bad: 3, slow: 2, ok: 0, none: 0 };
+  return [...w.systems.values()].sort((a, b) => Number(b.kind === "app") - Number(a.kind === "app") || rank[b.status] - rank[a.status]
+    || (rank[a.status] ? (b.slowest ?? 0) - (a.slowest ?? 0) : 0) || b.perMinute - a.perMinute || a.id.localeCompare(b.id))[0]?.id;
+}
+
+/** The page in silhouette: its card, its map and its panel. */
+function Silueta() {
+  return (
+    <Esqueleto className="panel24 u24">
+      <div className="u24-cab"><Hueso h={48} w={250} r={10} /><Hueso h={41} w={300} r={10} /></div>
+      <div className="u24-cuerpo">
+        <div className="u24-izq"><div className="u24-linea"><Hueso h={20} w={190} r={8} /></div><Hueso className="u24-mapa" r={0} /><div className="u24-pie"><Hueso h={20} w={180} r={8} /><Hueso h={36} r={10} /></div></div>
+        <div className="u24-lado"><Hueso h={28} w="55%" r={10} /><Hueso h={34} w="75%" r={10} /><Hueso h={57} r={12} /><Hueso h={43} r={9} /><Hueso h={176} r={12} /></div>
+      </div>
+    </Esqueleto>
+  );
+}
+
+/** The same as the map, as a list: every pueblo, or the houses of one. */
+function Lista({ world, town, barrio, sel, pick }: { world: World; town?: SystemInfo; barrio?: BarrioInfo; sel?: Pick; pick: (p: Pick) => void }) {
+  const row = (kind: "pueblo" | "node", id: string, name: string, about: string, n: Numbers) => {
+    const on = sel?.kind === kind && sel.id === id;
+    return (
+      <li key={id}>
+        <button aria-pressed={on} onClick={() => pick({ kind, id })}>
+          <b>{trazos.casa}{name}</b><small>{about}</small>
+          <span>{(n.status === "slow" || n.status === "bad") && <i className={`u-${n.status}`} title={t(statusLabel[n.status])}>{trazos.alerta}</i>}{systemSays(n) ?? "—"}{trazos.sigue}</span>
+        </button>
+      </li>
+    );
+  };
+  const towns = barrio ? barrio.systems : [...world.barrios.values()].flatMap((b) => b.systems);
+  return (
+    <ul className="u24-lista" aria-label={town ? t("Services") : t("Pueblos")}>
+      {town ? town.nodes.map((n) => row("node", n.id, n.name, t(kindLabel[n.kind]), world.nodes.get(n.id)!))
+        : towns.map((s) => row("pueblo", s.id, systemTitle(s), s.nodes.slice(0, 4).map((n) => n.name).join(" · ") + (s.nodes.length > 4 ? ` · +${s.nodes.length - 4}` : ""), s))}
+      {!town && !towns.length && <li className="u24-nota">{t("No pueblos yet")}</li>}
+    </ul>
+  );
+}
+
+/** Whose latency the chart at the foot tells: what is picked, or the pueblo one is in. */
+function historyOf(sel: Pick | undefined, town: SystemInfo | undefined, w: World): { name: string; n: Numbers; system?: string } | undefined {
+  const s = sel?.kind === "pueblo" ? w.systems.get(sel.id) : sel ? undefined : town;
+  if (s) return { name: systemTitle(s), n: s, system: s.id };
+  const n = sel?.kind === "node" ? w.nodes.get(sel.id) : undefined;
+  if (n) return { name: n.name, n };
+  if (sel?.kind === "road") {
+    const e = w.edges.get(sel.id), r = w.roads.get(sel.id), name = (id: string) => (id === "internet" ? t("Internet") : id.startsWith("b:") && w.barrios.has(id.slice(2)) ? barrioTitle(w.barrios.get(id.slice(2))!) : id);
+    if (e) return { name: `${nodeName(e.from, w)} → ${nodeName(e.to, w)}`, n: combine([e]) };
+    if (r) return { name: `${name(r.from)} → ${name(r.to)}`, n: r };
+  }
+  return undefined;
+}
+
+const BARS = 12;
+/** When the delay began: the p95 over the period in twelve bars, against half a second; each bar says its moment. */
+function Demora({ name, n, win, to }: { name: string; n: Numbers; win: UniverseWindow; to?: { label: string; go: () => void } }) {
+  const [at, setAt] = useState(BARS - 1);
+  const w = windows.find((x) => x.id === win)!, step = w.minutes / BARS;
+  const all = n.p95Trend ?? [], per = all.length / BARS;
+  const bars = all.some((v) => v > 0) ? Array.from({ length: BARS }, (_, i) => Math.max(0, ...all.slice(Math.floor(i * per), Math.max(Math.floor(i * per) + 1, Math.floor((i + 1) * per))))) : [];
+  const long = (min: number) => (min >= 60 ? `${Math.round(min / 60)} h` : `${(Math.round(min * 10) / 10).toLocaleString(lang === "es" ? "es-MX" : "en-US")} min`);
+  const ago = (i: number) => (i === BARS - 1 ? t("Now") : `−${long((BARS - 1 - i) * step)}`);
+  let since = BARS;
+  while (since > 0 && bars[since - 1] >= SLOW_MS) since--;
+  const ever = bars.some((v) => v >= SLOW_MS), max = Math.max(...bars, SLOW_MS * 1.25);
+  const answer = !ever ? t("It never reached {limit} in this period.", { limit: ms(SLOW_MS) })
+    : since === BARS ? t("It went over {limit}, and it is already back under.", { limit: ms(SLOW_MS) })
+    : since === 0 ? t("It was already slow when this period began.")
+    : t("It has been over {limit} for about {time}.", { limit: ms(SLOW_MS), time: long((BARS - since) * step) });
+  return (
+    <div className="u24-demora">
+      <div className="u24-fila"><h3>{t("When did the delay begin?")}</h3>{to && <button className="u24-enlace" onClick={to.go}>{to.label} →</button>}</div>
+      <p className="u24-nota">{name} · {t(w.label)} · {bars.length ? <><b>{answer}</b> {t("Pick a bar to read the latency of that moment.")}</> : t("No measured calls in this period.")}</p>
+      {bars.length > 0 && <>
+        <div className="u24-barras" role="group" aria-label={t("p95 latency over the period")}>
+          <i className="u24-tope" style={{ bottom: `${(SLOW_MS / max) * 100}%` }} aria-hidden="true" />
+          {bars.map((v, i) => (
+            <button key={i} aria-pressed={i === at} aria-label={`${ago(i)}: ${v ? ms(v) : t("no calls")}`} onClick={() => setAt(i)}>
+              <i className={v >= SLOW_MS ? "alta" : ""} style={{ height: v ? `max(3px, ${(v / max) * 100}%)` : 1 }} />
+            </button>
+          ))}
+        </div>
+        <div className="u24-fila u24-eje"><small>{ago(0)}</small><b aria-live="polite">{at === BARS - 1 ? t("Last sample") : ago(at)} · {bars[at] ? ms(bars[at]) : t("no calls")}</b><small>{t("Now")}</small></div>
+      </>}
+    </div>
+  );
+}
+
+/** How to read the map; the same in every panel. */
+function ComoLeer({ data }: { data: UniverseData }) {
+  return (
+    <details className="u24-pliegue">
+      <summary>{t("How to read the village")}</summary>
+      <ul>
+        <li>{t("Pueblo: an app. More houses, more services; a well is a database and a jar a cache. The edge of its ground is its health: green, all well; amber, slow; red, down or failing; brown, not checked.")}</li>
+        <li>{t("Road: a connection. Wider and with more travelers, more calls; slower travelers, more latency. They go from the caller to the callee. A dashed footpath is a connection nobody measured.")}</li>
+        <li>{t("The time under a name is its p95: 95% of its calls took that or less.")}</li>
+        <li>{t("Red: 5% or more of the calls fail; amber: the slowest 5% take half a second or more.")}</li>
+        <li>{t("Barrio: the apps of one team or domain (barrio: in rendimiento.yaml), or grouped by what they call. The houses of a barrio share the color of their awnings and of the band at their foot.")}</li>
+        <li>{t("With many pueblos, only the busiest roads are drawn; pick one to see all of its own.")}</li>
+        <li>{t("Inside a pueblo, calls from outside come in through the zaguán and calls to other apps leave by the signposts.")}</li>
+        <li>{t("The trees, the river, the fountain and the presidencia with its clock (it tells the real time) mean nothing: they are there for life.")}</li>
+        <li>{t("Scroll or pinch to zoom, drag to move, Esc to go up a level.")}</li>
+      </ul>
+      <p className="u24-nota">{t("Updated {when}", { when: timeAgo(data.generated) })} · <Link to="/services">{t("Services")}</Link></p>
+    </details>
   );
 }
 
@@ -408,25 +589,24 @@ export function Universe() {
 
 type Go = (to: { barrio?: string; pueblo?: string; sel?: Pick }) => void;
 
-function Panel({ world, data, win, level, barrio, town, sel, setSel, go, goApp, reload }: {
+function Panel({ world, data, win, level, barrio, town, sel, setSel, goApp, enter, people, reload }: {
   world: World; data: UniverseData; win: UniverseWindow; level: string; barrio?: BarrioInfo; town?: SystemInfo;
-  sel?: Pick; setSel: (p?: Pick) => void; go: Go; goApp: (id: string) => void; reload: () => void;
+  sel?: Pick; setSel: (p?: Pick) => void; goApp: (id: string) => void; enter: (id: string, sel?: Pick) => void; people: Map<string, number>; reload: () => void;
 }) {
   if (data.barda && (sel?.kind === "barda" || sel?.kind === "zaguan" || sel?.kind === "tranca")) return <BardaPanel b={data.barda} world={world} sel={sel} goApp={goApp} reload={reload} />;
-  if (sel?.kind === "pueblo" && world.systems.has(sel.id)) return <SystemPanel s={world.systems.get(sel.id)!} world={world} enter={() => go({ barrio: world.systems.get(sel.id)!.barrio, pueblo: sel.id })} goApp={goApp} />;
-  if (sel?.kind === "node" && world.nodes.has(sel.id)) return <NodePanel n={world.nodes.get(sel.id)!} world={world} setSel={setSel} traces={data.traces} win={win} />;
+  if (sel?.kind === "pueblo" && world.systems.has(sel.id)) return <SystemPanel s={world.systems.get(sel.id)!} world={world} enter={enter} goApp={goApp} setSel={setSel} win={win} people={people} />;
+  if (sel?.kind === "node" && world.nodes.has(sel.id)) return <NodePanel n={world.nodes.get(sel.id)!} world={world} setSel={setSel} goApp={goApp} traces={data.traces} win={win} />;
   if (sel?.kind === "road" && world.edges.has(sel.id)) return <EdgePanel e={world.edges.get(sel.id)!} world={world} goApp={goApp} />;
   if (sel?.kind === "road" && world.roads.has(sel.id)) return <RoadPanel r={world.roads.get(sel.id)!} world={world} setSel={setSel} goApp={goApp} />;
   if (sel?.kind === "sign" && town) {
-    const outs = town.outs.filter((e) => (e.to === "internet" ? "internet" : world.systemOf.get(e.to)) === sel.id);
-    return <EdgeList title={t("Calls to {name}", { name: sel.id })} edges={outs} world={world} side="out" setSel={setSel} after={sel.id !== "internet" && <button onClick={() => goApp(sel.id)}>{t("Go to {name}", { name: sel.id })}</button>} />;
+    const outs = town.outs.filter((e) => (e.to === "internet" ? "internet" : world.systemOf.get(e.to)) === sel.id), name = sel.id === "internet" ? t("Internet") : sel.id;
+    return <EdgeList title={t("Calls to {name}", { name })} edges={outs} world={world} side="out" setSel={setSel} after={sel.id !== "internet" && <button className="u24-boton" onClick={() => goApp(sel.id)}>{t("Go to {name}", { name })}</button>} />;
   }
   if (sel?.kind === "arch" && town) return <EdgeList title={t("What comes into {name}", { name: systemTitle(town) })} edges={town.ins} world={world} side="in" setSel={setSel} empty={t("Nobody calls it: it only works outward.")} />;
   if (sel?.kind === "internet") return <EdgeList title={t("Internet")} lead={t("What comes through the public addresses.")} edges={world.fromInternet} world={world} side="out" setSel={setSel} />;
-  if (sel?.kind === "barrio" && world.barrios.has(sel.id)) return <BarrioPanel b={world.barrios.get(sel.id)!} goApp={goApp} />;
-  if (level === "pueblo" && town) return <SystemPanel s={town} world={world} inside goApp={goApp} setSel={setSel} />;
+  if (town) return <SystemPanel s={town} world={world} inside enter={enter} goApp={goApp} setSel={setSel} win={win} people={people} />;
   if (level === "barrio" && barrio) return <BarrioPanel b={barrio} goApp={goApp} />;
-  return <RegionPanel world={world} data={data} go={go} goApp={goApp} />;
+  return <div><h2>{t("No pueblos yet")}</h2><p className="u24-nota">{t("Each app you deploy builds its own here.")}</p>{session.role === "admin" && <Link className="u24-boton" to="/new">{t("New app")}</Link>}</div>;
 }
 
 function Figures({ list }: { list: [string, string, Status?][] }) {
@@ -439,7 +619,7 @@ const figures = (n: Numbers): [string, string, Status?][] => [
   ["p50", n.p50 ? ms(n.p50) : "—"],
   ["p95", n.p95 ? ms(n.p95) : "—", n.p95 && n.p95 >= 500 ? "slow" : undefined],
 ];
-const Badge = ({ s }: { s: Status }) => <span className={`u-status u-${s}`}>{t(statusLabel[s])}</span>;
+const Badge = ({ s }: { s: Status }) => <span className={`u24-chip ${s}`}>{s === "ok" ? trazos.bien : s === "none" ? trazos.sinMedir : trazos.alerta}{t(statusLabel[s])}</span>;
 
 /** A tiny chart with an area, for the ticker rows. */
 function Spark({ values, status }: { values?: number[]; status: Status }) {
@@ -558,22 +738,36 @@ function Sankey({ s, world, goApp }: { s: SystemInfo; world: World; goApp: (id: 
   );
 }
 
-function RegionPanel({ world, data, go, goApp }: { world: World; data: UniverseData; go: Go; goApp: (id: string) => void }) {
+/** The whole region in numbers: what comes from the internet, what needs attention, the barrios and the roads between them. */
+function RegionPanel({ world, data, go, pick }: { world: World; data: UniverseData; go: Go; pick: (p: Pick) => void }) {
   const fromNet = combine(world.fromInternet);
   const attention = [...world.systems.values()].filter((s) => s.status === "slow" || s.status === "bad").sort((a, b) => (a.status === "bad" ? -1 : 1) - (b.status === "bad" ? -1 : 1));
+  const between = [...world.roads.values()].filter((r) => r.id.startsWith("b:"));
+  const name = (id: string) => (id === "b:internet" ? t("Internet") : barrioTitle(world.barrios.get(id.slice(2))!));
   return (
-    <>
-      <div><h2 className="u-title">{t("The whole region")}</h2><p className="small muted" style={{ margin: 0 }}>{t("Tap a barrio to come closer, or a road to see what goes between them.")}</p></div>
-      <Figures list={[[t("From the internet"), fromNet.perMinute ? rate(fromNet.perMinute) : "—"], [t("Failing"), fromNet.perMinute ? pct(fromNet.errors) : "—", fromNet.errors >= 0.05 ? "bad" : undefined], [t("Pueblos"), String(world.systems.size)], [t("Connections"), String(data.edges.length)]]} />
-      <Attention list={attention} goApp={goApp} />
-      <div>
-        <h3 className="u-h">{t("Barrios")}</h3>
-        <div className="u-ticks">
-          {[...world.barrios.values()].map((b) => <Tick key={b.id} name={barrioTitle(b)} sub={barrioKind(b)} n={b} onClick={() => go({ barrio: b.id })} />)}
-        </div>
+    <div className="u24-dos">
+      <div className="stack">
+        <Figures list={[[t("From the internet"), fromNet.perMinute ? rate(fromNet.perMinute) : "—"], [t("Failing"), fromNet.perMinute ? pct(fromNet.errors) : "—", fromNet.errors >= 0.05 ? "bad" : undefined], [t("Pueblos"), String(world.systems.size)], [t("Connections"), String(data.edges.length)]]} />
+        <Attention list={attention} goApp={(id) => pick({ kind: "pueblo", id })} />
       </div>
-      <p className="small muted" style={{ margin: 0 }}>{t("The change (▲▼) compares the end of the period with its start.")}</p>
-    </>
+      <div className="stack">
+        <div>
+          <h3>{t("Barrios")}</h3>
+          <div className="u-ticks">
+            {[...world.barrios.values()].map((b) => <Tick key={b.id} name={barrioTitle(b)} sub={barrioKind(b)} n={b} onClick={() => go({ barrio: b.id })} />)}
+          </div>
+        </div>
+        {between.length > 0 && (
+          <div>
+            <h3>{t("Roads between barrios")}</h3>
+            <div className="u-ticks">
+              {between.map((r) => <Tick key={r.id} name={`${name(r.from)} → ${name(r.to)}`} sub={r.p95 ? `p95 ${ms(r.p95)}` : t("not measured")} n={r} onClick={() => pick({ kind: "road", id: r.id })} />)}
+            </div>
+          </div>
+        )}
+        <p className="u24-nota">{t("The change (▲▼) compares the end of the period with its start.")}</p>
+      </div>
+    </div>
   );
 }
 
@@ -588,7 +782,7 @@ function barrioKind(b: BarrioInfo) {
 function Attention({ list, goApp }: { list: SystemInfo[]; goApp: (id: string) => void }) {
   return (
     <div>
-      <h3 className="u-h">{t("Needs attention")}</h3>
+      <h3>{t("Needs attention")}</h3>
       {list.length ? (
         <div className="row u-chips">
           {list.map((s) => (
@@ -620,14 +814,14 @@ function BardaPanel({ b, world, sel, goApp, reload }: { b: UniverseBarda; world:
   return (
     <>
       <div>
-        <h3 className="u-h">{t("The wall of {org}", { org: b.org })}</h3>
-        <h2 className="u-title">{on ? t("The wall is up") : t("The land is marked, the wall is down")}</h2>
+        <h3>{t("The wall of {org}", { org: b.org })}</h3>
+        <h2>{on ? t("The wall is up") : t("The land is marked, the wall is down")}</h2>
         <p className="small muted" style={{ margin: 0 }}>{on
           ? t("Each app's namespace lets in only its own organization's apps and what comes through a zaguán. It holds where the cluster's network enforces it.")
           : t("The boundary between organizations is off: any namespace reaches the apps. The stones mark where the wall would stand.")}</p>
       </div>
       <div>
-        <h3 className="u-h">{t("Zaguanes: who comes in")}</h3>
+        <h3>{t("Zaguanes: who comes in")}</h3>
         <div className="u-ticks">
           {b.ingress && <div className={sel?.kind === "zaguan" && sel.id === b.ingress ? "u-pick" : undefined}><b className="mono">{b.ingress}</b> <span className="small muted">{t("the ingress: public traffic")}</span></div>}
           <div className={sel?.kind === "zaguan" && sel.id === b.platform ? "u-pick" : undefined}><b className="mono">{b.platform}</b> <span className="small muted">{t("rendimiento: release and uptime checks")}</span></div>
@@ -636,7 +830,7 @@ function BardaPanel({ b, world, sel, goApp, reload }: { b: UniverseBarda; world:
         </div>
       </div>
       <div>
-        <h3 className="u-h">{t("Trancas: calls from outside")}</h3>
+        <h3>{t("Trancas: calls from outside")}</h3>
         {b.callersPending && <Esqueleto><Hueso className="esq-renglon" w="70%" /></Esqueleto>}
         {!b.callersPending && blocked.length === 0 && <p className="small muted" style={{ margin: 0 }}>{t("Nothing outside points at these apps. rendimiento reads it from the workloads' environment, not from traffic.")}</p>}
         <div className="u-ticks">
@@ -652,7 +846,7 @@ function BardaPanel({ b, world, sel, goApp, reload }: { b: UniverseBarda; world:
       </div>
       {(outside.length > 0 || b.outsidePending) && (
         <div>
-          <h3 className="u-h">{t("Outside the wall")}</h3>
+          <h3>{t("Outside the wall")}</h3>
           {b.outsidePending && <Esqueleto><Hueso className="esq-renglon" w="60%" /></Esqueleto>}
           <div className="u-ticks">
             {outside.map(([app, why]) => (
@@ -672,11 +866,11 @@ function BardaPanel({ b, world, sel, goApp, reload }: { b: UniverseBarda; world:
 function BarrioPanel({ b, goApp }: { b: BarrioInfo; goApp: (id: string) => void }) {
   return (
     <>
-      <div><h2 className="u-title">{barrioTitle(b)}</h2><p className="small muted" style={{ margin: 0 }}>{barrioKind(b)}. {t("Tap a pueblo to see what comes in and goes out; tap it twice to go in.")}</p></div>
+      <div><h2>{barrioTitle(b)}</h2><p className="small muted" style={{ margin: 0 }}>{barrioKind(b)}. {t("Tap a pueblo to see what comes in and goes out; tap it twice to go in.")}</p></div>
       <Figures list={[[t("Coming in from outside"), b.perMinute ? rate(b.perMinute) : "—"], [t("Failing"), b.perMinute ? pct(b.errors) : "—", b.errors >= 0.05 ? "bad" : undefined], ["p50", b.p50 ? ms(b.p50) : "—"], [t("Slowest p95"), b.p95 ? ms(b.p95) : "—", b.p95 && b.p95 >= 500 ? "slow" : undefined]]} />
       <Attention list={b.systems.filter((s) => s.status === "slow" || s.status === "bad")} goApp={goApp} />
       <div>
-        <h3 className="u-h">{t("Pueblos")}</h3>
+        <h3>{t("Pueblos")}</h3>
         <div className="u-ticks">
           {b.systems.map((s) => <Tick key={s.id} name={systemTitle(s)} sub={t("{n} services", { n: s.nodes.length })} n={s} onClick={() => goApp(s.id)} />)}
         </div>
@@ -685,63 +879,148 @@ function BarrioPanel({ b, goApp }: { b: BarrioInfo; goApp: (id: string) => void 
   );
 }
 
-function SystemPanel({ s, world, inside, enter, goApp, setSel }: {
-  s: SystemInfo; world: World; inside?: boolean; enter?: () => void; goApp: (id: string) => void; setSel?: (p?: Pick) => void;
-}) {
-  const page = s.kind === "app" && s.app ? `/apps/${s.app}` : undefined;
+/** The calls of a pueblo or a house grouped by who is at the other end, each group a road that opens. */
+interface Camino { id: string; out: boolean; name: string; n: Numbers; edges: UniverseEdge[]; walking: number; app?: string }
+function caminosOf(ins: UniverseEdge[], outs: UniverseEdge[], far: (id: string) => string, name: (far: string) => string, walking: (id: string, n: Numbers) => number, me: string, world: World): Camino[] {
+  const group = (edges: UniverseEdge[], out: boolean) => {
+    const by = new Map<string, UniverseEdge[]>();
+    for (const e of edges) { const k = far(out ? e.to : e.from); by.set(k, [...(by.get(k) ?? []), e]); }
+    return [...by].map(([k, es]): Camino => { const n = combine(es); return { id: `${out} ${k}`, out, name: name(k), n, edges: es, walking: walking(out ? `${me}>${k}` : `${k}>${me}`, n), app: world.systems.has(k) ? k : undefined }; })
+      .sort((a, b) => b.n.perMinute - a.n.perMinute || a.name.localeCompare(b.name));
+  };
+  return [...group(ins, false), ...group(outs, true)];
+}
+
+function Caminos({ list, world, setSel, goApp }: { list: Camino[]; world: World; setSel: (p?: Pick) => void; goApp: (id: string) => void }) {
   return (
-    <>
-      <div>
-        <h3 className="u-h">{t(s.kind === "app" ? "App" : "Deployed another way")}</h3>
-        <h2 className="u-title">{systemTitle(s)}</h2>
-        <Badge s={s.status} />
-      </div>
-      <Figures list={figures(s)} />
-      <div className="row">
-        {!inside && enter && <button className="primary" onClick={enter}>{t("Go into the pueblo")}</button>}
-        {page && <Link className="button" to={page}>{t("Open app")}</Link>}
-      </div>
-      <div><h3 className="u-h">{t("What comes in and what goes out")}</h3><Sankey s={s} world={world} goApp={goApp} /></div>
-      {inside && setSel && (
-        <div>
-          <h3 className="u-h">{t("Services")}</h3>
-          <div className="u-ticks">
-            {s.nodes.map((n) => { const nn = world.nodes.get(n.id)!; return <Tick key={n.id} name={n.name} sub={t(kindLabel[n.kind])} n={nn} onClick={() => setSel({ kind: "node", id: n.id })} />; })}
-          </div>
-        </div>
-      )}
-      <div><h3 className="u-h">{t("Latency of what comes in")}</h3><Latency n={s} /></div>
-    </>
+    <div>
+      <h3>{t("Roads")} · {list.length}</h3>
+      {!list.length && <p className="u24-nota">{t("No known connections.")}</p>}
+      {list.map((c) => (
+        <details key={c.id} className={`u24-camino u-${c.n.status}`}>
+          <summary>
+            {c.out ? trazos.sale : trazos.entra}
+            <span><b>{c.out ? t("To {name}", { name: c.name }) : t("From {name}", { name: c.name })}</b>
+              <small>{c.n.perMinute ? <>{t("{n} calls/min", { n: Math.round(c.n.perMinute * 10) / 10 })} · {tn(c.walking, "{n} traveler", "{n} travelers")}</> : t("not measured")}</small></span>
+            <strong>{(c.n.status === "slow" || c.n.status === "bad") && trazos.alerta}{c.n.status === "bad" && c.n.errors >= 0.05 ? t("{pct} failing", { pct: pct(c.n.errors) }) : c.n.p95 ? ms(c.n.p95) : "—"}</strong>
+            {trazos.abre}
+          </summary>
+          {c.n.perMinute > 0 && <p className="u24-nota">{t("Failing")}: {pct(c.n.errors)} · p50 {c.n.p50 ? ms(c.n.p50) : "—"} · p95 {c.n.p95 ? ms(c.n.p95) : "—"}</p>}
+          <EdgeRows edges={c.edges} world={world} side="both" setSel={setSel} />
+          {c.app && <button className="u24-enlace" onClick={() => goApp(c.app!)}>{t("Go to {name}", { name: c.name })} →</button>}
+        </details>
+      ))}
+    </div>
   );
 }
 
-function NodePanel({ n, world, setSel, traces, win }: { n: UniverseNode & Numbers; world: World; setSel: (p?: Pick) => void; traces: boolean; win: UniverseWindow }) {
-  const calls = [...world.edges.values()].filter((e) => e.from === n.id), by = [...world.edges.values()].filter((e) => e.to === n.id);
+const versions = new Map<string, Promise<Release | undefined>>();
+/** An app's version in production: its latest release. Only said when it can be read. */
+function Version({ app, before }: { app: string; before?: string }) {
+  const [r, setR] = useState<Release>();
+  useEffect(() => {
+    let live = true;
+    setR(undefined);
+    if (!versions.has(app)) {
+      versions.set(app, api.releases(app).then((l) => l[0], () => undefined));
+      setTimeout(() => versions.delete(app), 60000);
+    }
+    void versions.get(app)!.then((x) => live && setR(x));
+    return () => { live = false; };
+  }, [app]);
+  if (!r && !before) return null;
+  return <p className="u24-nota">{before}{before && r && " · "}{r && <>{t("Version #{n}", { n: r.number })} · <code>{r.sha.slice(0, 7)}</code></>}</p>;
+}
+
+function Lectura({ n, win }: { n: Numbers; win: UniverseWindow }) {
+  if (!n.p95) return <p className="u24-lectura nada">{t("No measured calls in this period.")}</p>;
+  return <p className="u24-lectura"><b>{ms(n.p95)}</b><span>{t("p95 latency")}<br />{t(windows.find((w) => w.id === win)!.label)}</span></p>;
+}
+
+function SystemPanel({ s, world, inside, enter, goApp, setSel, win, people }: {
+  s: SystemInfo; world: World; inside?: boolean; enter: (id: string, sel?: Pick) => void; goApp: (id: string) => void; setSel: (p?: Pick) => void; win: UniverseWindow; people: Map<string, number>;
+}) {
+  const far = (id: string) => (id === "internet" ? "internet" : world.systemOf.get(id) ?? id);
+  const name = (k: string) => (k === "internet" ? t("Internet") : world.systems.has(k) ? systemTitle(world.systems.get(k)!) : k);
+  const roads = caminosOf(s.ins, s.outs, far, name, (id, n) => (inside ? undefined : people.get(id)) ?? travelers(n.perMinute), s.id, world);
+  const live = s.nodes.flatMap((n) => n.public ?? [])[0];
+  const wrong = s.status === "slow" || s.status === "bad" ? [...s.nodes].sort((a, b) => trouble(world.nodes.get(b.id)!) - trouble(world.nodes.get(a.id)!))[0] : undefined;
+  const names = s.nodes.slice(0, 4).map((n) => n.name).join(" · ") + (s.nodes.length > 4 ? ` · +${s.nodes.length - 4}` : "");
   return (
     <>
       <div>
-        <h3 className="u-h">{t(kindLabel[n.kind])}{n.system ? ` · ${n.system}` : ""}{n.language ? ` · ${n.language}` : ""}</h3>
-        <h2 className="u-title">{n.name}</h2>
-        <Badge s={n.status} />
+        <div className="u24-fila"><span className="u24-que">{inside ? t("You are in this pueblo") : s.kind === "app" ? t("Picked pueblo") : t("Deployed another way")}</span><Badge s={s.status} /></div>
+        <h2>{systemTitle(s)}</h2>
+        {s.kind === "app" && s.app && <Version app={s.app} />}
       </div>
-      {n.health && (
-        <div className="row small">
-          <span className={`badge ${n.health.up ? "ok" : "bad"}`}>{n.health.up ? t("Up") : t("Down")}</span>
-          {!!n.health.insideMs && <span>{t("inside {ms} ms", { ms: n.health.insideMs })}</span>}
-          {!!n.health.publicMs && <span>{t("public {ms} ms", { ms: n.health.publicMs })}</span>}
-          <span className="muted">{timeAgo(n.health.at)}</span>
+      <Lectura n={s} win={win} />
+      <div className="u24-entrar">
+        {!inside && <button className="u24-boton" onClick={() => enter(s.id)}>{t("Go into the pueblo")}{trazos.casa}</button>}
+        <small>{names}</small>
+        {wrong && <button className="u24-enlace mal" onClick={() => enter(s.id, { kind: "node", id: wrong.id })}>{t("Look into it")} →</button>}
+      </div>
+      <Caminos list={roads} world={world} setSel={setSel} goApp={goApp} />
+      <details className="u24-pliegue" open={inside}>
+        <summary>{t("Services")}</summary>
+        <div className="u-ticks">
+          {s.nodes.map((n) => { const nn = world.nodes.get(n.id)!; return <Tick key={n.id} name={n.name} sub={`${t(kindLabel[n.kind])}${n.catalog ? ` · ${t("{ready} of {pods} pods ready", { ready: n.ready, pods: n.pods })}` : ""}`} n={nn} onClick={() => enter(s.id, { kind: "node", id: n.id })} />; })}
+        </div>
+      </details>
+      <details className="u24-pliegue">
+        <summary>{t("Its calls in numbers")}</summary>
+        <div className="stack">
+          <Figures list={figures(s)} />
+          <div><h4 className="u-h">{t("What comes in and what goes out")}</h4><Sankey s={s} world={world} goApp={goApp} /></div>
+          <div><h4 className="u-h">{t("Latency of what comes in")}</h4><Latency n={s} /></div>
+        </div>
+      </details>
+      {(s.kind === "app" && s.app || live) && (
+        <div className="u24-salidas">
+          {s.kind === "app" && s.app && <Link to={`/apps/${s.app}`}>{t("Open app")} ↗</Link>}
+          {live && <a href={live} target="_blank" rel="noreferrer">{t("Live")} ↗</a>}
         </div>
       )}
-      {n.health?.error && <div className="small" style={{ color: "var(--bad)" }}>{n.health.error}</div>}
-      <Figures list={figures(n)} />
-      {n.catalog && <div className="small muted">{t("{ready} of {pods} pods ready", { ready: n.ready, pods: n.pods })}</div>}
-      {n.public?.map((u) => <a key={u} className="small" href={u} target="_blank" rel="noreferrer">{u}</a>)}
-      <div><h3 className="u-h">{t("Latency")}</h3><Latency n={n} /></div>
-      {traces && (n.kind === "service" || n.kind === "workload") && <Spans service={n.id} win={win} />}
-      {traces && (n.kind === "service" || n.kind === "workload") && <Requests service={n.id} />}
-      {by.length > 0 && <EdgeRows title={t("Called by")} edges={by} world={world} side="in" setSel={setSel} />}
-      {calls.length > 0 && <EdgeRows title={t("Calls")} edges={calls} world={world} side="out" setSel={setSel} />}
-      {n.catalog && <Link className="small" to={`/services/${n.id}`}>{t("Open in Services")}</Link>}
+    </>
+  );
+}
+/** How much a house needs looking at: down first, then failing, then slow. */
+const trouble = (n: UniverseNode & Numbers) => (n.health && !n.health.up ? 1e9 : 0) + n.errors * 1e6 + (n.p95 ?? 0);
+
+function NodePanel({ n, world, setSel, goApp, traces, win }: { n: UniverseNode & Numbers; world: World; setSel: (p?: Pick) => void; goApp: (id: string) => void; traces: boolean; win: UniverseWindow }) {
+  const calls = [...world.edges.values()].filter((e) => e.from === n.id), by = [...world.edges.values()].filter((e) => e.to === n.id);
+  const sys = n.system ? world.systems.get(n.system) : undefined, observed = traces && (n.kind === "service" || n.kind === "workload");
+  const roads = caminosOf(by, calls, (id) => id, (id) => nodeName(id, world), (_, x) => travelers(x.perMinute), n.id, world);
+  const about = [sys && systemTitle(sys), n.language].filter(Boolean).join(" · ");
+  const ready = n.ready >= n.pods && n.pods > 0;
+  return (
+    <>
+      <div>
+        <div className="u24-fila"><span className="u24-que">{t(kindLabel[n.kind])}</span><Badge s={n.status} /></div>
+        <h2>{n.name}</h2>
+        {sys?.kind === "app" && sys.app ? <Version app={sys.app} before={about} /> : about && <p className="u24-nota">{about}</p>}
+      </div>
+      <Lectura n={n} win={win} />
+      {(n.health || n.catalog) && (
+        <div className="u24-caja">
+          {n.health && (
+            <p>
+              <span className={`badge ${n.health.up ? "ok" : "bad"}`}>{n.health.up ? t("Up") : t("Down")}</span>{" "}
+              {[n.health.insideMs && t("inside {ms} ms", { ms: n.health.insideMs }), n.health.publicMs && t("public {ms} ms", { ms: n.health.publicMs }), timeAgo(n.health.at)].filter(Boolean).join(" · ")}
+            </p>
+          )}
+          {n.health?.error && <p className="u-bad">{n.health.error}</p>}
+          {n.catalog && <p>{!n.health && <span className={`badge ${ready ? "ok" : "warn"}`}>{ready ? t("Ready") : t("Not ready")}</span>} {t("{ready} of {pods} pods ready", { ready: n.ready, pods: n.pods })}</p>}
+        </div>
+      )}
+      {n.catalog && <Link className="u24-boton" to={`/services/${n.id}`}>{t("Open in Services")} →</Link>}
+      {n.public?.map((u) => <a key={u} className="u24-liga" href={u} target="_blank" rel="noreferrer">{u} ↗</a>)}
+      <Caminos list={roads} world={world} setSel={setSel} goApp={goApp} />
+      {observed && <details className="u24-pliegue u24-solicitudes" open><summary>{t("Recent requests")}</summary><Requests service={n.id} /></details>}
+      {observed && <details className="u24-pliegue"><summary>{t("What it does")}</summary><div className="stack"><Spans service={n.id} win={win} /></div></details>}
+      <details className="u24-pliegue">
+        <summary>{t("Its calls in numbers")}</summary>
+        <div className="stack"><Figures list={figures(n)} /><div><h4 className="u-h">{t("Latency")}</h4><Latency n={n} /></div></div>
+      </details>
     </>
   );
 }
@@ -781,7 +1060,7 @@ function Spans({ service, win }: { service: string; win: UniverseWindow }) {
         const shown = all[g.title] ? list : list.slice(0, 6);
         return (
           <div key={g.title}>
-            <h3 className="u-h">{t(g.title)}</h3>
+            <h3>{t(g.title)}</h3>
             {!list.length && <p className="small muted" style={{ margin: 0 }}>{g.empty && t(g.empty)}</p>}
             <div className="u-ticks">
               {shown.map((s) => {
@@ -822,7 +1101,6 @@ function Requests({ service }: { service: string }) {
   }, [service, errorsOnly]);
   return (
     <div>
-      <h3 className="u-h">{t("Recent requests")}</h3>
       <label className="small muted"><input type="checkbox" checked={errorsOnly} onChange={(e) => setErrorsOnly(e.target.checked)} /> {t("Only the failed ones")}</label>
       {failed && <p className="small muted" style={{ margin: 0 }}>{failed}</p>}
       {!list && !failed && <Esqueleto className="stack" >{Array.from({ length: 5 }, (_, i) => <Hueso key={i} h={34} r={8} />)}</Esqueleto>}
@@ -846,10 +1124,10 @@ function nodeName(id: string, world: World) {
   return n?.system ? `${n.system}/${n.name}` : n?.name ?? id;
 }
 
-function EdgeRows({ title, edges, world, side, setSel }: { title: string; edges: UniverseEdge[]; world: World; side: "in" | "out" | "both"; setSel: (p?: Pick) => void }) {
+function EdgeRows({ title, edges, world, side, setSel }: { title?: string; edges: UniverseEdge[]; world: World; side: "in" | "out" | "both"; setSel: (p?: Pick) => void }) {
   return (
     <div>
-      <h3 className="u-h">{title}</h3>
+      {title && <h3>{title}</h3>}
       <div className="u-ticks">
         {edges.map((e) => {
           const nums = combine([e]);
@@ -867,7 +1145,7 @@ function EdgeList({ title, lead, edges, world, side, setSel, empty, after }: {
   const nums = combine(edges);
   return (
     <>
-      <div><h2 className="u-title">{title}</h2>{lead && <p className="small muted" style={{ margin: 0 }}>{lead}</p>}</div>
+      <div><h2>{title}</h2>{lead && <p className="small muted" style={{ margin: 0 }}>{lead}</p>}</div>
       {edges.length ? <><Figures list={figures(nums)} /><EdgeRows title={t("Connections")} edges={edges} world={world} side={side} setSel={setSel} /></> : <p className="small muted">{empty}</p>}
       {after && <div className="row">{after}</div>}
     </>
@@ -880,8 +1158,8 @@ function EdgePanel({ e, world, goApp }: { e: UniverseEdge; world: World; goApp: 
   return (
     <>
       <div>
-        <h3 className="u-h">{t("Road")}</h3>
-        <h2 className="u-title">{nodeName(e.from, world)} → {nodeName(e.to, world)}</h2>
+        <h3>{t("Road")}</h3>
+        <h2>{nodeName(e.from, world)} → {nodeName(e.to, world)}</h2>
         <Badge s={nums.status} />
       </div>
       <Figures list={figures(nums)} />
@@ -890,7 +1168,7 @@ function EdgePanel({ e, world, goApp }: { e: UniverseEdge; world: World; goApp: 
         {e.env && <div><span className="muted">{t("Address in")}</span> <code>{e.env}</code></div>}
         {e.hosts?.map((h) => <div key={h}><a href={h} target="_blank" rel="noreferrer">{h}</a></div>)}
       </div>
-      <div><h3 className="u-h">{t("Latency")}</h3><Latency n={nums} /></div>
+      <div><h3>{t("Latency")}</h3><Latency n={nums} /></div>
       <div className="row">
         {fs && fs !== ts && <button onClick={() => goApp(fs)}>{t("Go to {name}", { name: fs })}</button>}
         {ts && <button onClick={() => goApp(ts)}>{t("Go to {name}", { name: ts })}</button>}
@@ -910,12 +1188,12 @@ function RoadPanel({ r, world, setSel, goApp }: { r: Road; world: World; setSel:
   return (
     <>
       <div>
-        <h3 className="u-h">{between ? t("Road between barrios") : t("Road")}</h3>
-        <h2 className="u-title">{name(r.from)} → {name(r.to)}</h2>
+        <h3>{between ? t("Road between barrios") : t("Road")}</h3>
+        <h2>{name(r.from)} → {name(r.to)}</h2>
         <Badge s={r.status} />
       </div>
       <Figures list={figures(r)} />
-      <div><h3 className="u-h">{t("Latency")}</h3><Latency n={r} /></div>
+      <div><h3>{t("Latency")}</h3><Latency n={r} /></div>
       <EdgeRows title={tn(r.parts.length, "Made of {n} connection", "Made of {n} connections")} edges={r.parts} world={world} side="both" setSel={setSel} />
       {!between && (
         <div className="row">

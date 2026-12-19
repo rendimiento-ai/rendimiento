@@ -1,11 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { universeApi, type KeptTrace, type TraceSpan } from "../api";
+import { session, universeApi, type KeptTrace, type TraceSpan } from "../api";
 import { ms } from "../components/maqueta";
 import { Falla } from "../components/falla";
 import { locale, t, tn } from "../i18n";
 import { reasonLabel } from "./Universe";
-import { EsqCosa } from "../components/esqueleto";
+import { Esqueleto, Hueso } from "../components/esqueleto";
+import { trazos } from "../components/universo-trazos";
+import { azulejos } from "../cotija/Arte";
+import { Encabezado24 } from "../cotija/Metricas24";
+import "../cotija/universo24.css";
 
 interface Row {
   span: TraceSpan;
@@ -37,73 +41,120 @@ function rows(spans: TraceSpan[], start: number): Row[] {
   return out;
 }
 
-/** A steady color per service, so a request's hops between services show. */
-function hue(service: string) {
-  let h = 0;
-  for (const c of service) h = (h * 31 + c.charCodeAt(0)) % 360;
-  return h;
+/** The colors of the services a request goes through, in the order it reaches them: dark enough on day and light enough on night. */
+const tonos = ["#a53046", "#3f80b4", "#bf7526", "#4f8f4a", "#8d69bb", "#2f8f86", "#b4567f", "#8a7a35"];
+
+/** True when two steps of the same parent ran at the same time. */
+function overlap(list: Row[]): boolean {
+  const ends = new Map<string, number>();
+  for (const r of [...list].sort((a, b) => a.offsetUs - b.offsetUs)) {
+    const k = r.span.parentId ?? "", end = ends.get(k);
+    // A millisecond of grace: the clocks of two services are never the same.
+    if (end !== undefined && r.offsetUs + 1000 < end) return true;
+    ends.set(k, Math.max(end ?? 0, r.offsetUs + r.span.durationUs));
+  }
+  return false;
+}
+
+const narrow = window.matchMedia("(max-width: 900px)");
+function useNarrow() {
+  const [is, set] = useState(narrow.matches);
+  useEffect(() => {
+    const on = () => set(narrow.matches);
+    narrow.addEventListener("change", on);
+    return () => narrow.removeEventListener("change", on);
+  }, []);
+  return is;
 }
 
 /**
  * One kept request as a waterfall: every span in call order, with a bar for
- * when it ran within the request. A row opens its attributes and events.
+ * when it ran within the request. The picked one tells its facts, its
+ * attributes and its events beside the list (under it on a phone).
  */
 export function RequestPage() {
   const { id = "" } = useParams();
   const [data, setData] = useState<{ trace: KeptTrace; spans: TraceSpan[] }>();
   const [error, setError] = useState<unknown>();
   const [open, setOpen] = useState<string>();
+  const [touring, setTouring] = useState(false);
   const [vuelta, setVuelta] = useState(0); // bumped to load it again after rendimiento did not answer
+  const phone = useNarrow();
+  const listRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    setData(undefined);
     universeApi.trace(id).then((d) => {
       setData(d);
-      setOpen(d.spans.find((s) => s.error)?.id);
+      setOpen((d.spans.find((s) => s.error) ?? d.spans.find((s) => !s.parentId) ?? d.spans[0])?.id);
     }, setError);
   }, [id, vuelta]);
   const list = useMemo(() => (data ? rows(data.spans, new Date(data.trace.startedAt).getTime()) : []), [data]);
+  const color = useMemo(() => {
+    const seen = [...new Set(list.map((r) => r.span.service))];
+    return (s: TraceSpan) => (s.error ? "var(--bad)" : tonos[seen.indexOf(s.service) % tonos.length]);
+  }, [list]);
+  // Walking the steps: each one for a moment, down to the last.
+  useEffect(() => {
+    if (!touring) return;
+    const timer = setTimeout(() => {
+      const next = list[list.findIndex((r) => r.span.id === open) + 1];
+      if (!next) return setTouring(false);
+      setOpen(next.span.id);
+      listRef.current?.querySelector(`[data-paso="${CSS.escape(next.span.id)}"]`)?.scrollIntoView({ block: "nearest" });
+    }, 1100);
+    return () => clearTimeout(timer);
+  }, [touring, open, list]);
   // A request that is not kept (or no longer) is a page of its own.
   if (error) return <Falla error={error} reintentar={() => { setError(undefined); setVuelta((v) => v + 1); }} />;
-  if (!data) return <EsqCosa />;
+  const top = (
+    <Encabezado24 motivo="estrellas" icon={trazos.ruta} trail={<>{t("Apps")} · {t("Universe")}</>} title={`${t("Request")} ${id.slice(0, 8)}`} flags={Math.min(5, data?.trace.services.length ?? 0)}>
+      <p>{t("Follow a request from its arrival to its last step.")}</p>
+    </Encabezado24>
+  );
+  if (!data) return <div className="universo24">{top}<Esqueleto className="u24-solicitud"><Hueso h={520} r={18} /><Hueso h={360} r={18} /></Esqueleto></div>;
   const { trace } = data;
-  const total = Math.max(trace.durationUs, 1);
+  const total = Math.max(trace.durationUs, 1), at = list.findIndex((r) => r.span.id === open), row = list[at];
+  const app = trace.service.includes("/") ? trace.service.split("/")[0] : undefined;
+  const back = app ? `/universe?pueblo=${encodeURIComponent(app)}` : "/universe";
   return (
-    <div className="wf-page">
-      <p className="small"><Link to="/universe">{t("Universe")}</Link> / {t("Request")}</p>
-      <h1 className="wf-title" data-listo="">{trace.name}</h1>
-      <p className="muted wf-meta">
-        <span className={`badge ${trace.error ? "bad" : trace.reason === "slow" ? "warn" : "ok"}`}>{t(reasonLabel[trace.reason])}</span>
-        <span>{ms(trace.durationUs / 1000)}</span>
-        <span>{new Date(trace.startedAt).toLocaleString(locale)}</span>
-        <span>{tn(trace.spans, "{n} span", "{n} spans")}</span>
-        <span>{tn(trace.services.length, "through {n} service", "through {n} services")}</span>
-      </p>
-      <div className="wf" role="table">
-        <div className="wf-head" role="row">
-          <span>{t("Step")}</span>
-          <span className="wf-scale">
-            {[0, 0.25, 0.5, 0.75, 1].map((f) => <span key={f} style={{ left: `${f * 100}%` }}>{ms((total * f) / 1000)}</span>)}
-          </span>
-        </div>
-        {list.map(({ span: s, depth, offsetUs }) => {
-          const left = (offsetUs / total) * 100, width = Math.max((s.durationUs / total) * 100, 0.3);
-          const color = s.error ? "var(--bad)" : `hsl(${hue(s.service)} 55% 45%)`;
-          return (
-            <div key={s.id} className={`wf-item${open === s.id ? " open" : ""}`}>
-              <button className="wf-row" role="row" onClick={() => setOpen(open === s.id ? undefined : s.id)} aria-expanded={open === s.id}>
-                <span className="wf-name" style={{ paddingLeft: depth * 14 }}>
-                  <span className="wf-dot" style={{ background: color }} />
-                  <span className="wf-label">{s.name}</span>
-                  <span className="small muted">{s.service}</span>
-                </span>
-                <span className="wf-track">
-                  <span className="wf-bar" style={{ left: `${Math.min(left, 99.7)}%`, width: `${Math.min(width, 100 - Math.min(left, 99.7))}%`, background: color }} />
-                  <span className="wf-dur small" style={{ left: `${Math.min(left + width, 88)}%` }}>{ms(s.durationUs / 1000)}</span>
-                </span>
-              </button>
-              {open === s.id && <SpanDetail s={s} offsetUs={offsetUs} />}
-            </div>
-          );
-        })}
+    <div className="universo24">
+      {top}
+      <nav className="u24-rastro u24-suelto" aria-label={t("Where you are")}>
+        <Link to="/universe">{t("Universe")}</Link>{trazos.sigue}
+        {app && <><Link to={back}>{trace.service.replace("/", " · ")}</Link>{trazos.sigue}</>}
+        <b>{t("Its way")}</b>
+      </nav>
+      <div className="u24-solicitud">
+        <section className="panel24" data-listo="">
+          <div className="u24-fila">
+            <span className={`u24-chip ${trace.error ? "bad" : trace.reason === "slow" ? "slow" : "ok"}`}>{trace.error ? trazos.alerta : trace.reason === "slow" ? trazos.reloj : trazos.bien}{t(reasonLabel[trace.reason])}</span>
+            <b>{t("{d} in all", { d: ms(trace.durationUs / 1000) })}</b>
+          </div>
+          <h2>{trace.name}</h2>
+          <p className="u24-nota">{new Date(trace.startedAt).toLocaleString(locale)} · {tn(trace.spans, "{n} span", "{n} spans")} · {tn(trace.services.length, "through {n} service", "through {n} services")}</p>
+          <div className="u24-pasos" ref={listRef}>
+            <div className="u24-escala" aria-hidden="true">{[0, 0.5, 1].map((f) => <small key={f}>{f ? ms((total * f) / 1000) : "0 ms"}</small>)}</div>
+            {list.map(({ span: s, depth, offsetUs }) => {
+              const left = Math.min((offsetUs / total) * 100, 99.4), width = Math.min(Math.max((s.durationUs / total) * 100, 0.6), 100 - Math.max(left, 0));
+              return (
+                <div key={s.id} data-paso={s.id}>
+                  <button className="u24-paso" aria-pressed={open === s.id} onClick={() => { setTouring(false); setOpen(s.id); }}>
+                    <span style={{ paddingLeft: Math.min(depth, 5) * 9 }}><b title={s.name}>{s.name}</b><small>{s.service}</small></span>
+                    <span className="u24-pista"><i style={{ left: `${Math.max(left, 0)}%`, width: `${width}%`, background: color(s) }} /></span>
+                    <strong>{s.error && <i className="u-bad" title={t("failed")}>{trazos.alerta}</i>}{ms(s.durationUs / 1000)}</strong>
+                  </button>
+                  {phone && open === s.id && <div className="u24-aqui" aria-live="polite"><Paso s={s} n={at + 1} offsetUs={offsetUs} /></div>}
+                </div>
+              );
+            })}
+          </div>
+          {overlap(list) && <p className="u24-aviso">{trazos.foco}<span>{t("Some steps ran at the same time, so their durations overlap: adding them up would count that time twice.")}</span></p>}
+          {list.length > 1 && (
+            <button className="u24-boton claro" onClick={() => { if (!touring) setOpen(list[0].span.id); setTouring(!touring); }}>{touring ? trazos.alto : trazos.anda}{touring ? t("Stop here") : t("Walk the steps")}</button>
+          )}
+          <Link className="u24-liga" to={back}>{t("Back to the Universe")}</Link>
+        </section>
+        {!phone && row && <aside className="panel24 u24-paso-lado" aria-live="polite"><Paso s={row.span} n={at + 1} offsetUs={row.offsetUs} /></aside>}
       </div>
     </div>
   );
@@ -113,29 +164,34 @@ const kindLabel: Record<TraceSpan["kind"], string> = {
   server: "served a request", client: "made a call", internal: "its own moment", producer: "sent a message", consumer: "received a message",
 };
 
-function SpanDetail({ s, offsetUs }: { s: TraceSpan; offsetUs: number }) {
+/** One step: what it did, when, and all it noted. */
+function Paso({ s, n, offsetUs }: { s: TraceSpan; n: number; offsetUs: number }) {
   const attrs = Object.entries(s.attributes ?? {}).sort(([a], [b]) => a.localeCompare(b));
+  const base = attrs.some(([k]) => k.startsWith("db.")), start = Math.max(0, offsetUs) / 1000;
+  const facts: [string, string][] = [[t("Started"), `+${ms(start)}`], [t("Duration"), ms(s.durationUs / 1000)], [t("Ended"), `+${ms(start + s.durationUs / 1000)}`]];
   return (
-    <div className="wf-detail small">
-      <p>
-        {t(kindLabel[s.kind])} · {t("started {at} into the request, took {d}", { at: ms(offsetUs / 1000), d: ms(s.durationUs / 1000) })}
-        {s.error && <> · <strong className="wf-bad">{s.statusMessage || t("failed")}</strong></>}
-      </p>
+    <>
+      <span className="u24-que">{t("Step {n}", { n })} · {s.service}</span>
+      <h2>{s.name}</h2>
+      <div className="u24-escena" aria-hidden="true">{azulejos[0]}{trazos.sigue}{base ? trazos.base : s.kind === "internal" ? trazos.momento : s.kind === "server" || s.kind === "consumer" ? trazos.recibe : trazos.llama}</div>
+      <p>{t(kindLabel[s.kind])}</p>
+      <dl className="u24-datos">
+        {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+        <div><dt>{t("Result")}</dt><dd className={s.error ? "u-bad" : ""}>{s.error ? s.statusMessage || t("failed") : t("Went well")}</dd></div>
+      </dl>
       {attrs.length > 0 && (
-        <table className="wf-attrs">
-          <tbody>
-            {attrs.map(([k, v]) => <tr key={k}><th>{k}</th><td>{typeof v === "string" ? v : JSON.stringify(v)}</td></tr>)}
-          </tbody>
-        </table>
+        <details className="u24-pliegue" open={s.error}>
+          <summary>{t("What it noted")} · {attrs.length}</summary>
+          <dl className="u24-datos notas">{attrs.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{typeof v === "string" ? v : JSON.stringify(v)}</dd></div>)}</dl>
+        </details>
       )}
       {(s.events ?? []).map((e, i) => (
-        <div key={i} className="wf-event">
-          <strong>{e.name}</strong> <span className="muted">{t("at {at}", { at: ms((new Date(e.at).getTime() - new Date(s.startedAt).getTime())) })}</span>
-          {e.attributes && Object.entries(e.attributes).map(([k, v]) => (
-            <pre key={k}><span className="muted">{k}: </span>{typeof v === "string" ? v : JSON.stringify(v)}</pre>
-          ))}
-        </div>
+        <details key={i} className="u24-pliegue" open>
+          <summary>{e.name} <small>{t("at {at}", { at: ms(new Date(e.at).getTime() - new Date(s.startedAt).getTime()) })}</small></summary>
+          {e.attributes && Object.entries(e.attributes).map(([k, v]) => <pre key={k}><b>{k}: </b>{typeof v === "string" ? v : JSON.stringify(v)}</pre>)}
+        </details>
       ))}
-    </div>
+      {s.service.includes("/") && session.operator && session.cluster && <Link className="u24-liga" to={`/services/${s.service}`}>{t("Open in Services")} →</Link>}
+    </>
   );
 }
