@@ -22,7 +22,9 @@ function apps(): Tab[] {
 
 export function SeccionesApps() {
   const [open, setOpen] = useState(false);
-  const current = useLocation().pathname;
+  // Uso and Señales de vida are part of Números.
+  const path = useLocation().pathname;
+  const current = path === "/uso" || path === "/senales" ? "/numeros" : path;
   const tabs = apps();
   const tile = ([, title, glyph, caption]: Tab) => (
     <>
@@ -41,9 +43,14 @@ export function SeccionesApps() {
       </button>
       <div className={open ? "open" : ""}>
         {tabs.map((tab) => (
-          <NavLink key={tab[0]} to={tab[0]} end onClick={() => setOpen(false)}>
+          <Link
+            key={tab[0]}
+            to={tab[0]}
+            aria-current={tab[0] === current ? "page" : undefined}
+            onClick={() => setOpen(false)}
+          >
             {tile(tab)}
-          </NavLink>
+          </Link>
         ))}
       </div>
     </nav>

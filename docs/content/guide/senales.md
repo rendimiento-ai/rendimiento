@@ -2,7 +2,7 @@
 
 Once a week, each installation of rendimiento tells rendimiento.ai it is alive, with a few anonymous counts. That is how the project knows how many installations there are, on what, and whether they are used: it is the first number people ask an open-source project for. This page says exactly what goes, what never does, and how to turn it off.
 
-The lantern lights up when sending is enabled. Check the text beside the switch for the actual status. Open a past report under **Sent from here** to inspect its contents. Where reports are received, each installation has its own card on a phone.
+The lanterns in the town at the top are lit while sending is on, and dark while it is off. Check the text beside the switch for the actual status. Beside it is the next señal, exactly as it would go; choose a past date under **Sent from here** to see that one as it went. Where reports are received, the installations alive come first, then how they split by mode, engine and version, and each installation has its own card on a phone.
 
 ## What goes {#what-goes}
 

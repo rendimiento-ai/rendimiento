@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { NavLink } from "react-router-dom";
 import { api, session, type DailyVisits, type VisitsSummary } from "../api";
 import { ErrorBox, usePoll } from "../components/ui";
 import { EsqBloques } from "../components/esqueleto";
@@ -7,11 +6,8 @@ import { VisitorsSummary } from "../components/visits";
 import { DeliveryDetails, tiles } from "../components/delivery";
 import { locale, t, tn } from "../i18n";
 import { azulejos, iconos } from "../cotija/Arte";
-import { SeccionesApps } from "../cotija/Marco";
-import { Pueblo } from "../cotija/Pueblo";
-import "../cotija/numeros.css";
+import { colores24 as colors, Encabezado24, Flags } from "../cotija/Metricas24";
 
-const colors = ["#ba3451", "#118073", "#315fa3", "#b4611c", "#834e91", "#47753b"];
 const sum = (values: number[]) => values.reduce((total, n) => total + n, 0);
 const fmt = (value: number) => value.toLocaleString(locale);
 const date = (day: string) => new Date(day + "T12:00:00Z");
@@ -21,69 +17,11 @@ function dayName(day: string) {
   return name[0].toUpperCase() + name.slice(1) + " " + d.getUTCDate();
 }
 
-function Flags({ count }: { count: number }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 330 54">
-      <path d="M3 5Q165 51 327 5" stroke="currentColor" opacity=".56" strokeWidth="1.3" fill="none" />
-      {Array.from({ length: count }, (_, i) => {
-        const u = (i + 0.5) / 18;
-        return (
-          <g
-            key={i}
-            transform={`translate(${3 + 324 * u} ${5 + 92 * u * (1 - u)}) rotate(${(Math.atan((92 - 184 * u) / 324) * 180) / Math.PI})`}
-          >
-            <g className="flag" style={{ animationDelay: `-${i * 0.43}s` }}>
-              <path fill={colors[i % 6]} d="M-8 0H8V16Q6 21 4 18Q0 24-4 18Q-6 21-8 16Z" />
-              <path
-                fill="#fff1ce"
-                d={
-                  "M-6 2h2v2h-2zM4 2h2v2H4zM-6 14h2v2h-2zM4 14h2v2H4z" +
-                  [
-                    "M0 3L2 7 6 9 2 11 0 15-2 11-6 9-2 7Z",
-                    "M0 4Q6 4 3 8Q9 10 3 12Q1 18 0 13Q-4 17-3 12Q-9 10-3 8Q-5 3 0 4Z",
-                    "M0 3L5 9 0 15-5 9Z M0 6L-2 9 0 12 2 9Z",
-                  ][i % 3]
-                }
-                fillRule="evenodd"
-              />
-            </g>
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
-
 function Heading({ count }: { count: number }) {
   return (
-    <>
-      <div className="hero24">
-        <div className="rastro24">
-          {iconos.activity}
-          {t("Apps")} · {t("Numbers")}
-        </div>
-        <h1>{t("Numbers")}</h1>
-        <p>{t("Explore visits to your apps and how long changes take to reach production.")}</p>
-        <Pueblo flags={count} />
-      </div>
-      <SeccionesApps />
-      {session.operator && (
-        <nav className="sub24" aria-label={t("Metrics")}>
-          <NavLink to="/numeros">
-            {iconos.activity}
-            {t("Numbers")}
-          </NavLink>
-          <NavLink to="/uso">
-            {iconos.users}
-            {t("Usage")}
-          </NavLink>
-          <NavLink to="/senales">
-            {iconos.network}
-            {t("Señales de vida")}
-          </NavLink>
-        </nav>
-      )}
-    </>
+    <Encabezado24 icon={iconos.activity} trail={<>{t("Apps")} · {t("Numbers")}</>} title={t("Numbers")} flags={count}>
+      <p>{t("Explore visits to your apps and how long changes take to reach production.")}</p>
+    </Encabezado24>
   );
 }
 

@@ -1,0 +1,121 @@
+/* Señales de vida as in Cotija v24: the facts in rows, the next señal and those sent, and the installations heard of. */
+.senales24 .cabeza24 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.senales24 .cabeza24 > svg {
+  flex: none;
+  width: 42px;
+  height: 42px;
+}
+.pagina24 .senales24 .cabeza24 .badge {
+  margin: 0;
+}
+.senales24 .interruptor24 p {
+  color: var(--muted);
+  line-height: 1.5;
+  margin: 10px 0 16px;
+}
+.senales24 .datos24 {
+  margin: 0;
+}
+.senales24 .datos24 > div {
+  display: grid;
+  grid-template-columns: 32% minmax(0, 1fr);
+  gap: 12px;
+  padding: 11px 0;
+  border-top: 1px solid var(--line24);
+  font-size: 14px;
+}
+.senales24 .datos24 dt {
+  color: var(--muted);
+}
+.senales24 .datos24 dd {
+  margin: 0;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+.pagina24 .senales24 .interruptor24 .accion24 {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 12px;
+  padding: 8px 13px;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--line24);
+}
+.senales24 .accion24 svg {
+  width: 17px;
+  height: 17px;
+}
+.senales24 .libro24 {
+  color: var(--red24);
+  font-size: 14px;
+  font-weight: 800;
+}
+.senales24 .cuales24 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+.senales24 #mandadas24 {
+  color: var(--muted);
+  font-weight: 750;
+}
+.pagina24 .senales24 .choose24 button,
+.pagina24 .senales24 .choose24 button:hover {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 750;
+}
+.pagina24 .senales24 .choose24 button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+.senales24 .cuales24 select {
+  width: auto;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--line24);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 14px;
+}
+.senales24 .semana24 {
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.senales24 .proxima24 pre {
+  max-height: none;
+  padding: 16px;
+  border-radius: 14px;
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.pagina24 .senales24 > .recibidas24 {
+  margin-top: 32px;
+}
+.senales24 .instalaciones24 {
+  margin-top: 18px;
+}
+@media (max-width: 650px) {
+  .senales24 .proxima24 pre {
+    padding: 10px;
+    font-size: 12px;
+  }
+}

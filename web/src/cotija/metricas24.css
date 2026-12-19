@@ -1,0 +1,151 @@
+/* Uso and Señales de vida in the Cotija v24 frame, beside numeros.css (the panels, the switches of days and the
+   strings of flags are Números'). */
+
+.pagina24 :is(.uso24, .senales24) small {
+  font-size: 13px;
+  color: var(--muted);
+  display: block;
+}
+.pagina24 :is(.uso24, .senales24) .panel24 > small,
+.pagina24 :is(.uso24, .senales24) .split24 small {
+  font-weight: 750;
+}
+.pagina24 :is(.uso24, .senales24) .panel24 :is(h2, h3) {
+  margin: 8px 0 12px;
+}
+.pagina24 :is(.uso24, .senales24) h3 {
+  font-size: 20px;
+  font-weight: 800;
+}
+.pagina24 :is(.uso24, .senales24) > section + :is(section, div),
+.pagina24 :is(.uso24, .senales24) > .split24,
+.pagina24 .senales24 .estado24 .split24 {
+  margin-top: 18px;
+}
+.pagina24 :is(.uso24, .senales24) h2 {
+  font-size: 24px;
+  font-weight: 800;
+}
+.pagina24 :is(.uso24, .senales24) .tool24 small {
+  margin-top: 8px;
+  max-width: 70ch;
+}
+.pagina24 :is(.uso24, .senales24) .badge {
+  margin-right: 6px;
+}
+.pagina24 :is(.uso24, .senales24) button {
+  font: inherit;
+}
+.pagina24 .uso24 .choose24 button,
+.pagina24 .uso24 .choose24 button:hover {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  color: var(--text);
+}
+.pagina24 .uso24 .choose24 button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+/* Uso: what is noted and the switch. */
+.uso-que .uso-columnas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  background: var(--soft24);
+  border-radius: 14px;
+  padding: 14px 16px;
+}
+.uso-que .uso-columnas ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.rango24 {
+  margin: 30px 0 4px;
+}
+
+/* Uso: the longest common path, a page per stop. */
+.camino24 .uso-camino {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 0;
+  padding: 0;
+  margin: 4px 0 14px;
+}
+.camino24 .uso-camino li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.camino24 .uso-camino li + li::before {
+  content: "";
+  width: 22px;
+  border-top: 2px dashed var(--line24);
+  margin: 0 6px;
+}
+.camino24 .uso-camino b {
+  background: var(--soft24);
+  border-radius: 10px;
+  padding: 7px 10px;
+}
+
+.tiempos24 {
+  margin-top: 18px;
+}
+.tiempos24 > p {
+  margin: 10px 0 0;
+}
+.tambien24 {
+  margin-top: 18px;
+}
+
+/* Señales: the switch, the next one and those received. */
+.interruptor24 p {
+  margin: 0 0 14px;
+  font-size: 15px;
+}
+.pagina24 .interruptor24 .accion24 {
+  background: var(--accent);
+  color: var(--accent-text);
+  border: 0;
+  border-radius: 10px;
+  padding: 10px 16px;
+  font-weight: 750;
+  min-height: 44px;
+}
+.proxima24 pre {
+  overflow-x: auto;
+  max-height: 320px;
+  margin: 0;
+  background: var(--soft24);
+  border-radius: 12px;
+  padding: 12px;
+}
+.recibidas24 {
+  margin-top: 32px;
+}
+.recibidas24 > p {
+  margin: 10px 0;
+  color: var(--muted);
+}
+.recibidas24 .stats24 {
+  margin-bottom: 18px;
+}
+
+@media (max-width: 650px) {
+  .uso-que .uso-columnas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pagina24 :is(.uso24, .senales24) h2 {
+    font-size: 21px;
+  }
+  .pagina24 :is(.uso24, .senales24) h3 {
+    font-size: 18px;
+  }
+  .camino24 .uso-camino li + li::before {
+    width: 12px;
+    margin: 0 4px;
+  }
+}

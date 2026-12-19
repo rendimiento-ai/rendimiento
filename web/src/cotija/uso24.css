@@ -1,0 +1,188 @@
+/* Uso in Cotija v24: the path's tiles, the four lists, the times and the button that pauses the measuring. */
+.pagina24 .uso24 .rango24 {
+  margin: 0 0 18px;
+}
+.pagina24 .uso24 .rango24 .choose24 {
+  width: auto;
+}
+.pagina24 .uso24 .rango24 .choose24 button {
+  flex: none;
+  font-size: 14px;
+  font-weight: 750;
+}
+.uso24 .uso-nota {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* The path: a tile for each page, with an arrow between them; numbered when they no longer fit in one row. */
+.pagina24 .camino24 .uso-camino {
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 20px 0;
+  counter-reset: pasos;
+}
+.pagina24 .camino24 .uso-camino li {
+  gap: 10px;
+  min-width: 0;
+}
+.pagina24 .camino24 .uso-camino li + li::before {
+  content: "→";
+  width: auto;
+  border: 0;
+  margin: 0 10px 0 0;
+  color: var(--red24);
+  font-size: 22px;
+}
+.pagina24 .camino24 .uso-camino b {
+  background: none;
+  padding: 0;
+  font-size: 15px;
+  font-weight: 750;
+}
+.pagina24 .camino24 .uso-camino small {
+  font-weight: 400;
+}
+.azulejo24 {
+  flex: none;
+  width: 42px;
+  height: 42px;
+}
+
+/* The lists: the name and the number, and the bar under both. */
+.filas24 table {
+  table-layout: auto;
+}
+.filas24.vis-top tr {
+  position: relative;
+}
+.filas24.vis-top td,
+.filas24.vis-top td:first-child {
+  position: static;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  padding: 9px 0 23px;
+  border: 0;
+  font-size: 15px;
+  vertical-align: top;
+}
+.filas24.vis-top td.uso-valor {
+  width: 1%;
+  padding-left: 12px;
+  white-space: nowrap;
+  text-align: right;
+  font-weight: 750;
+}
+.filas24 td i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 9px;
+  height: 8px;
+  border-radius: 9px;
+  background: var(--sand24);
+}
+.filas24 td em {
+  display: block;
+  height: 100%;
+  border-radius: 9px;
+}
+
+.tiempos24 .met-tabla {
+  font-size: 15px;
+  margin-bottom: 12px;
+}
+.tiempos24 .met-tabla :is(td, th) {
+  padding: 12px 6px;
+  border-color: var(--line24);
+  color: inherit;
+  font-size: inherit;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.pagina24 .uso-que p {
+  margin: 0 0 14px;
+  font-size: 15px;
+}
+.pagina24 .uso-que .medir24 {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 16px;
+  min-height: 44px;
+  padding: 9px 13px;
+  border: 1px solid var(--line24);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--text);
+  box-shadow: none;
+  font-size: 14px;
+  font-weight: 750;
+}
+.uso-que .medir24 svg {
+  width: 18px;
+  height: 18px;
+}
+
+@media (max-width: 1100px) {
+  .pagina24 .camino24 .uso-camino {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pagina24 .camino24 .uso-camino li::before,
+  .pagina24 .camino24 .uso-camino li + li::before {
+    counter-increment: pasos;
+    content: counter(pasos);
+    margin: 0;
+    font-size: 16px;
+    color: var(--red24);
+  }
+}
+@media (min-width: 1101px) {
+  .pagina24 .camino24 .uso-camino.largo {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 18px 12px;
+  }
+  .pagina24 .camino24 .uso-camino.largo li:nth-child(4n + 1)::before {
+    margin-right: 0;
+  }
+}
+@media (max-width: 740px) {
+  .tiempos24 .met-tabla tr {
+    background: none;
+    border: 0;
+    border-radius: 0;
+    margin-bottom: 14px;
+  }
+  .tiempos24 .met-tabla td {
+    display: flex;
+    justify-content: space-between;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--line24);
+    font-size: 14px;
+    text-align: right;
+  }
+  .tiempos24 .met-tabla td:first-child {
+    font-weight: 700;
+  }
+  .tiempos24 .met-tabla td::before {
+    font: inherit;
+    font-weight: 400;
+    color: var(--muted);
+  }
+}
+@media (max-width: 650px) {
+  .pagina24 .camino24 .uso-camino {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="off"]) .filas24 td em {
+    transition: width 0.35s ease;
+  }
+}
