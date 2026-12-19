@@ -1,0 +1,2 @@
+- **Runs:** Switching runs clears the previous logs and security verdict. If the security review cannot be read, retry the lookup without rebuilding. A missing review is marked separately.
+- **Run search:** Find a run by number, commit prefix or full SHA in either view of the last 50 runs.

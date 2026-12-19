@@ -161,6 +161,8 @@ La primera construcción de un servicio es la más lenta: se descargan las imág
 
 ## Leer una construcción fallida {#reading-a-failed-build}
 
+Cuando abre otra ejecución, la selección del paso, los registros y la revisión de seguridad corresponden a esa ejecución. Si falla la consulta de seguridad, pulse **Intentar de nuevo** para repetirla sin iniciar otra construcción. Si no hay una revisión registrada, se desconoce el resultado. Solo una revisión terminada puede indicar que no se encontró nada.
+
 La página de la ejecución muestra el registro de cada paso. En las construcciones, la salida de BuildKit muestra cada paso del Dockerfile (o de Railpack), su estado de caché (`CACHED` o el tiempo que tardó) y, si falla, la salida del comando. La comprobación de GitHub lleva a la ejecución.
 
 ## Reintentar lo que falló {#retrying-what-failed}
@@ -173,6 +175,8 @@ A veces un paso falla por el clúster y no por el código: un entorno de pruebas
 - **Pasos inestables:** un paso que falló y luego pasó con el mismo commit tropezó. Tres tropiezos en 30 días lo hacen **inestable**: la página de la ejecución lo marca y aparece como problema. Reintentar esconde una prueba inestable; arreglarla no.
 
 ## Ejecuciones por rama {#runs-by-branch}
+
+En **Por rama** y **Todas las ejecuciones**, busque entre las últimas 50 ejecuciones por número (por ejemplo, `701` o `#701`), por el SHA completo del commit o por sus primeros caracteres. Si dos commits empiezan igual, escriba más caracteres. Desde una rama cerrada en la lista puede abrir directamente la ejecución que coincide, aunque haya otra más reciente.
 
 La pestaña **Ejecuciones** de la aplicación abre **Por rama**: una fila por rama, de sus últimas 50 ejecuciones y de su mesa de trabajo, con el estado de su última ejecución y sus ejecuciones como puntos, de la más vieja a la última (la última más grande, y la que corre late). Las filas vienen en grupos, primero lo que necesita de usted:
 

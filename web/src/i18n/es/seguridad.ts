@@ -6,6 +6,10 @@ export default {
   "Tried the connection to a server": "Probó la conexión a un servidor",
   "Confirmed a server's fingerprint": "Confirmó la huella de un servidor",
   // The security review of each run (components/seguridad.tsx, encargo 167).
+  "Security review pending.": "Revisión de seguridad pendiente.",
+  "Loading the security review…": "Consultando la revisión de seguridad…",
+  "Could not load the security review for run #{n}.": "No se pudo consultar la revisión de seguridad de la ejecución n.º {n}.",
+  "There is no security review on record for this run.": "Esta ejecución no tiene una revisión de seguridad registrada.",
   "Security review: nothing found.": "Revisión de seguridad: no se encontró nada.",
   "The security review stopped the deploy": "La revisión de seguridad detuvo el despliegue",
   "The security review stops this branch": "La revisión de seguridad detiene esta rama",

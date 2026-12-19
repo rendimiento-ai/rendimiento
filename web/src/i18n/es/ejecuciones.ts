@@ -99,7 +99,7 @@ export default {
   "How to see the runs": "Cómo ver las ejecuciones",
   "By branch": "Por rama",
   "All runs": "Todas las ejecuciones",
-  "Search a branch, encargo or #pull request": "Buscar rama, encargo o #solicitud",
+  "Search by run number, commit, branch, encargo or #pull request": "Buscar por número de ejecución, commit, rama, encargo o #solicitud",
   "Search the runs": "Buscar en las ejecuciones",
   "No run matches “{q}”.": "Ninguna ejecución coincide con «{q}».",
   "Deliveries to review, what failed and what passed. Open a branch to act.": "Entregas por revisar, lo que falló y lo que ya pasó. Abra una rama para actuar.",
