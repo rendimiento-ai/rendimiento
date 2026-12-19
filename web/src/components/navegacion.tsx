@@ -39,6 +39,8 @@ const trazos = {
   complementos: circulo(3.6) + picos(5, 3.9, 10.5, 0.5),
   // A house with its roof tiles: the town, the machines.
   entorno: "M2.5 10.5 12 4l9.5 6.5M4 11.6q1.35 1.7 2.67 0q1.35 1.7 2.67 0q1.35 1.7 2.66 0q1.35 1.7 2.67 0q1.35 1.7 2.67 0q1.35 1.7 2.66 0M5.5 13.2v7.3h13v-7.3M10 20.5v-4a2 2 0 0 1 4 0v4",
+  // A pinwheel: the machines, turning while they run.
+  infraestructura: "M12 11v10M12 11C7 12 4 9 5 4c4 0 7 2 7 7M12 11c-1-5 2-8 7-7 0 4-2 7-7 7M12 11c4 0 7 3 7 6-4 1-7-1-7-6M12 11c0 4-3 7-7 6 0-4 3-6 7-6",
   // Two rivers that meet and go on as one: merging.
   integrar: "M6 3v5c0 4 6 5 6 9v4M18 3v5c0 4-6 5-6 9M4.5 5.5 6 3l1.5 2.5M16.5 5.5 18 3l1.5 2.5",
   // The Ruta's monarch.

@@ -21,15 +21,20 @@ function apps(): Tab[] {
   return tabs;
 }
 
-export function SeccionesApps() {
+/** The sections of an area under its town: on a phone, the one open and a button to change it. `mark` colors its drawing. */
+export interface Seccion {
+  to: string;
+  title: string;
+  caption: string;
+  icon: ReactNode;
+  mark?: string;
+}
+
+export function Secciones24({ name, tabs, current }: { name: string; tabs: Seccion[]; current: string }) {
   const [open, setOpen] = useState(false);
-  // Uso and Señales de vida are part of Números.
-  const path = useLocation().pathname;
-  const current = path === "/uso" || path === "/senales" ? "/numeros" : (/^\/(universe|services)(?=\/)/.exec(path)?.[0] ?? path);
-  const tabs = apps();
-  const tile = ([, title, glyph, caption]: Tab) => (
+  const tile = ({ title, caption, icon, mark }: Seccion) => (
     <>
-      <i className={"mark24 " + glyph}>{iconos[glyph]}</i>
+      <i className={`mark24 ${mark ?? ""}`}>{icon}</i>
       <span>
         <b>{title}</b>
         <small>{caption}</small>
@@ -37,9 +42,9 @@ export function SeccionesApps() {
     </>
   );
   return (
-    <nav className="secciones24" aria-label={t("Apps")}>
+    <nav className="secciones24" aria-label={name}>
       <button aria-expanded={open} onClick={() => setOpen(!open)}>
-        {tile(tabs.find((x) => x[0] === current) ?? tabs[0])}
+        {tile(tabs.find((x) => x.to === current) ?? tabs[0])}
         <strong>
           {t("Change")}
           <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
@@ -50,9 +55,9 @@ export function SeccionesApps() {
       <div className={open ? "open" : ""}>
         {tabs.map((tab) => (
           <Link
-            key={tab[0]}
-            to={tab[0]}
-            aria-current={tab[0] === current ? "page" : undefined}
+            key={tab.to}
+            to={tab.to}
+            aria-current={tab.to === current ? "page" : undefined}
             onClick={() => setOpen(false)}
           >
             {tile(tab)}
@@ -60,6 +65,19 @@ export function SeccionesApps() {
         ))}
       </div>
     </nav>
+  );
+}
+
+export function SeccionesApps() {
+  // Uso and Señales de vida are part of Números.
+  const path = useLocation().pathname;
+  const current = path === "/uso" || path === "/senales" ? "/numeros" : (/^\/(universe|services)(?=\/)/.exec(path)?.[0] ?? path);
+  return (
+    <Secciones24
+      name={t("Apps")}
+      tabs={apps().map(([to, title, glyph, caption]) => ({ to, title, caption, icon: iconos[glyph], mark: glyph }))}
+      current={current}
+    />
   );
 }
 
@@ -72,13 +90,14 @@ function useCuentas(environment: boolean) {
 }
 
 // Where the Guide opens the book from each page: the tour's own section.
-const guias: Record<string, string> = { "/": "apps", "/new": "new-app", "/services": "services", "/numeros": "numbers" };
+const guias: Record<string, string> = { "/": "apps", "/new": "new-app", "/services": "services", "/numeros": "numbers", "/infraestructura": "infrastructure" };
 
 export function Marco({ actions, environment, inbox }: { actions: ReactNode; environment: boolean; inbox: boolean }) {
   const path = useLocation().pathname;
   const [menu, setMenu] = useState("");
   const nav = useRef<HTMLElement>(null);
   const { abiertos, nueva, desplegar } = useCuentas(environment);
+  const aqui = path.startsWith("/infraestructura") ? "infra" : "apps";
   useEffect(() => {
     if (!menu) return;
     const outside = (event: PointerEvent) => {
@@ -90,7 +109,7 @@ export function Marco({ actions, environment, inbox }: { actions: ReactNode; env
   const group = (id: string, glyph: Glyph, name: string, children: ReactNode, cuenta = 0) => (
     <div className="grupo24">
       <button
-        className={id === "apps" ? "en24" : ""}
+        className={id === aqui ? "en24" : ""}
         onClick={() => setMenu(menu === id ? "" : id)}
         aria-expanded={menu === id}
         aria-controls={"opciones-" + id}
@@ -152,6 +171,9 @@ export function Marco({ actions, environment, inbox }: { actions: ReactNode; env
               "server",
               t("Infrastructure"),
               <>
+                <Link to="/infraestructura">{t("Nodes")}</Link>
+                <Link to="/infraestructura?parte=capacidad">{t("Capacity")}</Link>
+                <Link to="/infraestructura?parte=red">{t("Network and services")}</Link>
                 <Link to="/services">{t("Services")}</Link>
                 <Link to="/addons">{t("Add-ons")}</Link>
                 <Link to="/environment/llaves">{t("Keys")}</Link>
@@ -194,7 +216,7 @@ export function Marco({ actions, environment, inbox }: { actions: ReactNode; env
           <a
             className="guia24"
             href={
-              (lang === "es" ? "https://aprende" : "https://learn") + ".rendimiento.ai/start/tour/#" + (guias[path] ?? "top-bar")
+              (lang === "es" ? "https://aprende" : "https://learn") + ".rendimiento.ai/start/tour/#" + (guias[path] ?? (aqui === "infra" ? guias["/infraestructura"] : "top-bar"))
             }
             aria-label={t("Guide")}
           >
@@ -208,7 +230,7 @@ export function Marco({ actions, environment, inbox }: { actions: ReactNode; env
   );
 }
 
-/** Whether a page wears the Cotija v24 frame: the Apps sections, with what opens inside them. */
+/** Whether a page wears the Cotija v24 frame: the sections of Apps and Infrastructure, with what opens inside them. */
 export function conMarco24(path: string): boolean {
-  return /^\/(new|ia|numeros|uso|senales|universe(\/.*)?|services(\/.*)?)?$/.test(path);
+  return /^\/(new|ia|numeros|uso|senales|universe(\/.*)?|services(\/.*)?|infraestructura(\/.*)?)?$/.test(path);
 }

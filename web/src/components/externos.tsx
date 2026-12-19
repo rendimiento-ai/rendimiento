@@ -22,10 +22,15 @@ const clase: Record<EstadoExterno, string> = { local: "ok", externo: "warn", rec
  */
 export function Externos() {
   const { data: v, setData, error } = usePoll(envApi.externos, [], 120000);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<unknown>();
   if (error) return <ErrorBox error={error} />;
   if (!v) return null;
+  return <TablaExternos v={v} setData={setData} />;
+}
+
+/** The same, for a page that already asked for it. */
+export function TablaExternos({ v, setData }: { v: ExternosVista; setData: (v: ExternosVista) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<unknown>();
   const probar = () => {
     setBusy(true); setErr(undefined);
     envApi.probarExternos().then((nv) => { setBusy(false); setData(nv); }, (e) => { setBusy(false); setErr(e); });
