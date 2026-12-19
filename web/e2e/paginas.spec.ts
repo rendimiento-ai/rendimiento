@@ -218,6 +218,8 @@ test("the band's sun is one, on a wide screen too", async ({ page, problemas }) 
 // The Universe's town takes the colors of the family chosen: its sky (the
 // canvas's corner) changes with the family, and is the village's own without one.
 test("the Universe's town follows the family of colors", async ({ page, problemas }) => {
+  // With movement the map opens flying in, and what crosses the corner is not always the sky.
+  await page.addInitScript(() => localStorage.setItem("rendimiento.movimiento", "off"));
   await page.goto("/universe");
   const lienzo = page.locator("canvas.u-canvas");
   await expect(lienzo).toBeVisible();
