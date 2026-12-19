@@ -1215,11 +1215,29 @@ export interface PermisoDado {
   id: number; sujeto: string; permiso: PermisoId; app: string; alcance: "once" | "encargo" | "cargo" | "always";
   accion?: string; encargoId?: number; cargoId?: number; pedidoId?: number; grantedBy: string; grantedAt: string; usedAt?: string;
 }
-export interface PermisosView { sujetos: PermisoSujeto[]; dados: PermisoDado[]; apps: string[] }
+export interface PermisosView { sujetos: PermisoSujeto[]; dados: PermisoDado[]; apps: string[]; reglas?: PermisoRegla[]; acciones?: AccionPermiso[] }
+/** Who a rule is about (encargo 125): everyone, the platform's agents, the MCP keys, one subject, a person (who made the key) or their SSO group. */
+export type ReglaQuien = "todos" | "agentes" | "llaves" | "sujeto" | "persona" | "grupo";
+export type ReglaEfecto = "permitir" | "pedir" | "negar";
+/** One action a rule can name (store.AccionesPermiso), with the permission it falls under. */
+export interface AccionPermiso { id: string; permiso: PermisoId; efecto: boolean }
+/** A permission rule (store.PermisoRegla): the first that matches decides; none, the modes above (the default rule). */
+export interface PermisoRegla {
+  id: number; orden: number; nombre: string; porque: string; quienTipo: ReglaQuien; quien: string;
+  acciones: string[]; apps: string[]; ramas: string[]; cargo: boolean; ramaPropia: boolean;
+  dias: number[]; horaDesde: number; horaHasta: number; zona: string; efecto: ReglaEfecto; personas: number; activa: boolean;
+  createdBy?: string; createdAt?: string; updatedBy?: string; updatedAt?: string;
+}
+/** Which rule decided: a written one, or the default (a permission's mode). */
+export interface ReglaRef { id?: number; nombre?: string; porque?: string; omision?: boolean; permiso?: PermisoId; modo?: PermisoModo }
+/** One row of «what may this key do?». */
+export interface PermisoSimulado { accion: string; permiso: PermisoId; efecto: ReglaEfecto; dado?: boolean; personas?: number; regla: ReglaRef | null; fuera?: boolean }
 /** What an agent asked a person's permission for (store.PermisoPedido). */
 export interface PermisoPedido {
   id: number; sujeto: string; permiso: PermisoId; app: string; tool?: string; accion?: string; que: string; porQue: string; ventana?: string;
   encargoId?: number; cargoId?: number; askedBy: string; askedAt: string; encargoTitle?: string; keyName?: string;
+  /** How many people's yes it needs (a rule may ask two), who said yes so far, and the rule that asked. */
+  personas?: number; sies?: string[]; regla?: string;
 }
 export type PermisoRespuesta = "once" | "encargo" | "always" | "no";
 
@@ -1451,8 +1469,77 @@ export interface PlanGit {
   /** How many changes it would make: 0 means git and what runs are the same. */
   porActualizar: number;
 }
+/** The form of the configuration repository (encargo 160): a folder per environment on one branch (the recommended
+ *  one), a branch per environment, or a repository per environment. */
+export type GitOpsForma = "carpetas" | "ramas" | "repos";
+/** Where one environment lives when the default does not fit (store.LugarGitOps): its repository (repos) and branch. */
+export interface LugarGitOps {
+  repo?: string;
+  rama?: string;
+}
+/** One environment's place in the app's form, and its files (api.SitioVista). */
+export interface SitioGitOps {
+  ambiente: string;
+  forma: GitOpsForma;
+  repo: string;
+  rama: string;
+  dir?: string;
+  /** The files: the app's spec, which version runs there (rendimiento writes it) and where it runs. */
+  base: string;
+  version: string;
+  destino: string;
+  /** The third-party images of that environment, which Renovate updates (encargo 161). */
+  terceros?: string;
+}
+/** Renovate in the configuration repository (api.RenovateGitVista, encargo 161). */
+export interface RenovateGitVista {
+  /** Where renovate.json lives: the repository and branch Renovate opens its pull requests against. */
+  forma: GitOpsForma;
+  repo: string;
+  rama: string;
+  /** The first environment, and the file Renovate changes there (its terceros.yaml). */
+  ambiente: string;
+  archivo: string;
+  base: string;
+  /** The third-party images it updates, and the services whose images rendimiento builds (those move by promotion). */
+  terceros: string[];
+  propias: string[];
+  /** The commit that wrote renovate.json, in the answer to switching it on. */
+  commit?: string;
+}
+/** A pull request rendimiento opened in a configuration repository (gitops.Solicitud). */
+export interface SolicitudGit {
+  repo: string;
+  base: string;
+  rama: string;
+  numero?: number;
+  url?: string;
+  /** Why it could not be opened. */
+  error?: string;
+}
+/** One line two branches differ in: "+" only in the branch promoted from, "-" only in the one promoted to. */
+export interface LineaDesvio {
+  tipo: "+" | "-";
+  texto: string;
+}
+/** What merging one environment's branch into the next one's takes along besides version.yaml (gitops.DesvioRama). */
+export interface DesvioRama {
+  de: string;
+  a: string;
+  ramaDe: string;
+  ramaA: string;
+  archivos: { archivo: string; solo?: "de" | "a"; lineas: LineaDesvio[]; total: number }[];
+  lineas: number;
+}
 export interface GitOpsVista {
   mode: GitOpsMode;
+  /** The form of the repository, and where each environment lives when it is not the default (encargo 160). */
+  forma: GitOpsForma;
+  lugares?: Record<string, LugarGitOps>;
+  /** Where each environment's files are in that form, production last. */
+  sitios?: SitioGitOps[];
+  /** The pull requests a change of form opened (only in the answer to the change). */
+  solicitudes?: SolicitudGit[];
   /** owner/name on the app's forja, never the app's own repository. */
   repo: string;
   branch: string;
@@ -1473,6 +1560,88 @@ export interface GitOpsVista {
   syncAt?: string;
   /** In Git manda: the fields changed by hand, by environment. */
   desvio?: Record<string, DesvioCampo[]>;
+  /** Whether Renovate covers the configuration repository (only in Git manda), and what it covers (encargo 161). */
+  renovate?: boolean;
+  renovateGit?: RenovateGitVista;
+}
+
+/** One object where an environment deploys that no file in git describes (destino.Ajeno, encargo 162). */
+export interface CorreAjeno {
+  /** Its Kubernetes kind: CronJob, Deployment, ConfigMap… */
+  tipo: string;
+  nombre: string;
+  imagenes?: string[];
+  creado?: string;
+  /** A word on what it is: a CronJob's schedule, a Deployment's replicas. Never a value of its variables. */
+  detalle?: string;
+}
+
+/** What runs in one environment's namespace (platform.CorreAmbiente). */
+export interface CorreAmbiente {
+  ambiente: string;
+  donde: string;
+  espacio?: string;
+  /** How many objects there are rendimiento's. */
+  nuestros: number;
+  ajenos?: CorreAjeno[];
+  imagenes?: string[];
+  notas?: string[];
+  /** What its pods ask for, beside what the cluster has. */
+  uso?: { cpu: string; memoria: string; pctCpu: number; pctMemoria: number; pods: number };
+}
+
+/** A container on this computer that belongs to no project (destino.Suelto). */
+export interface CorreSuelto {
+  nombre: string;
+  imagen: string;
+  corriendo: boolean;
+  estado?: string;
+  /** The app it was made for, when that app is gone. */
+  de?: string;
+}
+
+/** An adoption whose pull request is open (store.Adopcion). */
+export interface CorreAdopcion {
+  id: number;
+  ambiente: string;
+  tipo: string;
+  nombre: string;
+  /** The entry it adds to rendimiento.yaml. */
+  entrada: string;
+  numero: number;
+  url: string;
+  por: string;
+  creada: string;
+}
+
+/** One thing that asks for attention (platform.AvisoCorre). */
+export interface CorreAviso {
+  tipo: "seguridad" | "sin-revisar" | "certificado";
+  nivel: "ok" | "atencion" | "urgente";
+  imagen?: string;
+  paquete?: string;
+  version?: string;
+  ambientes?: string[];
+  avisos?: { id: string; resumen?: string; severidad?: string }[];
+  /** For sin-revisar: sin-version, consulta, apagado or propias (the images rendimiento built). */
+  motivo?: string;
+  vence?: string;
+  dias?: number;
+  k3s?: boolean;
+  propias?: number;
+}
+
+/** «What runs there» (platform.CorreVista, encargo 162). */
+export interface CorreVista {
+  /** cluster, computer, or "" where rendimiento deploys nowhere it can read. */
+  donde: "cluster" | "computer" | "";
+  ambientes?: CorreAmbiente[];
+  sueltos?: CorreSuelto[];
+  nuestros?: number;
+  adopciones?: CorreAdopcion[];
+  avisos?: CorreAviso[];
+  destino: string;
+  notas?: string[];
 }
 
 /** How an app's default branch is protected on its forja, at its last look (api.ProteccionVista, encargo 141). */
@@ -2444,6 +2613,11 @@ export const api = {
   levantarPase: (app: string, id: number) => request<{ ok: boolean }>("POST", `/api/apps/${app}/seguridad/pases/${id}/levantar`),
   /** The apps whose default branch's newest review stops the deploy, for the bell. */
   seguridadDetenidas: () => request<{ detenidas: { app: string; runId: number; detienen: number }[] }>("GET", "/api/seguridad/detenidas"),
+  avisosSeguridad: (todos = false) => request<AvisoSeguridad[]>("GET", `/api/seguridad/avisos${todos ? "?todos=1" : ""}`),
+  mandarSeguridad: (id: number) => request<{ encargos: number[]; costoMicros: number }>("POST", `/api/seguridad/avisos/${id}/mandar`),
+  desplegarSeguridad: (id: number) => request<{ desplegadas: DesplegadaSeg[] }>("POST", `/api/seguridad/avisos/${id}/desplegar`),
+  descartarSeguridad: (id: number, razon: string) => request<void>("POST", `/api/seguridad/avisos/${id}/descartar`, { razon }),
+  vigilarSeguridad: () => request<{ nuevos: number }>("POST", "/api/seguridad/vigilar"),
   levantarRetencion: (app: string, id: number, razon: string) => request<RetencionHecha>("POST", `/api/apps/${app}/retenciones/${id}/levantar`, { razon }),
   alDiaAjustes: () => request<AlDiaAjustes>("GET", "/api/ia/al-dia"),
   putAlDiaAjustes: (a: AlDiaAjustes) => request<AlDiaAjustes>("PUT", "/api/ia/al-dia", a),
@@ -2551,7 +2725,13 @@ export const api = {
   savePermisos: (sujeto: string, permisos: Pick<Permiso, "permiso" | "modo" | "apps">[]) =>
     request<PermisoSujeto>("PUT", `/api/permisos/${encodeURIComponent(sujeto)}`, { permisos }),
   quitarPermiso: (id: number) => request<void>("DELETE", `/api/permisos/dados/${id}`),
-  answerPermiso: (id: number, answer: PermisoRespuesta) => request<{ pedido: PermisoPedido; dado?: PermisoDado }>("POST", `/api/permisos/pedidos/${id}`, { answer }),
+  answerPermiso: (id: number, answer: PermisoRespuesta) => request<{ pedido: PermisoPedido; dado?: PermisoDado | null; faltan?: number }>("POST", `/api/permisos/pedidos/${id}`, { answer }),
+  guardarRegla: (r: Omit<PermisoRegla, "id"> & { id?: number }) =>
+    r.id ? request<PermisoRegla>("PUT", `/api/permisos/reglas/${r.id}`, r) : request<PermisoRegla>("POST", "/api/permisos/reglas", r),
+  borrarRegla: (id: number) => request<void>("DELETE", `/api/permisos/reglas/${id}`),
+  simularPermisos: (sujeto: string, app: string, rama: string) =>
+    request<{ sujeto: string; app: string; rama: string; acciones: PermisoSimulado[] }>("GET",
+      `/api/permisos/simular?sujeto=${encodeURIComponent(sujeto)}&app=${encodeURIComponent(app)}&rama=${encodeURIComponent(rama)}`),
   cola: () => request<Cola>("GET", `/api/encargos/cola?hoy=${hoy()}`),
   reorderCola: (ids: number[]) => request<Cola>("POST", `/api/encargos/cola/orden?hoy=${hoy()}`, { ids }),
   portada: () => request<Portada>("GET", `/api/ruta/portada?hoy=${hoy()}`),
@@ -2562,14 +2742,35 @@ export const api = {
   setAppAutoEncargo: (app: string, mode: AutoEncargo | "") => request<void>("PUT", `/api/apps/${app}/auto-encargo`, { mode }),
   setAppAutoMerge: (app: string, on: boolean, any: boolean) => request<void>("PUT", `/api/apps/${app}/auto-merge`, { on, any }),
   gitops: (app: string) => request<GitOpsVista>("GET", `/api/apps/${app}/gitops`),
-  setGitOps: (app: string, g: { mode: GitOpsMode; repo: string; branch: string; folder: string }) => request<GitOpsVista>("PUT", `/api/apps/${app}/gitops`, g),
+  setGitOps: (
+    app: string,
+    g: { mode: GitOpsMode; repo: string; branch: string; folder: string; forma: GitOpsForma; lugares: Record<string, LugarGitOps> },
+  ) => request<GitOpsVista>("PUT", `/api/apps/${app}/gitops`, g),
   exportGitOps: (app: string) => request<GitOpsVista>("POST", `/api/apps/${app}/gitops/export`),
+  /** Switches Renovate in the configuration repository (encargo 161): on writes renovate.json there. */
+  setRenovateGit: (app: string, renovate: boolean) => request<GitOpsVista>("PUT", `/api/apps/${app}/gitops/renovate`, { renovate }),
   /** What Git manda would change: with a repository not saved yet, or the saved one. */
-  vistaPreviaGit: (app: string, g?: { repo: string; branch: string; folder: string }) =>
-    request<PlanGit>("GET", `/api/apps/${app}/gitops/vista-previa` + (g ? `?${new URLSearchParams(g)}` : "")),
+  vistaPreviaGit: (app: string, g?: { repo: string; branch: string; folder: string; forma?: GitOpsForma; lugares?: Record<string, LugarGitOps> }) =>
+    request<PlanGit>(
+      "GET",
+      `/api/apps/${app}/gitops/vista-previa` +
+        (g
+          ? `?${new URLSearchParams({ repo: g.repo, branch: g.branch, folder: g.folder, forma: g.forma ?? "", lugares: JSON.stringify(g.lugares ?? {}) })}`
+          : ""),
+    ),
+  /** Opens the pull request that promotes to amb the version of the environment before it (encargo 160). */
+  promoverEnGit: (app: string, amb: string) => request<SolicitudGit>("POST", `/api/apps/${app}/gitops/promover/${encodeURIComponent(amb)}`),
+  /** What merging each environment's branch into the next one's takes along, for the form ramas. */
+  desvioRamas: (app: string) => request<DesvioRama[]>("GET", `/api/apps/${app}/gitops/desvio-ramas`),
   sincronizarGit: (app: string) => request<PlanGit>("POST", `/api/apps/${app}/gitops/sincronizar`),
   regresarDesvio: (app: string, amb: string) => request<void>("POST", `/api/apps/${app}/gitops/desvio/${encodeURIComponent(amb)}/regresar`),
   guardarDesvio: (app: string, amb: string) => request<{ url: string }>("POST", `/api/apps/${app}/gitops/desvio/${encodeURIComponent(amb)}/guardar`),
+  /** What runs where the app deploys, beside what git describes (encargo 162). Read only. */
+  corre: (app: string) => request<CorreVista>("GET", `/api/apps/${app}/corre`),
+  /** Opens the pull request that adds one object found outside git to the app's rendimiento.yaml. */
+  adoptarCorre: (app: string, ambiente: string, tipo: string, nombre: string) => request<CorreAdopcion>("POST", `/api/apps/${app}/corre/adoptar`, { ambiente, tipo, nombre }),
+  /** Removes a container that belongs to no project; confirmar is its name, typed. Platform administrators. */
+  quitarSuelto: (nombre: string, confirmar: string) => request<void>("POST", `/api/corre/contenedores/${encodeURIComponent(nombre)}/quitar`, { confirmar }),
   setAppSoloLocal: (app: string, on: boolean) => request<void>("PUT", `/api/apps/${app}/solo-local`, { on }),
   setIAAgentes: (agentes: Record<string, string>) => request<void>("PUT", "/api/ia/agentes", { agentes }),
   proteccion: (app: string) => request<ProteccionVista>("GET", `/api/apps/${app}/proteccion`),
@@ -3133,6 +3334,11 @@ export const envApi = {
   autoUpdate: (on: boolean) => request<void>("PUT", "/api/platform/auto-update", { on }),
   published: (refresh = false) => request<Published>("GET", `/api/platform/published${refresh ? "?refresh=1" : ""}`),
   update: (release: number) => request<PlatformRelease>("POST", "/api/platform/update", { release }),
+  /** Updates to a version imported from its signed package (encargo 122). */
+  updateImportada: (importada: number) => request<PlatformRelease>("POST", "/api/platform/update", { importada }),
+  importaciones: () => request<VistaImportar>("GET", "/api/platform/importar"),
+  parteImportar: (n: number, pieza: Blob) => enviarPieza(`/api/platform/importar/partes/${n}`, pieza),
+  pedirImportar: (partes: number) => request<VistaImportar>("POST", "/api/platform/importar", { partes }),
   capacity: () => request<CapacityView>("GET", "/api/environment/capacity"),
   // The nodes «a ratos» are left out: their drawers set them.
   saveCapacity: (c: Capacity) => request<CapacityView>("PUT", "/api/environment/capacity", { ...c, aRatos: undefined }),
@@ -3266,10 +3472,53 @@ export interface LlaveResultado {
 
 // rendimiento's own versions: the images its repository's builds made.
 export interface PlatformRelease {
-  release: number;
+  /** A release of the platform's own builds; 0 or absent for an imported package. */
+  release?: number;
+  /** The import's id, for a version imported from its signed package (encargo 122). */
+  importada?: number;
+  /** The imported package's version name. */
+  version?: string;
   sha: string;
   image: string;
   at: string;
+}
+
+/** What an imported package brought (importar.Resumen). */
+export interface ResumenImportado {
+  version: string;
+  sha?: string;
+  fecha?: string;
+  notas?: string;
+  digest?: string;
+  plataformas?: string[];
+  deploy?: string[];
+  migraciones?: string[];
+  osv?: { ecosistema: string; avisos: number }[];
+  archivos: number;
+  bytes: number;
+}
+
+/** One package of a version, imported or being imported (importar.Importacion). */
+export interface Importacion {
+  id: number;
+  origen: "subida" | "carpeta";
+  archivo?: string;
+  por?: string;
+  estado: "pendiente" | "importando" | "lista" | "fallo";
+  error?: string;
+  imagen?: string;
+  creada: string;
+  hecha?: string;
+  resumen?: ResumenImportado;
+}
+
+/** The Environment page's «Import version» (api.VistaImportar). */
+export interface VistaImportar {
+  importaciones: Importacion[];
+  pieza: number;
+  carpeta: boolean;
+  registro?: string;
+  nadaExterno: boolean;
 }
 
 /** Which rendimiento is published (api.Published), for the platform's administrators. */
@@ -3720,6 +3969,59 @@ export interface HallazgoSeguridad {
   detiene?: boolean; pase?: PaseSeguridad;
 }
 export interface RevisionSeguridad { hallazgos?: HallazgoSeguridad[] | null; revisado?: string[] | null; noRevisado?: string[] | null; detenida: boolean; cuando: string }
+/** The state of an app an advisory affects (encargo 170): affected, an agent fixing it, its branch passed, being integrated, deployed, passed to another agent, or failed every time. */
+export type EstadoSegApp = "afectada" | "arreglando" | "lista" | "integrando" | "desplegada" | "con_otro" | "fallo";
+
+/** An app a security advisory affects, with the version it runs and where its fix stands. */
+export interface SegApp {
+  appId: number;
+  app: string;
+  version: string;
+  archivo?: string;
+  retencionId?: number;
+  estado: EstadoSegApp;
+  encargoId?: number;
+  intentos: number;
+  runId?: number;
+  nota?: string;
+  updatedAt: string;
+}
+
+/** A vulnerability the security agent saw (OSV or an agent's suggestion), crossed with what the apps run. */
+export interface AvisoSeguridad {
+  id: number;
+  aviso: string;
+  alias: string[] | null;
+  ecosistema: string;
+  paquete: string;
+  rango?: string;
+  gravedad: Gravedad;
+  resumen?: string;
+  arreglo?: string;
+  fuente: "osv" | "agente";
+  sugeridoPor?: string;
+  razon?: string;
+  urgencia?: string;
+  estado: "abierto" | "mandado" | "cerrado" | "descartado";
+  mandadoPor?: string;
+  mandadoAt?: string;
+  desplegadoPor?: string;
+  desplegadoAt?: string;
+  costoMicros: number;
+  createdAt: string;
+  updatedAt: string;
+  apps: SegApp[] | null;
+  /** The reader may merge every affected app: they send agents and deploy. */
+  puede: boolean;
+  /** How many apps' branches passed: what «Deploy to all now» integrates. */
+  listas: number;
+  /** How many affected apps hold the package back. */
+  retenidas: number;
+}
+
+/** What «Deploy to all now» did for each app. */
+export interface DesplegadaSeg { app: string; rama?: string; runId?: number; error?: string }
+
 export interface SeguridadVista { revision: RevisionSeguridad | null; runId?: number; pases: PaseSeguridad[]; costos: Partial<Record<ClaseHallazgo, number>> }
 export interface PaqueteCambio { paquete: string; ecosistema: string; antes?: string; despues?: string; archivo: string; directa?: boolean }
 /** A security advisory on a version an update changes: of the version kept (actual) or of the new one. */

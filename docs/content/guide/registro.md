@@ -20,6 +20,12 @@ Secrets never reach the log. Before a line is kept:
 
 ## Reading the page {#reading-the-page}
 
+To investigate a 503 error, enter `503` in **Search the messages**. If the code appears only in the attributes, search for `request failed` and open the message to check the route and status. On a phone each line appears as a card. Expand a message marked with an arrow to follow its run link when available.
+
+**Clear filters** removes the search and the end time. It shows all processes, apps and levels for the last 24 hours. If the request fails, **Try again** keeps your filters. If loading older lines fails, press **Show older lines** again.
+
+Open **What is kept for 30 days?** to review retention and how secrets are protected.
+
 - The newest lines come first; **Show older lines** brings the next ones.
 - Filter by **process**, **app**, **level** (everything, warnings and errors, or errors only) and **period** (the last hour, 24 hours, 7 or 30 days, **until** a moment you choose), and search the messages.
 - A line with values opens with a click: its attributes, and a link to its run.

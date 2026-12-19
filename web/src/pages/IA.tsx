@@ -13,6 +13,7 @@ import { TopePlatica } from "../components/platica";
 import { PicadoPermisos } from "../components/permisos-dibujos";
 import { DibujoIA, Plaza } from "../components/ia-plaza";
 import { AlDiaTarjeta } from "../components/al-dia";
+import { ReglasPermisos } from "../components/permisos-reglas";
 
 const providerLabel: Record<AIProvider, string> = { local: "local model", own: "own key", platform: "the platform's" };
 const providerName: Record<AIProvider, string> = { local: "The local model", own: "Your own key", platform: "The platform's" };
@@ -26,11 +27,12 @@ const codeAgentName: Record<CodeAgent, string> = { off: "Off", asked: "Only when
 const escalateName: Record<"" | AIProvider, string> = { "": "Do not escalate", local: "Do not escalate", own: "Your own key", platform: "The platform's" };
 
 /** The tabs of the AI page (decision 193): each one a single question. */
-export type PestanaIA = "resumen" | "modelo" | "agentes" | "gasto" | "plataforma";
+export type PestanaIA = "resumen" | "modelo" | "agentes" | "reglas" | "gasto" | "plataforma";
 const pestanas: { id: PestanaIA; nombre: string; dibujo: string }[] = [
   { id: "resumen", nombre: "Summary", dibujo: "sol" },
   { id: "modelo", nombre: "The model", dibujo: "olla" },
   { id: "agentes", nombre: "The agents", dibujo: "telar" },
+  { id: "reglas", nombre: "Permission rules", dibujo: "balanza" },
   { id: "gasto", nombre: "Spending and calls", dibujo: "peso" },
   { id: "plataforma", nombre: "Platform (operators)", dibujo: "casa" },
 ];
@@ -96,6 +98,11 @@ export function IA() {
         <div className="ia-tab" key="agentes">
           <Plaza v={data} agente={agente} onAgente={(id) => ir({ tab: "agentes", agente: id })} onCerrar={() => ir({ tab: "agentes" })}
             cajon={(id) => <CajonDe id={id} v={data} onSaved={reload} />} />
+        </div>
+      )}
+      {tab === "reglas" && (
+        <div className="ia-tab" key="reglas">
+          <ReglasPermisos />
         </div>
       )}
       {data && tab === "gasto" && (

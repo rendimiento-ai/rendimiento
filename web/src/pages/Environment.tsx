@@ -15,6 +15,7 @@ import { AgenteInfraSeccion } from "../components/agente_infra";
 import { Trampas } from "../components/trampas";
 import { Externos } from "../components/externos";
 import { EspejoOSV } from "../components/espejo-osv";
+import { ImportarVersion } from "../components/importar-version";
 import { RestoreDrills } from "../components/restore-drills";
 
 const tone: Record<EnvStatus, string> = { ok: "ok", warning: "warn", missing: "bad", error: "bad" };
@@ -153,8 +154,8 @@ function Entorno() {
           valor={apps ? tn(apps.filter((a) => a.status?.phase === "Healthy").length, "{n} online", "{n} online") : "—"}
           pie={apps ? `${tn(apps.length, "{n} app", "{n} apps")} · ${tn((r.cluster.certificates ?? 0) - (r.cluster.certificatesBad ?? 0), "{n} valid certificate", "{n} valid certificates")}` : ""} />
         <Cifra color="var(--anil)" titulo={t("Platform")}
-          valor={vst?.current ? t("release #{n}", { n: vst.current.release }) : vst?.running ? vst.running.slice(0, 12) : "rendimiento"}
-          pie={vst ? <>{vst.available ? t("A newer one is ready") : t("Up to date")} · <Link to={`/apps/${vst.app}/releases`}>{t("Releases")}</Link></> : ""} />
+          valor={vst?.current ? (vst.current.importada ? vst.current.version || t("imported") : t("release #{n}", { n: vst.current.release ?? 0 })) : vst?.running ? vst.running.slice(0, 12) : "rendimiento"}
+          pie={vst ? <>{vst.available ? t("A newer one is ready") : t("Up to date")}{vst.app && <> · <Link to={`/apps/${vst.app}/releases`}>{t("Releases")}</Link></>}</> : ""} />
       </section>
 
       <Publicada />
@@ -203,6 +204,12 @@ function Entorno() {
         <details className="entorno-plegable" id="externos">
           <summary>{t("What leaves here")} <span className="small muted">· {t("what is external, and a test")}</span></summary>
           <Externos />
+        </details>
+      )}
+      {session.operator && (
+        <details className="entorno-plegable" id="importar">
+          <summary>{t("Import version")} <span className="small muted">· {t("update without internet, from a signed package")}</span></summary>
+          <ImportarVersion />
         </details>
       )}
       {session.operator && (

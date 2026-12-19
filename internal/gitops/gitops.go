@@ -10,6 +10,8 @@
 //	base/rendimiento.yaml            the app as it was deployed (its spec)
 //	ambientes/produccion/version.yaml  which version runs there
 //	ambientes/produccion/destino.yaml  where it runs
+//	ambientes/produccion/terceros.yaml the images rendimiento does not
+//	                                  build (encargo 161), when there are
 //	ambientes/pruebas/...             each environment before production
 //	                                  (encargo 158), the same two files
 //
@@ -79,11 +81,8 @@ func Files(app string, rel *store.Release, destino Destino, folder string) (map[
 	if err != nil {
 		return nil, fmt.Errorf("spec: %w", err)
 	}
-	imgs := rel.Images
-	if imgs == nil {
-		imgs = map[string]string{}
-	}
-	files, err := environmentFiles(Ambiente, Version{
+	imgs := Fijadas(rel.Images) // a ready-made image by its tag is a setting, not a pin
+	files, err := environmentFiles(Ambiente, rel.Spec, Version{
 		App: app, Numero: rel.Number, Commit: rel.SHA, Imagenes: imgs,
 		Desplegada: rel.CreatedAt.UTC(), Verificacion: rel.VerifyStatus, RegresoA: rel.RollbackOf, PromovidaDe: rel.PromovidaDe,
 	}, destino)
@@ -97,13 +96,11 @@ func Files(app string, rel *store.Release, destino Destino, folder string) (map[
 
 // EnvironmentFiles are the files a version writes when it reaches an
 // environment before production (encargo 158): that environment's
-// version.yaml and destino.yaml. base/rendimiento.yaml stays production's.
+// version.yaml and destino.yaml, and terceros.yaml when it runs third-party
+// images. base/rendimiento.yaml stays production's.
 func EnvironmentFiles(app string, v *store.EnvironmentVersion, destino Destino, folder string) (map[string][]byte, error) {
-	imgs := v.Images
-	if imgs == nil {
-		imgs = map[string]string{}
-	}
-	files, err := environmentFiles(v.Ambiente, Version{
+	imgs := Fijadas(v.Images) // a ready-made image by its tag is a setting, not a pin
+	files, err := environmentFiles(v.Ambiente, v.Spec, Version{
 		App: app, Numero: v.Number, Commit: v.SHA, Imagenes: imgs, Desplegada: v.CreatedAt.UTC(), PromovidaDe: v.PromovidaDe,
 	}, destino)
 	if err != nil {
@@ -114,7 +111,7 @@ func EnvironmentFiles(app string, v *store.EnvironmentVersion, destino Destino, 
 
 const head = "# Escrito por rendimiento (modo Espejo). Lo que corre lo decide rendimiento;\n# este archivo es su registro. Los cambios aquí no se aplican.\n"
 
-func environmentFiles(ambiente string, v Version, destino Destino) (map[string][]byte, error) {
+func environmentFiles(ambiente string, sp spec.Spec, v Version, destino Destino) (map[string][]byte, error) {
 	ver, err := yaml.Marshal(v)
 	if err != nil {
 		return nil, fmt.Errorf("version: %w", err)
@@ -123,10 +120,19 @@ func environmentFiles(ambiente string, v Version, destino Destino) (map[string][
 	if err != nil {
 		return nil, fmt.Errorf("destino: %w", err)
 	}
-	return map[string][]byte{
+	files := map[string][]byte{
 		"ambientes/" + ambiente + "/version.yaml": append([]byte(head), ver...),
 		"ambientes/" + ambiente + "/destino.yaml": append([]byte(head), dest...),
-	}, nil
+	}
+	// Its third-party images (encargo 161), when it runs any.
+	terc, err := tercerosFile(TercerosDe(sp))
+	if err != nil {
+		return nil, err
+	}
+	if terc != nil {
+		files["ambientes/"+ambiente+"/"+TercerosArchivo] = terc
+	}
+	return files, nil
 }
 
 func inFolder(files map[string][]byte, folder string) map[string][]byte {
@@ -146,6 +152,7 @@ func readme(app string) string {
 		"- `base/rendimiento.yaml`: la aplicación tal como se desplegó.\n" +
 		"- `ambientes/" + Ambiente + "/version.yaml`: qué versión corre ahí (número, commit e imágenes por digest).\n" +
 		"- `ambientes/" + Ambiente + "/destino.yaml`: dónde corre.\n" +
+		"- `ambientes/" + Ambiente + "/terceros.yaml`: las imágenes que rendimiento no construye (postgres, por ejemplo), cuando las hay.\n" +
 		"- `ambientes/<otro>/`: lo mismo para cada ambiente antes de producción (pruebas, por ejemplo). Promover una versión es copiar su `version.yaml` al siguiente.\n\n" +
 		"En modo Espejo lo que corre lo decide rendimiento: un cambio aquí no se aplica. Sirve para ver el historial, comparar versiones y saber qué restaurar.\n\n" +
 		"En modo Git manda lo integrado aquí es lo que corre: copiar un `version.yaml` de un ambiente al siguiente promueve esa versión, poner un número anterior en producción la revierte, y un cambio a `base/rendimiento.yaml` despliega la misma versión con esos ajustes.\n"

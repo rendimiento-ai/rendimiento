@@ -1,3 +1,5 @@
+import { CabeceraCotija } from "../components/cotija";
+import { EscenaMetricas, RutasMetricas } from "../components/metricas";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api, session, timeAgo, type PaginaUso, type UsoView } from "../api";
@@ -99,7 +101,7 @@ function Barras({ title, rows, empty, slow }: { title: string; rows: { key: stri
  */
 export function UsoPage() {
   const [dias, setDias] = useState(14);
-  const { data, error, setData } = usePoll(() => api.uso(dias), [dias], 60000);
+  const { data, error, setData, reload } = usePoll(() => api.uso(dias), [dias], 60000);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>();
   const cambiar = async (on: boolean) => {
@@ -117,10 +119,13 @@ export function UsoPage() {
   const c = data ? camino(data) : undefined;
   return (
     <>
-      <h1>{t("Use of the interface")}</h1>
-      <p className="sub">{t("How people move through rendimiento's own pages, so clicks can be taken away where they cost the most. Only totals per day, kept here for 90 days: never who.")}{" "}
-        <a href={LIBRO} target="_blank" rel="noreferrer">{t("More in the book")}</a></p>
+      <CabeceraCotija title={t("Use of the interface")} scene={<EscenaMetricas page="uso" active={!!data?.pasos.length && !error} />}>
+        <p className="sub">{t("How people move through rendimiento's own pages, so clicks can be taken away where they cost the most. Only totals per day, kept here for 90 days: never who.")}{" "}
+          <a href={LIBRO} target="_blank" rel="noreferrer">{t("More in the book")}</a></p>
+      </CabeceraCotija>
+      <RutasMetricas page="uso" />
       <ErrorBox error={err ?? error} />
+      {!!error && <button onClick={reload}>{t("Try again")}</button>}
       {!data && !error && <Esqueleto><Hueso h={232} r={14} /></Esqueleto>}
       {data && (
         <section className="card stack uso-que" data-listo="">
@@ -155,7 +160,7 @@ export function UsoPage() {
       )}
       <div className="rel-filters" role="group" aria-label={t("Time range")} style={{ marginTop: 20 }}>
         {[7, 14, 30].map((d) => (
-          <button key={d} aria-pressed={dias === d} onClick={() => setDias(d)}>{tn(d, "Last {n} days", "Last {n} days")}</button>
+          <button key={d} disabled={busy} aria-pressed={dias === d} onClick={() => setDias(d)}>{tn(d, "Last {n} days", "Last {n} days")}</button>
         ))}
       </div>
       {/* The stages: what each release that changed the interface did to the clicks (decision 197). */}
@@ -198,11 +203,11 @@ export function UsoPage() {
             <section className="card">
               <h3 style={{ margin: "0 0 8px", fontSize: 14 }}>{t("Time to data, page by page")}</h3>
               <div style={{ overflowX: "auto" }}>
-                <table className="bitacora small">
+                <table className="met-tabla small">
                   <thead><tr><th>{t("Page")}</th><th>{t("Average")}</th><th>{t("2 s or more")}</th><th>{t("Measured")}</th></tr></thead>
                   <tbody>
                     {medidas.map((p) => (
-                      <tr key={p.ruta}><td>{nombre(p.ruta)}</td><td>{segundos(p.msTotal / p.medidas)}</td><td>{Math.round(lentas(p) * 100)}%</td><td>{fmt(p.medidas)}</td></tr>
+                      <tr key={p.ruta}><td data-label={t("Page")}>{nombre(p.ruta)}</td><td data-label={t("Average")}>{segundos(p.msTotal / p.medidas)}</td><td data-label={t("2 s or more")}>{Math.round(lentas(p) * 100)}%</td><td data-label={t("Measured")}>{fmt(p.medidas)}</td></tr>
                     ))}
                   </tbody>
                 </table>

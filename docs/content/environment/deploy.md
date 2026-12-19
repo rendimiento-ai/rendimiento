@@ -351,6 +351,8 @@ With `SELF_APP` set to the app rendimiento's repository is onboarded as, the pla
 
 To go back to an image built by hand, `kubectl -n rendimiento-system set image deploy --all rendimiento=registry.example.lan:5000/rendimiento:latest`.
 
+Without internet, or with `NADA_EXTERNO=1`, a version arrives as a signed package instead, imported on the same page: [Updating without internet](importar.md). Its button does the same as this one, with or without `SELF_APP`.
+
 !!! note "From one Deployment to three"
     A platform that ran as one Deployment moves to three in two steps, in this order: **Update** to a release that knows `ROLE` (it still runs everything in one process), then `make deploy`, which adds `rendimiento-control` and `rendimiento-worker` with the running image and turns `rendimiento` into the API. The other way round, the new Deployments would start an image that does not know its role.
 

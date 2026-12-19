@@ -38,6 +38,8 @@ Rules:
 
 // toolsEN are the tools' descriptions in English, by tool name.
 var toolsEN = map[string]string{
+	// Seguridad 5 (encargo 170).
+	"seguridad_sugerir": "Suggests an update for a vulnerability: which package (or language, with ecosystem runtime), which versions are affected, what to update to, in which applications, why and how urgently. It is a suggestion, not an order: the platform crosses it with what each app runs, marks the affected ones with the cost of fixing them all, and a person decides on the security page. Needs an open cargo, and permission to see the platform in each app it names.",
 	// Retenciones (encargo 143).
 	"retencion_dejar": "Holds back an update of a dependency the app decided to wait for or not to take, with its reason: rendimiento keeps it and opens a branch that puts its rule in the Renovate configuration (so Renovate stops proposing it); give the link to the person to merge it. Use it instead of reverting or pinning the version on the main branch. Needs an open cargo, and the person gives permission (an action with effect).",
 	// Retenciones (encargo 143).
@@ -84,6 +86,7 @@ var toolsEN = map[string]string{
 	"produccion_pedir":   "Asks to roll an app back to an earlier release. You can't do it yourself: a person approves or rejects it, and then the platform does it in their name. Say why. Needs an open cargo. Wait for the decision with produccion_esperar.",
 	"permiso_esperar":    "Waits for a person's answer to your request for permission (up to 50 seconds per call) and returns as soon as they answer: yes (only this time, while your cargo lasts or always for that app) or no. If nobody has answered, call again. Use it instead of asking the person to tell you.",
 	"permiso_pedir":      "Asks a person for permission for something your key does only with permission (seeing the infrastructure, an action with effect…), or gives the reason for a request a tool opened. The person sees it in «Para usted» and gives it only this time, while your cargo lasts, always for that app, or not. An action with effect is requested by the tool itself when you call it. Wait for the answer with permiso_esperar.",
+	"corre_leer":         "What runs where each environment of an app deploys and no file in git describes, read-only: in the cluster the objects in its namespaces rendimiento did not make (a CronJob made by hand); on a computer the containers of no project; and what asks for attention: images with security advisories, the cluster's certificate and each environment's use. Never secrets or variable values. Adopting or removing is a person's, from the app's page. Needs the permission to see the infrastructure.",
 	"infra_leer":         "An app's infrastructure, read-only: in the cluster its pods (status, conditions, containers with their reason, restarts), its recent events, the end of its logs (the previous container's too) and the rollout; on a computer its containers (state, exit code, restarts) and their logs. Only that app, never secrets. Needs the permission to see the infrastructure.",
 	"copias_leer":        "An app's preview copies: each pull request's, its branch, health, address, tests and when it goes. Needs the permission to see the copies.",
 	"servicio_reiniciar": "Restarts a service of an app (as kubectl rollout restart). An action with effect: a person allows each one. Needs an open cargo.",
@@ -100,6 +103,15 @@ var toolsEN = map[string]string{
 var camposEN = map[string]string{
 	// Comments that are always answered (encargo 177).
 	"el último comentario que ya vio (ultimo de la llamada anterior): solo despiertan los más nuevos": "the last comment you already saw (ultimo from the previous call): only newer ones wake it",
+	// Seguridad 5 (encargo 170).
+	"npm, PyPI, Go, crates.io, o runtime para un lenguaje o imagen (java, python, node, golang, ruby, php, postgres)": "npm, PyPI, Go, crates.io, or runtime for a language or image (java, python, node, golang, ruby, php, postgres)",
+	"el paquete (log4j-core, lodash) o, con runtime, el lenguaje (java)":                                              "the package (log4j-core, lodash) or, with runtime, the language (java)",
+	"las versiones afectadas: 10 (esa y sus parches), <2.17.1, >=1.4,<1.4.9; vacío: todas":                            "the affected versions: 10 (it and its patches), <2.17.1, >=1.4,<1.4.9; empty: all",
+	"a qué versión actualizar (2.17.1, 21)":                                                                           "what version to update to (2.17.1, 21)",
+	"en qué aplicaciones; vacío: en todas las que lo corran":                                                          "in which applications; empty: in every one that runs it",
+	"por qué: el aviso (CVE, GHSA), qué permite y de dónde lo sabe":                                                   "why: the advisory (CVE, GHSA), what it allows and where you know it from",
+	"critica, alta, media o baja":                                                                                     "critica, alta, media or baja (critical, high, medium or low)",
+	"el identificador del aviso, si hay uno (CVE-2021-44228, GHSA-...)":                                               "the advisory's identifier, if there is one (CVE-2021-44228, GHSA-...)",
 	// Retenciones (encargo 143).
 	"el nombre de la dependencia como lo ve Renovate (pandas, @types/node, golang.org/x/net)": "the dependency's name as Renovate sees it (pandas, @types/node, golang.org/x/net)",
 	// Retenciones (encargo 143).

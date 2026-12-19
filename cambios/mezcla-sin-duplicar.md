@@ -1,0 +1,1 @@
+- **Merging by itself:** where both sides only added lines at the same place, a block the branch wrote again (as a retention branch writes the default branch's Renovate rules with its own) stays once, instead of twice.

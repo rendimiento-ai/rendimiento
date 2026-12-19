@@ -1,0 +1,6 @@
+- **Permission rules:** finer or wider than each agent's modes. A rule says who (everyone, the platform's agents, the MCP keys, one agent or key, the keys a person made, or a sign-in group), which actions, on which apps and branches, with which conditions (an open cargo, the branch of its own encargo, days and hours) and what happens: allow, ask one or two people, or deny. The first that matches decides; with none, the modes decide as before (the default rule), so nothing changes on update.
+- **Every no and every request says which rule decided:** the MCP keys' answers, the coding agent's tools and the request in For you.
+- **Two people:** a request a rule asks two people for waits for two different people's yes; the first yes counts and leaves it open. While the previous version runs beside this one, it would grant on the first yes.
+- **AI page → Permission rules:** the rules and **What may this key do?**, every action with what would happen now and which rule decides (`GET /api/permisos/simular`).
+- **Groups at sign-in:** an SSO sign-in keeps the person's groups, for the rules about a group.
+- **Database:** migration 0112 only adds (`permiso_reglas`, `agente_permiso_sies`, `persona_grupos`, and two columns of `agente_permiso_pedidos` with defaults); the previous version runs beside it unharmed.

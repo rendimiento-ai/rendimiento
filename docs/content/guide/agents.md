@@ -37,10 +37,11 @@ All of it over one MCP server, at `https://<your rendimiento>/mcp`:
 | `ejecucion_lanzar`, `ejecucion_cancelar`, `ejecucion_reintentar` | test a branch in CI (the branch is linked to the to-dos and decisions about the app written in the same cargo: [the libreta](libreta.md#which-branches-belong-to-a-request)); cancel a run; [retry what failed](builds.md#retrying-what-failed) in a branch's run | collaborator, with a cargo |
 | `paso_pedir` | run a [waiting step](peldanos.md#on-request) of a branch's run now, or climb the branch to «Ready to integrate» (`lista: true`, a permission of its own) | collaborator, with a cargo |
 | `retencion_dejar`, `retencion_levantar` | [hold a dependency update back](renovate.md#holding-back) with its reason, or lift a retention: rendimiento opens the branch with its Renovate rule and gives the link (`app_estado` shows the live ones) | collaborator, with a cargo |
+| `seguridad_sugerir` | [suggest an update for a vulnerability](agente-seguridad.md#suggesting): the platform crosses it with what each app runs and a person decides; each app named needs permission to see the platform | collaborator, with a cargo |
 | `encargos_listar`, `encargo_leer` | the work asked of agents, and one encargo with its history | reader |
 | `encargo_crear`, `encargo_tomar`, `encargo_avance`, `encargo_esperar`, `encargo_entregar`, `encargo_soltar` | leave work for later; take an encargo; tell how it goes; wait on its run; hand it over; let it go | collaborator, with a cargo |
 | `mercado_*` | read and edit [Mercado](mercado.md) pages | reader / collaborator |
-| `infra_leer`, `copias_leer` | [the app's infrastructure](#the-infrastructure-tool), read-only; its preview copies | reader, with the [permission](#permissions) |
+| `infra_leer`, `copias_leer`, `corre_leer` | [the app's infrastructure](#the-infrastructure-tool), read-only; its preview copies; [what runs there](gitops.md#what-runs-there) and is not in git | reader, with the [permission](#permissions) |
 | `servicio_reiniciar`, `copia_rehacer` | restart a service of the app; make a pull request's copy again: actions with effect, each one a person's yes | collaborator, with a cargo and the permission |
 | `permiso_pedir` | ask a person for a permission, or give the reason of a request a tool opened | reader |
 | `permiso_esperar` | wait for a person's answer to a request (up to 50 s a call); it returns as soon as they answer | reader |
@@ -188,6 +189,24 @@ An MCP key's call answers **needs permission; asked &lt;who made the key&gt;** w
 ### What each use leaves {#permission-audit}
 
 Every use of a permission, every request and every answer goes to the **encargo's history** (*infrastructure · read the events of release 71*, *asked for permission*, *ana gave permission, while the encargo lasts*) and to the [bitácora](../architecture/security.md#the-bitacora): who (the agent or the key), the tool, the app, what was read or done, and when. Only a summary: never the values read.
+
+### Rules: finer or wider {#permission-rules}
+
+A mode is per permission; a **rule** says more. Each rule, on the [AI page → Permission rules](ai.md#permission-rules), has:
+
+- **who:** everyone, the platform's agents, the MCP keys, one agent or key, the keys a person made, or the keys made by someone in a group of the sign-in provider (OIDC or LDAP; the groups are kept at each sign-in);
+- **what:** one or more actions (read runs and step logs, read the infrastructure, read copies, run commands in the sandbox, run a branch, retry a run, restart a service, make a copy again, hold back a dependency, run a step on demand, any other action with effect), or every read, or every action with effect; none chosen, every action;
+- **where:** apps and branches by pattern (`blog-*`, `feature/**`; a branch only for running or retrying);
+- **conditions:** only with an open cargo, only the branch of its own encargo (the encargo the branch was made for, taken by that very key; for the coding agent, its encargo), only some days and hours in a time zone (hours may cross midnight);
+- **what happens:** **allow**, **ask** one person or **two different people**, or **deny**.
+
+The rules are tried in order (lower first, then the oldest); **the first that matches decides**. When none matches, each permission's mode decides as before: that is **the default rule**, so nothing changes on an update until someone writes a rule. A rule may allow an action with effect without asking (that is the point of `retry its own branch: allow`); integrating, deploying and asking for production stay under the repository's [policies](spec.md#policies) and a person.
+
+**Every no and every request says which rule decided**: the MCP key's answer (*Lo decidió la regla «Nada de reinicios» (4), porque «es viernes».*, or *la regla por omisión (el modo «ask» de effects …)*), the coding agent's tool answer, and the request in For you, which shows the rule. A request a rule asks two people for waits for **two different people's yes**: the first yes counts and the request stays open (*one more is missing*); the same person cannot say yes twice; a single *No* ends it. The narrower of the two answers is the grant.
+
+Example: retrying a run of the branch of the key's own encargo used to ask (request 31). With the rule *Retry its own branch* (who: the MCP keys; what: retry a run; only the branch of its own encargo; allow), `ejecucion_reintentar` on that branch passes without asking, while `servicio_reiniciar` still asks.
+
+The API: the rules come in `GET /api/permisos` (`reglas`, and `acciones`, the actions a rule may name); `POST /api/permisos/reglas`, `PUT` and `DELETE /api/permisos/reglas/{id}` (administrators); `GET /api/permisos/simular?sujeto=mcp:12&app=shop&rama=feature/encargo-7-cart` answers *what may this key do?*, every action with `efecto` (`permitir`, `pedir`, `negar`) and `regla`, the rule that decides. It only reads: nobody is asked and no grant is used.
 
 ### The infrastructure tool {#the-infrastructure-tool}
 

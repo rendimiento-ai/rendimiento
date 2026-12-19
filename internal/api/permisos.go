@@ -32,9 +32,11 @@ type PermisoSujeto struct {
 
 // PermisosView is the Permissions section of the AI page.
 type PermisosView struct {
-	Sujetos []PermisoSujeto     `json:"sujetos"`
-	Dados   []store.PermisoDado `json:"dados"`
-	Apps    []string            `json:"apps"`
+	Sujetos  []PermisoSujeto      `json:"sujetos"`
+	Dados    []store.PermisoDado  `json:"dados"`
+	Apps     []string             `json:"apps"`
+	Reglas   []store.PermisoRegla `json:"reglas"`
+	Acciones []store.AccionInfo   `json:"acciones"`
 }
 
 // sujetosDe are the organization's subjects: the platform's agents, then
@@ -81,7 +83,12 @@ func (s *Server) permisosView(w http.ResponseWriter, r *http.Request, _ string) 
 		httpError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	v := PermisosView{Sujetos: sujetos, Dados: dados, Apps: []string{}}
+	reglas, err := s.Store.PermisoReglas(ctx, org)
+	if err != nil {
+		httpError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	v := PermisosView{Sujetos: sujetos, Dados: dados, Apps: []string{}, Reglas: reglas, Acciones: store.AccionesPermiso}
 	if apps, err := s.Store.ListApps(ctx); err == nil {
 		acc := accessOf(r)
 		for _, a := range apps {
@@ -201,8 +208,17 @@ func (s *Server) answerPermiso(w http.ResponseWriter, r *http.Request, login str
 	case errors.Is(err, store.ErrPermiso):
 		httpError(w, http.StatusBadRequest, "that answer is not possible for this request: an action with effect is allowed only once")
 		return
+	case errors.Is(err, store.ErrYaDijoSi):
+		httpError(w, http.StatusConflict, "you said yes already: this request needs another person's yes")
+		return
 	case err != nil:
 		httpError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if p.AnsweredAt == nil {
+		// A rule asks two people (encargo 125): this yes counts, and the
+		// request waits for the next person's.
+		writeJSON(w, map[string]any{"pedido": p, "dado": nil, "faltan": max(p.Personas-len(p.Sies), 0)})
 		return
 	}
 	if p.EncargoID != nil {
@@ -248,4 +264,98 @@ func (s *Server) permisoNote(p store.PermisoPedido, answer string, forAgent bool
 			"No: go on without that permission, and say in your delivery what it would have needed.")
 	}
 	return say("Permiso dado, ", "Permission given, ") + reach + say(": vuelva a llamar a la herramienta igual que antes.", ": call the tool again the same way as before.")
+}
+
+// Rules (encargo 125): finer than one mode per permission. Each says who,
+// what, on which apps and branches, when, and what happens: allow, ask one
+// or two people, or deny. The first that matches decides; with none, the
+// permissions above decide as before (the default rule). Members see them;
+// administrators change them.
+
+// postPermisoRegla adds a rule.
+func (s *Server) postPermisoRegla(w http.ResponseWriter, r *http.Request, login string) {
+	s.guardarRegla(w, r, login, 0)
+}
+
+// putPermisoRegla changes a rule.
+func (s *Server) putPermisoRegla(w http.ResponseWriter, r *http.Request, login string) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		httpError(w, http.StatusBadRequest, "bad rule id")
+		return
+	}
+	s.guardarRegla(w, r, login, id)
+}
+
+func (s *Server) guardarRegla(w http.ResponseWriter, r *http.Request, login string, id int64) {
+	var in store.PermisoRegla
+	if !readJSON(w, r, &in) {
+		return
+	}
+	in.ID = id
+	ctx, org := r.Context(), orgOf(r)
+	if in.QuienTipo == store.ReglaSujeto && !s.sujetoDeOrg(r, strings.TrimSpace(in.Quien)) {
+		httpError(w, http.StatusBadRequest, "who: not one of the platform's agents nor a key")
+		return
+	}
+	out, err := s.Store.GuardarPermisoRegla(ctx, org, in, login)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		httpError(w, http.StatusNotFound, "no such rule")
+		return
+	case errors.Is(err, store.ErrRegla):
+		httpError(w, http.StatusBadRequest, strings.TrimPrefix(err.Error(), store.ErrRegla.Error()+": "))
+		return
+	case err != nil:
+		httpError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	anotarDetalle(r, "regla", out.Nombre)
+	s.Log.Info("permission rule saved", "org", org, "rule", out.ID, "by", login)
+	writeJSON(w, out)
+}
+
+// deletePermisoRegla takes a rule away: what it decided goes back to the
+// rules after it, or to the default.
+func (s *Server) deletePermisoRegla(w http.ResponseWriter, r *http.Request, login string) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		httpError(w, http.StatusBadRequest, "bad rule id")
+		return
+	}
+	if err := s.Store.BorrarPermisoRegla(r.Context(), orgOf(r), id); errors.Is(err, store.ErrNotFound) {
+		httpError(w, http.StatusNotFound, "no such rule")
+		return
+	} else if err != nil {
+		httpError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	s.Log.Info("permission rule deleted", "org", orgOf(r), "rule", id, "by", login)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// simularPermisos answers «what may this key do?»: each action on an app
+// (and a branch, for the actions about one), with what would happen and
+// which rule decides. It reads; it asks no one and uses no grant.
+func (s *Server) simularPermisos(w http.ResponseWriter, r *http.Request, _ string) {
+	q := r.URL.Query()
+	sujeto, app := strings.TrimSpace(q.Get("sujeto")), strings.TrimSpace(q.Get("app"))
+	if !s.sujetoDeOrg(r, sujeto) {
+		httpError(w, http.StatusNotFound, "no such agent")
+		return
+	}
+	if app == "" || !accessOf(r).Sees(app) {
+		httpError(w, http.StatusBadRequest, "name one of your apps")
+		return
+	}
+	var enc int64
+	if v := q.Get("encargo"); v != "" {
+		enc, _ = strconv.ParseInt(v, 10, 64)
+	}
+	out, err := s.Store.PermisoSimular(r.Context(), orgOf(r), sujeto, app, strings.TrimSpace(q.Get("rama")), enc)
+	if err != nil {
+		httpError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, map[string]any{"sujeto": sujeto, "app": app, "rama": q.Get("rama"), "acciones": out})
 }

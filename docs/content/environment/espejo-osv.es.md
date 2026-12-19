@@ -37,7 +37,7 @@ Vuelva a subir el `all.zip` del ecosistema: el volcado nuevo reemplaza al viejo 
 
 A un volcado de más de 7 días le faltan los avisos más nuevos, así que una revisión contra él puede verse más limpia de lo que está. La plataforma lo avisa en su registro, que sale en la página **Problemas** y en la campana, cada pocas horas hasta que se sube uno más nuevo; la página Entorno lo marca como **viejo**. `OSV_ESPEJO_DIAS` cambia los 7 días.
 
-Los volcados todavía no llegan con las actualizaciones de la plataforma: actualizar sin internet (decisión 271, encargo 122) no está construido. Mientras tanto, se suben a mano.
+Los volcados también llegan con las actualizaciones de la plataforma: cada versión publica `rendimiento-<versión>-osv.paquete`, con los volcados de npm, PyPI y Go de ese día, firmado como la versión misma. Impórtelo en la página Entorno, en **Importar versión** ([Actualizar sin internet](importar.md)), y cada volcado que trae reemplaza el de su ecosistema. Para otro ecosistema, o un volcado más nuevo, súbalo a mano como arriba.
 
 ## Dónde vive {#where}
 

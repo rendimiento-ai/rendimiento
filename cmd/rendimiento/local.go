@@ -277,8 +277,16 @@ func runLocal(ctx context.Context, log *slog.Logger, problemLog *problems.Record
 	// The lookout reads the week's log, runs and use and proposes a few
 	// findings; a review an administrator asks for runs where it is asked.
 	srv.Vigia = &agentes.Vigia{Store: st, Model: srv.IA, Lang: env("NOTIFY_LANG", "en"), Log: log.With("component", "lookout")}
+	// The security agent (encargo 170): it crosses the advisories with
+	// what each app runs, and follows the fixes it sends.
+	srv.Seguridad = &agentes.Seguridad{Store: st, Est: &agentes.Estimator{Store: st, Model: srv.IA, Lang: env("NOTIFY_LANG", "en")},
+		BaseURL: env("BASE_URL", "http://localhost:8080"), Lang: env("NOTIFY_LANG", "en"), Log: log.With("component", "security-agent")}
+	if p.OSV != nil {
+		srv.Seguridad.OSV = p.OSV
+	}
 	rutaSrv := &ruta.Server{Store: st, Log: log.With("component", "ruta"), Lang: env("NOTIFY_LANG", "en")}
 	rutaSrv.Plataforma = plataformaMCP{Store: st, p: p, srv: srv}
+	rutaSrv.Seguridad = srv.Seguridad // seguridad_sugerir (encargo 170)
 	// Each key's permissions (Ruta 184), and what infra_leer, copias_leer
 	// and the effects tools read and do (only the asked app's).
 	rutaSrv.Permisos, rutaSrv.Infra = st, platform.AgentInfra{P: p}
@@ -295,6 +303,7 @@ func runLocal(ctx context.Context, log *slog.Logger, problemLog *problems.Record
 		notifier.Sender = &notify.Resend{APIKey: key, From: env("NOTIFY_EMAIL_FROM", "rendimiento <alerts@example.com>")}
 	}
 	p.Notify, srv.Notify = notifier, notifier
+	srv.Seguridad.Notify = notifier
 	motorSenal := "containerd"
 	if m.Bin == "docker" {
 		motorSenal = "docker"
@@ -360,6 +369,8 @@ func runLocal(ctx context.Context, log *slog.Logger, problemLog *problems.Record
 		diasOSV, _ := strconv.Atoi(os.Getenv("OSV_ESPEJO_DIAS"))
 		go (&osv.Cargador{Store: st, Dias: diasOSV, Log: log.With("component", "osv-espejo")}).Run(ctx)
 		go srv.Vigia.Run(ctx) // the weekly review
+		// The security agent: it reads the advisories and follows the fixes.
+		go srv.Seguridad.Run(ctx)
 		diag.Run(ctx)
 	})
 	if err := sueno.Arrancar(ctx); err != nil {

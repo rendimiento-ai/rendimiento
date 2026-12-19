@@ -41,6 +41,9 @@ type Infra interface {
 	ReiniciarServicio(ctx context.Context, app *store.App, servicio string) error
 	RehacerCopia(ctx context.Context, app *store.App, number int, who string) (string, error)
 	CopiasTexto(ctx context.Context, app *store.App) (string, error)
+	// CorreTexto is what runs where the app deploys and git does not
+	// describe, and what asks for attention (encargo 162).
+	CorreTexto(ctx context.Context, app *store.App) (string, error)
 }
 
 // nombrePermiso is a permission in the agents' words.
@@ -55,6 +58,17 @@ var nombrePermiso = map[string]string{
 // ErrPermisoApagado is a tool whose permission is off for the key.
 var ErrPermisoApagado = errors.New("permiso apagado")
 
+// decidirCon is a question to the permissions with its branch, when the
+// store answers whole questions (store.Store, encargo 125); else as before.
+func decidirCon(ctx context.Context, p Permisos, c store.PermisoConsulta) (store.Decision, error) {
+	if pc, ok := p.(interface {
+		PermisoDecideCon(context.Context, store.PermisoConsulta) (store.Decision, error)
+	}); ok {
+		return pc.PermisoDecideCon(ctx, c)
+	}
+	return p.PermisoDecide(ctx, c.OrgID, c.Sujeto, c.Permiso, c.App, c.Accion, c.EncargoID)
+}
+
 // modoPara is the key's mode for a permission on an app, without asking:
 // for lists that leave out what it may not see.
 func (s *Server) modoPara(ctx context.Context, k store.AgentKey, permiso, app string) string {
@@ -62,7 +76,7 @@ func (s *Server) modoPara(ctx context.Context, k store.AgentKey, permiso, app st
 	if s.Permisos == nil {
 		return store.ModoAlways
 	}
-	d, err := s.Permisos.PermisoDecide(ctx, k.OrgID, sujeto, permiso, app, "", 0)
+	d, err := decidirCon(ctx, s.Permisos, store.PermisoConsulta{OrgID: k.OrgID, Sujeto: sujeto, Permiso: permiso, App: app})
 	if err != nil {
 		return store.ModoOff
 	}
@@ -72,11 +86,27 @@ func (s *Server) modoPara(ctx context.Context, k store.AgentKey, permiso, app st
 	return d.Modo
 }
 
+// porRegla is which rule decided, for an answer that says no or asks.
+func porRegla(d store.Decision) string {
+	if d.Regla == nil {
+		return ""
+	}
+	return " Lo decidió " + d.Regla.Es() + "."
+}
+
 // permitir says whether the key may use a permission on an app now: nil,
 // or why not. In mode ask with nothing given, it asks a person (once:
 // another call joins the same request) and says so; que is what the call
 // reads or does, accion the exact action for effects.
 func (s *Server) permitir(ctx context.Context, k store.AgentKey, permiso string, a *store.App, accion, que string) error {
+	return s.permitirEn(ctx, k, permiso, a, accion, "", que)
+}
+
+// permitirEn is permitir for an action about a branch (a run to retry, a
+// branch to run): the rules about branches and the key's own encargo's
+// branch read it. Every answer that says no or asks says which rule
+// decided (encargo 125).
+func (s *Server) permitirEn(ctx context.Context, k store.AgentKey, permiso string, a *store.App, accion, rama, que string) error {
 	if permiso == store.PermCodeRead {
 		return nil
 	}
@@ -84,13 +114,15 @@ func (s *Server) permitir(ctx context.Context, k store.AgentKey, permiso string,
 	if s.Permisos == nil {
 		return nil
 	}
-	d, err := s.Permisos.PermisoDecide(ctx, k.OrgID, sujeto, permiso, a.Name, accion, 0)
+	d, err := decidirCon(ctx, s.Permisos, store.PermisoConsulta{OrgID: k.OrgID, Sujeto: sujeto, Permiso: permiso, App: a.Name, Accion: accion, Rama: rama})
 	if err != nil {
 		return err
 	}
 	switch {
 	case d.Modo == store.ModoOff && d.Fuera:
-		return fmt.Errorf("%w: «%s» de esta llave es solo para %s, no para %s (IA → Permisos)", ErrPermisoApagado, nombrePermiso[permiso], strings.Join(d.Apps, ", "), a.Name)
+		return fmt.Errorf("%w: «%s» de esta llave es solo para %s, no para %s (IA → Permisos).%s", ErrPermisoApagado, nombrePermiso[permiso], strings.Join(d.Apps, ", "), a.Name, porRegla(d))
+	case d.Modo == store.ModoOff && d.Regla != nil && !d.Regla.Omision:
+		return fmt.Errorf("%w: %s no deja a esta llave %s en %s.%s Siga sin eso y dígalo en su entrega", ErrPermisoApagado, d.Regla.Es(), que, a.Name, "")
 	case d.Modo == store.ModoOff:
 		return fmt.Errorf("%w: «%s» está apagado para esta llave (IA → Permisos). Siga sin eso y dígalo en su entrega", ErrPermisoApagado, nombrePermiso[permiso])
 	case d.Modo == store.ModoAlways:
@@ -103,7 +135,10 @@ func (s *Server) permitir(ctx context.Context, k store.AgentKey, permiso string,
 			return err
 		}
 	}
-	p := store.PermisoPedido{OrgID: k.OrgID, Sujeto: sujeto, Permiso: permiso, App: a.Name, Accion: accion, Que: que, AskedBy: k.Name}
+	p := store.PermisoPedido{OrgID: k.OrgID, Sujeto: sujeto, Permiso: permiso, App: a.Name, Accion: accion, Que: que, AskedBy: k.Name, Personas: d.Personas}
+	if d.Regla != nil && !d.Regla.Omision {
+		p.Regla = d.Regla.Nombre
+	}
 	if c, err := s.Store.OpenCargo(ctx, k.ID); err == nil {
 		p.CargoID = &c.ID
 	}
@@ -115,8 +150,11 @@ func (s *Server) permitir(ctx context.Context, k store.AgentKey, permiso string,
 	if quien == "" || quien == "rendimiento" {
 		quien = "una persona de su organización"
 	}
-	return fmt.Errorf("necesita permiso: «%s» para %s (%s). Se le pidió a %s en «Para usted» (pedido %d). Diga por qué con permiso_pedir (pedido %d y por_que): así decide mejor. Luego espere la respuesta con permiso_esperar (pedido %d), que vuelve en cuanto la persona responde, o siga con lo demás (encargo_esperar también le avisa); cuando le dé permiso, vuelva a llamar esta herramienta",
-		nombrePermiso[permiso], a.Name, que, quien, p.ID, p.ID, p.ID)
+	if d.Personas >= 2 {
+		quien = "dos personas distintas (" + quien + " y otra más)"
+	}
+	return fmt.Errorf("necesita permiso: «%s» para %s (%s).%s Se le pidió a %s en «Para usted» (pedido %d). Diga por qué con permiso_pedir (pedido %d y por_que): así decide mejor. Luego espere la respuesta con permiso_esperar (pedido %d), que vuelve en cuanto la persona responde, o siga con lo demás (encargo_esperar también le avisa); cuando le dé permiso, vuelva a llamar esta herramienta",
+		nombrePermiso[permiso], a.Name, que, porRegla(d), quien, p.ID, p.ID, p.ID)
 }
 
 // toolPermiso is the permission each MCP tool beyond code_read needs, for
@@ -124,9 +162,10 @@ func (s *Server) permitir(ctx context.Context, k store.AgentKey, permiso string,
 var toolPermiso = map[string]string{
 	"app_estado": store.PermPlatformRead, "mesa_leer": store.PermPlatformRead, "ejecucion_leer": store.PermPlatformRead,
 	"paso_registro": store.PermPlatformRead, "externos_leer": store.PermPlatformRead, "solicitudes_listar": store.PermPlatformRead, "solicitud_leer": store.PermPlatformRead,
-	"infra_leer": store.PermInfraRead, "copias_leer": store.PermCopiesRead,
+	"infra_leer": store.PermInfraRead, "corre_leer": store.PermInfraRead, "copias_leer": store.PermCopiesRead,
 	"ejecucion_lanzar": store.PermEffects, "ejecucion_reintentar": store.PermEffects, "servicio_reiniciar": store.PermEffects, "copia_rehacer": store.PermEffects,
 	"retencion_dejar": store.PermEffects, "retencion_levantar": store.PermEffects, "paso_pedir": store.PermEffects,
+	"seguridad_sugerir": store.PermPlatformRead,
 }
 
 // ---- inputs and outputs ----
@@ -242,6 +281,7 @@ func (s *Server) addPermisoTools(srv herramientas, write bool) {
 		return
 	}
 	addTool(s, srv, &mcp.Tool{Name: "infra_leer", Description: "La infraestructura de una aplicación, solo lectura: en el clúster sus pods (estado, condiciones, contenedores con su razón, reinicios), sus eventos recientes, el final de sus registros (también del contenedor anterior) y el rollout; en una computadora sus contenedores (estado, código de salida, reinicios) y sus registros. Solo esa aplicación, nunca secretos. Necesita el permiso de ver la infraestructura."}, s.infraLeer)
+	addTool(s, srv, &mcp.Tool{Name: "corre_leer", Description: "Lo que corre donde despliega cada ambiente de una aplicación y ningún archivo de git describe, solo lectura: en el clúster los objetos de sus espacios de nombres que rendimiento no hizo (un CronJob hecho a mano); en una computadora los contenedores sin proyecto; y lo que pide atención: imágenes con avisos de seguridad, el certificado del clúster y el uso de cada ambiente. Nunca secretos ni valores de variables. Adoptar o quitar lo hace una persona desde la página de la aplicación. Necesita el permiso de ver la infraestructura."}, s.correLeer)
 	addTool(s, srv, &mcp.Tool{Name: "copias_leer", Description: "Las copias de vista previa de una aplicación: la de cada solicitud de cambios, su rama, su salud, su dirección, sus pruebas y cuándo se va. Necesita el permiso de ver las copias."}, s.copiasLeer)
 	if write {
 		addTool(s, srv, &mcp.Tool{Name: "servicio_reiniciar", Description: "Reinicia un servicio de una aplicación (como kubectl rollout restart). Una acción con efecto: una persona la permite cada vez. Necesita un cargo abierto."}, s.servicioReiniciar)
@@ -437,6 +477,23 @@ func (s *Server) infraLeer(ctx context.Context, k store.AgentKey, in infraIn) (i
 		return infraOut{}, err
 	}
 	return infraOut{App: a.Name, Donde: m.Donde, Texto: redactar(m.Texto())}, nil
+}
+
+// correLeer (corre_leer) is what runs where the app deploys and git does
+// not describe, read-only.
+func (s *Server) correLeer(ctx context.Context, k store.AgentKey, in appIn) (copiasOut, error) {
+	a, err := s.appFor(ctx, k, in.App)
+	if err != nil {
+		return copiasOut{}, err
+	}
+	if err := s.permitir(ctx, k, store.PermInfraRead, a, "", "lo que corre donde despliega y no está en git"); err != nil {
+		return copiasOut{}, err
+	}
+	t, err := s.Infra.CorreTexto(ctx, a)
+	if err != nil {
+		return copiasOut{}, err
+	}
+	return copiasOut{App: a.Name, Texto: redactar(t)}, nil
 }
 
 // copiasLeer (copias_leer) is an app's preview copies.

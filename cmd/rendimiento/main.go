@@ -58,6 +58,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/i18n"
 	"github.com/rendimiento-ai/rendimiento/internal/ia"
 	"github.com/rendimiento-ai/rendimiento/internal/imagen"
+	"github.com/rendimiento-ai/rendimiento/internal/importar"
 	"github.com/rendimiento-ai/rendimiento/internal/infra"
 	"github.com/rendimiento-ai/rendimiento/internal/libreta"
 	"github.com/rendimiento-ai/rendimiento/internal/logarchive"
@@ -643,6 +644,13 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	// The lookout reads the week's log, runs and use and proposes a few
 	// findings; a review an administrator asks for runs where it is asked.
 	srv.Vigia = &agentes.Vigia{Store: st, Model: srv.IA, Lang: env("NOTIFY_LANG", "en"), Log: log.With("component", "lookout")}
+	// The security agent (encargo 170): it crosses the advisories with
+	// what each app runs, and follows the fixes it sends.
+	srv.Seguridad = &agentes.Seguridad{Store: st, Est: &agentes.Estimator{Store: st, Model: srv.IA, Lang: env("NOTIFY_LANG", "en")},
+		BaseURL: env("BASE_URL", "http://localhost:8080"), Lang: env("NOTIFY_LANG", "en"), Log: log.With("component", "security-agent")}
+	if p.OSV != nil {
+		srv.Seguridad.OSV = p.OSV
+	}
 	// The infrastructure agent (Ruta 203) reads the nodes, their memory and
 	// disks (node-exporter's, in METRICS_URL's store) and the BuildKit pool,
 	// every hour on the control service; the page's look and yes run here.
@@ -661,6 +669,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	rutaSrv.Bitacora = func(ctx context.Context, org int64) (ancla.Estado, error) { return srv.Anclas.Comprobar(ctx, st, org) }
 	// The platform's tools for agents: apps, runs, logs, kept requests, CI.
 	rutaSrv.Plataforma = plataformaMCP{Store: st, p: p, srv: srv}
+	rutaSrv.Seguridad = srv.Seguridad // seguridad_sugerir (encargo 170)
 	// Each key's permissions (Ruta 184), and what infra_leer, copias_leer
 	// and the effects tools read and do (only the asked app's).
 	rutaSrv.Permisos, rutaSrv.Infra = st, platform.AgentInfra{P: p}
@@ -681,13 +690,42 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	srv.Git = rutaSrv.GitHandler()
 	// Updates from rendimiento's own releases: SELF_APP is the app built
 	// from its repository, whose builds: entry SELF_BUILD is this image.
-	if self := os.Getenv("SELF_APP"); self != "" {
-		srv.Update = &selfupdate.Updater{
-			Kube: kube, Releases: st, App: self, Build: env("SELF_BUILD", "platform"),
-			Namespace: ns, Deployment: env("SELF_DEPLOYMENT", "rendimiento"), Container: env("SELF_CONTAINER", "rendimiento"),
-			Pod: os.Getenv("HOSTNAME"), Changes: holder,
-		}
+	// It also offers the versions imported from a signed package (encargo
+	// 122), with or without SELF_APP; in the mode «nothing external» those
+	// are the only ones.
+	srv.Update = &selfupdate.Updater{
+		Kube: kube, Releases: st, App: os.Getenv("SELF_APP"), Build: env("SELF_BUILD", "platform"),
+		Namespace: ns, Deployment: env("SELF_DEPLOYMENT", "rendimiento"), Container: env("SELF_CONTAINER", "rendimiento"),
+		Pod: os.Getenv("HOSTNAME"), Changes: holder, Importadas: st, SoloImportadas: nada.Activa(),
 	}
+	// Updating without internet: the control service reads the packages
+	// uploaded from the Environment page or put in IMPORTAR_DIR, and loads
+	// their images into the cluster's registry (IMPORTAR_REPO).
+	importador := &importar.Importador{
+		Store: st, Dir: os.Getenv("IMPORTAR_DIR"), Log: log.With("component", "importar"),
+		CargarOSV: func(ctx context.Context, eco, por string, r io.Reader) (int, error) {
+			if !osv.EcosistemaValido(eco) {
+				return 0, errors.New(i18n.M("the mirror of OSV does not take the ecosystem %s", eco))
+			}
+			v, err := st.CargarVolcadoOSV(ctx, eco, por, func(fila func(osv.Fila) error) (time.Time, int, error) {
+				fecha, n, err := osv.LeerVolcado(r, eco, fila)
+				if err != nil {
+					return fecha, n, err
+				}
+				// The rest of the file is read too: its sum is checked at the
+				// end, before the dump is kept.
+				if _, err := io.Copy(io.Discard, r); err != nil {
+					return fecha, n, err
+				}
+				return fecha, n, nil
+			})
+			return v.Avisos, err
+		},
+	}
+	if p.Config.Registry != "" {
+		importador.Registro = importar.NuevoRegistro(p.Config.Registry, env("IMPORTAR_REPO", "rendimiento"), env("REGISTRY_INSECURE", "true") == "true")
+	}
+	srv.ImportarCarpeta, srv.ImportarRegistro = importador.Dir != "", p.Config.Registry
 	// The image registry's nightly cleanup (REGISTRY_CLEANUP=true), on the
 	// leader only: old build images and caches go, what is in use stays.
 	var cleaner *registro.Cleaner
@@ -745,6 +783,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 		}
 	}
 	p.Notify = notifier
+	srv.Seguridad.Notify = notifier
 	if prober != nil {
 		prober.Notify, prober.BaseURL = notifier, baseURL
 	}
@@ -1053,6 +1092,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 			}
 			go alDia.Run(ctx)
 			go cargadorOSV.Run(ctx)
+			go importador.Run(ctx) // the packages of a version (encargo 122)
 			// El Pregonero's summary of the day, by email, at the hours chosen
 			// on the inbox (encargo 127).
 			pregonTZ, err := time.LoadLocation(env("PUBLIC_STATS_TZ", "UTC"))
@@ -1077,6 +1117,8 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 				go clas.Run(ctx)
 			}
 			go srv.Vigia.Run(ctx) // the weekly review
+			// The security agent: it reads the advisories and follows the fixes.
+			go srv.Seguridad.Run(ctx)
 			diag.Run(ctx)
 		}
 		go conCandado(ctx, log, "agents", st.LockAgents, correrAgentes)

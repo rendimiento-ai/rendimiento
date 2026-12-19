@@ -422,6 +422,7 @@ func (s *Server) addPlataformaTools(srv herramientas, write bool) {
 		addTool(s, srv, &mcp.Tool{Name: "ejecucion_cancelar", Description: "Cancela una ejecución en cola o en curso. Necesita un cargo abierto."}, s.ejecucionCancelar)
 		s.addRetencionesTools(srv)
 		s.addPedidosTools(srv)
+		s.addSeguridadTools(srv)
 		addTool(s, srv, &mcp.Tool{Name: "ejecucion_reintentar", Description: "Vuelve a correr lo que no pasó en una ejecución de una rama que falló (un tropiezo, no un error del código): lo que pasó se conserva. No en la rama principal, que despliega. Necesita un cargo abierto."}, s.ejecucionReintentar)
 	}
 }
@@ -825,7 +826,7 @@ func (s *Server) ejecucionLanzar(ctx context.Context, k store.AgentKey, in lanza
 	case strings.EqualFold(branch, a.DefaultBranch):
 		return Corrida{}, fmt.Errorf("%s es la rama principal de %s: ejecutarla despliega a producción, y eso lo hace una persona", branch, a.Name)
 	}
-	if err := s.permitir(ctx, k, store.PermEffects, a, "rerun:"+branch, "correr la rama "+branch); err != nil {
+	if err := s.permitirEn(ctx, k, store.PermEffects, a, "rerun:"+branch, branch, "correr la rama "+branch); err != nil {
 		return Corrida{}, err
 	}
 	r, err := s.Plataforma.QueueRun(ctx, a, branch)
@@ -857,7 +858,7 @@ func (s *Server) ejecucionReintentar(ctx context.Context, k store.AgentKey, in e
 	if r.Deploy {
 		return Corrida{}, fmt.Errorf("la ejecución %d es de la rama principal de %s: reintentarla despliega, y eso lo hace una persona", in.ID, a.Name)
 	}
-	if err := s.permitir(ctx, k, store.PermEffects, a, fmt.Sprintf("retry:%d", in.ID), fmt.Sprintf("reintentar la ejecución %d de la rama %s", in.ID, r.Branch)); err != nil {
+	if err := s.permitirEn(ctx, k, store.PermEffects, a, fmt.Sprintf("retry:%d", in.ID), r.Branch, fmt.Sprintf("reintentar la ejecución %d de la rama %s", in.ID, r.Branch)); err != nil {
 		return Corrida{}, err
 	}
 	if r, err = s.Plataforma.RetryRun(ctx, in.ID); err != nil {

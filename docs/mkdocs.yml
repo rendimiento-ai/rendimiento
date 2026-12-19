@@ -74,6 +74,7 @@ plugins:
             Nothing external: Sin nada externo
             Mirrors for builds: Espejos para las construcciones
             The mirror of OSV: El espejo de OSV
+            Updating without internet: Actualizar sin internet
             Signed provenance and admission: Procedencia firmada y admisión
             Architecture: Arquitectura
             Big picture: Panorama general
@@ -128,6 +129,7 @@ plugins:
             Environments and promotion: Ambientes y promoción
             Putting an app up to date (each dependency update, read): Poner una aplicación al día (cada actualización de dependencias, leída)
             The security review of each run: La revisión de seguridad de cada ejecución
+            The security agent: El agente de seguridad
             Developing it: Desarrollo
             Setting up and building: Preparación y construcción
             Go for this codebase: Go para este código
@@ -192,6 +194,7 @@ nav:
       - Nothing external: environment/sin-nada-externo.md
       - Mirrors for builds: environment/espejos.md
       - The mirror of OSV: environment/espejo-osv.md
+      - Updating without internet: environment/importar.md
       - Signed provenance and admission: environment/procedencia.md
   - Architecture:
       - architecture/index.md
@@ -247,6 +250,7 @@ nav:
       - Environments and promotion: guide/ambientes.md
       - Putting an app up to date (each dependency update, read): guide/al-dia.md
       - The security review of each run: guide/seguridad.md
+      - The security agent: guide/agente-seguridad.md
   - Developing it:
       - develop/index.md
       - Go for this codebase: develop/go.md

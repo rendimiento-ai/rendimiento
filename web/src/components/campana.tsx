@@ -4,6 +4,7 @@ import { api, envApi, timeAgo, type Published, type SenalesView } from "../api";
 import { lang, t, tn } from "../i18n";
 import { usePoll } from "./ui";
 import { useHistorial } from "./avisos";
+import { porMandar, textoMandar } from "./seguridad-agente";
 
 /** One thing that waits for the person, and where to deal with it. */
 interface Pendiente {
@@ -15,7 +16,7 @@ interface Pendiente {
 /**
  * The bell in the top bar: how many things wait for this person (changes to
  * production agents ask for, encargos delivered for review, agents'
- * answers to their comments, apps the security review stops, open problems, a new version of rendimiento
+ * answers to their comments, vulnerabilities that affect their apps, apps the security review stops, open problems, a new version of rendimiento
  * and the señales' notice for the platform's operators),
  * and, opened, those things and what happened since the page opened.
  * Nothing that waits goes unseen.
@@ -30,6 +31,8 @@ export function Campana({ role, operator, buzon }: { role?: string; operator?: b
   const { data: comentarios } = usePoll(() => (buzon ? api.opinionesPorRevisar() : Promise.resolve({ porRevisar: 0 })), [buzon], 60000);
   // Apps whose newest review of the default branch stops the deploy (encargo 167): a person fixes it or lets it through.
   const { data: detenidas } = usePoll(() => (role ? api.seguridadDetenidas().catch(() => ({ detenidas: [] })) : Promise.resolve({ detenidas: [] })), [role], 60000);
+  // Vulnerabilities that affect apps (encargo 170): one line each, the single option, with the total cost.
+  const { data: avisosSeg } = usePoll(() => (actua ? api.avisosSeguridad().catch(() => []) : Promise.resolve([])), [actua], 5 * 60000);
   const { data: delEquipo } = usePoll(() => (role ? api.respuestasDelEquipo() : Promise.resolve({ sinVer: 0 })), [role], 5 * 60000);
   // What used to be strips on the home page: a newer rendimiento, and the señales until an operator saw them.
   const { data: publicada } = usePoll(() => (operator ? envApi.published().catch(() => undefined) : Promise.resolve(undefined as Published | undefined)), [operator], 30 * 60000);
@@ -90,6 +93,11 @@ export function Campana({ role, operator, buzon }: { role?: string; operator?: b
         ? t("{agent} answered your comment on encargo #{n}", { agent: c.author, n: c.encargoId })
         : t("{agent} answered your comment on cargo #{n}", { agent: c.author, n: c.cargoId ?? 0 }),
       a: c.encargoId ? "/ruta?tab=encargos" : "/ruta?tab=cargos",
+    })),
+    ...porMandar(avisosSeg).filter((a) => a.puede).map((a) => ({
+      clave: `vulnerabilidad-${a.id}`,
+      texto: `${a.paquete} ${a.aviso}: ${textoMandar(a)}`,
+      a: `/seguridad#aviso-${a.id}`,
     })),
     ...(detenidas?.detenidas ?? []).map((d) => ({
       clave: `seguridad-${d.app}`,

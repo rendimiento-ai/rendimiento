@@ -297,6 +297,11 @@ type Decision struct {
 	Dado  *PermisoDado `json:"dado,omitempty"`
 	Apps  []string     `json:"apps,omitempty"`
 	Fuera bool         `json:"fuera,omitempty"` // the app is not among the ones it is limited to
+	// Regla is the rule that decided (encargo 125): a written one, or the
+	// default one (the subject's mode). Personas is how many different
+	// people a request it makes needs (1 or 2).
+	Regla    *ReglaRef `json:"regla,omitempty"`
+	Personas int       `json:"personas,omitempty"`
 }
 
 // Puede says whether the decision lets it use the permission now.
@@ -307,43 +312,91 @@ func (d Decision) Puede() bool {
 // PermisoDecide is what a subject may do with a permission on an app:
 // off (also for an app outside its list), always, or ask, with the grant
 // that holds for it (on the encargo it works on, or the key's open cargo;
-// for effects, a single use for exactly that action).
+// for effects, a single use for exactly that action). The organization's
+// rules come first (PermisoDecideCon).
 func (s *Store) PermisoDecide(ctx context.Context, orgID int64, sujeto, permiso, app, accion string, encargoID int64) (Decision, error) {
-	p, err := s.PermisoOf(ctx, orgID, sujeto, permiso)
+	return s.PermisoDecideCon(ctx, PermisoConsulta{OrgID: orgID, Sujeto: sujeto, Permiso: permiso, App: app, Accion: accion, EncargoID: encargoID})
+}
+
+// PermisoDecideCon is PermisoDecide for a whole question, with the branch
+// the action is about: the first of the organization's rules that matches
+// decides (encargo 125); with none, the subject's mode for the permission,
+// as before rules, said as the default rule. Reading the code is always on.
+func (s *Store) PermisoDecideCon(ctx context.Context, c PermisoConsulta) (Decision, error) {
+	if c.Ahora.IsZero() {
+		c.Ahora = time.Now()
+	}
+	if c.Permiso != PermCodeRead && slices.Contains(Permisos, c.Permiso) {
+		reglas, err := s.PermisoReglas(ctx, c.OrgID)
+		if err != nil {
+			return Decision{}, err
+		}
+		if len(reglas) > 0 {
+			h, err := s.hechosPara(ctx, c, reglas)
+			if err != nil {
+				return Decision{}, err
+			}
+			if r := EvaluarReglas(reglas, c, h); r != nil {
+				d := Decision{Modo: ModoDeEfecto(r.Efecto), Regla: r.Ref(), Personas: max(r.Personas, 1)}
+				if d.Modo == ModoAsk {
+					g, err := s.dadoPara(ctx, c)
+					if err != nil {
+						return d, err
+					}
+					d.Dado = g
+				}
+				return d, nil
+			}
+		}
+	}
+	p, err := s.PermisoOf(ctx, c.OrgID, c.Sujeto, c.Permiso)
 	if err != nil {
 		return Decision{}, err
 	}
-	d := Decision{Modo: p.Modo, Apps: p.Apps}
-	if len(p.Apps) > 0 && !slices.ContainsFunc(p.Apps, func(a string) bool { return strings.EqualFold(a, app) }) {
-		return Decision{Modo: ModoOff, Apps: p.Apps, Fuera: true}, nil
+	ref := &ReglaRef{Omision: true, Permiso: c.Permiso, Modo: p.Modo}
+	d := Decision{Modo: p.Modo, Apps: p.Apps, Regla: ref, Personas: 1}
+	if len(p.Apps) > 0 && !slices.ContainsFunc(p.Apps, func(a string) bool { return strings.EqualFold(a, c.App) }) {
+		return Decision{Modo: ModoOff, Apps: p.Apps, Fuera: true, Regla: ref, Personas: 1}, nil
 	}
-	if d.Modo == ModoAlways && p.Alcance != "" && accion != p.Alcance {
+	if d.Modo == ModoAlways && p.Alcance != "" && c.Accion != p.Alcance {
 		d.Modo = ModoAsk // narrow «always»: only its own target goes without asking
 	}
 	if d.Modo != ModoAsk {
 		return d, nil
 	}
+	g, err := s.dadoPara(ctx, c)
+	if err != nil {
+		return d, err
+	}
+	d.Dado = g
+	return d, nil
+}
+
+// dadoPara is the grant that holds for a question that asks (nil: none):
+// for effects, a single use given for that very action; else one always
+// for the app, the key's cargo, or the encargo it works on.
+func (s *Store) dadoPara(ctx context.Context, c PermisoConsulta) (*PermisoDado, error) {
 	cond := `d.org_id = $1 AND d.sujeto = $2 AND d.permiso = $3 AND lower(d.app) = lower($4) AND ` + dadoVivo + ` AND (`
-	if permiso == PermEffects {
+	if c.Permiso == PermEffects {
 		// Effects: only a single use, given for this very action.
 		cond += `d.alcance = 'once' AND d.accion = $5 AND (d.encargo_id IS NOT DISTINCT FROM $6))`
 	} else {
 		cond += `d.alcance IN ('always', 'cargo') OR (d.alcance IN ('once', 'encargo') AND d.encargo_id IS NOT DISTINCT FROM $6)) AND $5::text = $5::text`
 	}
 	var enc *int64
-	if encargoID > 0 {
-		enc = &encargoID
+	if c.EncargoID > 0 {
+		enc = &c.EncargoID
 	}
 	g, err := scanDado(s.pool.QueryRow(ctx, `SELECT `+dadoCols+` FROM agente_permiso_dados d WHERE `+cond+`
 		ORDER BY CASE d.alcance WHEN 'always' THEN 0 WHEN 'encargo' THEN 1 WHEN 'cargo' THEN 2 ELSE 3 END, d.id LIMIT 1`,
-		orgOr(orgID), sujeto, permiso, app, accion, enc))
+		orgOr(c.OrgID), c.Sujeto, c.Permiso, c.App, c.Accion, enc))
 	switch {
 	case err == nil:
-		d.Dado = &g
-	case !errors.Is(err, ErrNotFound):
-		return d, err
+		return &g, nil
+	case errors.Is(err, ErrNotFound):
+		return nil, nil
 	}
-	return d, nil
+	return nil, err
 }
 
 // UsarPermisoDado spends a single-use grant: false when another use spent
@@ -415,17 +468,24 @@ type PermisoPedido struct {
 	// For «Para usted»: the encargo's title and the key's name.
 	EncargoTitle string `json:"encargoTitle,omitempty"`
 	KeyName      string `json:"keyName,omitempty"`
+	// Personas is how many different people must say yes (encargo 125: a
+	// rule may ask two); Sies who said it so far; Regla the rule that
+	// asked, in words.
+	Personas int      `json:"personas"`
+	Sies     []string `json:"sies"`
+	Regla    string   `json:"regla,omitempty"`
 }
 
 const pedidoCols = `p.id, p.org_id, p.sujeto, p.permiso, p.app, p.tool, p.accion, p.que, p.por_que, p.ventana, p.encargo_id, p.cargo_id,
 	p.asked_by, p.asked_at, p.answer, p.answered_by, p.answered_at,
 	COALESCE((SELECT e.title FROM encargos e WHERE e.id = p.encargo_id), ''),
-	COALESCE((SELECT k.name FROM agent_keys k WHERE p.sujeto = 'mcp:' || k.id::text), '')`
+	COALESCE((SELECT k.name FROM agent_keys k WHERE p.sujeto = 'mcp:' || k.id::text), ''),
+	p.personas, p.regla, COALESCE((SELECT array_agg(y.login ORDER BY y.at) FROM agente_permiso_sies y WHERE y.pedido_id = p.id AND y.answer <> 'no'), '{}')`
 
 func scanPedido(r pgx.Row) (PermisoPedido, error) {
 	var p PermisoPedido
 	err := r.Scan(&p.ID, &p.OrgID, &p.Sujeto, &p.Permiso, &p.App, &p.Tool, &p.Accion, &p.Que, &p.PorQue, &p.Ventana, &p.EncargoID, &p.CargoID,
-		&p.AskedBy, &p.AskedAt, &p.Answer, &p.AnsweredBy, &p.AnsweredAt, &p.EncargoTitle, &p.KeyName)
+		&p.AskedBy, &p.AskedAt, &p.Answer, &p.AnsweredBy, &p.AnsweredAt, &p.EncargoTitle, &p.KeyName, &p.Personas, &p.Regla, &p.Sies)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return p, ErrNotFound
 	}
@@ -440,16 +500,18 @@ func (s *Store) PedirPermiso(ctx context.Context, p PermisoPedido) (PermisoPedid
 		return PermisoPedido{}, ErrPermiso
 	}
 	org := orgOr(p.OrgID)
+	personas := min(max(p.Personas, 1), 2)
 	var id int64
 	err := s.pool.QueryRow(ctx, `UPDATE agente_permiso_pedidos SET por_que = CASE WHEN $7 <> '' THEN $7 ELSE por_que END,
-			que = CASE WHEN $8 <> '' THEN $8 ELSE que END, ventana = CASE WHEN $9 <> '' THEN $9 ELSE ventana END
+			que = CASE WHEN $8 <> '' THEN $8 ELSE que END, ventana = CASE WHEN $9 <> '' THEN $9 ELSE ventana END,
+			personas = GREATEST(personas, $10), regla = CASE WHEN $11 <> '' THEN $11 ELSE regla END
 		WHERE id = (SELECT id FROM agente_permiso_pedidos WHERE org_id = $1 AND sujeto = $2 AND permiso = $3 AND lower(app) = lower($4) AND accion = $5
 			AND encargo_id IS NOT DISTINCT FROM $6 AND answered_at IS NULL ORDER BY id DESC LIMIT 1) RETURNING id`,
-		org, p.Sujeto, p.Permiso, p.App, p.Accion, p.EncargoID, p.PorQue, p.Que, p.Ventana).Scan(&id)
+		org, p.Sujeto, p.Permiso, p.App, p.Accion, p.EncargoID, p.PorQue, p.Que, p.Ventana, personas, p.Regla).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		err = s.pool.QueryRow(ctx, `INSERT INTO agente_permiso_pedidos (org_id, sujeto, permiso, app, tool, accion, que, por_que, ventana, encargo_id, cargo_id, asked_by)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
-			org, p.Sujeto, p.Permiso, p.App, p.Tool, p.Accion, p.Que, p.PorQue, p.Ventana, p.EncargoID, p.CargoID, p.AskedBy).Scan(&id)
+		err = s.pool.QueryRow(ctx, `INSERT INTO agente_permiso_pedidos (org_id, sujeto, permiso, app, tool, accion, que, por_que, ventana, encargo_id, cargo_id, asked_by, personas, regla)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id`,
+			org, p.Sujeto, p.Permiso, p.App, p.Tool, p.Accion, p.Que, p.PorQue, p.Ventana, p.EncargoID, p.CargoID, p.AskedBy, personas, p.Regla).Scan(&id)
 	}
 	if err != nil {
 		return PermisoPedido{}, err
@@ -504,9 +566,28 @@ var ErrPedidoRespondido = errors.New("this request was answered already")
 // The answers to a request: the reaches of a grant, or no.
 const PedidoNo = "no"
 
+// ErrYaDijoSi is a second yes of the same person to a request a rule sent
+// to two people.
+var ErrYaDijoSi = errors.New("you said yes already: this request needs another person's yes")
+
+// alcanceRank orders a request's answers from the narrowest.
+func alcanceRank(a string) int {
+	switch a {
+	case AlcanceOnce:
+		return 0
+	case AlcanceEncargo:
+		return 1
+	}
+	return 2
+}
+
 // ResponderPermiso is a person's answer to a request of their organization:
 // no, or a grant that reaches once, while the encargo lasts (an MCP key's
-// cargo, for a key), or always for the app. Effects take only once.
+// cargo, for a key), or always for the app. Effects take only once. A
+// request a rule sent to two people (Personas 2) keeps the first yes and
+// waits: the second person's makes the grant, as narrow as the narrower
+// of the two; the same person twice is ErrYaDijoSi. A no ends it at once.
+// While it waits, the request comes back unanswered and with no grant.
 func (s *Store) ResponderPermiso(ctx context.Context, id, orgID int64, answer, by string) (PermisoPedido, *PermisoDado, error) {
 	p, err := s.PermisoPedidoDe(ctx, id)
 	if err != nil || p.OrgID != orgOr(orgID) {
@@ -533,6 +614,38 @@ func (s *Store) ResponderPermiso(ctx context.Context, id, orgID int64, answer, b
 	}
 	var dado *PermisoDado
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if answer != PedidoNo && p.Personas >= 2 {
+			var open bool
+			if err := tx.QueryRow(ctx, `SELECT answered_at IS NULL FROM agente_permiso_pedidos WHERE id = $1 FOR UPDATE`, id).Scan(&open); err != nil {
+				return err
+			}
+			if !open {
+				return ErrPedidoRespondido
+			}
+			tag, err := tx.Exec(ctx, `INSERT INTO agente_permiso_sies (pedido_id, login, answer) VALUES ($1, lower($2), $3) ON CONFLICT DO NOTHING`, id, by, answer)
+			if err != nil {
+				return err
+			}
+			if tag.RowsAffected() == 0 {
+				return ErrYaDijoSi
+			}
+			var answers []string
+			if err := tx.QueryRow(ctx, `SELECT COALESCE(array_agg(answer), '{}') FROM agente_permiso_sies WHERE pedido_id = $1 AND answer <> 'no'`, id).Scan(&answers); err != nil {
+				return err
+			}
+			if len(answers) < p.Personas {
+				return nil // it waits for the next person
+			}
+			for _, a := range answers {
+				if alcanceRank(a) < alcanceRank(answer) {
+					answer = a
+				}
+			}
+			alcance = answer
+			if answer == AlcanceEncargo && p.EncargoID == nil {
+				alcance = AlcanceCargo
+			}
+		}
 		tag, err := tx.Exec(ctx, `UPDATE agente_permiso_pedidos SET answer = $2, answered_by = $3, answered_at = now() WHERE id = $1 AND answered_at IS NULL`, id, answer, by)
 		if err != nil {
 			return err

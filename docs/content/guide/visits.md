@@ -2,6 +2,8 @@
 
 If your apps are counted by [Umami](https://umami.is) (open-source, cookie-free web analytics), rendimiento shows their visitors where you already look: a **Visits** tab on every app, and a **Visitors** panel on the [Numbers](../start/tour.md#numbers) page (the home page keeps one line of it). rendimiento only reads Umami; it never changes it.
 
+On **Numbers**, operators can switch between visitor and delivery metrics, **Use of the interface** and **Señales de vida**. If a query fails, choose **Try again** in that section. A failed query does not mean zero visits.
+
 ## What you see {#what-you-see}
 
 On an app's **Visits** tab, for **today**, **yesterday**, the last **7** or **30 days**, or **another day** you pick (up to 90 days back):
