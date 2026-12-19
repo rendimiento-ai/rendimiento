@@ -4,7 +4,7 @@ import { session } from "../api";
 import { t } from "../i18n";
 import { iconos } from "./Arte";
 import { SeccionesApps } from "./Marco";
-import { Pueblo } from "./Pueblo";
+import { Pueblo, type Motivo } from "./Pueblo";
 import "../components/metricas.css";
 import "./numeros.css";
 import "./metricas24.css";
@@ -69,7 +69,7 @@ function SubMetricas() {
 
 /**
  * The top of a metrics page in Cotija v24: where the person is, the page's name and what it is for, the town whose
- * strings of paper flags tell the page's own story (each page says what one flag stands for), the Apps sections and,
+ * motif tells the page's own story (paper flags, monarchs or lanterns; each page says what they stand for), the Apps sections and,
  * for the operators, the three metrics pages.
  */
 export function Encabezado24({
@@ -77,12 +77,14 @@ export function Encabezado24({
   trail,
   title,
   flags,
+  motivo,
   children,
 }: {
   icon: ReactNode;
   trail: ReactNode;
   title: string;
   flags: number;
+  motivo?: Motivo;
   children: ReactNode;
 }) {
   return (
@@ -94,7 +96,7 @@ export function Encabezado24({
         </div>
         <h1>{title}</h1>
         {children}
-        <Pueblo flags={flags} />
+        <Pueblo flags={flags} motivo={motivo} />
       </div>
       <SeccionesApps />
       <SubMetricas />

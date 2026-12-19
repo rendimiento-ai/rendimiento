@@ -1,5 +1,6 @@
 // Original vector artwork from Cotija v24. The strings of flags follow the selected day.
 import { memo } from "react";
+import "./motivos.css";
 const Paisaje = memo(function Paisaje() {
   return <>
 <defs>
@@ -751,20 +752,65 @@ const Paisaje = memo(function Paisaje() {
 </g></>;
 });
 
-export function Pueblo({ flags }: { flags: number }) {
+/** What the town counts with: paper flags (Números), monarchs (Uso) or hanging lanterns (Señales de vida). */
+export type Motivo = "banderines" | "monarcas" | "faroles";
+
+/** Where each monarch flies (x, y, size): the first, big one beside the town, the rest over it. */
+const vuelos = [[10,100,.96],[345,134,.5],[465,106,.5],[176,74,.5],[420,62,.46],[92,72,.44],[522,74,.44],[262,40,.44]];
+
+const ala = <g className="ala">
+  <path d="M28 23Q23 8 7 4Q-2 2 4 14Q7 22 15 23C3 29 11 44 20 36Q27 32 28 23Z" fill="#f69115" stroke="#402330" strokeWidth="3" />
+  <path d="M28 23L5 9M28 23L15 23M28 23L13 33M18 17L15 9M19 18L10 18M21 28L19 36" fill="none" stroke="#402330" strokeWidth="1.6" />
+  <g fill="#fff4d3"><circle cx="5" cy="7" r="1.4" /><circle cx="6" cy="12" r="1.2" /><circle cx="10" cy="17" r="1.2" /><circle cx="12" cy="30" r="1.4" /><circle cx="15" cy="35" r="1.1" /></g>
+</g>;
+
+function Monarcas({ count }: { count: number }) {
+  return <>{vuelos.slice(0, Math.max(0, count)).map(([x,y,s],i) => (
+    <g key={i} transform={`translate(${x} ${y}) rotate(${[-22,14,20,-16,12,-12,18,-10][i]}) scale(${s})`}>
+      <g className="monarca" style={{animationDelay: `-${i*1.7}s`}}><g transform="translate(-28 -22)">
+        {ala}<g transform="translate(56 0) scale(-1 1)">{ala}</g>
+        <ellipse cx="28" cy="25" rx="2.6" ry="11" fill="#402330" />
+        <path d="M28 18q0-7-6-10m6 10q0-7 6-10" fill="none" stroke="#402330" strokeWidth="1.7" strokeLinecap="round" />
+      </g></g>
+    </g>
+  ))}</>;
+}
+
+/** Three lanterns, always in their place: lit while there is something to count, dark otherwise. */
+function Faroles({ lit }: { lit: boolean }) {
+  return <>
+    <defs><radialGradient id="farol24"><stop offset=".3" stopColor="#ffcd54" /><stop offset="1" stopColor="#ffcd54" stopOpacity="0" /></radialGradient></defs>
+    {[[88,70,"#d83c58"],[244,71,"#00897e"],[415,79,"#ef8037"]].map(([x,y,color],i) => (
+    <g key={i} transform={`translate(${x} ${y}) scale(.88)`}>
+      <g className={lit ? "farol encendido" : "farol"} stroke="#744331" strokeWidth="2">
+        {lit && <circle className="halo" r="26" cy="1" fill="url(#farol24)" stroke="none" style={{animationDelay: `-${i}s`}} />}
+        <path fill={lit ? "#ffce50" : "#8d827b"} d="M-10-8H10L7 10H-7Z" />
+        <path fill={color as string} d="M-14-8L0-18 14-8ZM-9 10H9L0 16Z" />
+        <path d="M0-18V-24M0 16v6" />
+        {lit && <circle fill="#fff8ad" stroke="none" r="5" />}
+      </g>
+    </g>
+  ))}</>;
+}
+
+/** The town. `flags` is what the page counts, shown with its motif; the bunting is then only decoration. */
+export function Pueblo({ flags, motivo = "banderines" }: { flags: number; motivo?: Motivo }) {
+  const cuenta = motivo === "banderines";
   return <svg className="pueblo24" aria-hidden="true" viewBox="0 0 560 186" preserveAspectRatio="xMidYMax meet">
     <Paisaje />
     <path d="M29 12Q155 92 243 22M354 16Q444 81 557 4" stroke="#8d573b" fill="none" strokeWidth="1.4" />
     {Array.from({length:18},(_,i)=>{
-      if (2*(i%9)+Number(i>=9)>=flags) return null;
+      if (cuenta && 2*(i%9)+Number(i>=9)>=flags) return null;
       const t=(i%9+.45)/9, s=1-t;
       const [a,b,c,u,v,w]=i<9?[29,155,243,12,92,22]:[354,444,557,16,81,4];
       const x=s*s*a+2*s*t*b+t*t*c, y=s*s*u+2*s*t*v+t*t*w;
       const angle=Math.atan2((v-u)*s+(w-v)*t,(b-a)*s+(c-b)*t)*180/Math.PI;
-      return <g key={i} transform={`translate(${x} ${y}) rotate(${angle})`}><g className="flag" style={{animationDelay: `-${i*.7}s`}}>
+      return <g key={i} transform={`translate(${x} ${y}) rotate(${angle})`}><g className={cuenta ? "flag" : "adorno"} style={{animationDelay: `-${i*.7}s`}}>
         <path d="M-9 0h18v15q-2 5-5 2q-4 6-8 0q-3 3-5-2z" fill={["#bc3157","#efa91c","#388f85","#dc6038","#526ca6"][i%5]} />
         <path fill="#fff0cc" d="M0 3l2 4 4 2-4 2-2 4-2-4-4-2 4-2zM-7 3h2v2h-2zM5 3h2v2H5z" />
       </g></g>;
     })}
+    {motivo === "monarcas" && <Monarcas count={flags} />}
+    {motivo === "faroles" && <Faroles lit={flags > 0} />}
   </svg>;
 }

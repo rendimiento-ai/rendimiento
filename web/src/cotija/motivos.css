@@ -1,0 +1,64 @@
+/* The town's motifs: monarchs (Uso) and hanging lanterns (Señales de vida). Still when motion is off. */
+.pueblo24 {
+  overflow: visible;
+  pointer-events: none;
+}
+/* The site's own .farol hides by day; the town's lanterns always show. */
+.pueblo24 .farol {
+  display: inline;
+  position: static;
+  animation: none;
+  filter: none;
+}
+.pueblo24 .farol .halo {
+  opacity: 0.6;
+}
+:root[data-theme="night"] .pueblo24 .farol .halo {
+  opacity: 0.9;
+}
+/* The site's own .monarca .ala beats its wings even when motion is off. */
+.pueblo24 .monarca .ala {
+  animation: none;
+  transform-box: fill-box;
+  transform-origin: right center;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .pueblo24 .farol .halo {
+    opacity: 0.9;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="off"]) .pueblo24 .adorno {
+    transform-box: fill-box;
+    transform-origin: top center;
+    animation: ondear24 3s ease-in-out infinite alternate;
+  }
+  :root:not([data-motion="off"]) .pueblo24 .monarca {
+    animation: monarca24-vuelo 7s ease-in-out infinite;
+  }
+  :root:not([data-motion="off"]) .pueblo24 .monarca .ala {
+    animation: monarca24-aleteo 1.4s ease-in-out infinite;
+  }
+  :root:not([data-motion="off"]) .pueblo24 .farol .halo {
+    animation: farol24-luz 3s ease-in-out infinite;
+  }
+}
+@keyframes monarca24-vuelo {
+  30% {
+    transform: translate(12px, -9px) rotate(-10deg);
+  }
+  65% {
+    transform: translate(-9px, 6px) rotate(8deg);
+  }
+}
+@keyframes monarca24-aleteo {
+  25%,
+  75% {
+    transform: scaleX(0.58);
+  }
+}
+@keyframes farol24-luz {
+  50% {
+    opacity: 0.35;
+  }
+}
