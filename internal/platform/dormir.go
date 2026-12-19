@@ -168,7 +168,7 @@ func (z *Sueno) Dormir(ctx context.Context, por string, ya, apagar bool) (Estado
 		}
 		return z.Estado(ctx)
 	}
-	z.P.dormido.Store(true) // nothing more is claimed
+	z.P.dormir() // nothing more is claimed
 	if st.Estado == store.Despierto {
 		now := z.now()
 		st.Desde, st.Por, st.Cortadas, st.Contenedores, st.Esperada = &now, por, nil, nil, ""
@@ -362,7 +362,7 @@ func (z *Sueno) Arrancar(ctx context.Context) error {
 		_, err := z.Despertar(ctx, "")
 		return err
 	}
-	z.P.dormido.Store(true)
+	z.P.dormir()
 	if z.Cama == nil {
 		return nil
 	}
@@ -446,6 +446,15 @@ func ProximoDespertar(desde time.Time, hhmm string, loc *time.Location) (time.Ti
 // Dormido reports whether rendimiento sleeps (or falls asleep): no run is
 // claimed, the forjas are not asked for commits, and webhooks are kept.
 func (p *Platform) Dormido() bool { return p.dormido.Load() }
+
+// dormir stops the claims: once it returns, no worker claims a run, and
+// every run claimed before is in p.vivas (work registers it under claimMu),
+// so the cut and the publishes see them all.
+func (p *Platform) dormir() {
+	p.claimMu.Lock()
+	defer p.claimMu.Unlock()
+	p.dormido.Store(true)
+}
 
 func (p *Platform) cortada(id int64) bool {
 	p.mu.Lock()

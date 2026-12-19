@@ -64,6 +64,7 @@ type responderIn struct {
 // key, answering for keys that write, inside a cargo.
 func (s *Server) addComentarioTools(srv herramientas, write bool) {
 	addTool(s, srv, &mcp.Tool{Name: "comentarios_leer", Description: "Los comentarios de una persona sobre una entrega de cargo o un encargo (dé uno de los dos), con las respuestas de los agentes, del más viejo al más nuevo."}, s.comentariosLeer)
+	s.addAvisosTool(srv)
 	if write {
 		addTool(s, srv, &mcp.Tool{Name: "comentario_responder", Description: "Responde al comentario de una persona sobre una entrega o un encargo: qué hizo con lo que pidió, o por qué no. La persona lo ve en la campana. Necesita un cargo abierto."}, s.comentarioResponder)
 	}

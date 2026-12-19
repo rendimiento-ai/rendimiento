@@ -1,0 +1,13 @@
+# An app whose test environment runs on a server of one's own (encargo
+# 163): pruebas runs as containers of the Docker of the server called casa
+# on the Environment page, over SSH; production runs where the platform
+# runs its apps.
+services:
+  - name: web
+    port: 3000
+    domain: tienda.example.com
+    needs: [postgres]
+environments:
+  - name: pruebas
+    server: casa
+  - produccion

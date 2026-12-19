@@ -144,7 +144,8 @@ var Catalog = []CatalogEntry{
 			{Key: "persistence.size", Label: M("Space for the packages"), Type: "string", Default: "20Gi"},
 			{Key: "persistence.storageClass", Label: M("Storage class"), Type: "string", Description: M("Empty: the cluster's default. A mirror fills itself again from the internet, so a class with a single copy is enough.")},
 		},
-		Notes: M("Reposilite proxies nothing until told to: in its dashboard, under Settings → Maven → releases, add https://repo.maven.apache.org/maven2 as a proxied host. Then set ESPEJO_MAVEN on the platform to http://espejo-maven-reposilite.espejos.svc.cluster.local:8080/releases."),
+		Notes:  M("It comes already pointing at Maven Central: its repository releases keeps what builds download. Set ESPEJO_MAVEN on the platform to http://espejo-maven-reposilite.espejos.svc.cluster.local:8080/releases. Its Maven settings come from these values, so the dashboard shows them without letting you change them."),
+		Values: reposiliteValues,
 	},
 	{
 		ID: "custom-helm", Title: M("Any Helm chart"), Category: "", Kind: "custom-helm",
@@ -206,6 +207,49 @@ config:
         receivers: [servicegraph, spanmetrics]
         processors: [memory_limiter, batch]
         exporters: [prometheusremotewrite]
+`
+
+// reposiliteValues have Reposilite proxy Maven Central from its first start
+// (encargo 114), with no step in its dashboard: an init container writes
+// its shared settings for Maven into the data volume and REPOSILITE_OPTS
+// points Reposilite at them (--shared-configuration). Only the domain
+// "maven" is given; the rest keep Reposilite's defaults. releases stores
+// what it fetches, accepts every file (protoc's .exe, a distribution's
+// .zip) and answers from what it keeps first (STRICT: a build without the
+// internet still finds the metadata it already fetched). snapshots and
+// private stay as Reposilite makes them. JAVA_OPTS repeats the chart's
+// default, which a list of env replaces.
+const reposiliteValues = `env:
+  - name: JAVA_OPTS
+    value: "-Xmx64M"
+  - name: REPOSILITE_OPTS
+    value: "--shared-configuration=/app/data/rendimiento.shared.json"
+initContainers:
+  - name: espejo-de-maven-central
+    image: busybox:1.37
+    command: ["sh", "-c", "printf '%s' \"$AJUSTES\" > /app/data/rendimiento.shared.json"]
+    env:
+      - name: AJUSTES
+        value: |
+          {
+            "maven": {
+              "repositories": [
+                {
+                  "id": "releases",
+                  "visibility": "PUBLIC",
+                  "storagePolicy": "STRICT",
+                  "resolutionCacheMaxEntries": 2048,
+                  "proxied": [
+                    { "reference": "https://repo.maven.apache.org/maven2/", "store": true, "allowedExtensions": [], "connectTimeout": 5, "readTimeout": 60 }
+                  ]
+                },
+                { "id": "snapshots", "visibility": "PUBLIC" },
+                { "id": "private", "visibility": "PRIVATE" }
+              ]
+            }
+          }
+    volumeMounts:
+      - { name: data, mountPath: /app/data }
 `
 
 // zotValues run zot as a mirror of the public registries: each image is

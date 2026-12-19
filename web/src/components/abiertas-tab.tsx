@@ -4,12 +4,13 @@
 // ready, showed nowhere.
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { api, timeAgo, type Abierta, type App } from "../api";
+import { api, timeAgo, type Abierta, type App, type IntegrationTurn } from "../api";
 import { branchURL, forjaOf, newPullURL, pullLabel, pullURL } from "../forja";
 import { locale, t, tn } from "../i18n";
 import { ErrorBox, usePoll } from "./ui";
 import { EsqTabla } from "./esqueleto";
 import { TablaChoques } from "./choques";
+import { ColaLinea, colaDe } from "./cola-integra";
 
 type Filtro = "todas" | "listas" | "conpr" | "dormidas";
 type Orden = "viejas" | "recientes";
@@ -112,7 +113,8 @@ export function AbiertasTab({ app }: { app: App }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {shown.map((r) => <Fila key={`${r.fork ? "fork:" : ""}${r.name}#${r.pr ?? ""}`} app={app} r={r} gitlab={gitlab} />)}
+                  {shown.map((r) => <Fila key={`${r.fork ? "fork:" : ""}${r.name}#${r.pr ?? ""}`} app={app} r={r} gitlab={gitlab}
+                    cola={r.fork ? undefined : colaDe(data.cola, r.pr, r.sha)} defaultBranch={data.defaultBranch} />)}
                 </tbody>
               </table>
             </div>
@@ -124,7 +126,7 @@ export function AbiertasTab({ app }: { app: App }) {
   );
 }
 
-function Fila({ app, r, gitlab }: { app: App; r: Abierta; gitlab: boolean }) {
+function Fila({ app, r, gitlab, cola, defaultBranch }: { app: App; r: Abierta; gitlab: boolean; cola?: IntegrationTurn; defaultBranch: string }) {
   const run = r.run ? RUN[r.run.status] ?? { cls: "", label: r.run.status } : null;
   return (
     <tr className={r.dormant ? "abierta-dormida" : undefined}>
@@ -146,6 +148,7 @@ function Fila({ app, r, gitlab }: { app: App; r: Abierta; gitlab: boolean }) {
             {r.run.failed && r.run.failed.length > 0 && <div className="small muted">{r.run.failed.join(", ")}</div>}
           </>
         ) : <span className="muted">{t("No runs yet")}</span>}
+        {cola && <ColaLinea app={app.name} branch={defaultBranch} c={cola} />}
       </td>
       <td>
         {!r.base ? <span className="muted">—</span> : r.behind ? t("Behind since {date}", { date: fmtDay.format(new Date(r.base.at)) }) : t("Up to date")}

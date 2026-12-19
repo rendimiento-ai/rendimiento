@@ -1,3 +1,4 @@
+import { CabeceraAcceso } from "../components/accesos";
 // The person's accounts on the forjas (Ruta 102): who they are in rendimiento, and the GitLab, Bitbucket and Forgejo accounts linked to them,
 // with which they sign in as themselves (the same roles and the same Ruta). Since encargo 113 also an account at the organization's
 // OpenID Connect provider or LDAP directory.
@@ -55,7 +56,7 @@ function SuFactor({ f, onChange }: { f: SSOFactor; onChange: () => void }) {
 /** The Your accounts page, from the account menu. */
 export function Cuentas() {
   const conexion = useConexion();
-  const { data, error, setData } = usePoll(() => forjasApi.identities(), [], 0);
+  const { data, error, setData, reload } = usePoll(() => forjasApi.identities(), [], 0);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>();
   const [directorio, setDirectorio] = useState<{ id: number; name: string }>();
@@ -63,7 +64,7 @@ export function Cuentas() {
   const [clave, setClave] = useState("");
   const [paso, setPaso] = useState<FactorStep | null>(null);
   const factores = usePoll(() => ssoApi.myFactors(), [], 0);
-  if (error) return <ErrorBox error={error} />;
+  if (error) return <><ErrorBox error={error} /><button onClick={reload}>{t("Try again")}</button></>;
   if (!data) return <EsqCosa />;
   const recargar = () => forjasApi.identities().then((d) => { setBusy(false); setData(d); setDirectorio(undefined); setPaso(null); setUsuario(""); setClave(""); factores.reload(); }, (e) => { setBusy(false); setErr(e); });
   // An OIDC provider let them link without a second factor, and the connection wants one (encargo 113).
@@ -83,11 +84,16 @@ export function Cuentas() {
   };
   return (
     <>
-      <h1 data-listo="">{t("Your accounts")}</h1>
-      <p className="sub">{t("You are {login} in rendimiento. Link your account on a GitLab, a Bitbucket or a Forgejo connected here, or at your organization's sign-in provider, and signing in with it is signing in as you: the same roles and the same Ruta.", { login: data.login })}</p>
+      <CabeceraAcceso lugar="accounts" title={t("Your accounts")}>
+        <p className="sub" data-listo="">{t("You are {login} in rendimiento. Link your account on a GitLab, a Bitbucket or a Forgejo connected here, or at your organization's sign-in provider, and signing in with it is signing in as you: the same roles and the same Ruta.", { login: data.login })}</p>
+      </CabeceraAcceso>
+      <nav className="acceso-saltos" aria-label={t("Your accounts")}>
+        <a href="#linked">{t("Linked accounts")}</a>
+        <a href="#factor">{t("Second factor")}</a>
+      </nav>
       <ErrorBox error={err} />
       {sinFactor && <p className="error" role="alert">{t("{name} let you in without a second factor, and this installation requires one. Set one up in your account there and try again, or ask whoever runs {name} for help.", { name: sinFactor.name })}</p>}
-      <section className="card stack">
+      <section className="card stack acceso-cuentas" id="linked" tabIndex={-1}>
         <h2 style={{ margin: 0 }}>{t("Linked accounts")}</h2>
         {data.identities.length === 0 ? <p className="small muted" style={{ margin: 0 }}>{t("None yet.")}</p> : (
           <ul className="cuentas-ligadas">
@@ -142,10 +148,11 @@ export function Cuentas() {
           </form>
         )}
       </section>
-      <section className="card stack">
+      <section className="card stack acceso-cuentas" id="factor" tabIndex={-1}>
         <h2 style={{ margin: 0 }}>{t("Second factor")}</h2>
         <p className="small muted" style={{ margin: 0 }}>{t("When you sign in with a forja or an OpenID Connect provider, the second factor is asked there, on its own page. When you sign in with a directory that asks for one, rendimiento asks for your authenticator app's code.")}</p>
         <ErrorBox error={factores.error} />
+        {!!factores.error && <button onClick={factores.reload}>{t("Try again")}</button>}
         {factores.data && (factores.data.length === 0
           ? <p className="small muted" style={{ margin: 0 }}>{t("You have not set up an authenticator app here.")}</p>
           : <ul className="cuentas-factores">{factores.data.map((f) => <SuFactor key={f.connectionId} f={f} onChange={factores.reload} />)}</ul>)}

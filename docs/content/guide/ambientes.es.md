@@ -31,6 +31,7 @@ Un ambiente es un nombre (una etiqueta DNS de hasta 20 caracteres, nunca `pr-<n>
 | `domain` | `<host>-<nombre>.<zona>` | El dominio del primer servicio ahí (`tienda.example.com` → `tienda-pruebas.example.com`). Los demás hosts toman el nombre igual. No puede ser el de producción. |
 | `replicas` | 1 | Las réplicas de cada servicio ahí (0–10). |
 | `size` | la cuarta parte de lo que pide producción | El tamaño de cada servicio ahí (`small`, `medium`, `large`). |
+| `server` | donde la plataforma corre sus aplicaciones | Un [servidor propio](servidores.md) donde corre, por SSH, como contenedores de su Docker: el nombre del servidor en la página Entorno. |
 
 Hasta tres ambientes antes de producción. Una aplicación con ambientes necesita al menos un servicio.
 

@@ -125,6 +125,10 @@ type Platform struct {
 	// Ambientes is where the environments before production run (nil:
 	// beside the copies, or in the cluster through Kube; encargo 158).
 	Ambientes Ambientes
+	// Servidores runs the environments whose spec names a server of one's
+	// own, over SSH (encargo 163; nil: there are no servers, which needs
+	// the sealed store of secrets).
+	Servidores *destino.Servidores
 	// PreviewEvery is how often copies are swept and caught up (0: every
 	// 10 minutes).
 	PreviewEvery time.Duration
@@ -781,6 +785,16 @@ func (p *Platform) busy() store.Busy {
 	return b
 }
 
+// registrarViva counts run among the runs going here (p.vivas).
+func (p *Platform) registrarViva(run *store.Run) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.vivas == nil {
+		p.vivas = map[int64]*store.Run{}
+	}
+	p.vivas[run.ID] = run
+}
+
 // work takes the oldest queued run that the runs going allow (an app's
 // deploys, and each branch's runs, keep their order) until ctx ends.
 func (p *Platform) work(ctx context.Context) {
@@ -791,6 +805,12 @@ func (p *Platform) work(ctx context.Context) {
 			continue
 		}
 		p.claimMu.Lock()
+		if p.dormido.Load() {
+			// Fell asleep since the look above: Dormir takes claimMu to say
+			// so, and nothing is claimed after it.
+			p.claimMu.Unlock()
+			continue
+		}
 		going := 0
 		for _, g := range p.going {
 			going += g.runs
@@ -815,6 +835,11 @@ func (p *Platform) work(ctx context.Context) {
 			g.runs++
 			g.deploying = g.deploying || run.Deploy
 			g.branches[run.Branch] = true
+			// Going from its claim, not from when execute gets to it: a run
+			// marked running that sleep and its publishes do not see could
+			// go on past the cut, or be missed as a publish (dormir.go;
+			// TestDormirWaitsForThePublish, run 2777).
+			p.registrarViva(run)
 			p.tocar() // there may be another: the next idle worker looks
 		}
 		p.claimMu.Unlock()
@@ -927,30 +952,31 @@ func (p *Platform) Cancel(runID int64) bool {
 // the commit, and a failure on the default branch sends an email.
 func (p *Platform) execute(ctx context.Context, run *store.Run) {
 	log := p.Log.With("run", run.ID)
-	app, err := p.Store.GetAppByID(ctx, run.AppID)
-	if err != nil {
-		_ = p.Store.FinishRun(ctx, run.ID, store.RunFailed, M("app no longer exists"))
-		return
-	}
-	runCtx, cancel := context.WithCancel(ctx)
-	p.mu.Lock()
-	if p.cancels == nil {
-		p.cancels = map[int64]context.CancelFunc{}
-	}
-	p.cancels[run.ID] = cancel
-	if p.vivas == nil {
-		p.vivas = map[int64]*store.Run{}
-	}
-	p.vivas[run.ID] = run
-	p.mu.Unlock()
+	p.registrarViva(run) // work did at the claim; a run executed otherwise is going too
 	defer func() {
-		cancel()
 		p.mu.Lock()
 		delete(p.cancels, run.ID)
 		delete(p.vivas, run.ID)
 		delete(p.cortes, run.ID)
 		p.mu.Unlock()
 	}()
+	app, err := p.Store.GetAppByID(ctx, run.AppID)
+	if err != nil {
+		_ = p.Store.FinishRun(ctx, run.ID, store.RunFailed, M("app no longer exists"))
+		return
+	}
+	runCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	p.mu.Lock()
+	if p.cancels == nil {
+		p.cancels = map[int64]context.CancelFunc{}
+	}
+	p.cancels[run.ID] = cancel
+	cortada := p.cortes[run.ID]
+	p.mu.Unlock()
+	if cortada {
+		cancel() // sleep cut it between its claim and here: it stops at once
+	}
 
 	internal := run.Event == store.IntegrationPublicationEvent
 	src, cloneCtx, err := p.sourceForRun(runCtx, app, run)

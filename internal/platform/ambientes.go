@@ -54,6 +54,16 @@ type Ambientes interface {
 
 // ambientes is where this platform runs environments (nil: nowhere).
 func (p *Platform) ambientes() Ambientes {
+	base := p.ambientesBase()
+	if p.Servidores != nil {
+		// An environment whose spec names a server runs there (encargo 163).
+		return conServidores{base: base, p: p}
+	}
+	return base
+}
+
+// ambientesBase is where the platform itself runs environments.
+func (p *Platform) ambientesBase() Ambientes {
 	if p.Ambientes != nil {
 		return p.Ambientes
 	}
@@ -349,8 +359,11 @@ type EnvironmentState struct {
 	// run, nor a newer one.
 	Promotable bool `json:"promotable"`
 	// URL is the environment's address (its first service with a domain;
-	// "" when none has one).
+	// "" when none has one). On a server, its first service's address on
+	// the server's network, when the server publishes there.
 	URL string `json:"url,omitempty"`
+	// Servidor is the server of one's own it runs on (encargo 163).
+	Servidor string `json:"servidor,omitempty"`
 	// Pasos are the steps of the newest version on its way here, or of the
 	// one that runs: the run's own steps, deploying and starting, so a
 	// person sees where it goes and what failed. Completo when it runs
@@ -416,10 +429,19 @@ func (p *Platform) Environments(ctx context.Context, app *store.App) ([]Environm
 		}
 		if env, ok := envSpec.EnvironmentNamed(e.Name); ok {
 			st.URL = SiteURL(spec.EnvironmentOf(envSpec, env))
+			if env.Server != "" {
+				st.Servidor = env.Server
+				st.URL = ""
+				if p.Servidores != nil {
+					sctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+					st.URL = p.Servidores.Direccion(sctx, env.Server, app.Name, e.Name)
+					cancel()
+				}
+			}
 		}
 		if st.Version != nil {
 			sctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-			est, msg, err := p.Target().Estado(sctx, EnvironmentName(app.Name, e.Name), st.Version.Number)
+			est, msg, err := p.estadoAmbiente(sctx, app.Name, envSpec, e.Name, st.Version.Number)
 			cancel()
 			if err != nil {
 				st.Estado, st.Mensaje = estadoNombre(destino.Pendiente), err.Error()
@@ -630,10 +652,7 @@ func (p *Platform) MirrorEnvironment(ctx context.Context, app *store.App, v *sto
 			return nil // a newer one is (or will be) written
 		}
 	}
-	d := gitops.Destino{Tipo: p.Target().Nombre()}
-	if d.Tipo == "kubernetes" {
-		d.Namespace = EnvironmentName(app.Name, v.Ambiente)
-	}
+	d := p.destinoAmbiente(app, v.Spec, v.Ambiente)
 	// The environment's place: its folder in carpetas, its own branch or
 	// repository in the other forms (encargo 160).
 	sitio := gitops.SitioDe(*g, v.Ambiente)

@@ -68,10 +68,14 @@ type Version struct {
 
 // Destino is ambientes/<ambiente>/destino.yaml: where the environment runs.
 type Destino struct {
-	// Tipo: kubernetes, local (containers on a computer) or ninguno.
+	// Tipo: kubernetes, local (containers on a computer), servidor (a
+	// server of one's own, over SSH) or ninguno.
 	Tipo string `json:"tipo"`
 	// Namespace is where its objects are, on Kubernetes.
 	Namespace string `json:"namespace,omitempty"`
+	// Servidor is the server it runs on, when Tipo is servidor: its name
+	// on the Environment page (encargo 163).
+	Servidor string `json:"servidor,omitempty"`
 }
 
 // Files are the files a version writes, by their path in the repository

@@ -22,7 +22,9 @@ import (
 // its rules allow and leaves the rest for a person. Nor is it the yes for a
 // run whose change touches what no step builds or tests (run.Untested,
 // cobertura.go), or whose checks failed en seco (run.Dry, enseco.go): only
-// a person's approval merges that. A fork's pull request is
+// a person's approval merges that. With its integration queue on, what
+// would be merged is first tested on top of the default branch
+// (cola_integra.go). A fork's pull request is
 // never merged, and a branch
 // nobody approved is only tested. What is merged is the commit that was
 // tested and approved, never a newer one.
@@ -76,6 +78,8 @@ func (p *Platform) MergeReady(ctx context.Context, app *store.App) {
 		p.Log.Warn("merge: list pull requests", "app", app.Name, "err", err)
 		return
 	}
+	cola := p.colaIntegra(app)
+	var listos []listoParaIntegrar
 	for _, pr := range pulls {
 		if pr.Base.Ref != app.DefaultBranch || pr.Head.Ref == app.DefaultBranch || forja.ReservedIntegrationBranch(pr.Head.Ref) || pr.Draft {
 			continue
@@ -87,8 +91,11 @@ func (p *Platform) MergeReady(ctx context.Context, app *store.App) {
 		if err != nil || run.Status != store.RunSucceeded || run.Deploy {
 			continue // not tested yet
 		}
-		if run.Merge == store.MergeMerged || run.Merge == store.MergeConflict || run.Merge == store.MergeResolved {
+		if run.Merge == store.MergeMerged || run.Merge == store.MergeConflict || run.Merge == store.MergeResolved || run.Merge == store.MergeBroke {
 			continue // a conflict only goes away with a new commit, which runs again
+		}
+		if run.Merge == store.MergeQueued && cola {
+			continue // the integration queue has it (cola_integra.go)
 		}
 		if rp, ok := p.politicaDe(ctx, app, run, &pr); ok {
 			if !p.dejaSalir(ctx, app, run, &pr, rp) {
@@ -100,7 +107,13 @@ func (p *Platform) MergeReady(ctx context.Context, app *store.App) {
 		if !p.othersPassed(ctx, app, pr.Head.Ref, pr.Head.SHA) {
 			continue
 		}
-		p.mergePull(ctx, app, run, pr.Number)
+		listos = append(listos, listoParaIntegrar{run: run, number: pr.Number, branch: pr.Head.Ref})
+	}
+	if cola {
+		p.ordenSugerido(ctx, app, listos) // the order the conflicts box suggests (encargo 109)
+	}
+	for _, l := range listos {
+		p.mergePull(ctx, app, l.run, l.number)
 	}
 }
 
@@ -169,6 +182,10 @@ func (p *Platform) mergePull(ctx context.Context, app *store.App, run *store.Run
 		return // GitHub is still working it out: the next look decides
 	case pr.MergeableState == "blocked":
 		state, msg = store.MergeBlocked, M("pull request #%d waits for what GitHub asks of it (a review, a check): not merged", number)
+	case p.colaIntegra(app):
+		// It goes in only once it passes on top of the default branch.
+		p.encolarIntegracion(ctx, app, run, number, pr.Head.Ref)
+		return
 	default:
 		if err := p.repos(app).MergePull(ctx, app.InstallationID, app.Repo, number, run.SHA); err != nil {
 			if errors.Is(err, forja.ErrConflict) {

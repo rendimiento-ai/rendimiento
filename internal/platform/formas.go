@@ -29,14 +29,7 @@ var (
 
 // destinoDe is where the environment amb of app runs, as destino.yaml says.
 func (p *Platform) destinoDe(app *store.App, amb string) gitops.Destino {
-	d := gitops.Destino{Tipo: p.Target().Nombre()}
-	if d.Tipo == "kubernetes" {
-		d.Namespace = app.Name
-		if amb != spec.Production {
-			d.Namespace = EnvironmentName(app.Name, amb)
-		}
-	}
-	return d
+	return p.destinoAmbiente(app, app.Spec, amb)
 }
 
 // ambientesDe are the app's environments, production last, as the spec

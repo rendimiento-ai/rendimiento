@@ -28,6 +28,7 @@ import (
 
 	"github.com/rendimiento-ai/rendimiento/api/v1alpha1"
 	"github.com/rendimiento-ai/rendimiento/instalar"
+	"github.com/rendimiento-ai/rendimiento/internal/abiertas"
 	"github.com/rendimiento-ai/rendimiento/internal/actualizar"
 	"github.com/rendimiento-ai/rendimiento/internal/addon"
 	"github.com/rendimiento-ai/rendimiento/internal/agentes"
@@ -475,6 +476,14 @@ func (s *Server) Handler() http.Handler {
 	plat(store.MemberAdmin, "POST /api/environment/trampas/probar", s.probarTrampas)
 	plat(store.MemberAdmin, "POST /api/environment/trampas/rotar", s.rotarTrampas)
 	// «What leaves here» (encargo 110): the list, and the test from a pod.
+	// Servers of one's own, over SSH, for environments (internal/api/servidores.go, encargo 163).
+	plat(store.MemberAdmin, "GET /api/servidores", s.listarServidores)
+	plat(store.MemberAdmin, "POST /api/servidores", s.crearServidor)
+	plat(store.MemberAdmin, "PUT /api/servidores/{nombre}", s.cambiarServidor)
+	plat(store.MemberAdmin, "DELETE /api/servidores/{nombre}", s.borrarServidor)
+	plat(store.MemberAdmin, "POST /api/servidores/{nombre}/probar", s.probarServidor)
+	plat(store.MemberAdmin, "POST /api/servidores/{nombre}/huella", s.confirmarHuella)
+	plat(store.MemberAdmin, "GET /api/servidores/{nombre}/corre", s.correServidor)
 	plat(store.MemberAdmin, "GET /api/environment/externos", s.getExternos)
 	plat(store.MemberAdmin, "POST /api/environment/externos/probar", s.probarExternos)
 	// The mirror of OSV at home (encargo 169): one computer has it too.
@@ -630,6 +639,7 @@ func (s *Server) Handler() http.Handler {
 	auth(store.MemberCollaborator, "PUT /api/apps/{app}/addons/{addon}", s.putAppAddon)
 	auth(store.MemberAdmin, "PUT /api/apps/{app}/auto-encargo", s.putAppAutoEncargo)
 	auth(store.MemberAdmin, "PUT /api/apps/{app}/auto-merge", s.putAppAutoMerge)
+	auth(store.MemberAdmin, "PUT /api/apps/{app}/integration-queue", s.putAppIntegrationQueue)
 	// Where the app keeps its configuration in git (GitOps, encargo 157).
 	auth(store.MemberGuest, "GET /api/apps/{app}/gitops", s.getGitOps)
 	auth(store.MemberAdmin, "PUT /api/apps/{app}/gitops", s.putGitOps)
@@ -2169,7 +2179,16 @@ func (s *Server) appAbiertas(w http.ResponseWriter, r *http.Request, _ string) {
 		httpError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	writeJSON(w, out)
+	// Where each pull request stands in the integration queue (encargo
+	// 118), read now: the list itself is kept a couple of minutes.
+	cola, err := s.Store.IntegrationQueue(r.Context(), a.ID)
+	if err != nil {
+		s.Log.Warn("open branches: integration queue", "app", a.Name, "err", err)
+	}
+	writeJSON(w, struct {
+		*abiertas.Abiertas
+		Cola []store.IntegrationTurn `json:"cola,omitempty"`
+	}{out, cola})
 }
 
 // triggerRun queues a run by hand ("Run now"), of the default branch unless

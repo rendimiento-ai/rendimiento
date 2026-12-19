@@ -5,6 +5,20 @@ package i18n
 // problems, statuses). Formal (usted); technical terms in Spanish.
 // Keys are the English formats; TestCatalog checks the two stay in step.
 var catalog = map[string]string{
+	// Servidores propios por SSH (platform/servidores.go, servidor, encargo 163).
+	"servers of one's own need the sealed store of secrets: set SECRETS_KEY_FILE":                  "los servidores propios necesitan el almacén sellado de secretos: defina SECRETS_KEY_FILE",
+	"the server now presents another fingerprint than the one confirmed: try it again and compare": "el servidor ahora presenta otra huella distinta de la que se confirmó: pruébelo de nuevo y compárela",
+	"an environment runs on this server: move it elsewhere in its rendimiento.yaml first":          "un ambiente corre en este servidor: primero llévelo a otro lugar en su rendimiento.yaml",
+	"server %s":     "servidor %s",
+	"the server %s": "el servidor %s",
+	"server %s: the server's fingerprint has not been confirmed yet: it presented %s; a person must confirm it is the server's before rendimiento uses it":                                         "servidor %s: la huella del servidor aún no se confirma: presentó %s; una persona debe confirmar que es la del servidor antes de que rendimiento lo use",
+	"server %s: the server's fingerprint changed: it was %s and now it is %s; if the server was not reinstalled, someone may be in between. Nothing ran on it until a person confirms the new one": "servidor %s: la huella del servidor cambió: era %s y ahora es %s; si el servidor no se reinstaló, puede haber alguien en medio. No se corrió nada en él hasta que una persona confirme la nueva",
+	"the server's fingerprint has not been confirmed yet: it presented %s; a person must confirm it is the server's before rendimiento uses it":                                                    "la huella del servidor aún no se confirma: presentó %s; una persona debe confirmar que es la del servidor antes de que rendimiento lo use",
+	"the server's fingerprint changed: it was %s and now it is %s; if the server was not reinstalled, someone may be in between. Nothing ran on it until a person confirms the new one":            "la huella del servidor cambió: era %s y ahora es %s; si el servidor no se reinstaló, puede haber alguien en medio. No se corrió nada en él hasta que una persona confirme la nueva",
+	"there is no server by that name":                                "no hay un servidor con ese nombre",
+	"a server by that name already exists":                           "ya existe un servidor con ese nombre",
+	"servers need the sealed store of secrets: set SECRETS_KEY_FILE": "los servidores necesitan el almacén sellado de secretos: defina SECRETS_KEY_FILE",
+
 	// Lo que corre ahí (platform/corre.go, encargo 162).
 	"%s already has an entry named %s: rename one of them first": "%s ya tiene una entrada llamada %s: primero cambie el nombre de una de ellas",
 	"%s belongs to a project: it goes with the project":          "%s es de un proyecto: se va con el proyecto",
@@ -336,6 +350,7 @@ var catalog = map[string]string{
 	"the reason must be up to 2,000 characters":                                                                   "el motivo puede tener hasta 2,000 caracteres",
 	"send 1 to 100 encargos":                                                                                      "mande de 1 a 100 encargos",
 	"the coding agent is off; an administrator turns it on on the AI page":                                        "el agente de código está apagado; un administrador lo enciende en la página IA",
+	"the hand-off's minutes go from 1 to 1440 (a day)":                                                            "los minutos del relevo van de 1 a 1440 (un día)",
 	"an encargo opens for failures off, on branches or on all":                                                    "un encargo se abre para las fallas: off, branches o all",
 	"an encargo opens for failures off, on branches or on all, or as the organization says":                       "un encargo se abre para las fallas: off, branches, all, o como diga la organización",
 	"stopped: %s failed":                                                                                          "detenido: falló %s",
@@ -1287,7 +1302,7 @@ var catalog = map[string]string{
 	"Then set ESPEJO_GO on the platform to http://espejo-go-athens-proxy.espejos.svc.cluster.local (the address its Service shows).": "Luego configure ESPEJO_GO en la plataforma como http://espejo-go-athens-proxy.espejos.svc.cluster.local (la dirección que muestra su Service).",
 	"Maven mirror (Reposilite)":                 "Espejo de Maven (Reposilite)",
 	"Keeps the Maven packages builds download.": "Guarda los paquetes de Maven que bajan las construcciones.",
-	"Reposilite proxies nothing until told to: in its dashboard, under Settings → Maven → releases, add https://repo.maven.apache.org/maven2 as a proxied host. Then set ESPEJO_MAVEN on the platform to http://espejo-maven-reposilite.espejos.svc.cluster.local:8080/releases.": "Reposilite no hace de espejo hasta que se lo indique: en su panel, en Settings → Maven → releases, agregue https://repo.maven.apache.org/maven2 como host de proxy. Luego configure ESPEJO_MAVEN en la plataforma como http://espejo-maven-reposilite.espejos.svc.cluster.local:8080/releases.",
+	"It comes already pointing at Maven Central: its repository releases keeps what builds download. Set ESPEJO_MAVEN on the platform to http://espejo-maven-reposilite.espejos.svc.cluster.local:8080/releases. Its Maven settings come from these values, so the dashboard shows them without letting you change them.": "Viene ya apuntando a Maven Central: su repositorio releases guarda lo que bajan las construcciones. Configure ESPEJO_MAVEN en la plataforma como http://espejo-maven-reposilite.espejos.svc.cluster.local:8080/releases. Sus ajustes de Maven salen de estos valores, así que el panel los muestra sin dejar cambiarlos.",
 	"builds download from the public registry; a mirror at home also makes them faster": "las construcciones bajan del registro público; un espejo en casa además las hace más rápidas",
 	"Builds: npm packages": "Construcciones: paquetes de npm",
 	"what npm, pnpm and yarn install in tests, tasks and builds": "lo que npm, pnpm y yarn instalan en pruebas, tareas y construcciones",
@@ -1697,4 +1712,10 @@ var catalog = map[string]string{
 	"this platform has no mirror of OSV to load dumps into":                                                                    "esta plataforma no tiene un espejo de OSV donde cargar volcados",
 	"this platform has no registry to load images into (REGISTRY)":                                                             "esta plataforma no tiene un registro donde cargar imágenes (REGISTRY)",
 	"the import was interrupted (the platform restarted); import the package again":                                            "la importación se interrumpió (la plataforma se reinició); importe el paquete otra vez",
+	// The integration queue of an app that merges by itself (encargo 118).
+	"pull request #%d waits in the integration queue: it is tested on top of %s before it is merged":       "la solicitud de incorporación n.º %d espera en la cola de integración: se prueba encima de %s antes de integrarla",
+	"pull request #%d passed on top of %s but was not merged: %s":                                          "la solicitud de incorporación n.º %d pasó encima de %s, pero no se integró: %s",
+	"merged pull request #%d after its tests passed on top of %s (run #%d)":                                "se integró la solicitud de incorporación n.º %d después de que sus pruebas pasaran encima de %s (ejecución #%d)",
+	"pull request #%d conflicts with %s, which moved while it waited in the integration queue: not merged": "la solicitud de incorporación n.º %d tiene conflictos con %s, que avanzó mientras esperaba en la cola de integración: no se integró",
+	"pull request #%d passed alone, but its tests failed on top of %s in run #%d (%s): not merged":         "la solicitud de incorporación n.º %d pasó sola, pero sus pruebas fallaron encima de %s en la ejecución #%d (%s): no se integró",
 }

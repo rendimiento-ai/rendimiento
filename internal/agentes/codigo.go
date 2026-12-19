@@ -121,6 +121,8 @@ type Coder struct {
 	// wrap makes Repos try a call once more when the forja's failure passes.
 	wrap      sync.Once
 	lastSweep time.Time
+	// lastPass is when it last looked for comments to answer (encargo 177).
+	lastPass time.Time
 
 	// The encargos it does now, and the cargo each organization's key has
 	// open while it does them (several at once share it, see Pick).
@@ -176,6 +178,10 @@ func (c *Coder) Run(ctx context.Context) {
 		if time.Since(c.lastSweep) > 5*time.Minute {
 			c.lastSweep = time.Now()
 			c.passUnanswered(ctx, c.lastSweep)
+		}
+		if time.Since(c.lastPass) > time.Minute {
+			c.lastPass = time.Now()
+			c.passComments(ctx)
 		}
 		cands, err := c.Store.CoderCandidates(ctx, 200)
 		switch {
@@ -369,6 +375,9 @@ type job struct {
 	lastSHA            string
 	lastRun            *store.Run
 	finished           bool
+	// isRelevo: the encargo answers a person's comment (encargo 177); nil
+	// until it is looked up.
+	isRelevo *bool
 	outcome            string // delivered, gave back
 	cause              string // why it gave it back (store.Cause*; "": read from the note)
 	// base is the commit the branch stood at when the job read its files:
@@ -1368,6 +1377,7 @@ func (j *job) deliver(ctx context.Context, summary string) (string, bool) {
 	if _, err := c.Store.DeliverEncargo(context.WithoutCancel(ctx), j.e.ID, j.key.ID, CoderName, result, links); err != nil {
 		return "could not deliver: " + err.Error(), true
 	}
+	j.answerOnDeliver(ctx, summary, links)
 	j.finished, j.outcome = true, c.say("lo entregó", "delivered it")
 	return "delivered", false
 }

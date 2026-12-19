@@ -1,0 +1,1 @@
+- **Access:** A missing member link no longer selects another account. Jump to linked accounts or the second factor, and confirm before removing another administrator during setup.

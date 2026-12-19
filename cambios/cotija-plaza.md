@@ -1,0 +1,1 @@
+- **To merge and Bitácora:** The inbox flags incomplete results even when no branches are visible. Audit actions are cards on phones. Changing filters clears stale rows before export.

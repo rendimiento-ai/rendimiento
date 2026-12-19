@@ -164,3 +164,58 @@ func TestComentarioTools(t *testing.T) {
 		t.Fatal("a reader answered a comment")
 	}
 }
+
+func (f *fakeComentarios) ComentariosNuevosPara(_ context.Context, orgID, keyID, desde int64) ([]store.Comentario, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []store.Comentario
+	for _, c := range f.list {
+		if c.OrgID == orgID && !c.ByAgent && c.AnsweredAt == nil && c.ID > desde && c.WorkOf != nil && *c.WorkOf == keyID {
+			out = append(out, c)
+		}
+	}
+	return out, nil
+}
+
+// avisos_esperar (encargo 177): with nothing new it waits and says so; a
+// person's comment on the key's work wakes it at once, and passing ultimo
+// as desde waits again for newer ones; another key's work does not wake it.
+func TestAvisosEsperar(t *testing.T) {
+	m := &memory{keys: map[string]store.AgentKey{}}
+	tok, h, err := NewToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.keys[h] = store.AgentKey{ID: 1, Name: "uno", Role: store.RoleCollaborator, ExpiresAt: time.Now().Add(time.Hour)}
+	fc := &fakeComentarios{}
+	srv := httptest.NewServer((&Server{Store: m, Comentarios: fc, PausaAprobacion: 20 * time.Millisecond}).Handler())
+	defer srv.Close()
+	cs, err := connect(t, srv.URL, tok)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cs.Close()
+
+	out, msg := call(t, cs, "avisos_esperar", map[string]any{"segundos": 1})
+	if msg != "" || len(out["comentarios"].([]any)) != 0 || !strings.Contains(out["nota"].(string), "nada nuevo") {
+		t.Fatalf("nothing new = %v %q", out, msg)
+	}
+
+	uno, otro, enc := int64(1), int64(2), int64(5)
+	go func() {
+		time.Sleep(200 * time.Millisecond)
+		fc.add(store.Comentario{EncargoID: &enc, Author: "p0dxD", Body: "de otro agente", WorkOf: &otro})
+		fc.add(store.Comentario{EncargoID: &enc, Author: "p0dxD", Body: "actualice su rama", WorkOf: &uno})
+	}()
+	start := time.Now()
+	out, msg = call(t, cs, "avisos_esperar", map[string]any{"segundos": 30})
+	got, _ := out["comentarios"].([]any)
+	if msg != "" || len(got) != 1 || got[0].(map[string]any)["texto"] != "actualice su rama" || time.Since(start) > 10*time.Second {
+		t.Fatalf("woken by a comment = %v %q after %s", out, msg, time.Since(start))
+	}
+	ultimo := out["ultimo"]
+	out, _ = call(t, cs, "avisos_esperar", map[string]any{"segundos": 1, "desde": ultimo})
+	if len(out["comentarios"].([]any)) != 0 {
+		t.Fatalf("the same comment again = %v", out)
+	}
+}

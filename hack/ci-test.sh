@@ -57,20 +57,36 @@ if [ -d /cache ] && used=$(df -P /cache 2>/dev/null | awk 'NR==2 {print $5+0}') 
   go clean -cache || rm -rf "$(go env GOCACHE)"
 fi
 
+# Go's mirror and module cache (hack/modulos-go.sh, Ruta 312): a mirror
+# that does not answer is said in one line, and a module cut halfway in the
+# kept cache is downloaded again instead of failing every run.
+GOMODCACHE=$(go env GOMODCACHE)
+export GOMODCACHE
+# shellcheck source=hack/modulos-go.sh
+. hack/modulos-go.sh
+section modules
+espejo_de_go
+curar_modulos
+if [ "$parte" != escritorio ]; then
+  con_cura go mod download
+fi
+
 section tools
 if { [ -z "$parte" ] || [ "$parte" = resto ]; } && ! controller-gen --version 2>/dev/null | grep -q "$CONTROLLER_GEN"; then
   echo "   installing controller-gen $CONTROLLER_GEN (the cache is empty or old)"
-  go install "sigs.k8s.io/controller-tools/cmd/controller-gen@$CONTROLLER_GEN"
+  con_cura go install "sigs.k8s.io/controller-tools/cmd/controller-gen@$CONTROLLER_GEN"
 fi
 if [ "$parte" != escritorio ] && [ ! -x "$TOOLS/setup-envtest" ]; then
   echo "   installing setup-envtest $SETUP_ENVTEST"
-  go install "sigs.k8s.io/controller-runtime/tools/setup-envtest@$SETUP_ENVTEST"
+  con_cura go install "sigs.k8s.io/controller-runtime/tools/setup-envtest@$SETUP_ENVTEST"
 fi
 # The built UI is not in git; vet and tests only need something to embed.
 [ -n "$(ls -A web/dist 2>/dev/null)" ] || { mkdir -p web/dist && echo placeholder > web/dist/index.html; }
 
 # The checks are the whole tree's: they run once, in the step with the rest.
 if [ -z "$parte" ] || [ "$parte" = resto ]; then
+  section 'modulos-go (its own test, offline)'
+  bash hack/test-modulos-go.sh
   section generate
   controller-gen object paths=./api/... paths=./internal/spec/...
   controller-gen crd paths=./api/... output:crd:dir=deploy/crds

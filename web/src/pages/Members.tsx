@@ -1,3 +1,4 @@
+import { CabeceraAcceso } from "../components/accesos";
 import { useEffect, useState } from "react";
 import { Senales } from "../components/senales";
 import { Link, useSearchParams } from "react-router-dom";
@@ -49,15 +50,21 @@ export function Members({ me, role, org }: { me: string; role: MemberRole; org?:
   const admin = role === "admin";
   const act = (p: Promise<unknown>) => { setErr(undefined); p.then(reload, setErr); };
   const agregando = admin && params.has("agregar");
-  const elegido = agregando ? undefined : data?.find((m) => m.login === params.get("persona")) ?? data?.find((m) => m.login.toLowerCase() === me.toLowerCase()) ?? data?.[0];
+  const persona = params.get("persona");
+  // Only the unfiltered list may default to a different account.
+  const elegido = agregando ? undefined : persona !== null
+    ? data?.find((m) => m.login === persona)
+    : data?.find((m) => m.login.toLowerCase() === me.toLowerCase()) ?? data?.[0];
   const yo = (login: string) => login.toLowerCase() === me.toLowerCase();
   return (
     <>
-      <h1>{t("Members")}</h1>
-      <p className="sub" style={{ marginBottom: 0 }}>{t("People who can sign in here, and what each may do. You are {role}.", { role: t(memberRoleLabel[role]).toLowerCase() })}</p>
+      <CabeceraAcceso lugar="members" title={t("Members")}>
+        <p className="sub">{t("People who can sign in here, and what each may do. You are {role}.", { role: t(memberRoleLabel[role]).toLowerCase() })}</p>
+      </CabeceraAcceso>
       <ErrorBox error={err ?? error} />
+      {!!error && <button onClick={reload}>{t("Try again")}</button>}
       {!data && !error ? <EsqListaDetalle cabeza={false} /> : (
-        <div className="lista-detalle">
+        <div className="lista-detalle acceso-miembros">
           <aside className="ld-lista">
             {admin && <button className="primary" onClick={() => setParams({ agregar: "1" }, { replace: true })}>{t("Add someone")}</button>}
             {(["admin", "collaborator", "guest"] as MemberRole[]).map((r) => {
@@ -77,6 +84,11 @@ export function Members({ me, role, org }: { me: string; role: MemberRole; org?:
               );
             })}
           </aside>
+          {data && !agregando && !elegido && (
+            <div className="ld-detalle" role="status">
+              {persona !== null ? t("This member is unavailable. Choose a person from the list.") : t("No members to show.")}
+            </div>
+          )}
           {agregando && <AddMember onDone={(login) => { reload(); setParams({ persona: login }, { replace: true }); }} onCancel={() => setParams({}, { replace: true })} />}
           {elegido && (
             <main className="ld-detalle" key={elegido.login}>

@@ -336,6 +336,24 @@ export interface IntegrationStatus {
   state?: "queued" | "testing" | "passed" | "failed" | "superseded" | "merged";
   candidateId?: number;
   publishable?: boolean;
+  turn?: number; // its place among the app's open requests, 1 for the one tested now
+  merges?: boolean; // rendimiento merges it once it passes (encargo 118)
+}
+
+/**
+ * Where a pull request stands in its app's integration queue (encargo 118, internal/store.IntegrationTurn): waiting its
+ * turn, tested now on top of the default branch, or taken out because that failed.
+ */
+export interface IntegrationTurn {
+  id: number;
+  pull: number;
+  branch: string;
+  head: string;
+  state: "queued" | "testing" | "failed";
+  turn?: number;
+  run?: number; // the candidate's run
+  failed?: string[]; // the candidate's failed steps
+  at: string;
 }
 
 export interface Run {
@@ -353,7 +371,7 @@ export interface Run {
   steps?: Step[];
   /** The pull request rendimiento tried to merge when this run passed, and what became of it. */
   pull?: number;
-  merge?: "merged" | "conflict" | "blocked" | "resolved";
+  merge?: "merged" | "conflict" | "blocked" | "resolved" | "queued" | "broke";
   /** Who said in rendimiento that this commit is to be merged. */
   approvedBy?: string;
   /** What the app's policies decided for this commit, and who said yes (encargo 116); none until they looked at it. */
@@ -524,6 +542,7 @@ export interface App {
   // app's setting; its rendimiento.yaml's ai.soloLocal is in spec.ai).
   soloLocal?: boolean;
   mergeAny: boolean; // any open pull request, not only the runs a person approved in rendimiento
+  integrationQueue?: boolean; // merging by itself, each pull request is tested on top of the default branch first (encargo 118)
   repo: string;
   installationId: number;
   /** Where its code lives: GitHub, a GitLab or a Forgejo (whose repo starts with its address, git.example.com/group/project) or Bitbucket (bitbucket.org/workspace/repo). */
@@ -1040,6 +1059,11 @@ export interface AISettings {
   /** The estimator corrects its table by what the coding agent spent (false: the fixed table). */
   estimateLearn: boolean;
   autoEncargo: AutoEncargo;
+  /** A comment its agent did not answer in time goes to the coding agent (encargo 177); absent from an older platform. */
+  relevo?: boolean;
+  /** A key that called in these minutes is in use, and gets relevoPlazoMin minutes to answer. */
+  relevoActivaMin?: number;
+  relevoPlazoMin?: number;
   updatedBy?: string;
   updatedAt: string;
 }
@@ -1310,7 +1334,7 @@ export interface Encargo {
  * Where a delivered encargo's work is: its branch, and its pull request (pull 0 or missing: none). known is false
  * when the forja did not answer, so whether it has one is not known; repo and forja make the links.
  */
-export interface EncargoDelivery { branch: string; pull?: number; open?: boolean; merged?: boolean; known: boolean; repo: string; forja?: Forja; choques?: ChoquesEncargo }
+export interface EncargoDelivery { branch: string; pull?: number; open?: boolean; merged?: boolean; known: boolean; repo: string; forja?: Forja; choques?: ChoquesEncargo; cola?: IntegrationTurn }
 
 /**
  * What merging one ready (delivered) encargo's branch would do (internal/choques.Encargo, encargo 109): the files where
@@ -1374,6 +1398,8 @@ export interface Environment {
   domain?: string;
   replicas?: number;
   size?: string;
+  /** The server of one's own it runs on, over SSH (encargo 163). */
+  server?: string;
 }
 
 /** A version an environment before production got (store.EnvironmentVersion). Its number is shared with releases. */
@@ -1400,6 +1426,8 @@ export interface EnvironmentState {
   promotable: boolean;
   /** The environment's address. */
   url?: string;
+  /** The server of one's own it runs on, over SSH (encargo 163). */
+  servidor?: string;
   /** The steps of the newest version on its way here (or of the one that runs), from run (its run) to starting. */
   pasos?: PasoAmbiente[];
   run?: number;
@@ -1626,6 +1654,29 @@ export interface CorreAviso {
   propias?: number;
 }
 
+/** A systemd service that runs on a server of one's own (servidor.ServicioSistema). */
+export interface ServicioSistema {
+  nombre: string;
+  descripcion?: string;
+  /** Its sub-state: running, exited… */
+  estado: string;
+}
+
+/** What runs on a server of one's own besides rendimiento's (destino.CorreServidor, encargo 163). */
+export interface CorreServidor {
+  servidor: string;
+  nuestros: number;
+  sueltos?: CorreSuelto[];
+  servicios?: ServicioSistema[];
+  imagenes?: string[];
+}
+
+/** What runs on a server an app's environments run on (platform.CorreEnServidor). */
+export interface CorreEnServidor extends CorreServidor {
+  ambientes: string[];
+  error?: string;
+}
+
 /** «What runs there» (platform.CorreVista, encargo 162). */
 export interface CorreVista {
   /** cluster, computer, or "" where rendimiento deploys nowhere it can read. */
@@ -1633,6 +1684,8 @@ export interface CorreVista {
   ambientes?: CorreAmbiente[];
   sueltos?: CorreSuelto[];
   nuestros?: number;
+  /** The servers of one's own the app's environments run on (encargo 163). */
+  servidores?: CorreEnServidor[];
   adopciones?: CorreAdopcion[];
   avisos?: CorreAviso[];
   destino: string;
@@ -2254,6 +2307,7 @@ export interface Abiertas {
   dormantDays: number;
   ramas: Abierta[];
   partial?: boolean;
+  cola?: IntegrationTurn[]; // the app's integration queue, in order, then the ones that just failed (encargo 118)
 }
 
 // ---- caminos: an app's branches as roads (the Caminos tab) ----
@@ -2522,7 +2576,7 @@ export const api = {
   fixLog: (run: number, fix: number) => request<string>("GET", `/api/runs/${run}/fixes/${fix}/log`),
   judgeDiagnosis: (run: number, useful: boolean, cause = "") =>
     request<{ feedback: string; rutaEntry: number }>("POST", `/api/runs/${run}/diagnosis/feedback`, { useful, cause }),
-  saveIA: (v: { provider: AIProvider; kind?: string; baseUrl?: string; model?: string; capDollars: number; key?: string; removeKey?: boolean; autoDiagnose?: boolean; escalateTo?: string; escalateLimit?: number; encargoAutoDollars?: number; codeAgent?: CodeAgent; codeConcurrency?: number; codeRun?: boolean; estimateLearn?: boolean; autoEncargo?: AutoEncargo }) =>
+  saveIA: (v: { provider: AIProvider; kind?: string; baseUrl?: string; model?: string; capDollars: number; key?: string; removeKey?: boolean; autoDiagnose?: boolean; escalateTo?: string; escalateLimit?: number; encargoAutoDollars?: number; codeAgent?: CodeAgent; codeConcurrency?: number; codeRun?: boolean; estimateLearn?: boolean; autoEncargo?: AutoEncargo; relevo?: boolean; relevoActivaMin?: number; relevoPlazoMin?: number }) =>
     request<IAView>("PUT", "/api/ia", v),
   testIA: (prompt: string) => request<IAAnswer>("POST", "/api/ia/test", { prompt }),
   iaOrgs: () => request<IAOrgs>("GET", "/api/ia/orgs"),
@@ -2743,6 +2797,7 @@ export const api = {
   doEncargos: (ids: number[], notes?: Record<number, string>) => request<{ sent: number }>("POST", "/api/encargos/do", { ids, notes }),
   setAppAutoEncargo: (app: string, mode: AutoEncargo | "") => request<void>("PUT", `/api/apps/${app}/auto-encargo`, { mode }),
   setAppAutoMerge: (app: string, on: boolean, any: boolean) => request<void>("PUT", `/api/apps/${app}/auto-merge`, { on, any }),
+  setAppIntegrationQueue: (app: string, on: boolean) => request<void>("PUT", `/api/apps/${app}/integration-queue`, { on }),
   gitops: (app: string) => request<GitOpsVista>("GET", `/api/apps/${app}/gitops`),
   setGitOps: (
     app: string,
@@ -3321,6 +3376,60 @@ export interface RestoreDrillStatus {
   lastAttempt: RestoreDrillAttempt;
   lastSuccess?: RestoreDrillAttempt;
 }
+
+/** A server of one's own, over SSH, where environments can run (platform.ServidorVista, encargo 163). */
+export interface Servidor {
+  nombre: string;
+  host: string;
+  puerto?: number;
+  usuario: string;
+  /** The line to add to the server's ~/.ssh/authorized_keys. The private half never leaves rendimiento. */
+  llavePublica: string;
+  /** The fingerprint a person confirmed (SHA256:…); none until the first one is confirmed. */
+  huella?: string;
+  confirmadaPor?: string;
+  confirmadaEl?: string;
+  /** Its environments' services listen on the server's network too, not only its 127.0.0.1. */
+  publicar?: boolean;
+  creado: string;
+  /** The environments that name it, as app/environment. */
+  ambientes?: string[];
+}
+
+/** The servers, and whether this platform can keep them (it needs the sealed store of secrets). */
+export interface ServidoresVista {
+  disponible: boolean;
+  servidores: Servidor[];
+}
+
+/** What trying a server found (servidor.Prueba). */
+export interface PruebaServidor {
+  huella: string;
+  /** ok; sin-confirmar the first time (a person confirms huella); cambio when it is not the confirmed one; falla. */
+  estado: "ok" | "sin-confirmar" | "cambio" | "falla";
+  docker?: string;
+  systemd: boolean;
+  error?: string;
+}
+
+/** What a person gives for a server: the key is made by rendimiento. */
+export interface ServidorEntrada {
+  nombre: string;
+  host: string;
+  puerto?: number;
+  usuario: string;
+  publicar: boolean;
+}
+
+export const servidoresApi = {
+  listar: () => request<ServidoresVista>("GET", "/api/servidores"),
+  crear: (s: ServidorEntrada) => request<Servidor>("POST", "/api/servidores", s),
+  cambiar: (nombre: string, s: ServidorEntrada) => request<Servidor>("PUT", `/api/servidores/${encodeURIComponent(nombre)}`, s),
+  borrar: (nombre: string) => request<void>("DELETE", `/api/servidores/${encodeURIComponent(nombre)}`),
+  probar: (nombre: string) => request<PruebaServidor>("POST", `/api/servidores/${encodeURIComponent(nombre)}/probar`),
+  confirmarHuella: (nombre: string, huella: string) => request<Servidor>("POST", `/api/servidores/${encodeURIComponent(nombre)}/huella`, { huella }),
+  corre: (nombre: string) => request<CorreServidor>("GET", `/api/servidores/${encodeURIComponent(nombre)}/corre`),
+};
 
 export const envApi = {
   restoreDrills: () => request<RestoreDrillStatus[]>("GET", "/api/environment/restore-drills"),

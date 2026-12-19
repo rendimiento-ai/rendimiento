@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { api, session, timeAgo, type App, type CorreAdopcion, type CorreAjeno, type CorreAviso, type CorreSuelto, type CorreVista } from "../api";
+import { api, session, timeAgo, type App, type CorreAdopcion, type CorreAjeno, type CorreAviso, type CorreEnServidor, type CorreSuelto, type CorreVista } from "../api";
 import { locale, t, tn } from "../i18n";
 import { useConexion } from "../conexion";
 import { apagado } from "./conexion-aviso";
@@ -55,6 +55,7 @@ function Contenido({ app, v, writer, done }: { app: App; v: CorreVista; writer: 
       {v.sueltos?.map((s) => (
         <FilaSuelto key={s.nombre} app={app} s={s} abierta={abiertas.get(`/Container/${s.nombre}`)} writer={writer} done={done} />
       ))}
+      {v.servidores?.map((s) => <EnServidor key={s.servidor} app={app} s={s} abiertas={abiertas} writer={writer} done={done} />)}
       {v.avisos?.map((a, i) => <FilaAviso key={i} a={a} />)}
       {usos.map((a) => (
         <div key={a.ambiente} className="row" style={{ gap: 8, alignItems: "baseline", flexWrap: "wrap" }}>
@@ -65,6 +66,69 @@ function Contenido({ app, v, writer, done }: { app: App; v: CorreVista; writer: 
         </div>
       ))}
       {v.notas?.map((n) => <span key={n} className="small muted">{n}</span>)}
+    </div>
+  );
+}
+
+/** What runs on a server of one's own the app's environments run on (encargo 163): its containers of no project, which
+ * can be described in the project, and its systemd services, which are shown. */
+function EnServidor({ app, s, abiertas, writer, done }: { app: App; s: CorreEnServidor; abiertas: Map<string, CorreAdopcion>; writer: boolean; done: () => void }) {
+  const amb = s.ambientes[0] ?? "";
+  return (
+    <div className="stack" style={{ gap: 6, borderTop: "1px solid var(--line, #e5ded2)", paddingTop: 8 }}>
+      <span>
+        <span className="badge">{t("server")}</span>{" "}
+        {t("On the server {name}, where {envs} run:", { name: s.servidor, envs: s.ambientes.join(", ") })}
+      </span>
+      {s.error && <span className="small alert">{s.error}</span>}
+      {!s.error && (s.sueltos?.length ?? 0) === 0 && (s.servicios?.length ?? 0) === 0 && (
+        <span className="small"><span className="badge ok">{t("all in a project")}</span> {t("Everything that runs there belongs to a project.")}</span>
+      )}
+      {s.sueltos?.map((x) => (
+        <FilaEnServidor key={x.nombre} app={app} amb={amb} x={x} abierta={abiertas.get(`${amb}/Container/${x.nombre}`)} writer={writer} done={done} />
+      ))}
+      {(s.servicios?.length ?? 0) > 0 && (
+        <div className="stack" style={{ gap: 2 }}>
+          <span className="small">{t("Its systemd services, outside git (rendimiento.yaml cannot describe them; they are shown):")}</span>
+          <ul className="small" style={{ margin: 0 }}>
+            {s.servicios!.map((svc) => <li key={svc.nombre}><span className="mono">{svc.nombre}</span>{svc.descripcion && <span className="muted"> · {svc.descripcion}</span>} · {svc.estado}</li>)}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function FilaEnServidor({ app, amb, x, abierta, writer, done }: { app: App; amb: string; x: CorreSuelto; abierta?: CorreAdopcion; writer: boolean; done: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<unknown>();
+  const conexion = useConexion();
+  const describir = async () => {
+    setBusy(true);
+    setErr(undefined);
+    try {
+      await api.adoptarCorre(app.name, amb, "Container", x.nombre);
+      done();
+    } catch (e) {
+      setErr(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="stack" style={{ gap: 4 }}>
+      <div className="row between" style={{ gap: 8, flexWrap: "wrap" }}>
+        <span>
+          <span className="badge warn">{t("outside git")}</span>{" "}
+          {t("A container «{name}» that nobody describes.", { name: x.nombre })}
+        </span>
+        {writer && !abierta && (
+          <button className="primary" {...apagado(conexion, busy)} onClick={() => void describir()}>{busy ? t("Opening the pull request…") : t("Describe it in the project")}</button>
+        )}
+      </div>
+      <span className="small muted"><span className="mono">{x.imagen}</span> · {x.corriendo ? t("running") : x.estado || t("stopped")}</span>
+      {abierta && <Adopcion a={abierta} />}
+      <ErrorBox error={err} />
     </div>
   );
 }

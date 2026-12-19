@@ -312,6 +312,9 @@ export function Settings({ v, onSaved, parte }: { v: IAView; onSaved: () => void
   const [aLaVez, setALaVez] = useState(s.codeConcurrency || 1);
   const [learn, setLearn] = useState(s.estimateLearn);
   const [autoEncargo, setAutoEncargo] = useState<AutoEncargo>(s.autoEncargo);
+  const [relevo, setRelevo] = useState(s.relevo ?? true);
+  const [relevoActiva, setRelevoActiva] = useState(s.relevoActivaMin ?? 30);
+  const [relevoPlazo, setRelevoPlazo] = useState(s.relevoPlazoMin ?? 15);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [err, setErr] = useState<unknown>();
@@ -319,6 +322,7 @@ export function Settings({ v, onSaved, parte }: { v: IAView; onSaved: () => void
     setProvider(s.provider); setKind(s.kind ?? "anthropic"); setBaseUrl(s.baseUrl ?? "");
     setModel(s.model ?? ""); setCap(s.capMicros / 1e6); setAuto(s.autoDiagnose);
     setEscalateTo(s.escalateTo); setEscalateLimit(s.escalateLimit); setEncargoAuto(s.encargoAutoMicros / 1e6); setCodeAgent(s.codeAgent); setALaVez(s.codeConcurrency || 1); setLearn(s.estimateLearn); setAutoEncargo(s.autoEncargo); setKey("");
+    setRelevo(s.relevo ?? true); setRelevoActiva(s.relevoActivaMin ?? 30); setRelevoPlazo(s.relevoPlazoMin ?? 15);
   };
   // Polling brings a new object every time: reset only when the saved settings change.
   useEffect(reset, [JSON.stringify(s)]);
@@ -344,11 +348,14 @@ export function Settings({ v, onSaved, parte }: { v: IAView; onSaved: () => void
   if (codeAgent !== s.codeAgent) changes.push([t("The coding agent"), t(codeAgentName[s.codeAgent]), t(codeAgentName[codeAgent])]);
   if (aLaVez !== (s.codeConcurrency || 1)) changes.push([t("Encargos at once"), String(s.codeConcurrency || 1), String(aLaVez)]);
   if (learn !== s.estimateLearn) changes.push([t("Estimates"), t(s.estimateLearn ? "corrects the estimates" : "the fixed table"), t(learn ? "corrects the estimates" : "the fixed table")]);
+  if (relevo !== (s.relevo ?? true)) changes.push([t("Unanswered comments"), onOff(s.relevo ?? true), onOff(relevo)]);
+  if (relevo && relevoActiva !== (s.relevoActivaMin ?? 30)) changes.push([t("An agent is listening if it called in"), t("{n} min", { n: s.relevoActivaMin ?? 30 }), t("{n} min", { n: relevoActiva })]);
+  if (relevo && relevoPlazo !== (s.relevoPlazoMin ?? 15)) changes.push([t("Time to answer"), t("{n} min", { n: s.relevoPlazoMin ?? 15 }), t("{n} min", { n: relevoPlazo })]);
   if (Math.round(cap * 1e6) !== s.capMicros) changes.push([t("Monthly cap"), dollars(s.capMicros), dollars(Math.round(cap * 1e6))]);
 
   const save = (extra: { removeKey?: boolean } = {}) => {
     setBusy(true); setErr(undefined);
-    api.saveIA({ provider, kind, baseUrl, model, capDollars: cap, key: key || undefined, autoDiagnose: auto, escalateTo, escalateLimit, encargoAutoDollars: encargoAuto, codeAgent, codeConcurrency: aLaVez, estimateLearn: learn, autoEncargo, ...extra })
+    api.saveIA({ provider, kind, baseUrl, model, capDollars: cap, key: key || undefined, autoDiagnose: auto, escalateTo, escalateLimit, encargoAutoDollars: encargoAuto, codeAgent, codeConcurrency: aLaVez, estimateLearn: learn, autoEncargo, relevo, relevoActivaMin: relevoActiva, relevoPlazoMin: relevoPlazo, ...extra })
       .then(() => { setBusy(false); setKey(""); setSaved(true); onSaved(); }, (e) => { setBusy(false); setErr(e); });
   };
   const allowance = Math.min(s.allowanceMicros, s.capMicros);
@@ -485,6 +492,22 @@ export function Settings({ v, onSaved, parte }: { v: IAView; onSaved: () => void
               </label>
             ))}
           </div>
+        </fieldset>
+        <fieldset className="ia-relevo stack" style={{ gap: 6 }} disabled={!admin}>
+          <legend>{t("Unanswered comments")}</legend>
+          <label className="row" style={{ gap: 6 }}>
+            <input type="checkbox" checked={relevo} onChange={(e) => setRelevo(e.target.checked)} />
+            <span>{t("Pass a comment its agent did not answer to the coding agent")}</span>
+          </label>
+          <p className="small muted" style={{ margin: 0 }}>{t("A comment on an agent's encargo waits for that agent: {plazo} minutes if it is listening (it called in the last {activa} minutes or has a cargo open), none if it is not. Then rendimiento opens an encargo for the coding agent to answer it, which is cancelled if the agent answers before it starts; the thread and the bell say who has it. It needs the coding agent on.", { plazo: relevoPlazo, activa: relevoActiva })}</p>
+          {relevo && <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
+            <label className="small">{t("An agent is listening if it called in")}{" "}
+              <input type="number" min={1} max={1440} value={relevoActiva} onChange={(e) => setRelevoActiva(Math.max(1, Math.min(1440, Number(e.target.value) || 1)))} style={{ width: 70 }} /> {t("minutes")}
+            </label>
+            <label className="small">{t("Time to answer")}{" "}
+              <input type="number" min={1} max={1440} value={relevoPlazo} onChange={(e) => setRelevoPlazo(Math.max(1, Math.min(1440, Number(e.target.value) || 1)))} style={{ width: 70 }} /> {t("minutes")}
+            </label>
+          </div>}
         </fieldset>
         <div className="stack" style={{ gap: 4 }}>
           <div className="row between">

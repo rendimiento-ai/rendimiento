@@ -183,8 +183,11 @@ func (s *Store) lock(ctx context.Context, key int64, every, latido time.Duration
 	l := &Lease{Ctx: lctx, Token: token, Lost: lost, cancel: cancel, freeze: make(chan struct{})}
 	var lostOnce sync.Once
 	perder := func(why error) {
-		lostOnce.Do(func() { l.Why = why; close(lost) })
-		cancel()
+		// Ctx ends before Lost is closed: whoever wakes on Lost finds the
+		// work context already done (it was the other way round, and a
+		// reader between the two saw a lost lease whose context went on:
+		// TestLockQueueLostAndFenced, run 2746).
+		lostOnce.Do(func() { l.Why = why; cancel(); close(lost) })
 	}
 	go func() { // the heartbeat, on the lock's own connection
 		defer close(beat)
