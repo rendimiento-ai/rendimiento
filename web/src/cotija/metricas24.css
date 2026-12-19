@@ -49,10 +49,6 @@
 }
 
 /* Uso: what is noted and the switch. */
-.uso-que .uso24-porque {
-  margin: 0 0 14px;
-  font-size: 15px;
-}
 .uso-que .uso-columnas {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -69,7 +65,7 @@
   margin: 30px 0 4px;
 }
 
-/* Uso: the longest common path, a page per stop, numbered. */
+/* Uso: the longest common path, a page per stop. */
 .camino24 .uso-camino {
   list-style: none;
   display: flex;
@@ -89,67 +85,12 @@
   border-top: 2px dashed var(--line24);
   margin: 0 6px;
 }
-.camino24 .uso-camino span {
-  display: inline-grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: var(--sand24);
-  color: var(--red24);
-  font-weight: 800;
-  font-size: 13px;
-}
 .camino24 .uso-camino b {
   background: var(--soft24);
   border-radius: 10px;
   padding: 7px 10px;
 }
 
-/* Uso: the four lists, each row's share as a bar like Números' comparison by app. */
-.barras24-todas {
-  margin-top: 18px;
-}
-.barras24 table {
-  width: 100%;
-  border-collapse: collapse;
-}
-.barras24.vis-top td {
-  padding: 8px 0;
-  border: 0;
-  vertical-align: top;
-  font-size: 15px;
-}
-.barras24.vis-top td:first-child {
-  width: 100%;
-}
-.barras24 .vis-label {
-  white-space: normal;
-  display: block;
-  overflow-wrap: anywhere;
-}
-.barras24 td i {
-  display: block;
-  height: 8px;
-  margin-top: 6px;
-  border-radius: 9px;
-  background: var(--sand24);
-}
-.barras24 td em {
-  display: block;
-  height: 100%;
-  border-radius: 9px;
-}
-.barras24.uso-lentas td em {
-  background: repeating-linear-gradient(135deg, var(--red24) 0 6px, #d3613c 6px 10px);
-}
-.barras24.vis-top td.uso-valor {
-  width: auto;
-  padding-left: 12px;
-  white-space: nowrap;
-  font-weight: 750;
-  text-align: right;
-}
 .tiempos24 {
   margin-top: 18px;
 }
@@ -160,7 +101,7 @@
   margin-top: 18px;
 }
 
-/* Señales: the switch, the next one, the ones sent and those received. */
+/* Señales: the switch, the next one and those received. */
 .interruptor24 p {
   margin: 0 0 14px;
   font-size: 15px;
@@ -174,51 +115,13 @@
   font-weight: 750;
   min-height: 44px;
 }
-:is(.proxima24, .enviadas24) pre {
+.proxima24 pre {
   overflow-x: auto;
   max-height: 320px;
   margin: 0;
   background: var(--soft24);
   border-radius: 12px;
   padding: 12px;
-}
-.enviadas24 {
-  margin-top: 18px;
-}
-.enviadas24 .caption24 {
-  margin-bottom: 10px;
-}
-.lista24 details {
-  border-top: 1px solid var(--line24);
-  padding: 10px 0;
-}
-.lista24 details:first-child {
-  border-top: 0;
-}
-.lista24 summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 10px;
-  color: var(--text);
-  font-weight: 600;
-}
-.lista24 summary strong {
-  color: var(--red24);
-}
-.lista24 summary i {
-  flex-basis: 100%;
-  height: 8px;
-  border-radius: 9px;
-  background: var(--sand24);
-}
-.lista24 summary em {
-  display: block;
-  height: 100%;
-  border-radius: 9px;
-}
-.lista24 pre {
-  margin-top: 10px;
 }
 .recibidas24 {
   margin-top: 32px;
@@ -241,19 +144,8 @@
   .pagina24 :is(.uso24, .senales24) h3 {
     font-size: 18px;
   }
-  .rango24 .choose24 {
-    width: 100%;
-  }
-  .rango24 .choose24 button {
-    flex: 1;
-  }
   .camino24 .uso-camino li + li::before {
     width: 12px;
     margin: 0 4px;
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  :root:not([data-motion="off"]) :is(.barras24 td em, .lista24 summary em) {
-    transition: width 0.35s ease;
   }
 }
