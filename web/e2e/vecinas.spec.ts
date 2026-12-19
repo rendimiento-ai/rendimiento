@@ -107,7 +107,7 @@ test("an organization's administrator creates an app from her own GitHub", async
   const problemasSuyos = vigilar(suya);
   try {
     await suya.goto("/");
-    await expect(suya.locator(".secciones24 a[href='/new']"), "an administrator sees New app").toBeVisible();
+    await expect(suya.locator("header.topbar a.btn.primary[href='/new']"), "an administrator sees New app").toBeVisible();
     await suya.goto("/new");
     const conectar = suya.locator(".conectar-github button");
     const huerto = suya.locator("button.ld-item", { has: suya.locator(".ld-nombre", { hasText: /^huerto$/ }) });

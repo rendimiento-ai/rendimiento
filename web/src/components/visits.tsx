@@ -345,13 +345,6 @@ export function VisitsTab({ app }: { app: App }) {
   );
 }
 
-/** Dashboard loads on its own. Numbers already has the summary. */
-export function VisitsPanel() {
-  const { data } = usePoll(api.visitsSummary, [], 300000);
-  if (!data || !data.configured || (data.apps.length === 0 && !data.platform)) return null;
-  return <VisitorsSummary data={data} />;
-}
-
 export function VisitorsSummary({ data }: { data: VisitsSummary }) {
   const c = data.current, p = data.previous, own = data.platform;
   const max = Math.max(...data.apps.map((a) => a.current.visitors), own?.current.visitors ?? 0, 1);

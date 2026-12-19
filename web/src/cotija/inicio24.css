@@ -547,6 +547,9 @@
   transform-origin: 26px 51px;
   transition: transform 0.9s ease, filter 0.9s ease;
 }
+.maceta24.marchita {
+  translate: -5px 0;
+}
 .maceta24.marchita .corola {
   transform: rotate(26deg) translate(5px, 2px);
   filter: saturate(0.62);
@@ -830,6 +833,14 @@
   .pagina24 .filtros24 button {
     padding: 10px;
     font-size: 14px;
+  }
+}
+@media (max-width: 900px) {
+  .pagina24 .filtros24 button {
+    overflow-wrap: normal;
+  }
+  .filtros24 .ficha24 {
+    display: none;
   }
 }
 @media (max-width: 780px) {

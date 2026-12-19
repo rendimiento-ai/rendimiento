@@ -71,7 +71,11 @@ function useCuentas(environment: boolean) {
   return { abiertos: problemas?.open ?? 0, nueva, desplegar: !nueva && !!version?.status?.manifests?.changed?.length };
 }
 
+// Where the Guide opens the book from each page: the tour's own section.
+const guias: Record<string, string> = { "/": "apps", "/new": "new-app", "/services": "services", "/numeros": "numbers" };
+
 export function Marco({ actions, environment, inbox }: { actions: ReactNode; environment: boolean; inbox: boolean }) {
+  const path = useLocation().pathname;
   const [menu, setMenu] = useState("");
   const nav = useRef<HTMLElement>(null);
   const { abiertos, nueva, desplegar } = useCuentas(environment);
@@ -190,9 +194,7 @@ export function Marco({ actions, environment, inbox }: { actions: ReactNode; env
           <a
             className="guia24"
             href={
-              lang === "es"
-                ? "https://aprende.rendimiento.ai/start/tour/#numbers"
-                : "https://learn.rendimiento.ai/start/tour/#numbers"
+              (lang === "es" ? "https://aprende" : "https://learn") + ".rendimiento.ai/start/tour/#" + (guias[path] ?? "top-bar")
             }
             aria-label={t("Guide")}
           >

@@ -169,11 +169,10 @@
 }
 .hero24 {
   position: relative;
-  min-height: 191px;
+  min-height: 182px;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  padding: 28px 0 22px;
+  padding: 31px 0 23px;
 }
 .hero24 > *:not(svg) {
   max-width: 52%;
@@ -206,7 +205,7 @@
   position: absolute;
   right: 0;
   bottom: 0;
-  max-height: 100%;
+  max-height: 188px;
 }
 .pueblo24 .day6 {
   display: var(--cede-display, inline);
@@ -225,28 +224,31 @@
 }
 .secciones24 > div {
   display: flex;
+  padding: 0 6px;
 }
 .secciones24 a,
 .secciones24 button {
   flex: 1;
   min-width: 0;
   color: var(--text);
+  min-height: 86px;
   padding: 14px 10px;
   gap: 10px;
   line-height: 1.2;
   border-bottom: 3px solid transparent;
 }
-.secciones24 a:first-child {
-  padding-left: 16px;
-}
 .secciones24 a:is(:hover, [aria-current]) {
-  background: var(--sand24);
+  background: linear-gradient(transparent, var(--sand24));
   color: var(--red24);
   border-color: currentColor;
 }
 .secciones24 b,
 .secciones24 small {
   display: block;
+}
+.secciones24 b {
+  font-weight: 900;
+  line-height: 1.25;
 }
 .secciones24 small {
   font-size: 12px;
@@ -291,6 +293,9 @@
   .secciones24 > div {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
+  }
+  .secciones24 a {
+    min-height: 0;
   }
 }
 @media (max-width: 780px) {
@@ -350,6 +355,10 @@
     width: 100%;
     max-height: 186px;
   }
+  .secciones24 a,
+  .secciones24 button {
+    min-height: 0;
+  }
   .secciones24 button {
     display: flex;
     text-align: left;
@@ -374,9 +383,6 @@
   .secciones24 > div.open {
     display: grid;
     grid-template-columns: 1fr;
-  }
-  .secciones24 a:first-child {
-    padding-left: 10px;
   }
 }
 @media (max-width: 375px) {

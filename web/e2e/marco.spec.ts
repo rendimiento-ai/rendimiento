@@ -5,6 +5,12 @@ import { test, expect } from "./vigia";
 // other pages does, on a computer and on a phone: each page, the search, the
 // bell, the account with its organization, the theme, the movement and the
 // way out. (That it leads to every page is in paginas.spec.ts.)
+// The hummingbird shows where an AI can answer, which the test server has not.
+test.beforeEach(async ({ page }) => {
+  const ia = { id: "local", model: "qwen", mensajeMicros: 0, gratis: true };
+  await page.route("**/api/ayudante", (r) => r.fulfill({ json: { mensajes: [], ias: [ia], ia: "local", libro: "https://learn.example.com/" } }));
+});
+
 const sinDesborde = async (page: Page, ancho: number) => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(ancho);
 
 test("the frame at 1280 px: one row, and each thing at hand", async ({ page, problemas }, info) => {
@@ -20,6 +26,7 @@ test("the frame at 1280 px: one row, and each thing at hand", async ({ page, pro
   expect((await barra.boundingBox())!.height, "one row").toBeLessThan(80);
   await expect(page.locator(".secciones24 a")).toHaveCount(await page.locator("#opciones-apps a").count());
   await expect(page.locator('.secciones24 a[href="/new"]')).toBeVisible();
+  await expect(page.locator(".guia24")).toHaveAttribute("href", /\/start\/tour\/#apps$/);
   await sinDesborde(page, 1280);
 
   // A group opens with the keyboard, closes with Escape (back on its button) and with a click outside, and leads to its pages.
@@ -34,7 +41,7 @@ test("the frame at 1280 px: one row, and each thing at hand", async ({ page, pro
   await expect(opciones).toBeHidden();
   await expect(plaza).toBeFocused();
   await plaza.click();
-  await page.locator("main h1").click();
+  await page.mouse.click(2, 600); // the page's margin, which no menu covers
   await expect(opciones).toBeHidden();
   await plaza.click();
   await opciones.locator('a[href="/integrar"]').click();
@@ -105,7 +112,7 @@ for (const width of [390, 320]) {
       await expect(page.locator(`#opciones-${id}`)).toBeVisible();
       await dentro(`#opciones-${id}`);
     }
-    await page.locator("main h1").click();
+    await page.mouse.click(2, 600); // the page's margin, which no menu covers
     await page.locator("button.campana-boton").click();
     await dentro(".campana-panel");
     await page.keyboard.press("Escape");
