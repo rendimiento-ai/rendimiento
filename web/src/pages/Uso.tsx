@@ -3,9 +3,10 @@ import { Link } from "react-router-dom";
 import { api, session, timeAgo, type PaginaUso, type UsoView } from "../api";
 import { lang, t, tn } from "../i18n";
 import { iconos } from "../cotija/Arte";
-import { colores24, Encabezado24 } from "../cotija/Metricas24";
+import { colores24, Encabezado24, PeriodError } from "../cotija/Metricas24";
 import "../cotija/uso24.css";
-import { ErrorBox, usePoll } from "../components/ui";
+import { ErrorBox } from "../components/ui";
+import { usePeriod } from "../components/usePeriod";
 import { Esqueleto, Hueso } from "../components/esqueleto";
 import { DESCONOCIDA, type Accion } from "../uso";
 import { EtapasUso } from "../components/uso-etapas";
@@ -142,7 +143,7 @@ function Barras({ title, caption, rows, empty }: { title: string; caption: strin
  */
 export function UsoPage() {
   const [dias, setDias] = useState(14);
-  const { data, error, setData, reload } = usePoll(() => api.uso(dias), [dias], 60000);
+  const { data, error, setData, reload } = usePeriod(dias, api.uso);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>();
   const cambiar = async (on: boolean) => {
@@ -165,8 +166,6 @@ export function UsoPage() {
       <Encabezado24 motivo="monarcas" icon={iconos.users} trail={<>{t("Apps")} · {t("Numbers")} · {t("Usage")}</>} title={t("Use of the interface")} flags={c ? c.paginas.length : 0}>
         <p>{t("Follow the busiest paths and find where the data takes long to show.")}</p>
       </Encabezado24>
-      <ErrorBox error={error} />
-      {!!error && <button className="n24-retry" onClick={reload}>{t("Try again")}</button>}
       <section className="rango24 tool24">
         <div>
           <h2>{t("How rendimiento is used")}</h2>
@@ -181,6 +180,7 @@ export function UsoPage() {
           ))}
         </div>
       </section>
+      {!!error && <PeriodError error={error} reload={reload} />}
       {!data && !error && (
         <Esqueleto className="stack">
           <Hueso h={166} r={18} />

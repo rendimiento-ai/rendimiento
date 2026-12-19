@@ -161,6 +161,8 @@ The first build of a service is the slowest: base images and dependencies are do
 
 ## Reading a failed build
 
+When you open a different run, its step selection, logs and security review start fresh. If the review cannot be loaded, choose **Try again** to read it again without starting a build. A run without a recorded review has no verdict. Only a completed review can report that nothing was found.
+
 The run page shows each step's log. For builds, BuildKit's output shows each Dockerfile (or Railpack) step, its cache status (`CACHED` or the time it took) and, on failure, the command's output. The GitHub check links to the run.
 
 ## Retrying what failed {#retrying-what-failed}
@@ -173,6 +175,8 @@ Sometimes a step fails for the cluster, not for the code: a test environment tha
 - **Flaky steps:** a step that failed and then passed on the same commit stumbled. Three stumbles in 30 days make it **flaky**: the run page marks it, and it shows as a problem. Retrying hides a flaky test; fixing it does not.
 
 ## Runs by branch {#runs-by-branch}
+
+In **By branch** and **All runs**, search the last 50 runs by number (for example, `701` or `#701`), full commit SHA or its prefix. If two commits start alike, enter more characters. In a collapsed branch, open the matching run directly, even if a later run took place on that branch.
 
 The app's **Runs** tab opens **By branch**: one row per branch, from its last 50 runs and its work board, with the state of its last run and its runs as dots, from the oldest to the last (the last one bigger, a running one pulsing). The rows come in groups, what needs you first:
 

@@ -44,9 +44,16 @@ function Seccion({ m }: { m: MedidasEtapa }) {
 
 /** The stages over the days' views, and the comparison of the one chosen. */
 export function EtapasUso({ dias }: { dias: number }) {
-  const { data, error } = usePoll(() => api.usoEtapas(Math.max(dias, 30)), [dias], 0);
+  const windowDays = Math.max(dias, 30);
+  const { data, error, reload } = usePoll(() => api.usoEtapas(windowDays), [windowDays], 0);
   const [elegida, setElegida] = useState<number>();
-  if (error) return <ErrorBox error={error} />;
+  if (error) return (
+    <section className="card stack uso-etapas">
+      <h3>{t("Stages")}</h3>
+      <ErrorBox error={error} />
+      <button onClick={reload}>{t("Try again")}</button>
+    </section>
+  );
   if (!data) return <EsqBloques alturas={[220]} />;
   const etapas = data.etapas;
   const e: Etapa | undefined = etapas.find((x) => x.release === elegida) ?? etapas[etapas.length - 1];
@@ -60,6 +67,7 @@ export function EtapasUso({ dias }: { dias: number }) {
     <section className="card stack uso-etapas" aria-labelledby="uso-etapas-titulo">
       <div className="row between" style={{ flexWrap: "wrap", gap: 8 }}>
         <h3 id="uso-etapas-titulo" style={{ margin: 0 }}>{t("Stages")}</h3>
+        <small>{t("Last {n} days", { n: windowDays })}</small>
         <span className="small muted">{t("Each release of rendimiento that changed the interface is a stage: its flag shows what it did to the clicks.")}</span>
       </div>
       {data.sin === "propia" && <p className="small muted" style={{ margin: 0 }}>{t("The stages come from rendimiento's own releases (SELF_APP), and this installation does not build itself.")}</p>}

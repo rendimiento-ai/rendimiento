@@ -1,0 +1,3 @@
+- **Usage and Universe:** changing the period clears the previous figures. If the request fails, you can retry the selected period. Stages labels its own 30-day window.
+- **Numbers:** a shared Umami site counts once in the daily chart and rolling totals, while each app keeps its own figures.
+- **Guide:** Usage, Señales de vida, Universe and AI open their own chapters.

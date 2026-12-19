@@ -809,6 +809,15 @@ func TestVisitsAPI(t *testing.T) {
 	if r.StatusCode != 200 || json.Unmarshal([]byte(body), &chart) != nil || len(chart.Dates) != 7 || len(chart.Apps) != 1 || chart.Apps[0].App != "shop" || strings.Contains(body, `"platform"`) {
 		t.Fatalf("daily visits for a collaborator: %d %s", r.StatusCode, body)
 	}
+	if err := e.store.CreateApp(ctx, &store.App{Name: "second", Repo: "p0dxD/second", DefaultBranch: "main", Spec: sp}); err != nil {
+		t.Fatal(err)
+	}
+	r, body = e.do(t, "GET", "/api/stats/visits", "", me, nil)
+	sum = VisitsSummary{}
+	if r.StatusCode != 200 || json.Unmarshal([]byte(body), &sum) != nil || len(sum.Apps) != 2 ||
+		sum.Current.Visitors != 7 || sum.Previous.Visitors != 5 || sum.Apps[0].Current.Visitors != 7 || sum.Apps[1].Current.Visitors != 7 {
+		t.Fatalf("a shared website counts once in totals and on each app: %d %s", r.StatusCode, body)
+	}
 }
 
 // The welcome page's activity is off unless asked for, and names only the app.

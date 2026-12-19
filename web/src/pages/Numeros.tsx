@@ -30,7 +30,8 @@ function Week({ data }: { data: DailyVisits }) {
   const [metric, setMetric] = useState<"visits" | "pageviews">("visits");
   const [day, setDay] = useState(6);
   const app = data.apps.find((a) => a.app === site);
-  const values = app?.[metric] ?? data.dates.map((_, i) => sum(data.apps.map((a) => a[metric][i])));
+  // Older servers do not return the total across distinct sites.
+  const values = app?.[metric] ?? data.total?.[metric] ?? data.dates.map((_, i) => sum(data.apps.map((a) => a[metric][i])));
   const totals = data.apps.map((a) => sum(a[metric]));
   const largest = Math.max(1, ...totals);
   const maximum = Math.max(1, ...values);
@@ -108,6 +109,9 @@ function Week({ data }: { data: DailyVisits }) {
           <section className="panel24 compare24">
             <small>{t("Comparison · 7 days")}</small>
             <h2>{t("By app")}</h2>
+            {data.total && sum(totals) > sum(data.total[metric]) && (
+              <small>{t("Shared sites appear under each app and count only once in the total.")}</small>
+            )}
             {data.apps.map((a, i) => (
               <button className="bar24" key={a.app} aria-pressed={app === a} onClick={() => setSite(a.app)}>
                 <span>{a.app}</span>

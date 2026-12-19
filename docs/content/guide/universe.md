@@ -4,6 +4,8 @@ The **Universe** page shows your whole world of apps on one map: every app, the 
 
 No setup is needed: the map is made from what rendimiento already knows.
 
+Changing the period clears the previous map. If the query fails, choose **Try again** to reload that period or select another one.
+
 ## What is on the map
 
 The map is a valley with its pueblos, seen from a hill:

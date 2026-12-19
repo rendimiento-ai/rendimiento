@@ -4,6 +4,8 @@ La página **Universo** muestra todo su mundo de aplicaciones en un solo mapa: c
 
 No hace falta configurar nada: el mapa se arma con lo que rendimiento ya sabe.
 
+Al cambiar de periodo se retira el mapa anterior. Si falla la consulta, pulse **Intentar de nuevo** para volver a consultar ese periodo o elija otro.
+
 ## Qué hay en el mapa {#what-is-on-the-map}
 
 El mapa es un valle con sus pueblos, visto desde un cerro:

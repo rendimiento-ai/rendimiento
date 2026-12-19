@@ -4,6 +4,8 @@ rendimiento notes how its own pages are used, so that clicks can be taken away w
 
 Choose 7, 14 or 30 days. One monarch flies over the town at the top for each page of **the longest common path** (up to 8), and none until people walk at least three pages the same way. The path comes first, with how often each page was opened. Then come the four lists (most opened pages, slowest to show their data, most common moves, actions used most), each row with a bar for its share. On a phone each measured page has a card with its average, the share of loads taking at least two seconds and the sample size. The tabs under the town return to **Numbers** or open **Señales de vida**.
 
+When you change the period, the previous counts disappear. If the query fails, choose **Try again** to read the selected period. **Stages** shows the last 30 days separately, even when you pick 7 or 14 days above.
+
 ## What is noted {#what-is-noted}
 
 On every move inside the interface, the browser queues one line and sends the queue every 15 seconds, and when the tab is hidden or closed:

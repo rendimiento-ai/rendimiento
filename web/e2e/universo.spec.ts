@@ -247,3 +247,56 @@ test("nothing spills over at any width", async ({ page }) => {
     }
   }
 });
+
+test("a failed window change hides the previous map until the selected window succeeds", async ({ page }) => {
+  let fail = true;
+  await ejemplo(page);
+  await page.route("**/api/universe?**", route => {
+    const window = new URL(route.request().url()).searchParams.get("window");
+    if (fail && window === "24h") return route.fulfill({ status: 503, json: { error: "period unavailable" } });
+    return route.fulfill({ json: { ...mundo(), window } });
+  });
+  await page.goto("/universe");
+  await expect(page.locator(".guia24")).toHaveAttribute("href", /\/guide\/universe\/$/);
+  const select = page.locator(".u24-modos select");
+  await expect(select).toHaveValue("1h");
+  await select.selectOption("24h");
+  const retry = page.locator(".universo24 .n24-retry");
+  await expect(retry).toBeVisible();
+  await expect(select).toHaveValue("24h");
+  await expect(page.locator(".u24-cuerpo")).toHaveCount(0);
+  fail = false;
+  const request = page.waitForRequest(r => r.url().includes("window=24h"));
+  await retry.click();
+  await request;
+  await expect(page.locator(".u24-cuerpo")).toBeVisible();
+  await expect(retry).toHaveCount(0);
+});
+
+test("a late manual refresh cannot replace a newer period", async ({ page }) => {
+  await ejemplo(page);
+  let finish!: () => void;
+  const delayed = new Promise<void>(resolve => { finish = resolve; });
+  await page.route("**/api/universe?**", async route => {
+    const params = new URL(route.request().url()).searchParams;
+    if (params.has("refresh")) {
+      await delayed;
+      return route.fulfill({ status: 503, json: { error: "old refresh failed" } });
+    }
+    return route.fulfill({ json: { ...mundo(), window: params.get("window") } });
+  });
+  await page.goto("/universe");
+  const started = page.waitForRequest(r => r.url().includes("refresh=1"));
+  await page.locator(".u24-otra").click();
+  await started;
+  const select = page.locator(".u24-modos select");
+  await select.selectOption("24h");
+  await expect(page.locator(".u24-cuerpo")).toBeVisible();
+  const done = page.waitForResponse(r => r.url().includes("refresh=1"));
+  finish();
+  await (await done).finished();
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await expect(select).toHaveValue("24h");
+  await expect(page.locator(".u24-cuerpo")).toBeVisible();
+  await expect(page.locator(".universo24 .n24-retry")).toHaveCount(0);
+});
