@@ -159,6 +159,12 @@ Todo se vuelve a construir cuando cambia `rendimiento.yaml`, en las ejecuciones 
 
 La primera construcción de un servicio es la más lenta: se descargan las imágenes base y las dependencias, y los paquetes nativos (las ruedas de Python, por ejemplo) pueden compilarse. Después, cada imagen se construye siempre en el mismo demonio de BuildKit y reutiliza su caché; un cambio solo de código suele tardar de unos segundos a un par de minutos. Varias aplicaciones construyendo a la vez usan nodos distintos. Un paso puede durar hasta 45 minutos (`STEP_TIMEOUT`), contados desde que arranca su comando: esperar un nodo con lugar y bajar sus imágenes tiene sus propios 45 minutos (`STEP_START_WAIT`), y como máximo corren 4 a la vez en todo el clúster (`MAX_PARALLEL_STEPS`).
 
+### En espera de un nodo {#waiting-for-a-node}
+
+Abra la ejecución y elija el paso en espera. Encima del registro compare lo que pide con la CPU y la memoria disponibles después de las reservas en cada nodo. Un nodo con poco uso puede tener su CPU reservada. Revise los ajustes, la arquitectura de la imagen y el espacio en disco de los nodos «a ratos». Con menos del 15 % de disco libre dejan de recibir pruebas con caché, aunque pueden seguir construyendo imágenes.
+
+Después de tres minutos, cada paso anterior protege espacio en un nodo compatible. Los demás pueden aprovechar el espacio restante. La plataforma toma en cuenta dónde quedará espacio al terminar los trabajos en curso y vuelve a comprobar las reservas reales antes de iniciar cada paso.
+
 ## Leer una construcción fallida {#reading-a-failed-build}
 
 Cuando abre otra ejecución, la selección del paso, los registros y la revisión de seguridad corresponden a esa ejecución. Si falla la consulta de seguridad, pulse **Intentar de nuevo** para repetirla sin iniciar otra construcción. Si no hay una revisión registrada, se desconoce el resultado. Solo una revisión terminada puede indicar que no se encontró nada.

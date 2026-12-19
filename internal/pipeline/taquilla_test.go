@@ -581,3 +581,42 @@ func TestRecortarPod(t *testing.T) {
 		t.Fatalf("lost what counts: %d %+v", c, r)
 	}
 }
+
+// Two simultaneous runs. Only worker3 can fit the older browser suite
+// once its current CI reservation ends. The other workers must stay usable.
+func TestTaquillaDosEjecuciones(t *testing.T) {
+	k := &KubeExecutor{}
+	viejo := &turno{spec: podTaq("2050m"), desde: time.Now().Add(-2 * taquillaTurno)}
+	yo := &turno{spec: podTaq("1050m"), desde: time.Now()}
+	k.taq().fila = []*turno{viejo, yo}
+	f := &foto{nodos: []corev1.Node{*nodoTaq("worker1", "4"), *nodoTaq("worker2", "4"), *nodoTaq("worker3", "4")},
+		libre: map[string][2]int64{"worker1": {1897, 3 << 30}, "worker2": {1960, 4 << 30}, "worker3": {275, 3 << 30}},
+		finCI: map[string][2]int64{"worker3": {2325, 4 << 30}}}
+	if !k.miTurno(yo, "worker2", f) || k.miTurno(yo, "worker3", f) {
+		t.Fatal("only worker3 should be protected")
+	}
+	if got := k.espera(yo, f); !strings.Contains(got, "worker3:275:3221225472:cpu+priority") {
+		t.Fatal(got)
+	}
+	yo.spec = &corev1.Pod{}
+	if !k.miTurno(yo, "worker3", f) {
+		t.Fatal("a zero request takes nothing from the older step")
+	}
+	f.libre["worker3"] = [2]int64{2325, 4 << 30}
+	yo.spec = podTaq("275m")
+	if !k.miTurno(yo, "worker3", f) {
+		t.Fatal("the spare 275m should be usable")
+	}
+	yo.spec = podTaq("276m")
+	if k.miTurno(yo, "worker3", f) {
+		t.Fatal("must leave 2050m")
+	}
+	f.libre["worker3"] = [2]int64{3500, 1536 << 20}
+	if k.miTurno(yo, "worker3", f) {
+		t.Fatal("must also leave memory")
+	}
+	k.taq().fila = []*turno{yo}
+	if !k.miTurno(yo, "worker3", f) {
+		t.Fatal("cancelled turn still protected")
+	}
+}

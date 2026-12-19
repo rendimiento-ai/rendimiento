@@ -159,6 +159,12 @@ Everything is rebuilt when `rendimiento.yaml` changes, for manual runs, for serv
 
 The first build of a service is the slowest: base images and dependencies are downloaded, and native packages (Python wheels, for example) may compile. After that, each image builds on the same BuildKit daemon every time and reuses its cache; a code-only change typically takes seconds to a couple of minutes. Several apps building at once use different nodes. A step may run up to 45 minutes (`STEP_TIMEOUT`), counted from when its command starts: waiting for a node with room and pulling its images have their own 45 minutes (`STEP_START_WAIT`); at most 4 run at once across the cluster (`MAX_PARALLEL_STEPS`).
 
+### Waiting for a node {#waiting-for-a-node}
+
+Open a run and select a waiting step. Above its log, compare its request with CPU and memory available after reservations on each node. A lightly used node can still have its CPU reserved. Check node settings, image architecture and disk space on intermittent nodes. Below 15% free disk, those nodes stop taking cached tests but can still build images.
+
+After three minutes, each older step protects room on one compatible node. Other steps can use the remaining space. The scheduler considers where current builds will free enough room, then checks actual reservations again before starting anything.
+
 ## Reading a failed build
 
 When you open a different run, its step selection, logs and security review start fresh. If the review cannot be loaded, choose **Try again** to read it again without starting a build. A run without a recorded review has no verdict. Only a completed review can report that nothing was found.

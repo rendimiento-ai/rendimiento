@@ -6,6 +6,7 @@ import (
 	"io"
 	"sort"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -30,10 +31,8 @@ import (
 // set aside for steps not placed yet, and pins the pod to the node with
 // most room. When none has room the step waits in line, without a pod and
 // without its slot, and the next step that fits goes when one ends. A
-// step that waited longest goes first once it fits: after taquillaTurno no
-// later one takes a node it could use. A later step may still take a node
-// it never could (EASY backfilling, Lifka 1995): a step that only fits on
-// the big node does not keep the small ones idle (pendiente 214).
+// step that waited longest protects one suitable node after taquillaTurno.
+// Smaller steps can still use the others and any spare capacity there.
 
 // taquillaTurno is how long a step may be passed by later, smaller ones.
 var taquillaTurno = 3 * time.Minute
@@ -108,8 +107,10 @@ func soltadorDe(ctx context.Context) Soltador {
 
 // foto is the cluster as one look of the taquilla sees it.
 type foto struct {
-	nodos []corev1.Node
-	libre map[string][2]int64 // node → {milli-CPU, bytes} left
+	nodos   []corev1.Node
+	finCI   map[string][2]int64 // room when current CI reservations end
+	motivos map[string]string   // exclusions from the alternate cache placement
+	libre   map[string][2]int64 // node → {milli-CPU, bytes} left
 }
 
 // listas are the cluster's nodes and pods: from the informers once they
@@ -253,13 +254,20 @@ func (k *KubeExecutor) mirar(ctx context.Context) (*foto, error) {
 	// What is set aside and not placed yet counts on its node too.
 	t := k.taq()
 	t.mu.Lock()
+	f.finCI = make(map[string][2]int64)
 	for name, a := range t.apartados {
+		v := f.finCI[a.nodo]
+		f.finCI[a.nodo] = [2]int64{v[0] + a.cpu, v[1] + a.mem}
 		if !puestos[name] {
 			l := f.libre[a.nodo]
 			f.libre[a.nodo] = [2]int64{l[0] - a.cpu, l[1] - a.mem}
 		}
 	}
 	t.mu.Unlock()
+	for n, l := range f.libre {
+		v := f.finCI[n]
+		f.finCI[n] = [2]int64{l[0] + v[0], l[1] + v[1]}
+	}
 	return f, nil
 }
 
@@ -462,6 +470,7 @@ func (k *KubeExecutor) colocar(ctx context.Context, w io.Writer, name string, po
 	decidir := func() { t.decide.Lock(); decidiendo = true }
 	decidido := func() { decidiendo = false; t.decide.Unlock() }
 	soltado, dicho := false, false
+	ultimo := ""
 	sol := soltadorDe(ctx)
 	defer func() {
 		// A step that goes on without room (no lists, fits nowhere) takes a
@@ -532,6 +541,10 @@ func (k *KubeExecutor) colocar(ctx context.Context, w io.Writer, name string, po
 				resource.NewMilliQuantity(c, resource.DecimalSI), resource.NewQuantity(m, resource.BinarySI), f.masLibre(pod))
 			dicho = true
 		}
+		if detalle := k.espera(yo, f); detalle != ultimo {
+			fmt.Fprintln(w, "rendimiento: queue", detalle)
+			ultimo = detalle
+		}
 		if !soltado && sol != nil {
 			sol.Soltar() // waiting, it holds no slot
 			soltado = true
@@ -552,13 +565,32 @@ func (k *KubeExecutor) colocar(ctx context.Context, w io.Writer, name string, po
 	}
 }
 
-// miTurno says whether a step may take room on nodo now: unless a step
-// ahead of it in line, waiting longer than taquillaTurno, could use that
-// node itself (it tolerates it, its affinity allows it and it fits in what
-// the node allocates). On the nodes the old step could use, later ones
-// keep waiting, so it is never starved; elsewhere they go (EASY
-// backfilling, Lifka 1995, with no time estimates). A node «a ratos» that
-// turns on changes what each step could use: every look sees it anew.
+// Protect one node per older request. Prefer a fit now, then a node
+// where finishing our own CI steps will suffice (idle CPU on a node
+// occupied by permanent services might never be enough). Tie by name:
+// informer order can change between looks. Projections never admit pods.
+func (f *foto) proteger(p *corev1.Pod) string {
+	c, m := Pide(p)
+	best, rank, cpu := "", -1, int64(0)
+	for _, n := range f.nodos {
+		if !podriaEn(p, n) {
+			continue
+		}
+		l := f.libre[n.Name]
+		r := 0
+		if v := f.finCI[n.Name]; v[0] >= c && v[1] >= m {
+			r = 1
+		}
+		if l[0] >= c && l[1] >= m {
+			r = 2
+		}
+		if r > rank || (r == rank && (l[0] > cpu || (l[0] == cpu && n.Name < best))) {
+			best, rank, cpu = n.Name, r, l[0]
+		}
+	}
+	return best
+}
+
 func (k *KubeExecutor) miTurno(yo *turno, nodo string, f *foto) bool {
 	t := k.taq()
 	t.mu.Lock()
@@ -567,26 +599,30 @@ func (k *KubeExecutor) miTurno(yo *turno, nodo string, f *foto) bool {
 		if x == yo {
 			return true
 		}
-		if time.Since(x.desde) > taquillaTurno && (x.spec == nil || f.podria(x.spec, nodo)) {
+		if time.Since(x.desde) <= taquillaTurno {
+			continue
+		}
+		if x.spec == nil {
+			return false
+		}
+		if f.proteger(x.spec) != nodo {
+			continue
+		}
+		c, m := Pide(x.spec)
+		dc, dm := Pide(yo.spec)
+		l := f.libre[nodo]
+		// Do not deepen either deficit. A zero-request build can pass.
+		if dc > max(l[0]-c, 0) || dm > max(l[1]-m, 0) {
 			return false
 		}
 	}
 	return true
 }
 
-// podria says whether the pod could ever go to the node: it is ready and
-// takes pods, the pod tolerates it, its affinity allows it, and it fits in
-// what the node allocates when empty.
-func (f *foto) podria(pod *corev1.Pod, nodo string) bool {
+func podriaEn(pod *corev1.Pod, n corev1.Node) bool {
 	c, m := Pide(pod)
-	for _, n := range f.nodos {
-		if n.Name != nodo {
-			continue
-		}
-		return nodoListo(n) && !n.Spec.Unschedulable && tolera(pod, n) && afin(pod, n) &&
-			n.Status.Allocatable.Cpu().MilliValue() >= c && n.Status.Allocatable.Memory().Value() >= m
-	}
-	return false
+	return nodoListo(n) && !n.Spec.Unschedulable && tolera(pod, n) && afin(pod, n) &&
+		n.Status.Allocatable.Cpu().MilliValue() >= c && n.Status.Allocatable.Memory().Value() >= m
 }
 
 func (k *KubeExecutor) liberar(name string) {
@@ -612,4 +648,43 @@ func (f *foto) masLibre(pod *corev1.Pod) string {
 		return "no node takes it now"
 	}
 	return fmt.Sprintf("the most free is %s on %s", resource.NewMilliQuantity(max(cpu, 0), resource.DecimalSI), best)
+}
+
+// One snapshot per change, including both requested and available resources.
+// No other run's name, labels or image references enter this step's log.
+func (k *KubeExecutor) espera(yo *turno, f *foto) string {
+	c, m := Pide(yo.spec)
+	rows := []string{}
+	for _, n := range f.nodos {
+		l := f.libre[n.Name]
+		reason := f.motivos[n.Name]
+		switch {
+		case reason != "":
+		case !nodoListo(n):
+			reason = "offline"
+		case n.Spec.Unschedulable:
+			reason = "cordoned"
+		case !afin(yo.spec, n):
+			reason = "excluded"
+		case !tolera(yo.spec, n):
+			reason = "taint"
+		default:
+			var why []string
+			if l[0] < c {
+				why = append(why, "cpu")
+			}
+			if l[1] < m {
+				why = append(why, "memory")
+			}
+			if !k.miTurno(yo, n.Name, f) {
+				why = append(why, "priority")
+			}
+			reason = strings.Join(why, "+")
+		}
+		if reason != "" {
+			rows = append(rows, fmt.Sprintf("%s:%d:%d:%s", n.Name, l[0], l[1], reason))
+		}
+	}
+	sort.Strings(rows)
+	return fmt.Sprintf("%d %d %s", c, m, strings.Join(rows, " "))
 }
