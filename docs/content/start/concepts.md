@@ -81,7 +81,7 @@ erDiagram
 :   A job a chart runs at a moment of its life (before an upgrade, before deletion…). rendimiento runs them the way Helm does.
 
 **Services catalog**
-:   Every Service in the cluster, grouped by what it does (databases, AI, storage…), with where it comes from, what it exposes, how to connect and who already calls it. [Needs and the catalog](../guide/needs.md#the-services-catalog).
+:   Every Service in the cluster, with what it does (database, AI, storage…), where it comes from, what it exposes, how to connect and who already calls it. [Needs and the catalog](../guide/needs.md#the-services-catalog).
 
 **Environment**
 :   The health of everything rendimiento depends on (cluster, ingress, certificates, storage, BuildKit, registry, DNS, GitHub), with fixes for what is missing.

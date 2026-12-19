@@ -1,0 +1,559 @@
+/* Servicios in Cotija v24: the directory (its filters and cards) and one service (its panels). */
+.servicios24 small {
+  font-size: 13px;
+  color: var(--muted);
+}
+.servicios24 .glifo24 {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.azulejo-servicio {
+  flex: none;
+  width: 49px;
+  height: 49px;
+}
+.pagina24 .servicios24 .enlace24,
+.pagina24 .servicios24 .enlace24:hover {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--red24);
+}
+
+/* The search and the two lists. */
+.filtros24 {
+  display: flex;
+  gap: 12px;
+  margin: 18px 0 14px;
+}
+.pagina24 .filtros24 :is(select, .buscar24) {
+  min-height: 40px;
+  box-sizing: border-box;
+  border: 1px solid var(--line24);
+  border-radius: 8px;
+  background-color: var(--card);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 750;
+}
+.pagina24 .filtros24 select {
+  width: 197px;
+  flex: none;
+  padding: 8px 13px;
+  text-overflow: ellipsis;
+}
+.pagina24 .filtros24 select + select {
+  width: 167px;
+}
+.filtros24 .buscar24 {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 13px;
+}
+.pagina24 .filtros24 .buscar24 input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  padding: 8px 0;
+  background: none;
+  box-shadow: none;
+  outline: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+}
+.filtros24 .buscar24 input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.filtros24 .buscar24:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.cuenta24 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.pagina24 .cuenta24 h2,
+.pagina24 .servicios24 .panel24 h2 {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+  margin: 10px 0 14px;
+}
+.grupo-servicios {
+  margin: 28px 0 14px;
+}
+section:first-of-type > .grupo-servicios {
+  margin-top: 4px;
+}
+.pagina24 .grupo-servicios h3 {
+  font-size: 19px;
+  font-weight: 700;
+}
+.grupo-servicios h3 span {
+  font: 700 14px "Nunito Sans", sans-serif;
+  letter-spacing: 0;
+  color: var(--muted);
+  margin-left: 4px;
+}
+.grupo-servicios p {
+  margin: 5px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+/* The cards: the whole body opens the service; the foot has its own link. */
+.tarjetas24 {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.tarjeta24 {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--line24);
+  border-radius: 18px;
+  background: var(--card);
+  box-shadow: 0 3px 0 #663a1810;
+  overflow: hidden;
+}
+.tarjeta24-cuerpo {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 15px;
+}
+.tarjeta24-cabeza {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 55px;
+}
+.tarjeta24-cabeza > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tarjeta24-cabeza small {
+  display: block;
+  line-height: 18px;
+}
+.tarjeta24 h4 {
+  margin: 3px 0;
+  font: 700 21px/1.22 Fraunces, Georgia, serif;
+  letter-spacing: -0.035em;
+}
+.tarjeta24 h4 a {
+  color: var(--text);
+  text-decoration: none;
+}
+.tarjeta24 h4 a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 17px 17px 0 0;
+}
+.tarjeta24 h4 a:focus-visible {
+  outline: 0;
+}
+.tarjeta24 h4 a:focus-visible::after {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+.tarjeta24-cuerpo:hover h4 a,
+.tarjeta24-cuerpo:hover .tarjeta24-cabeza > .glifo24 {
+  color: var(--red24);
+}
+.tarjeta24-cuerpo > p {
+  flex: 1;
+  margin: 10px 0 16px;
+  min-height: 43px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  max-height: 44px;
+}
+.tarjeta24-salud {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-top: auto;
+}
+.tarjeta24-salud b {
+  white-space: nowrap;
+}
+.tarjeta24-pie {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  border-top: 1px solid var(--line24);
+  padding: 0 18px;
+  font-size: 13px;
+}
+.tarjeta24-pie span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 13px 0;
+  min-width: 0;
+}
+.tarjeta24-pie .glifo24 {
+  width: 15px;
+}
+.tarjeta24-pie a {
+  padding: 13px 0;
+  font-weight: 800;
+  white-space: nowrap;
+  color: var(--red24);
+  text-decoration: none;
+}
+.tarjeta24-pie a:hover,
+.servicios24 a.enlace24:hover {
+  text-decoration: underline;
+}
+
+.ficha24 {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 30px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 800;
+  background: var(--idle-bg);
+  color: var(--idle);
+}
+.servicios24 .ficha24 .glifo24 {
+  width: 15px;
+  height: 15px;
+}
+.ficha24.ok {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+.ficha24.warn {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+.ficha24.bad {
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+
+.pagina24 .servicios24 :is(.mas24, .falla-servicios button, .copiar24 button) {
+  min-height: 40px;
+  padding: 8px 13px;
+  border: 1px solid var(--line24);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--text);
+  box-shadow: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 750;
+}
+.pagina24 .servicios24 .mas24 {
+  display: block;
+  margin: 16px auto 0;
+}
+.falla-servicios {
+  margin: 0 0 16px;
+}
+.falla-servicios button {
+  margin-top: 10px;
+}
+.al-dia24 {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin: 18px 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.pagina24 .servicios24 .vacio24 {
+  text-align: center;
+  padding: 36px 22px;
+}
+.pagina24 .vacio24 h3 {
+  font-size: 21px;
+}
+.vacio24 p {
+  margin: 8px 0 0;
+  color: var(--muted);
+}
+.describir24 summary span {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+/* One service. */
+.servicios24 .hero24 h1 {
+  overflow-wrap: anywhere;
+}
+.frase24 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.migas24 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 18px 0 16px;
+  font-size: 14px;
+  font-weight: 750;
+}
+.migas24 a {
+  color: var(--red24);
+  text-decoration: none;
+}
+.migas24 > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.migas24 .azulejo-servicio {
+  width: 30px;
+  height: 30px;
+}
+.migas24 .glifo24 {
+  width: 15px;
+}
+.dos24 {
+  display: grid;
+  grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.dos24 .panel24 + .panel24 {
+  margin-top: 20px;
+}
+.servicios24 .sobre24 {
+  display: block;
+  font-weight: 700;
+}
+.servicios24 .panel24 > p {
+  margin: 10px 0 16px;
+  line-height: 1.55;
+}
+.pagina24 .dos24 h3 {
+  font-size: 16px;
+  font-weight: 700;
+  margin: 18px 0 8px;
+}
+.copiar24 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--sand24);
+}
+.copiar24 :is(code, pre),
+.servicios24 .panel24 > code {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  background: none;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.pagina24 .servicios24 .copiar24 button {
+  flex: none;
+}
+.fuera24 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 6px;
+  font-weight: 750;
+  color: var(--red24);
+  overflow-wrap: anywhere;
+}
+.servicios24 .fuera24 .glifo24 {
+  width: 15px;
+  height: 15px;
+}
+.servicios24 .nota24 {
+  display: block;
+  margin-top: 8px;
+}
+.servicios24 .panel24 > details {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line24);
+}
+.servicios24 .panel24 > details summary {
+  font-weight: 800;
+}
+.servicios24 .panel24 > details .copiar24 {
+  margin-top: 10px;
+}
+.rutas24 {
+  margin: 0 0 14px;
+  padding-left: 18px;
+  overflow-wrap: anywhere;
+}
+.quien24 {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 11px 8px;
+  border-radius: 12px;
+  color: var(--text);
+  text-decoration: none;
+}
+.quien24 > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.quien24 small {
+  display: block;
+}
+a.quien24:hover {
+  background: var(--sand24);
+}
+.quien24 + .enlace24 {
+  display: inline-block;
+  margin-top: 12px;
+}
+.fichas24 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.lectura24 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin: 13px 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--sand24);
+}
+.lectura24 b {
+  font: 700 27px/1.2 Fraunces, Georgia, serif;
+  white-space: nowrap;
+}
+.lectura24 span {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--muted);
+}
+.pagina24 .explorar24 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 40px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 14px;
+  font-weight: 750;
+  text-decoration: none;
+}
+.datos-servicio {
+  margin: 15px 0;
+}
+.datos-servicio > div {
+  display: grid;
+  grid-template-columns: minmax(0, 0.49fr) minmax(0, 1fr);
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line24);
+  font-size: 14px;
+}
+.datos-servicio dt {
+  color: var(--muted);
+}
+.datos-servicio dd {
+  margin: 0;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.datos-servicio dd small {
+  display: block;
+  font-weight: 400;
+}
+.servicios24 a:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+@media (max-width: 1000px) {
+  .tarjetas24 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 860px) {
+  .dos24 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 650px) {
+  .filtros24 {
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 12px 0 14px;
+  }
+  .filtros24 .buscar24 {
+    flex-basis: 100%;
+  }
+  .pagina24 .filtros24 :is(select, select + select) {
+    flex: 1 1 0;
+    width: 0;
+    min-width: 0;
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+  .tarjetas24 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pagina24 .cuenta24 h2,
+  .pagina24 .servicios24 .panel24 h2 {
+    font-size: 21px;
+  }
+  .tarjeta24-cuerpo > p {
+    min-height: 0;
+  }
+}

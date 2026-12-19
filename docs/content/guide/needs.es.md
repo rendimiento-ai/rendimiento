@@ -51,13 +51,15 @@ kubectl -n <aplicación> get secret postgres-credentials -o jsonpath='{.data.uri
 
 ## El catálogo de servicios {#the-services-catalog}
 
-La página **Servicios** enumera cada Service del clúster, para que una aplicación encuentre a quién llamar. De cada uno muestra:
+La página **Servicios** es un directorio de cada Service del clúster, para que una aplicación encuentre a quién llamar: primero sus aplicaciones y complementos, luego lo desplegado de otra forma y al final la infraestructura propia del clúster. Cada tarjeta dice qué es el servicio, cuántos de sus pods están listos, si es interno, público o de la red local, y su puerto. Cuando el [Universo](universe.md) midió sus llamadas, también muestra el p95 de la última hora (el de quien más espera; desde 500 ms, **Latencia alta**) y una liga a sus solicitudes ahí.
+
+Busque por nombre, dirección, imagen, protocolo o categoría, y filtre por aplicación (o grupo) y por acceso; los filtros quedan en la dirección de la página, así que una vista se puede compartir. Abra una tarjeta para ver:
 
 - **de dónde viene**: una aplicación (con la carpeta del repositorio y la versión), un complemento, una aplicación de ArgoCD, una instalación de Helm o un despliegue hecho a mano; y sus imágenes, con ligas a sus páginas en el registro;
-- **qué expone**: puertos, protocolo, URL públicas, una dirección en la red local (una liga en la propia tarjeta cuando es una interfaz web, como Grafana o la consola de MinIO), la comprobación de estado, las rutas documentadas y si alguna política de red restringe quién puede conectarse;
+- **qué expone**: puertos, protocolo, URL públicas, una dirección en la red local (una liga cuando es una interfaz web, como Grafana o la consola de MinIO), la comprobación de estado, las rutas documentadas y si alguna política de red restringe quién puede conectarse;
 - **cómo conectarse**: la dirección en el clúster, la dirección corta desde la misma aplicación y un fragmento de `rendimiento.yaml` para pegar (en las bases de datos, en forma de `secretEnv`, porque las credenciales van en secretos);
 - **quién lo usa**: cada carga de trabajo cuyas variables de entorno apuntan a él (por su nombre DNS en el clúster, por su nombre corto dentro del espacio de nombres o por su dirección en la red local). Los valores guardados en secretos no se pueden ver.
 
-Los servicios se agrupan por **categoría**: Bases de datos, Cachés y colas, IA, Almacenamiento, Monitoreo y analítica, Web y API, Herramientas de desarrollo, Plataforma. Las categorías se deducen del protocolo, el nombre y la imagen (no del host del registro), o se fijan con `catalog.category`.
+El azulejo de la tarjeta muestra la **categoría** del servicio: Bases de datos, Cachés y colas, IA, Almacenamiento, Monitoreo y analítica, Web y API, Herramientas de desarrollo, Plataforma. Las categorías se deducen del protocolo, el nombre y la imagen (no del host del registro), o se fijan con `catalog.category`.
 
 Describa sus propios servicios para los demás con un bloque `catalog:` ([referencia](spec.md#catalog)); los servicios de ollama y de linguistic en jobsentry son ejemplos.
