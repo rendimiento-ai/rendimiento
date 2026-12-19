@@ -1,6 +1,6 @@
 import { test, expect } from "./vigia";
 
-// The drawer of a node «a ratos» on the Environment page (Ruta pendiente 199): since when it is on, what it did, and its
+// A node «a ratos» on its page of Infrastructure (Ruta pendiente 199): since when it is on, what it did, and its
 // switches, each saved as it is pressed. The test server has no cluster, so the page's answers are the browser's own.
 const hace = (s: number) => new Date(Date.now() - s * 1000).toISOString();
 const nodo = (name: string, arch: string, aRatos = false) => ({
@@ -39,9 +39,9 @@ test("a node «a ratos»: its figures and its switches", async ({ page, problema
   await page.route("**/api/environment/nodes/*/cifras", (r) => r.fulfill({
     json: { nodo: "desktop-node", prendidaDesde: hace(3600), horasSemana: 9, pasosHoy: 6, imagenesHoy: 4, pasosSemana: 20, fallasSemana: 2, minutosSemana: 80, apps: [] },
   }));
-  await page.goto("/environment");
+  await page.goto("/infraestructura");
 
-  await page.getByRole("button", { name: /desktop-node/ }).click();
+  await page.getByRole("link", { name: /^desktop-node/ }).click();
   const cajon = page.locator(".cajon-a-ratos");
   await expect(cajon.locator(".cajon-cifra")).toHaveText([
     new RegExp(es ? "^prendida desde las " : "^on since "),

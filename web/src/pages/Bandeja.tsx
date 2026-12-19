@@ -298,7 +298,7 @@ export function Bandeja() {
                 <h2>{t("Deliveries waiting")}</h2>
                 <p className="small muted">{t("Per app, against its limit: at the limit, agents take no more encargos of it until you merge or send one back.")}</p>
                 {data.topes.map((x) => <Tope key={x.app} x={x} />)}
-                <Link className="small" to="/environment">{t("Change the limit")}</Link>
+                <Link className="small" to="/infraestructura?parte=capacidad#limites">{t("Change the limit")}</Link>
               </>
             )}
             <ResumenDelDia />

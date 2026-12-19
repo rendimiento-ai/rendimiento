@@ -135,7 +135,7 @@ function FilaServidor({ s, done }: { s: Servidor; done: () => void }) {
           {s.confirmadaEl && <> · {timeAgo(s.confirmadaEl)}</>}
         </span>
       )}
-      {(s.ambientes?.length ?? 0) > 0 && <span className="small">{t("Runs here: {list}", { list: (s.ambientes ?? []).join(", ") })}</span>}
+      {(s.ambientes?.length ?? 0) > 0 && <span className="small" style={{ display: "block" }}>{t("Runs here: {list}", { list: (s.ambientes ?? []).join(", ") })}</span>}
       <details>
         <summary className="small">{t("Its public key, for ~/.ssh/authorized_keys on the server")}</summary>
         <pre className="file" style={{ whiteSpace: "pre-wrap", wordBreak: "break-all" }}>{s.llavePublica}</pre>

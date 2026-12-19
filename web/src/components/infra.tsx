@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { envApi, session, timeAgo, type ARatosNodo, type Capacity, type CifrasNodo, type EnvNode, type EnvStatus } from "../api";
+import { envApi, session, timeAgo, type ARatosNodo, type Capacity, type CapacityView, type CifrasNodo, type EnvNode, type EnvStatus } from "../api";
 import { useConexion } from "../conexion";
 import { locale, t, tn } from "../i18n";
 import { apagado } from "./conexion-aviso";
@@ -15,6 +15,16 @@ const TECHOS = ["#B5532A", "#1F8A8A", "#7B2F8E", "#23408E", "#3E7B3A"];
 const LUZ = "#F2C14E";
 const APAGADA = "#5A6E7A";
 
+export const manda = (n: EnvNode) => (n.roles ?? []).some((r) => r === "control-plane" || r === "master");
+
+/** What is wrong with a node, in a word ("" when nothing is); a node «a ratos» that is off is only asleep. */
+export function avisoNodo(n: EnvNode): string {
+  if (!n.ready) return n.aRatos ? "" : t("down");
+  if (n.pressure?.length) return t("pressure");
+  if (n.unschedulable) return t("cordoned");
+  return n.memUsed !== undefined && n.memBytes && n.memUsed / n.memBytes >= 0.85 ? t("full") : "";
+}
+
 /**
  * A node as a small house: lit windows for how busy its processor is, a pink skirting that rises with its memory, and a note
  * floating over it when something is wrong. The node in charge has a clock tower. Pressed, it shows the node's details.
@@ -22,10 +32,10 @@ const APAGADA = "#5A6E7A";
 export function Casita({ n, i, on, onPick }: { n: EnvNode; i: number; on: boolean; onPick: () => void }) {
   const cpu = n.cpuUsed !== undefined && n.cpuCores ? Math.min(1, n.cpuUsed / n.cpuCores) : 0;
   const mem = n.memUsed !== undefined && n.memBytes ? Math.min(1, n.memUsed / n.memBytes) : 0;
-  const mando = (n.roles ?? []).some((r) => r === "control-plane" || r === "master");
+  const mando = manda(n);
   const ratos = !!n.aRatos;
   const dormida = ratos && !n.ready;
-  const nota = dormida ? "" : !n.ready ? t("down") : n.pressure?.length ? t("pressure") : n.unschedulable ? t("cordoned") : mem >= 0.85 ? t("full") : "";
+  const nota = avisoNodo(n);
   const ancho = mando ? 128 : [96, 108, 108][i % 3];
   const x0 = 110 - ancho / 2;
   const top = mando ? 40 : 36;
@@ -103,9 +113,10 @@ function Meter({ label: l, used, total, fmt }: { label: string; used?: number; t
  * pod fits) and whether it takes runs; and how much the platform runs at once. Administrators change it here, and
  * the platform follows within 15 seconds, with no redeploy.
  */
-export function Capacidad({ nodes }: { nodes: EnvNode[] }) {
+export function Capacidad({ nodes, onSaved }: { nodes: EnvNode[]; onSaved?: (v: CapacityView) => void }) {
   const conexion = useConexion();
-  const { data: v, setData } = usePoll(envApi.capacity, [], 60000);
+  const { data: v, setData: poner } = usePoll(envApi.capacity, [], 60000);
+  const setData = (nv: CapacityView) => { poner(nv); onSaved?.(nv); };
   const [edit, setEdit] = useState<Capacity>();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>();
@@ -139,7 +150,7 @@ export function Capacidad({ nodes }: { nodes: EnvNode[] }) {
   return (
     <section className="card stack capacidad">
       <div>
-        <h2 style={{ margin: 0 }}>{t("Capacity")}</h2>
+        <h2 style={{ margin: 0 }}>{t("Nodes and limits")}</h2>
         <p className="small muted" style={{ margin: 0 }}>{t("Reserved is what the pods on a node ask for: a new pod goes only where it fits, however little the node really uses. Runs' steps go only to the nodes that take runs.")}</p>
       </div>
       <div className="capacidad-nodos">
@@ -241,8 +252,8 @@ function cambiosDeCapacidad(antes: Capacity, ahora: Capacity): string[] {
   return out;
 }
 
-const gib = (b: number) => `${(b / 1024 ** 3).toLocaleString(locale, { maximumFractionDigits: 1, minimumFractionDigits: 1 })} GiB`;
-const cores = (c: number) => t("{n} cores", { n: c.toLocaleString(locale, { maximumFractionDigits: c < 10 ? 2 : 0, minimumFractionDigits: c < 10 ? 2 : 0 }) });
+export const gib = (b: number) => `${(b / 1024 ** 3).toLocaleString(locale, { maximumFractionDigits: 1, minimumFractionDigits: 1 })} GiB`;
+export const cores = (c: number) => t("{n} cores", { n: c.toLocaleString(locale, { maximumFractionDigits: c < 10 ? 2 : 0, minimumFractionDigits: c < 10 ? 2 : 0 }) });
 
 /** One node: ready or not, pressure, its CPU and memory in use, and what it runs on. */
 export function NodeCard({ n }: { n: EnvNode }) {
@@ -279,7 +290,7 @@ export function NodeCard({ n }: { n: EnvNode }) {
  * The drawer of a node «a ratos» (Ruta pendiente 199): since when it is on, what it did today and its hours this week,
  * and what it does while it is on. Administrators change it; each switch is saved as it is pressed.
  */
-function CajonARatos({ n, c }: { n: EnvNode; c?: CifrasNodo }) {
+export function CajonARatos({ n, c }: { n: EnvNode; c?: CifrasNodo }) {
   const { data: v, setData } = usePoll(envApi.capacity, [], 60000);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>();

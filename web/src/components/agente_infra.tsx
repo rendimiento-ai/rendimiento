@@ -1,5 +1,5 @@
 /**
- * The infrastructure agent on the Environment page (Ruta 203): what it saw on its last look, why it matters and the
+ * The infrastructure agent on the Infrastructure page (Ruta 203): what it saw on its last look, why it matters and the
  * action it would take; what it may do (only look, ask, or also fix what is safe by itself); and what it already did,
  * with whose yes. Its rules know labels any cluster has, never a node's name.
  */
@@ -49,7 +49,7 @@ export function tituloHallazgo(h: Pick<HallazgoInfra, "tipo" | "nodo" | "datos">
 }
 
 /** Why it matters, in a sentence. */
-function porQue(h: HallazgoInfra): string {
+export function porQue(h: HallazgoInfra): string {
   const d = h.datos;
   switch (h.tipo) {
     case "demonio":
@@ -88,7 +88,7 @@ function propone(h: HallazgoInfra): ReactNode {
 }
 
 /** What it did, in words. */
-function hechoTexto(h: HechoInfra): string {
+export function hechoTexto(h: HechoInfra): string {
   if (h.accion === "reiniciar-demonio") return t("Restarted the BuildKit daemon {pod} on {node}.", { pod: String(h.datos.pod ?? h.objetivo ?? ""), node: h.nodo });
   return t("Labeled {node} rendimiento.ai/construye=no: the CI goes elsewhere.", { node: h.nodo });
 }
