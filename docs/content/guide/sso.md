@@ -91,7 +91,7 @@ Like a forja, a connection that is the **only way in for an administrator** cann
 
 ## Nothing external {#nothing-external}
 
-A provider or directory counts as **outside** when its address is on the internet. In the mode [Nothing external](../environment/sin-nada-externo.md) such a connection is refused (its button no longer shows), and [What leaves here](../environment/deploy.md#what-leaves-here) on the Environment page lists every connection with its address, so you can see at a glance that signing in stays home.
+A provider or directory counts as **outside** when its address is on the internet. In the mode [Nothing external](../environment/sin-nada-externo.md) such a connection is refused (its button no longer shows), and [What leaves here](../environment/deploy.md#what-leaves-here) on the Infrastructure page lists every connection with its address, so you can see at a glance that signing in stays home.
 
 ## An example in the cluster {#example-in-the-cluster}
 

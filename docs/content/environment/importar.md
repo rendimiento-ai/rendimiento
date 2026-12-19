@@ -17,7 +17,7 @@ A package is a tar file. Its first two entries are `SHA256SUMS`, the sum of ever
 
 ## Importing it {#importing}
 
-On the **Environment** page, open **Import version**, choose the `.paquete` file and press **Upload the package**. Only the platform's administrators see it. The page sends the file in pieces of up to 16 MB (an image for two processors is a few hundred MB), and the control service reads it in the background: the row says **waiting to be read**, **being read**, then **ready** with the version, its processors and its size, or **failed** and why.
+In **Environment → Updates**, open **Import version**, choose the `.paquete` file and press **Upload the package**. Only the platform's administrators see it. The page sends the file in pieces of up to 16 MB (an image for two processors is a few hundred MB), and the control service reads it in the background: the row says **waiting to be read**, **being read**, then **ready** with the version, its processors and its size, or **failed** and why.
 
 While it reads, the platform:
 
@@ -33,7 +33,7 @@ A package can also arrive without the browser: set `IMPORTAR_DIR` on the control
 
 ## Updating {#updating}
 
-A package that is **ready** has an **Update to <version>** button on its row, and when it is the newest version it is also the button in the Environment page's header. It does what [Update from the Environment page](deploy.md#updating-from-the-environment-page) does: the platform's Deployments point at the imported image, by its digest in the cluster's registry (`<registry>/rendimiento@sha256:…`), each one rolls over with no downtime, the new processes apply their migrations, and the page reloads once the new version answers. The **Platform** figure then says the version's name.
+A package that is **ready** has an **Update to <version>** button on its row, and when it is the newest version it is also the button of **Environment → Updates**. It does what [Update from the Environment page](deploy.md#updating-from-the-environment-page) does: the platform's Deployments point at the imported image, by its digest in the cluster's registry (`<registry>/rendimiento@sha256:…`), each one rolls over with no downtime, the new processes apply their migrations, and the page reloads once the new version answers. The **Platform** figure then says the version's name.
 
 The button only changes the image. When the version's manifests changed (a CRD, the permissions), take them from the package and apply them as `make deploy` does:
 

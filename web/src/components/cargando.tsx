@@ -15,6 +15,7 @@ const porRuta: [string[], () => ReactNode][] = [
   [["/universe"], () => <EsqPueblo codigo />],
   [["/environment"], () => <EsqCosa codigo acciones cuerpo="calle" />],
   [["/environment/llaves"], () => <EsqCosa codigo volver />],
+  [["/infraestructura", "/infraestructura/nodos/:nombre"], () => <EsqCosa codigo pestanas cuerpo="bloques" />],
   [["/services", "/services/:ns/:name"], () => <EsqMosaico codigo />],
   [["/addons", "/addons/:name", "/mercado", "/buzon"], () => <EsqListaDetalle codigo />],
   [["/problems"], () => <EsqListaDetalle codigo cuentas />],

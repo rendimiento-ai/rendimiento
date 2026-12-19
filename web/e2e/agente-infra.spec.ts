@@ -1,6 +1,6 @@
 import { test, expect } from "./vigia";
 
-// The infrastructure agent on the Environment page (Ruta 203): what it saw, why it matters and its action, its mode,
+// The infrastructure agent on the Infrastructure page (Ruta 203): what it saw, why it matters and its action, its mode,
 // and what it did. The test server has no cluster, so the page's answers are the browser's own.
 const hace = (s: number) => new Date(Date.now() - s * 1000).toISOString();
 const informe = {
@@ -46,7 +46,7 @@ test("the infrastructure agent: what it saw, a yes, and its mode", async ({ page
     });
     return r.fulfill({ json: actual });
   });
-  await page.goto("/environment");
+  await page.goto("/infraestructura");
 
   const seccion = page.locator("#agente-infra");
   await expect(seccion.getByRole("heading", { name: es ? "Lo que ve el agente de la infraestructura" : "What the infrastructure agent sees" })).toBeVisible();

@@ -91,7 +91,7 @@ Como con una forja, una conexión que es la **única forma de entrar de un admin
 
 ## Sin nada externo {#nothing-external}
 
-Un proveedor o un directorio cuenta como **de fuera** cuando su dirección está en internet. En el modo [Sin nada externo](../environment/sin-nada-externo.md) esa conexión se rechaza (su botón ya no aparece), y [Lo que sale de aquí](../environment/deploy.md#what-leaves-here), en la página Entorno, muestra cada conexión con su dirección, para ver de un vistazo que iniciar sesión se queda en casa.
+Un proveedor o un directorio cuenta como **de fuera** cuando su dirección está en internet. En el modo [Sin nada externo](../environment/sin-nada-externo.md) esa conexión se rechaza (su botón ya no aparece), y [Lo que sale de aquí](../environment/deploy.md#what-leaves-here), en la página Infraestructura, muestra cada conexión con su dirección, para ver de un vistazo que iniciar sesión se queda en casa.
 
 ## Un ejemplo en el clúster {#example-in-the-cluster}
 

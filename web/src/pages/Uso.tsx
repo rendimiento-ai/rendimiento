@@ -18,7 +18,7 @@ const LIBRO = lang === "es" ? "https://aprende.rendimiento.ai/guide/uso/" : "htt
 function nombre(ruta: string): string {
   const n: Record<string, string> = {
     "/": t("Apps"), "/new": t("New app"), "/mercado": t("Mercado"), "/mercado/nuevo": t("A new Mercado page"), "/mercado/:app": t("A Mercado page"),
-    "/environment": t("Environment"), "/environment/llaves": t("Keys and settings"), "/universe": t("Universe"), "/universe/requests/:id": t("A request"), "/services": t("Services"),
+    "/environment": t("Environment"), "/environment/llaves": t("Keys and settings"), "/infraestructura": t("Infrastructure"), "/infraestructura/nodos/:nombre": t("A node"), "/universe": t("Universe"), "/universe/requests/:id": t("A request"), "/services": t("Services"),
     "/addons": t("Add-ons"), "/addons/:name": t("An add-on"), "/problems": t("Problems"), "/integrar": t("To merge"), "/ruta": t("Ruta"), "/bitacora": t("Bitácora"),
     "/senales": t("Señales de vida"), "/ia": t("AI"), "/buzon": t("Comments"), "/escribir": t("Write to the team"), "/members": t("Members"),
     "/services/:ns/:name": t("A service"), "/apps/:name": t("An app"), "/apps/:name/:tab": t("A tab of an app"),
@@ -82,7 +82,7 @@ function icono(ruta: string): Icono {
   if (ruta.startsWith("/apps/:name/runs")) return ojo;
   if (ruta.startsWith("/apps/")) return cuaderno;
   const n: Record<string, Icono> = {
-    "/": iconos.boxes, "/new": iconos.sprout, "/ia": iconos.bot, "/universe": iconos.orbit, "/services": iconos.network, "/addons": iconos.server,
+    "/": iconos.boxes, "/new": iconos.sprout, "/ia": iconos.bot, "/universe": iconos.orbit, "/services": iconos.network, "/addons": iconos.server, "/infraestructura": iconos.server,
     "/environment": iconos.sun, "/ruta": iconos["book-open"], "/bitacora": iconos["book-open"], "/members": iconos["shield-check"], "/problems": iconos["bell-ring"], "/uso": iconos.users,
   };
   return n[ruta] ?? n[`/${ruta.split("/")[1]}`] ?? iconos.activity;

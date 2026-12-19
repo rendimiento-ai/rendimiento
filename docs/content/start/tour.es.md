@@ -9,6 +9,7 @@ flowchart TB
     top --> svc[Servicios /services]
     top --> add[Complementos /addons]
     top --> env[Entorno /environment]
+    top --> infra[Infraestructura /infraestructura] --> nodo[Página del nodo /infraestructura/nodos/:nombre]
     top --> new[Nueva aplicación /new]
     apps --> app[Página de la aplicación /apps/:name]
     app --> gl[De un vistazo]
@@ -24,14 +25,14 @@ La franja al pie de cada página dice qué rendimiento contesta, a cualquiera co
 
 ## La barra superior {#top-bar}
 
-En una pantalla ancha, el primer renglón tiene la marca, el **buscador**, la campana, **Nueva aplicación** (administradores) y su **cuenta** (su inicial y su usuario). El segundo renglón tiene todas las páginas que puede abrir, cada una con su dibujo: Aplicaciones, Universo, [Números](#numbers), Servicios y Complementos (operadores, en un clúster), Entorno, Ruta, Bitácora (no invitados), IA, Problemas con cuántos hay abiertos (operadores) y Comentarios.
+En una pantalla ancha, el primer renglón tiene la marca, el **buscador**, la campana, **Nueva aplicación** (administradores) y su **cuenta** (su inicial y su usuario). El segundo renglón tiene todas las páginas que puede abrir, cada una con su dibujo: Aplicaciones, Universo, [Números](#numbers), Servicios y Complementos (operadores, en un clúster), Entorno, [Infraestructura](#infrastructure) (operadores, en un clúster), Ruta, Bitácora (no invitados), IA, Problemas con cuántos hay abiertos (operadores) y Comentarios.
 
 - **El buscador** encuentra, mientras escribe, aplicaciones por su nombre o su repositorio, ejecuciones por su número o su rama (entre las últimas de sus aplicaciones, o cualquier número que escriba) páginas por su nombre, cada **ajuste y lugar** de rendimiento por cualquier palabra para él (*llaves*, *Cloudflare* o *correo* encuentran Entorno → Llaves; *capacidad* o *memoria*, la Capacidad), cada uno con un enlace **Libro** a su página del libro, y las **secciones del libro** por su título, que abren el libro ahí en otra pestaña; en su idioma y con o sin acentos. Pulse **/** en cualquier página para ir a él (no mientras escribe en una caja), las flechas para moverse, **Intro** para abrir el primer resultado y **Escape** para vaciarlo y cerrarlo. La página Aplicaciones tiene además su propia caja, que filtra sus tarjetas.
 - **El menú de su cuenta** tiene quién es usted (abre Miembros), la **organización** (una lista cuando pertenece a más de una), el **tema** (día o noche, la familia de colores y el movimiento), el **idioma** y la bandera, **Mis comentarios** (lo que le escribió al equipo y sus respuestas) y **Cerrar sesión**. Escape o un clic afuera lo cierra; las flechas se mueven entre sus renglones.
 
 En un teléfono la barra es un solo renglón corto: la marca, un botón de búsqueda que abre la caja sobre la parte de arriba de la pantalla, la campana y su inicial. Las páginas y la cuenta están en la hoja que asoma desde abajo.
 
-Las páginas de Aplicaciones (Aplicaciones, Nueva aplicación, Agentes de IA, Universo, Servicios y Números) llevan la barra nueva, con lo mismo en otro lugar: las páginas por grupos (Aplicaciones, Entorno, Infraestructura, Ruta, La Plaza con cuántos problemas hay abiertos, Accesos), y luego la Guía, el buscador, la campana, el día o la noche, los colores, el movimiento, el colibrí y su cuenta. Bajo el título, las secciones de Aplicaciones. En un teléfono los grupos son dos renglones cortos bajo la marca, las secciones se abren con **Cambiar**, y el tema y el movimiento están en el menú de su cuenta.
+Las páginas de Aplicaciones (Aplicaciones, Nueva aplicación, Agentes de IA, Universo, Servicios y Números) y de [Infraestructura](#infrastructure) llevan la barra nueva, con lo mismo en otro lugar: las páginas por grupos (Aplicaciones, Entorno, Infraestructura, Ruta, La Plaza con cuántos problemas hay abiertos, Accesos), y luego la Guía, el buscador, la campana, el día o la noche, los colores, el movimiento, el colibrí y su cuenta. Bajo el título, las secciones de Aplicaciones, o las de Infraestructura. En un teléfono los grupos son dos renglones cortos bajo la marca, las secciones se abren con **Cambiar**, y el tema y el movimiento están en el menú de su cuenta.
 
 ## Aplicaciones {#apps}
 
@@ -111,13 +112,26 @@ Una lista a la izquierda, con una caja de búsqueda sobre toda ella, y el comple
 
 ## Entorno {#environment}
 
-Todo aquello de lo que depende rendimiento, comprobado en vivo y dibujado como un pueblo de Cotija:
+Todo aquello de lo que depende rendimiento, comprobado en vivo. Su primera frase dice cómo va, y tiene seis secciones:
 
-- **El bando**: la versión de rendimiento que corre y, cuando hay una más nueva lista, el sello **Actualizar**.
-- **La calle**: cada nodo es una casa (el plano de control es la presidencia municipal, con su torre de reloj y la bandera que cada persona escoge con el botón de la bandera en la barra de arriba, junto al idioma; empieza con el país del navegador). Las ventanas encendidas dicen qué tan ocupado está su procesador, el guardapolvo rojo sube con su memoria y un papelito en la puerta avisa que algo anda mal. Toque una casa para ver su CPU, su memoria, sus condiciones y sus roles.
-- **Los letreros**: los proveedores (clúster, DNS, código fuente, registro) y algunos requisitos (correo, almacenamiento, la base de datos) cuelgan sobre la plaza. Un letrero abre su *ventanilla*: el proveedor en uso y los que vienen; para el DNS, la IP pública, cuándo cambió por última vez y un botón *Actualizar ahora*; para el correo, *Enviar un correo de prueba*; y los detalles y la **solución** cuando algo está mal.
-- **Avisos en la plaza**: un tablero de corcho con cada requisito que pide atención y cada pod o certificado con fallas.
-- **Lo que el pueblo necesita**: las comprobaciones agrupadas (clúster, red, TLS, construcción, integraciones), cada una *Correcto*, *Atención*, *Ausente* o *Error*, con detalles y una **solución** cuando algo está mal. Por ejemplo: el controlador de entrada, cert-manager y su emisor, las clases de almacenamiento, el grupo de BuildKit (cuántos demonios están listos), el registro, el aislamiento del espacio de nombres de construcción y la aplicación de GitHub.
+- **Estado**: los nodos listos, las aplicaciones en línea, la versión de la plataforma y los avisos abiertos. Abajo, una franja por cada cosa que necesita de usted, con su acción; **la calle de los nodos**, una casa para cada uno (las ventanas encendidas dicen qué tan ocupado está su procesador, el humo que trabaja mucho, y el reloj está en el que manda): presione una para ver su procesador, su memoria y lo que corrió hoy en él, y desde ahí abra su página en [Infraestructura](../environment/deploy.md#capacity). Al final, **Todas las revisiones** (clúster, red, TLS, construcción, integraciones), cada una *Correcto*, *Atención*, *Ausente* o *Error*, con sus detalles y una **solución** cuando algo está mal.
+- **Actualizaciones**: la versión que corre, la más nueva, si hace falta `make deploy` y el botón para actualizar. Sin internet, [Importar versión](../environment/importar.md).
+- **[Complementos](../guide/addons.md)**: lo que está instalado en el clúster y lo que puede agregar.
+- **Conexiones**: el código, el DNS, los certificados, el correo, la construcción, las imágenes, los respaldos y la IA. Cada una se abre con sus revisiones y lo que se puede hacer ahí: la IP pública y **Actualizar ahora** en el DNS, **Enviar un correo de prueba** en el correo, las forjas que usted conecta.
+- **Respaldos**: los ensayos de restauración de cada base de datos, y dónde se guardan las copias.
+- **Ajustes** (administradores): llaves y proveedores, aislamiento y cuotas, las trampas y el espejo de OSV.
+
+## Infraestructura {#infrastructure}
+
+En un clúster, **Infraestructura** muestra las máquinas y lo que cargan. Arriba, cuántos nodos están listos, los pods, los pasos de CI de su organización en curso y los nodos con la memoria al 85 % o más. Tiene tres secciones:
+
+- **Nodos**: cada nodo con su procesador, su memoria, la memoria que reservan sus pods y cuántos pods tiene; lo que anda mal se dice con palabras. Escoja cuáles ver (los que corren ejecuciones, los que tienen avisos, los [«a ratos»](../environment/deploy.md#nodes-a-ratos)) y en qué orden; **Volver a revisar** le pregunta al clúster ahora. Abajo, [el agente de la infraestructura](../environment/deploy.md#the-infrastructure-agent).
+- **Capacidad**: las ejecuciones de su organización en curso contra cuántas caben a la vez, cada paso con un enlace a su ejecución; cómo están el almacenamiento y los respaldos; y [qué nodos corren ejecuciones, con los límites](../environment/deploy.md#capacity).
+- **Red y servicios**: lo que la plataforma usa dentro de su red y afuera, y si las construcciones están aisladas; para los administradores, [lo que sale de aquí](../environment/deploy.md#what-leaves-here) con su prueba, y [sus servidores propios](../guide/servidores.md).
+
+Presione un nodo para ver su página: su tamaño, su uso, si corre ejecuciones, lo que reserva, lo que corrió en él los últimos 7 días comparado con los otros, y lo que vio ahí el agente de la infraestructura. Un nodo «a ratos» tiene ahí sus interruptores.
+
+En una sola computadora no hay esta página.
 
 ## Configuración inicial {#setup}
 

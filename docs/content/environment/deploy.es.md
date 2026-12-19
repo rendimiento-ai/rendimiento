@@ -327,7 +327,7 @@ El repositorio de rendimiento está incorporado como cualquier aplicación. Su `
 
 - `platform:test`: `hack/ci-test.sh` con `CI_PARTE=resto` (generar, vet y las pruebas de Go salvo las de la API y la plataforma, con un Postgres desechable; luego el envtest de `internal/controller`, solo, y el módulo de la aplicación de Windows, `escritorio/`) en `golang`, con una caché que se conserva;
 - `pruebas-api:task` y `pruebas-plataforma:task`: el mismo script con `CI_PARTE=api` y `CI_PARTE=plataforma`, los dos paquetes más largos, cada uno con su Postgres, al mismo tiempo en otros nodos;
-- `interfaz-en:task` e `interfaz-es:task`: las pruebas en el navegador en inglés y en español, al mismo tiempo, cada una con su servidor de prueba y su base de datos;
+- `interfaz:task`: las pruebas en el navegador en inglés y en español, al mismo tiempo, cada idioma con su servidor de prueba y su base de datos;
 - `platform:build`: el Dockerfile, que además revisa los tipos y las traducciones de la interfaz, publicado como `<registro>/rendimiento-ai-platform:<confirmación>`.
 
 Las solicitudes de incorporación reciben la misma comprobación, sin versión. En la rama principal, el resumen (digest) de la imagen se guarda con la versión, junto al del libro.
@@ -338,7 +338,7 @@ Una vez al día rendimiento pregunta a GitHub qué versión está publicada. Los
 
 ### Actualizar desde la página Entorno {#updating-from-the-environment-page}
 
-Con `SELF_APP` puesto en el nombre de la aplicación con la que está incorporado el repositorio de rendimiento, la plataforma sabe cuál de esas versiones ejecuta (por el resumen de la imagen de su pod). Cuando la versión más reciente tiene otra imagen, el enlace **Entorno** muestra *nueva* y la página Entorno tiene un botón **Actualizar a la n.º …** en su cabeza, el único; su cifra **Plataforma** dice la versión que corre, si hay una más nueva lista, y enlaza a las versiones. Cuando cambiaron los manifiestos de la plataforma, un aviso bajo las cifras dice que hace falta `make deploy` y qué archivos cambiaron. Sustituye los pasos de arriba para una versión que pasó sus comprobaciones:
+Con `SELF_APP` puesto en el nombre de la aplicación con la que está incorporado el repositorio de rendimiento, la plataforma sabe cuál de esas versiones ejecuta (por el resumen de la imagen de su pod). Cuando la versión más reciente tiene otra imagen, el enlace **Entorno** muestra *nueva* y la página Entorno tiene un botón **Actualizar a la n.º …** en **Actualizaciones**, el único; a su lado, la versión que corre, la más nueva y un enlace a las versiones. Cuando cambiaron los manifiestos de la plataforma, un aviso ahí dice que hace falta `make deploy` y qué archivos cambiaron. Sustituye los pasos de arriba para una versión que pasó sus comprobaciones:
 
 1. el botón apunta los Deployments de la plataforma (`SERVICES`) a la imagen de la versión, fijada por su resumen (`<registro>/rendimiento-ai-platform@sha256:…`), y anota en la plantilla del pod la versión y quién lo presionó;
 2. cada Deployment se renueva como arriba (la versión anterior trabaja hasta que la nueva está lista) y los procesos nuevos aplican sus migraciones;
@@ -361,7 +361,7 @@ Sin internet, o con `NADA_EXTERNO=1`, una versión llega en cambio como un paque
 
 ### Capacidad {#capacity}
 
-La sección **Capacidad** de la página Entorno muestra el procesador y la memoria de cada nodo dos veces: **en uso** (del servidor de métricas) y **reservada**, lo que piden sus pods. El planificador pone un pod nuevo solo donde lo que pide cabe en lo no reservado, aunque el nodo use poco de verdad; por eso una prueba que pide dos núcleos espera en un nodo ocupado al 15 % pero reservado al 94 %.
+La sección **Capacidad** de [Infraestructura](../start/tour.md#infrastructure) muestra el procesador y la memoria de cada nodo dos veces: **en uso** (del servidor de métricas) y **reservada**, lo que piden sus pods. El planificador pone un pod nuevo solo donde lo que pide cabe en lo no reservado, aunque el nodo use poco de verdad; por eso una prueba que pide dos núcleos espera en un nodo ocupado al 15 % pero reservado al 94 %.
 
 Los administradores de la plataforma cambian, sin redesplegar (cada proceso lo sigue en unos 15 segundos):
 
@@ -387,18 +387,20 @@ Un nodo reservado para otro trabajo, como uno que sirve un modelo de lenguaje y 
 
 ### La página Entorno {#the-environment-page}
 
-En un clúster, la página Entorno dice primero cómo va todo y luego qué necesita de usted:
+En un clúster, la página Entorno dice primero cómo va todo (*Todo en marcha*, *En marcha, con avisos* o *Algo está caído*) y cuántos nodos responden. Sus secciones tienen su propia dirección (`/environment?parte=…`):
 
-- **Cómo va**: un sol que gira despacio, con *Todo en marcha*, *En marcha, con avisos* o *Algo está caído*, y cuántas cosas están caídas (una revisión obligatoria que falla, un nodo que no está listo) y cuántos avisos hay (una revisión opcional, una carga de trabajo o un certificado con fallas). Junto a él, los nodos listos, las aplicaciones en línea con sus certificados vigentes y la versión de la plataforma.
-- **Lo que necesita de usted**: una tarjeta por cada revisión que no está bien y por cada pod o certificado que falla, con su acción: **Cambiarla** para la ficha de Cloudflare, **Ver** para abrir su servicio abajo o mostrar cómo arreglarlo.
-- **Los nodos**: cada nodo es una casita. Sus ventanas encendidas son el procesador, el zócalo rosa sube con su memoria, una nota flota encima cuando no está listo, tiene presión, está acordonado o casi lleno, y el nodo que manda tiene torre con reloj. Al presionar uno se ven sus detalles y **lo que corrió en él**: sus pasos e imágenes de hoy; sus pasos, fallas y trabajo de los últimos 7 días; lo mismo por aplicación, cada una con un enlace a sus ejecuciones; y al lado los últimos 7 días de cada nodo, con los minutos por paso, marcando un nodo tres veces más lento o más.
-- **Con qué se conecta**: dónde vive el código, DNS, certificados, correo, la construcción, el registro de imágenes, los respaldos y la IA, cada uno con un punto que late en verde, ámbar o rojo. Al presionar uno se abre su ventanilla: el DNS dinámico, el correo de prueba, las forjas, sus revisiones y **Cambiar su llave**.
+- **Estado**: los nodos listos, las aplicaciones en línea, la versión de la plataforma, y cuántas cosas están caídas (una revisión obligatoria que falla, un nodo que no está listo) y cuántos avisos hay (una revisión opcional, una carga de trabajo o un certificado con fallas, un nodo con la memoria casi llena). Abajo, una franja por cada uno, con su acción: **Cambiarla** para la ficha de Cloudflare, **Ver** para abrir su conexión o mostrar cómo arreglarlo.
+- **La calle de los nodos**, en Estado: cada nodo es una casita. Sus ventanas encendidas son el procesador, echa humo cuando está ocupado, un farolito dice si está listo y el nodo que manda tiene reloj. Al presionar uno se ven su procesador, su memoria y sus pasos e imágenes de hoy; **Inspeccionar el nodo** abre su página en Infraestructura, con el resto de su historia.
+- **Actualizaciones**: [actualizar la plataforma](#updating-from-the-environment-page) o [importar una versión](importar.md).
+- **Conexiones**: dónde vive el código, DNS, certificados, correo, la construcción, el registro de imágenes, los respaldos y la IA, cada una con su estado. Al presionar una se abre: el DNS dinámico, el correo de prueba, las forjas, sus revisiones y **Cambiar su llave**.
+- **Respaldos**: los [ensayos de restauración](../guide/reliability.md) y a dónde van las copias.
+- **Ajustes**, para los administradores: las llaves, los ajustes en vivo, las [trampas](../architecture/security.md#honeytokens) y el [espejo de OSV](espejo-osv.md).
 
-Plegados abajo: la [Capacidad](#capacity), todas las revisiones por categoría y, para los administradores, las [trampas](../architecture/security.md#honeytokens), [lo que sale de aquí](#what-leaves-here) y los ajustes en vivo. Las animaciones se detienen cuando el dispositivo pide menos movimiento.
+Los nodos uno por uno, la [Capacidad](#capacity), sus servidores propios, el agente de la infraestructura y [lo que sale de aquí](#what-leaves-here) están en la página Infraestructura. Las animaciones se detienen cuando el dispositivo pide menos movimiento.
 
 ### Lo que sale de aquí {#what-leaves-here}
 
-«Autoalojado» solo es cierto si nada sale sin que usted lo sepa. Plegado en la página Entorno, para los administradores, **Lo que sale de aquí** muestra todo con lo que habla la plataforma, un renglón por cosa: la forja y el inicio de sesión, la IA (un modelo local, Anthropic), el correo (Resend), el DNS y los certificados (Cloudflare), las [señales de vida](../guide/senales.md), la consulta de versiones nuevas, las fuentes de la web, el archivo de registros, la telemetría y las visitas. Cada renglón dice a dónde va, el ajuste que lo cambia, un enlace a su página en este libro y su estado:
+«Autoalojado» solo es cierto si nada sale sin que usted lo sepa. En **Infraestructura → Red y servicios**, para los administradores, **Lo que sale de aquí** muestra todo con lo que habla la plataforma, un renglón por cosa: la forja y el inicio de sesión, la IA (un modelo local, Anthropic), el correo (Resend), el DNS y los certificados (Cloudflare), las [señales de vida](../guide/senales.md), la consulta de versiones nuevas, las fuentes de la web, el archivo de registros, la telemetría y las visitas. Cada renglón dice a dónde va, el ajuste que lo cambia, un enlace a su página en este libro y su estado:
 
 - **Local**: dentro del clúster o de su red. Un host cuenta como local cuando es una dirección en un rango privado, de bucle local, de enlace local o compartido (100.64.0.0/10, el de Tailscale), un nombre sin punto o que termina en `.svc`, `.cluster.local`, `.local`, `.lan`, `.internal`, `.home.arpa` o `.localhost`, o un nombre cuyas direcciones son todas privadas. Todo lo demás, y un nombre que no resuelve, es **externo**.
 - **Apagado**: apagado a propósito (`SENALES=off`).
@@ -411,7 +413,7 @@ Los agentes leen lo mismo con `externos_leer` (con el permiso de ver la platafor
 
 ### El agente de la infraestructura {#the-infrastructure-agent}
 
-Abajo de *Lo que necesita de usted*, **Lo que ve el agente de la infraestructura**. Cada hora, y cuando un administrador presiona **Mirar ahora**, lee lo que esta instalación tenga: los nodos y la presión que dice el kubelet, su memoria (con metrics-server), sus discos raíz (con node-exporter en la base de métricas de `METRICS_URL`), los pods del grupo de BuildKit (detrás de `BUILDKIT_ADDR` y `BUILDKIT_POOL`) y los pasos de la CI en cada nodo esta semana. Lo que no puede leer se queda fuera, y la página lo dice. No usa IA: sus reglas son fijas y no cuestan nada.
+En **Infraestructura → Nodos**, abajo de los nodos, **Lo que ve el agente de la infraestructura**. Cada hora, y cuando un administrador presiona **Mirar ahora**, lee lo que esta instalación tenga: los nodos y la presión que dice el kubelet, su memoria (con metrics-server), sus discos raíz (con node-exporter en la base de métricas de `METRICS_URL`), los pods del grupo de BuildKit (detrás de `BUILDKIT_ADDR` y `BUILDKIT_POOL`) y los pasos de la CI en cada nodo esta semana. Lo que no puede leer se queda fuera, y la página lo dice. No usa IA: sus reglas son fijas y no cuestan nada.
 
 Cada cosa que ve es una tarjeta con lo que vio, por qué importa y, cuando la hay, la acción que haría:
 
@@ -493,6 +495,6 @@ Mientras está prendido:
 
 Mientras está apagado, nada lo espera: las imágenes se construyen para una sola arquitectura (que falle la otra mitad es solo una nota), la página de Entorno dibuja su casita dormida bajo una luna, y ni la revisión de nodos ni Problemas lo cuentan como caído, ni a él ni a sus pods.
 
-**Su cajón.** Al presionar su casita en la página de Entorno se abre: desde cuándo está prendido y sus horas prendido en los últimos 7 días (la plataforma anota cada vez que se prende y se apaga). Abajo, un administrador apaga cualquiera de las tres cosas que hace mientras está prendido (construir la otra mitad, correr pruebas, volver a correr un paso si se apagó a media ejecución), y escoge qué hacen las imágenes mientras está apagado: una sola arquitectura sin esperar (lo de siempre), o **esperar a que se prenda, hasta 30 minutos**, para que la imagen tenga sus dos mitades. Cada interruptor se guarda al presionarlo, para ese nodo por su nombre, y todos los procesos lo siguen en menos de 15 segundos.
+**Sus interruptores.** Están en su página, en **Infraestructura → Nodos**: desde cuándo está prendido y sus horas prendido en los últimos 7 días (la plataforma anota cada vez que se prende y se apaga). Abajo, un administrador apaga cualquiera de las tres cosas que hace mientras está prendido (construir la otra mitad, correr pruebas, volver a correr un paso si se apagó a media ejecución), y escoge qué hacen las imágenes mientras está apagado: una sola arquitectura sin esperar (lo de siempre), o **esperar a que se prenda, hasta 30 minutos**, para que la imagen tenga sus dos mitades. Cada interruptor se guarda al presionarlo, para ese nodo por su nombre, y todos los procesos lo siguen en menos de 15 segundos.
 
 Para unir uno: un playbook de Ansible en su capa privada instala el agente de k3s con la marca, las etiquetas, la dirección del registro y un apagado ordenado (un archivo en `kubelet.conf.d` con `shutdownGracePeriod`). La plataforma lee `REGISTRY` para preguntarle al registro qué arquitecturas tiene una imagen.

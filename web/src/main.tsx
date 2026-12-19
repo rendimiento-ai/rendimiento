@@ -44,6 +44,7 @@ const RunPage = perezosa(() => import("./pages/RunPage").then((m) => m.RunPage))
 const Bandeja = perezosa(() => import("./pages/Bandeja").then((m) => m.Bandeja));
 const SeguridadPage = perezosa(() => import("./pages/SeguridadPage").then((m) => m.SeguridadPage));
 const Environment = perezosa(() => import("./pages/Environment").then((m) => m.Environment));
+const Infraestructura = perezosa(() => import("./pages/Infraestructura").then((m) => m.Infraestructura));
 const Llaves = perezosa(() => import("./pages/Llaves").then((m) => m.Llaves));
 const Services = perezosa(() => import("./pages/Services").then((m) => m.Services));
 const Universe = perezosa(() => import("./pages/Universe").then((m) => m.Universe));
@@ -137,6 +138,7 @@ function Shell() {
       {state.operator && state.cluster && <NavLink to="/services" className="nav-link"><Dibujo de="servicios" />{t("Services")}</NavLink>}
       {state.operator && state.cluster && <NavLink to="/addons" className="nav-link"><Dibujo de="complementos" />{t("Add-ons")}</NavLink>}
       {state.operator && (state.cluster || state.sistema?.modo === "local") && <EnvironmentNavLink dibujo={<Dibujo de="entorno" />} />}
+      {state.operator && state.cluster && <NavLink to="/infraestructura" className="nav-link"><Dibujo de="infraestructura" />{t("Infrastructure")}</NavLink>}
       <NavLink to="/integrar" className="nav-link"><Dibujo de="integrar" />{t("To merge")}</NavLink>
       <NavLink to="/ruta" className="nav-link"><Dibujo de="ruta" />{t("Ruta")}</NavLink>
       {state.role && state.role !== "guest" && <NavLink to="/bitacora" className="nav-link"><Dibujo de="bitacora" />{t("Bitácora")}</NavLink>}
@@ -171,6 +173,7 @@ function Shell() {
     { to: "/numeros", nombre: t("Numbers") },
     ...(muestra.servicios ? [{ to: "/services", nombre: t("Services") }, { to: "/addons", nombre: t("Add-ons") }] : []),
     ...(muestra.entorno ? [{ to: "/environment", nombre: t("Environment") }] : []),
+    ...(muestra.servicios ? [{ to: "/infraestructura", nombre: t("Infrastructure") }] : []),
     { to: "/integrar", nombre: t("To merge") },
     { to: "/ruta", nombre: t("Ruta") },
     ...(muestra.bitacora ? [{ to: "/bitacora", nombre: t("Bitácora") }] : []),
@@ -231,6 +234,8 @@ function Shell() {
           <Route path="/mercado/:app" element={<PuestoEditor />} />
           <Route path="/environment" element={<Environment />} />
           <Route path="/environment/llaves" element={<Llaves />} />
+          <Route path="/infraestructura" element={<Infraestructura />} />
+          <Route path="/infraestructura/nodos/:nombre" element={<Infraestructura />} />
           <Route path="/universe" element={<Universe />} />
           <Route path="/universe/requests/:id" element={<RequestPage />} />
           <Route path="/services" element={<Services />} />

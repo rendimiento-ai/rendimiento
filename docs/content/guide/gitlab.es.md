@@ -28,7 +28,7 @@ Cuando una aplicación [se integra sola](apps.md), rendimiento integra el merge 
 
 ## Conectarlo {#connecting-it}
 
-En **Entorno → Dónde vive su código**, la tarjeta de GitLab pide:
+En **Entorno → Conexiones → Código**, la tarjeta de GitLab pide:
 
 - **Dirección**: vacía para gitlab.com, o la de su GitLab, como `https://git.example.com`. Un `http://` simple solo se acepta para una dirección de su propia red (`git.example.lan`, una IP).
 - El **identificador de la aplicación** y el **secreto** de la aplicación de arriba.

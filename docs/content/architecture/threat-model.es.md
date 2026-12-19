@@ -60,7 +60,7 @@ rendimiento quiere ser el plano de control por el que los agentes entregan softw
 
 ### Nada externo (encargos 110 y 111) {#nothing-external}
 
-**Hecho.** La plataforma habla con la forja, con el proveedor de IA que escogió cada organización, con el correo y con los proveedores de DNS. [Lo que sale de aquí](../environment/deploy.md#what-leaves-here), en la página Entorno, muestra cada uno, dice si es local o externo y prueba desde un pod lo que de verdad sale. Con [`NADA_EXTERNO=1`](../environment/sin-nada-externo.md) la plataforma arranca sin nada de eso, se niega a usarlo y dice qué; una NetworkPolicy opcional le cierra internet al espacio de la plataforma. Quien no tiene una forja propia entra con su propio [proveedor de OpenID Connect o directorio LDAP](../guide/sso.md) (encargo 113).
+**Hecho.** La plataforma habla con la forja, con el proveedor de IA que escogió cada organización, con el correo y con los proveedores de DNS. [Lo que sale de aquí](../environment/deploy.md#what-leaves-here), en la página Infraestructura, muestra cada uno, dice si es local o externo y prueba desde un pod lo que de verdad sale. Con [`NADA_EXTERNO=1`](../environment/sin-nada-externo.md) la plataforma arranca sin nada de eso, se niega a usarlo y dice qué; una NetworkPolicy opcional le cierra internet al espacio de la plataforma. Quien no tiene una forja propia entra con su propio [proveedor de OpenID Connect o directorio LDAP](../guide/sso.md) (encargo 113).
 
 **No protege.** Las construcciones todavía llegan a imágenes base y registros de paquetes de fuera (encargo 114). Qué IA ve el código de cada app es el encargo 120.
 

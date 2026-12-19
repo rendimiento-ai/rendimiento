@@ -64,7 +64,7 @@ On a cluster, the map also shows the [boundary between organizations](../archite
 - **Yellow postigos** in that line are services with `lan:`, open to the local network.
 - **A xoloitzcuintle** lies by the wall: asleep when nothing is stopped, up and barking when there is a tranca. With movement off, it holds still.
 
-Tap the wall, a zaguán or a tranca for the same in words. An administrator of the platform's organization can **Let it in** from a tranca, which adds the namespace to the boundary's list ([Configuration](../reference/config.md#organizations-in-the-cluster)). Each app's **Overview** says the same for that app, and **Environment → Platform settings** counts the apps inside and lists those outside.
+Tap the wall, a zaguán or a tranca for the same in words. An administrator of the platform's organization can **Let it in** from a tranca, which adds the namespace to the boundary's list ([Configuration](../reference/config.md#organizations-in-the-cluster)). Each app's **Overview** says the same for that app, and **Environment → Live settings → Isolation and quotas** counts the apps inside and lists those outside.
 
 ## Latency on every road {#latency-on-every-line}
 

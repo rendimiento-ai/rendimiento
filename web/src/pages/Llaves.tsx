@@ -6,7 +6,7 @@ import { locale, t, tn } from "../i18n";
 import { useConexion } from "../conexion";
 import { apagado } from "../components/conexion-aviso";
 import { EsqCosa } from "../components/esqueleto";
-import { Icono, PapelPicado, type Dibujo } from "./Environment";
+import { EncabezadoEntorno } from "../cotija/Entorno24";
 
 /** What the page says of each key: its drawing, its name and what it is for. */
 const QUE: Record<Llave["id"], { dibujo: Dibujo; color: string; nombre: () => string; para: () => string }> = {
@@ -67,6 +67,38 @@ function estadoDe(l: Llave): { texto: string; aviso?: boolean } {
   return { texto: t("Does not expire") };
 }
 
+type Dibujo = "codigo" | "nube" | "candado" | "sobre" | "casa" | "cajas" | "respaldo" | "chispa" | "nodo" | "disco" | "red" | "base" | "archivo" | "grafica" | "escudo" | "engrane" | "reloj";
+
+/** An illustration of a service or a requirement: a white drawing on a colored square. */
+function Icono({ d, color, size = 44, redondo }: { d: Dibujo; color: string; size?: number; redondo?: boolean }) {
+  const w = "#FFFDF8";
+  const trazos: Record<Dibujo, ReactNode> = {
+    codigo: <><circle cx="15" cy="13" r="4" fill="none" stroke="#F2C14E" strokeWidth="2.5" /><circle cx="15" cy="31" r="4" fill="none" stroke="#F2C14E" strokeWidth="2.5" /><circle cx="30" cy="20" r="4" fill="none" stroke="#F2C14E" strokeWidth="2.5" /><path d="M15 17v10M30 24c0 5-8 3-12 6" stroke="#F2C14E" strokeWidth="2.5" fill="none" /></>,
+    nube: <path d="M11 29a6 6 0 0 1 1.5-11.8A8 8 0 0 1 28 14a6 6 0 0 1 5 11V29z" fill={w} />,
+    candado: <><rect x="13" y="20" width="18" height="14" rx="3" fill={w} /><path d="M16 20v-4a6 6 0 0 1 12 0v4" stroke={w} strokeWidth="3" fill="none" /></>,
+    sobre: <><rect x="10" y="14" width="24" height="17" rx="3" fill={w} /><path d="M11 16l11 8 11-8" stroke={color} strokeWidth="2.5" fill="none" /></>,
+    casa: <path d="M12 32h20M16 32V18h12v14M14 18l8-6 8 6" stroke={w} strokeWidth="2.5" fill="none" strokeLinejoin="round" />,
+    cajas: <><rect x="11" y="12" width="22" height="8" rx="2" fill={w} /><rect x="11" y="24" width="22" height="8" rx="2" fill={w} /><circle cx="15" cy="16" r="1.5" fill={color} /><circle cx="15" cy="28" r="1.5" fill={color} /></>,
+    respaldo: <><rect x="11" y="13" width="22" height="7" rx="2" fill={w} /><path d="M13 20v11h18V20M19 25h6" stroke={w} strokeWidth="2.5" fill="none" /></>,
+    chispa: <path d="M22 10l3 9 9 3-9 3-3 9-3-9-9-3 9-3z" fill="#F2C14E" />,
+    nodo: <><rect x="11" y="11" width="22" height="22" rx="4" fill="none" stroke={w} strokeWidth="2.5" /><rect x="17" y="17" width="10" height="10" rx="2" fill={w} /><path d="M16 8v3M22 8v3M28 8v3M16 33v3M22 33v3M28 33v3" stroke={w} strokeWidth="2" /></>,
+    disco: <><ellipse cx="22" cy="14" rx="10" ry="4" fill={w} /><path d="M12 14v16c0 2.2 4.5 4 10 4s10-1.8 10-4V14" fill="none" stroke={w} strokeWidth="2.5" /><path d="M12 22c0 2.2 4.5 4 10 4s10-1.8 10-4" fill="none" stroke={w} strokeWidth="2" /></>,
+    red: <><circle cx="22" cy="22" r="11" fill="none" stroke={w} strokeWidth="2.5" /><path d="M11 22h22M22 11c-5 6-5 16 0 22M22 11c5 6 5 16 0 22" stroke={w} strokeWidth="2" fill="none" /></>,
+    base: <><ellipse cx="22" cy="13" rx="9" ry="3.5" fill={w} /><path d="M13 13v17c0 2 4 3.5 9 3.5s9-1.5 9-3.5V13" fill={w} opacity=".85" /></>,
+    archivo: <><path d="M14 10h11l6 6v18H14z" fill={w} /><path d="M17 21h10M17 25h10M17 29h7" stroke={color} strokeWidth="2" /></>,
+    grafica: <path d="M12 32h21M15 30v-8M21 30V14M27 30v-11" stroke={w} strokeWidth="3.5" strokeLinecap="round" />,
+    escudo: <path d="M22 10l10 4v7c0 7-4.5 11-10 13-5.5-2-10-6-10-13v-7z" fill={w} />,
+    engrane: <><circle cx="22" cy="22" r="6" fill="none" stroke={w} strokeWidth="3" /><path d="M22 9v5M22 30v5M9 22h5M30 22h5M13 13l3.5 3.5M27.5 27.5L31 31M13 31l3.5-3.5M27.5 16.5L31 13" stroke={w} strokeWidth="3" strokeLinecap="round" /></>,
+    reloj: <><circle cx="22" cy="22" r="11" fill={w} /><path d="M22 15v7l5 3" stroke={color} strokeWidth="2.5" fill="none" strokeLinecap="round" /></>,
+  };
+  return (
+    <svg width={size} height={size} viewBox="0 0 44 44" aria-hidden="true" className="icono">
+      {redondo ? <circle cx="22" cy="22" r="22" fill={color} /> : <rect width="44" height="44" rx="12" fill={color} />}
+      {trazos[d]}
+    </svg>
+  );
+}
+
 /**
  * Keys and settings: every key rendimiento talks to other services with (never its value), and the settings it runs with.
  * A key changes here only after it passes its connection test; if it does not, the one before keeps working.
@@ -81,27 +113,26 @@ export function Llaves() {
 
   if (!session.operator) {
     return (
-      <>
-        <h1 data-listo="">{t("Keys and settings")}</h1>
-        <p>{t("Only the platform's administrators see its keys.")}</p>
-      </>
+      <EncabezadoEntorno rastro={t("Environment")} titulo={t("Keys and settings")}>
+        <p data-listo="">{t("Only the platform's administrators see its keys.")}</p>
+      </EncabezadoEntorno>
     );
   }
-  if (error) return <ErrorBox error={error} />;
-  if (!data) return <EsqCosa />;
+  const cabeza = (
+    <EncabezadoEntorno parte="ajustes" titulo={t("Keys and settings")} rastro={<Link to="/environment?parte=ajustes">{t("Environment")}</Link>}>
+      <p data-listo={data ? "" : undefined}>{t("Everything rendimiento uses to talk to other services. Nothing changes without passing its connection test first; if it does not pass, what was there stays.")}</p>
+    </EncabezadoEntorno>
+  );
+  if (error) return <>{cabeza}<ErrorBox error={error} /></>;
+  if (!data) return <>{cabeza}<EsqCosa /></>;
   const elegida = data.llaves.find((l) => l.id === sel);
   const ajuste = data.ajustes.find((a) => a.id === selAjuste);
   const recargar = () => envApi.llaves().then(setData, () => undefined);
 
   return (
-    <div className="entorno">
-      <PapelPicado n={10} />
-      <div className="llaves-cabeza">
-        <Link to="/environment" className="small" style={{ fontWeight: 800 }}>← {t("Environment")}</Link>
-        <h1 data-listo="">{t("Keys and settings")}</h1>
-        <p className="sub" style={{ margin: 0 }}>{t("Everything rendimiento uses to talk to other services. Nothing changes without passing its connection test first; if it does not pass, what was there stays.")}</p>
-      </div>
-      <div className="llaves-pagina">
+    <>
+      {cabeza}
+      <div className="llaves-pagina llaves-entorno24">
         <div className="stack-sm">
           <section className="stack-sm" aria-labelledby="llaves-lista">
             <h2 id="llaves-lista" className="entorno-h2">{t("Keys")}</h2>
@@ -143,7 +174,7 @@ export function Llaves() {
           : elegida ? <Cambiar key={elegida.id} l={elegida} onDone={recargar} />
           : <section className="cambiar-panel vacio"><p className="small muted" style={{ margin: 0 }}>{t("Choose a key to change it. Its value is never shown: only whether it is set, when it expires and when it was changed.")}</p></section>}
       </div>
-    </div>
+    </>
   );
 }
 

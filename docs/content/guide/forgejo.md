@@ -71,7 +71,7 @@ An administrator of the Forgejo can make the same application for the whole site
 
 ## Connecting it {#connecting-it}
 
-On **Environment → Where your code lives**, the Forgejo card asks for:
+On **Environment → Connections → Code**, the Forgejo card asks for:
 
 - **Address**: your Forgejo's, such as `https://git.example.lan`.
 - **Client ID** and **Client secret** of the application above.

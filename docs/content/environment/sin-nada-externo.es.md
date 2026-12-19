@@ -1,6 +1,6 @@
 # Sin nada externo {#nothing-external}
 
-«Autoalojado» que depende en silencio de servicios de fuera no lo es. Con `NADA_EXTERNO=1`, rendimiento arranca sin nada de fuera de su clúster y su red, se niega a usarlo y dice qué y qué cambiar. Es la decisión 269 de la Ruta, hecha en el encargo 111; [Lo que sale de aquí](deploy.md#what-leaves-here), en la página Entorno, lista lo mismo.
+«Autoalojado» que depende en silencio de servicios de fuera no lo es. Con `NADA_EXTERNO=1`, rendimiento arranca sin nada de fuera de su clúster y su red, se niega a usarlo y dice qué y qué cambiar. Es la decisión 269 de la Ruta, hecha en el encargo 111; [Lo que sale de aquí](deploy.md#what-leaves-here), en la página Infraestructura, lista lo mismo.
 
 ## Encenderlo {#turning-it-on}
 

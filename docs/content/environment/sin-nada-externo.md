@@ -1,6 +1,6 @@
 # Nothing external
 
-«Self-hosted» that quietly depends on services outside is not self-hosted. With `NADA_EXTERNO=1`, rendimiento starts without anything outside your cluster and your network, refuses to use it, and says which and what to change. It is decision 269 of the Ruta, built in encargo 111; [What leaves here](deploy.md#what-leaves-here) on the Environment page lists the same things.
+«Self-hosted» that quietly depends on services outside is not self-hosted. With `NADA_EXTERNO=1`, rendimiento starts without anything outside your cluster and your network, refuses to use it, and says which and what to change. It is decision 269 of the Ruta, built in encargo 111; [What leaves here](deploy.md#what-leaves-here) on the Infrastructure page lists the same things.
 
 ## Turning it on {#turning-it-on}
 

@@ -1,6 +1,6 @@
 import { test, expect } from "./vigia";
 
-// Data by node (Ruta pendiente 201): what ran on any node, under its house on the Environment page, compared with
+// Data by node (Ruta pendiente 201): what ran on any node, on its own page of Infrastructure, compared with
 // the other nodes; and on an app's Runs tab, which nodes its steps ran on and what stands out. The test server has
 // no cluster and runs nothing, so those answers are the browser's own.
 const hace = (s: number) => new Date(Date.now() - s * 1000).toISOString();
@@ -33,9 +33,9 @@ test("what ran on a node, compared with the others", async ({ page, problemas },
   await page.route(/\/api\/(environment|platform)\//, (r) => r.fulfill({ status: 404, json: { error: "not here" } }));
   await page.route("**/api/environment", (r) => r.fulfill({ json: informe }));
   await page.route("**/api/environment/nodes/*/cifras", (r) => r.fulfill({ json: cifras }));
-  await page.goto("/environment");
+  await page.goto("/infraestructura");
 
-  await page.getByRole("button", { name: /^nodo-d/ }).click();
+  await page.getByRole("link", { name: /^nodo-d/ }).click();
   const corrio = page.getByRole("region", { name: es ? "Lo que corrió en nodo-d" : "What ran on nodo-d" });
   await expect(corrio.locator(".cajon-cifra")).toHaveText([es ? "hoy: 14 pasos" : "today: 14 steps", es ? "5 imágenes" : "5 images"]);
   await expect(corrio.locator(".nodos-tile strong")).toHaveText(["142", "6", "3 h 10"]);

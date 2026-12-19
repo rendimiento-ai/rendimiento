@@ -91,7 +91,7 @@ Los agentes entregan más rápido de lo que una persona revisa: un fin de semana
 - **Cada tarjeta dice qué cambia**, de `cambios/<rama>.md` o de lo que entregó su encargo, y **qué toca**: una migración, el despliegue, las dependencias, la interfaz, solo pruebas o solo el libro.
 - **Integrar**, **Devolver** (un encargo, con lo que le falta para su agente) y **Detalle** (su ejecución). Integrar aprueba la última ejecución de la rama, como *Integrar esta rama*, y marca su encargo como revisado. Una app que no se integra sola (sus Ajustes) se integra en la forja.
 - **Integrar las N limpias, en orden** las aprueba una por una y se detiene en la primera que no entra. Las actualizaciones de Renovate van juntas en una tarjeta.
-- **Entregas esperando** muestra las entregas de cada app contra su tope (**Entorno → Capacidad → Entregas esperándolo, por app**; 5 si no se cambia, -1 para ninguno). Llegando al tope, los agentes no toman otro encargo de esa app: `encargo_tomar` lo dice y el agente de código de la plataforma espera, salvo lo que usted mandó con *hacerlo ya*. Así trabajan al ritmo en que usted revisa.
+- **Entregas esperando** muestra las entregas de cada app contra su tope (**Infraestructura → Capacidad → Entregas esperándolo, por app**; 5 si no se cambia, -1 para ninguno). Llegando al tope, los agentes no toman otro encargo de esa app: `encargo_tomar` lo dice y el agente de código de la plataforma espera, salvo lo que usted mandó con *hacerlo ya*. Así trabajan al ritmo en que usted revisa.
 
 ### El Pregonero {#el-pregonero}
 

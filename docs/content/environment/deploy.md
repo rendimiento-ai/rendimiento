@@ -327,7 +327,7 @@ rendimiento's repository is onboarded like any app. Its `rendimiento.yaml` has t
 
 - `platform:test`: `hack/ci-test.sh` with `CI_PARTE=resto` (generate, vet and the Go tests but the API's and the platform's, with a throwaway Postgres; then `internal/controller`'s envtest, alone, and the Windows app's module, `escritorio/`) in `golang`, with a kept cache;
 - `pruebas-api:task` and `pruebas-plataforma:task`: the same script with `CI_PARTE=api` and `CI_PARTE=plataforma`, the two longest packages, each with its own Postgres, at the same time on other nodes;
-- `interfaz-en:task` and `interfaz-es:task`: the browser tests in English and in Spanish, at the same time, each with its own test server and database;
+- `interfaz:task`: the browser tests in English and in Spanish, at the same time, each language with its own test server and database;
 - `platform:build`: the Dockerfile, which also checks the UI's types and translations, pushed as `<registry>/rendimiento-ai-platform:<commit>`.
 
 Pull requests get the same check without a release. On the default branch the image's digest is kept with the release, next to the book's.
@@ -338,7 +338,7 @@ Once a day rendimiento asks GitHub which version is published. The platform's ad
 
 ### Updating from the Environment page {#updating-from-the-environment-page}
 
-With `SELF_APP` set to the app rendimiento's repository is onboarded as, the platform knows which of those releases it runs (by the digest of its pod's image). When the newest release holds another image, the **Environment** link shows *new* and the Environment page has an **Update to release #n** button in its header, the only one; its **Platform** figure says the release that runs, whether a newer one is ready, and links to the releases. When the platform's manifests changed, a notice under the figures says `make deploy` is needed and which files changed. It replaces the steps above for a version that passed its checks:
+With `SELF_APP` set to the app rendimiento's repository is onboarded as, the platform knows which of those releases it runs (by the digest of its pod's image). When the newest release holds another image, the **Environment** link shows *new* and the Environment page has an **Update to release #n** button under **Updates**, the only one; beside it, the release that runs, the newest one and a link to the releases. When the platform's manifests changed, a notice there says `make deploy` is needed and which files changed. It replaces the steps above for a version that passed its checks:
 
 1. the button points the platform's Deployments (`SERVICES`) at the release's image, pinned by digest (`<registry>/rendimiento-ai-platform@sha256:…`), and notes the release and who pressed it on the pod template;
 2. each Deployment rolls over as above (the old version works until the new one is ready), and the new processes apply their migrations;
@@ -361,7 +361,7 @@ Without internet, or with `NADA_EXTERNO=1`, a version arrives as a signed packag
 
 ### Capacity {#capacity}
 
-The Environment page's **Capacity** section shows every node's processor and memory twice: **in use** (from the metrics server) and **reserved**, what its pods ask for. The scheduler places a new pod only where its request fits in what is not reserved, however little the node really uses, so a test that asks for two cores waits on a node that is 15% busy but 94% reserved.
+The **Capacity** section of [Infrastructure](../start/tour.md#infrastructure) shows every node's processor and memory twice: **in use** (from the metrics server) and **reserved**, what its pods ask for. The scheduler places a new pod only where its request fits in what is not reserved, however little the node really uses, so a test that asks for two cores waits on a node that is 15% busy but 94% reserved.
 
 Administrators of the platform change, without a redeploy (every process follows within 15 seconds):
 
@@ -387,18 +387,20 @@ A node kept for other work, such as one that serves a language model and needs i
 
 ### The Environment page {#the-environment-page}
 
-On a cluster, the Environment page says first how things go, then what needs you:
+On a cluster, the Environment page says first how things go (*Everything running*, *Running, with notices* or *Something is down*) and how many nodes answer. Its sections have their own address (`/environment?parte=…`):
 
-- **How it goes**: a sun that turns slowly, with *Everything running*, *Running, with notices* or *Something is down*, and how many things are down (a required check that fails, a node not ready) and how many notices there are (an optional check, an unhealthy workload or certificate). Beside it, the nodes ready, the apps online with their valid certificates, and the platform's release.
-- **What needs you**: a card for each check that is not well and each failing pod or certificate, with its action: **Change it** for the Cloudflare token, **See** to open its service below or to show how to fix it.
-- **The nodes**: each node is a small house. Its lit windows are the processor, the pink skirting rises with its memory, a note floats over it when it is not ready, under pressure, cordoned or nearly full, and the node in charge has a clock tower. Pressing one shows its details and **what ran on it**: its steps and images today; its steps, failures and work in the last 7 days; the same by app, each with a link to its runs; and every node's last 7 days beside it, with the minutes per step, marking a node three times slower or more.
-- **What it connects to**: where the code lives, DNS, certificates, email, the builder, the image registry, backups and AI, each with a dot that breathes green, amber or red. Pressing one opens its window: the dynamic DNS, the test email, the forjas, its checks, and **Change its key**.
+- **Status**: the nodes ready, the apps online, the platform's version, and how many things are down (a required check that fails, a node not ready) and how many notices there are (an optional check, an unhealthy workload or certificate, a node with its memory nearly full). Below, a strip for each one, with its action: **Change the token** for Cloudflare's, **See** to open its connection or to show how to fix it.
+- **The street of the nodes**, in Status: each node is a small house. Its lit windows are the processor, it smokes when it is busy, a lamp says whether it is ready, and the node in charge has a clock. Pressing one shows its processor, its memory and its steps and images today; **Inspect the node** opens its page in Infrastructure, with the rest of its history.
+- **Updates**: [update the platform](#updating-from-the-environment-page), or [import a version](importar.md).
+- **Connections**: where the code lives, DNS, certificates, email, the builder, the image registry, backups and AI, each with its state. Pressing one opens it: the dynamic DNS, the test email, the code hosts, its checks, and **Change its key**.
+- **Backups**: the [restore drills](../guide/reliability.md), and where the copies go.
+- **Live settings**, for administrators: the keys, the live settings, the [honeytokens](../architecture/security.md#honeytokens) and the [mirror of OSV](espejo-osv.md).
 
-Folded below: [Capacity](#capacity), every check by category, and, for administrators, the [honeytokens](../architecture/security.md#honeytokens), [what leaves here](#what-leaves-here) and the live settings. Animations stop when the device asks for reduced motion.
+The nodes one by one, [Capacity](#capacity), your own servers, the infrastructure agent and [what leaves here](#what-leaves-here) are on the Infrastructure page. Animations stop when the device asks for reduced motion.
 
 ### What leaves here {#what-leaves-here}
 
-«Self-hosted» is only true if nothing leaves without you knowing. Folded on the Environment page, for administrators, **What leaves here** lists everything the platform talks to, one row each: the forja and signing in, the AI (a local model, Anthropic), email (Resend), DNS and certificates (Cloudflare), the [signs of life](../guide/senales.md), the check for new versions, the web's fonts, the log archive, telemetry and visitor numbers. Each row says where it goes, the setting that changes it, a link to its page here, and its state:
+«Self-hosted» is only true if nothing leaves without you knowing. In **Infrastructure → Network and services**, for administrators, **What leaves here** lists everything the platform talks to, one row each: the forja and signing in, the AI (a local model, Anthropic), email (Resend), DNS and certificates (Cloudflare), the [signs of life](../guide/senales.md), the check for new versions, the web's fonts, the log archive, telemetry and visitor numbers. Each row says where it goes, the setting that changes it, a link to its page here, and its state:
 
 - **Local**: inside the cluster or your network. A host counts as local when it is an address in a private, loopback, link-local or shared (100.64.0.0/10, Tailscale's) range, a name with no dot or ending in `.svc`, `.cluster.local`, `.local`, `.lan`, `.internal`, `.home.arpa` or `.localhost`, or a name all of whose addresses are private. Anything else, and a name that does not resolve, is **external**.
 - **Off**: turned off on purpose (`SENALES=off`).
@@ -411,7 +413,7 @@ Agents read the same with `externos_leer` (with the permission to see the platfo
 
 ### The infrastructure agent {#the-infrastructure-agent}
 
-Below *What needs you*, **What the infrastructure agent sees**. Every hour, and when an administrator presses **Look now**, it reads what this installation has: the nodes and the kubelet's pressure, their memory (with metrics-server), their root disks (with node-exporter in the metrics store of `METRICS_URL`), the pods of the BuildKit pool (behind `BUILDKIT_ADDR` and `BUILDKIT_POOL`), and the CI's steps on each node this week. What it cannot read is left out, and the page says so. It has no AI: its rules are fixed and cost nothing.
+In **Infrastructure → Nodes**, below the nodes, **What the infrastructure agent sees**. Every hour, and when an administrator presses **Look now**, it reads what this installation has: the nodes and the kubelet's pressure, their memory (with metrics-server), their root disks (with node-exporter in the metrics store of `METRICS_URL`), the pods of the BuildKit pool (behind `BUILDKIT_ADDR` and `BUILDKIT_POOL`), and the CI's steps on each node this week. What it cannot read is left out, and the page says so. It has no AI: its rules are fixed and cost nothing.
 
 Each thing it sees is a card with what it saw, why it matters and, when there is one, the action it would take:
 
@@ -487,12 +489,12 @@ While it is on:
 
 - **Images get both halves.** The `buildkit` add-on keeps one daemon on it (`buildkitd-a-ratos`, cache in a folder of its own disk). A build makes its usual half on a daemon of the cluster's architecture and, at the same time, the other half there; the platform then writes one OCI index at the image's tag, so the image runs on any node. The build's log says so: `building the amd64 half on …` and `one image for arm64 and amd64`.
 - **Tests may run there, and prefer it,** when every image the test runs has that architecture (an image of the platform's registry is asked; a public one is taken to have it) and the test keeps no cache volume.
-- **Tests and tasks with a cache go there when it has room.** A cache volume (Longhorn's) does not reach a node «a ratos», so the step's cache there is a folder of the node's own disk, `/var/lib/rendimiento-cache/<cache>`, kept between runs like its BuildKit daemon's. The platform picks the node «a ratos» that is on, takes tests, has the step's images' architecture and has room for its CPU and memory now, the one with the most room, and pins the step to it; the log says `this step runs on … with its cache on that node's disk`. If it is not placed there within 2 minutes, the step goes as before, with its volume. Its drawer's *run tests* switch turns this off too.
+- **Tests and tasks with a cache go there when it has room.** A cache volume (Longhorn's) does not reach a node «a ratos», so the step's cache there is a folder of the node's own disk, `/var/lib/rendimiento-cache/<cache>`, kept between runs like its BuildKit daemon's. The platform picks the node «a ratos» that is on, takes tests, has the step's images' architecture and has room for its CPU and memory now, the one with the most room, and pins the step to it; the log says `this step runs on … with its cache on that node's disk`. If it is not placed there within 2 minutes, the step goes as before, with its volume. Its *run tests* switch turns this off too.
 - **Its disk is watched.** A node «a ratos» with less than 15 % of its disk free keeps no test's cache: the kubelet's *DiskPressure* says so, and so does node-exporter's root filesystem when the platform has `METRICS_URL` (read once a minute; without it only *DiskPressure* counts). A full disk would make the kubelet evict every pod on it, its BuildKit daemon included. And each test placed there first cleans the folder: it touches its own cache and removes the caches no test has used in 7 days, those of apps that are gone or were renamed.
 - **If it is turned off mid-step,** the kubelet ends the step within its grace period (90 seconds) and the platform runs it again once on another node, with a note: `moved: … shut down`.
 
 While it is off, nothing waits for it: images are built for one architecture (the other half's failure is only a note), the Environment page draws its house asleep under a moon, and neither the nodes check nor Problems counts it, or its pods, as down.
 
-**Its drawer.** Pressing its house on the Environment page opens it: since when it is on and its hours on in the last 7 days (the platform notes each time it comes on and goes off). Below, an administrator turns off any of the three things it does while on (build the other half, run tests, run again a step it shut down under), and picks what images do while it is off: one architecture without waiting (the default), or **wait for it to come on, up to 30 minutes**, so an image has both halves. Each switch is saved as it is pressed, for that node by its name, and every process follows it within 15 seconds.
+**Its switches.** Its page, in **Infrastructure → Nodes**, has them: since when it is on and its hours on in the last 7 days (the platform notes each time it comes on and goes off). Below, an administrator turns off any of the three things it does while on (build the other half, run tests, run again a step it shut down under), and picks what images do while it is off: one architecture without waiting (the default), or **wait for it to come on, up to 30 minutes**, so an image has both halves. Each switch is saved as it is pressed, for that node by its name, and every process follows it within 15 seconds.
 
 Joining one: an Ansible playbook in your private overlay installs the k3s agent with the taint, the labels, the registry's address and a graceful shutdown (a `kubelet.conf.d` drop-in with `shutdownGracePeriod`). The platform reads `REGISTRY` to ask the registry which architectures an image has.

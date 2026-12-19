@@ -64,7 +64,7 @@ En un clúster, el mapa también muestra la [frontera entre organizaciones](../a
 - **Los postigos amarillos** en esa línea son servicios con `lan:`, abiertos a la red local.
 - **Un xoloitzcuintle** está echado junto a la barda: dormido cuando nada se detiene, de pie y ladrando cuando hay una tranca. Con el movimiento apagado, se queda quieto.
 
-Toque la barda, un zaguán o una tranca para leer lo mismo en palabras. Un administrador de la organización de la plataforma puede usar **Dejarlo entrar** desde una tranca, que agrega el espacio de nombres a la lista de la frontera ([Configuración](../reference/config.md#organizations-in-the-cluster)). El **Resumen** de cada aplicación dice lo mismo para ella, y **Entorno → Ajustes de la plataforma** cuenta las aplicaciones que están dentro y lista las que están fuera.
+Toque la barda, un zaguán o una tranca para leer lo mismo en palabras. Un administrador de la organización de la plataforma puede usar **Dejarlo entrar** desde una tranca, que agrega el espacio de nombres a la lista de la frontera ([Configuración](../reference/config.md#organizations-in-the-cluster)). El **Resumen** de cada aplicación dice lo mismo para ella, y **Entorno → Ajustes → Aislamiento y cuotas** cuenta las aplicaciones que están dentro y lista las que están fuera.
 
 ## La latencia en cada camino {#latency-on-every-line}
 

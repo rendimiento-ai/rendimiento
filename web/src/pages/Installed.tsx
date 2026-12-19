@@ -6,10 +6,11 @@ import {
 } from "../api";
 import { ErrorBox, usePoll } from "../components/ui";
 import { EsqRenglones } from "../components/esqueleto";
+import { Dibujo24, Ficha24, Teja24, type Dib, type Tono } from "../cotija/Entorno24";
 import { t } from "../i18n";
 
-const phaseTone: Record<AddonPhase, string> = {
-  Synced: "ok", OutOfSync: "warn", Blocked: "warn", Pending: "idle", Error: "bad", Suspended: "idle",
+const phaseTone: Record<AddonPhase, Tono> = {
+  Synced: "ok", OutOfSync: "warn", Blocked: "warn", Pending: "run", Error: "bad", Suspended: "wait",
 };
 // Translated where shown.
 const phaseLabel: Record<AddonPhase, string> = {
@@ -19,7 +20,18 @@ const phaseLabel: Record<AddonPhase, string> = {
 /** An installed add-on's state as a colored label. */
 export function AddonPhaseBadge({ phase }: { phase?: AddonPhase }) {
   const p = phase ?? "Pending";
-  return <span className={`badge ${phaseTone[p]}`}>{t(phaseLabel[p])}</span>;
+  return <Ficha24 tono={phaseTone[p]} de={p === "Suspended" ? "pause" : undefined}>{t(phaseLabel[p])}</Ficha24>;
+}
+
+const tejas: Record<string, [string, Dib]> = {
+  storage: ["#137669", "database"], web: ["#137669", "home"], monitoring: ["#254c98", "activity"], database: ["#b4472a", "server"],
+  mirrors: ["#254c98", "layers"], builtin: ["#b4472a", "branch"],
+};
+
+/** An add-on's talavera tile, by its category. */
+export function TejaComplemento({ category }: { category?: string }) {
+  const [color, de] = tejas[category ?? ""] ?? ["#834e91", "package"];
+  return <Teja24 color={color} de={de} />;
 }
 
 /** Where an add-on comes from: its Helm chart and version, or its git folder. */
@@ -127,10 +139,10 @@ export function InstallForm({ entry, existing, onClose, onDone }: { entry: Addon
   };
 
   return (
-    <div className="stack">
-      <div className="row between">
-        <h3 className="ld-h3">{custom ? entry.title : t("Install {title}", { title: entry.title })}</h3>
-        <button onClick={onClose}>{t("Cancel")}</button>
+    <section className="panel-entorno24 hoja-entorno24 stack">
+      <div>
+        <small>{t("The add-on's definition")}</small>
+        <h2>{custom ? t("Prepare the installation") : t("Install {title}", { title: entry.title })}</h2>
       </div>
       {entry.notes && <div className="alert info small">{entry.notes}</div>}
       <div className="row" style={{ alignItems: "flex-end" }}>
@@ -177,19 +189,20 @@ export function InstallForm({ entry, existing, onClose, onDone }: { entry: Addon
       )}
 
       <div className="stack small">
-        <label className="row" style={{ gap: 6 }}><input type="checkbox" checked={adopt} onChange={(e) => setAdopt(e.target.checked)} />
+        <label className="casilla-entorno24"><input type="checkbox" checked={adopt} onChange={(e) => setAdopt(e.target.checked)} />
           {t("Take over what is already running (installed by ArgoCD, Helm or kubectl). The first sync only proceeds if it would change nothing.")}</label>
-        <label className="row" style={{ gap: 6 }}><input type="checkbox" checked={manualSync} onChange={(e) => setManualSync(e.target.checked)} />
+        <label className="casilla-entorno24"><input type="checkbox" checked={manualSync} onChange={(e) => setManualSync(e.target.checked)} />
           {t("Manual sync: changes wait for you to review and press Sync.")}</label>
-        <label className="row" style={{ gap: 6 }}><input type="checkbox" checked={prune} onChange={(e) => setPrune(e.target.checked)} />
+        <label className="casilla-entorno24"><input type="checkbox" checked={prune} onChange={(e) => setPrune(e.target.checked)} />
           {t("Delete objects that are removed from the chart or folder (never CRDs, namespaces or volumes).")}</label>
       </div>
       <ErrorBox error={error} />
       <div className="row">
         <button className="primary" disabled={busy || !name || !namespace} onClick={submit}>{busy ? t("Committing…") : taken ? t("Save changes") : t("Install")}</button>
+        <button onClick={onClose}>{t("Cancel")}</button>
         <span className="small muted">{t("This commits {file} to the gitops repository; rendimiento then previews and applies it.", { file: `addons/${name || "…"}.yaml` })}</span>
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -220,69 +233,98 @@ export function AddonDetail({ name }: { name: string }) {
       setBusy(false);
     }
   };
-  if (appearing) return <main className="ld-detalle"><p className="muted">{t("Installing {name}… it appears here in a few seconds.", { name })}</p></main>;
-  if (error) return <main className="ld-detalle"><ErrorBox error={error} /></main>;
-  if (!a) return <main className="ld-detalle"><EsqRenglones n={6} /></main>;
+  if (appearing) return <section className="panel-entorno24 hoja-entorno24"><p>{t("Installing {name}… it appears here in a few seconds.", { name })}</p></section>;
+  if (error && !a) return <ErrorBox error={error} />;
+  if (!a) return <section className="panel-entorno24 hoja-entorno24"><EsqRenglones n={6} /></section>;
   const st = a.status;
   const p = st.preview;
   const changesWaiting = (p?.create ?? 0) + (p?.update ?? 0) + (p?.prune ?? 0) > 0;
 
   return (
-    <main className="ld-detalle">
-      <div className="row between">
-        <div style={{ minWidth: 0 }}>
-          <h2 className="ld-titulo">{a.title}</h2>
-          <div className="small muted">{sourceLabel(a)} · {t("namespace {ns}", { ns: a.namespace })}{st.revision ? ` · ${t("rendered {rev}", { rev: st.revision.length === 40 ? st.revision.slice(0, 7) : st.revision })}` : ""}</div>
-        </div>
-        <AddonPhaseBadge phase={st.phase} />
-      </div>
-      {lan[a.name] && <div className="row small" style={{ gap: 8, marginTop: 8 }}><span className="muted">{t("On your local network:")}</span><LANLinks entries={lan[a.name]} /></div>}
-      {st.message && <p>{st.message}</p>}
-      <ErrorBox error={err} />
+    <>
+      <div className="pares-entorno24 iguales-entorno24">
+        <section className="panel-entorno24 hoja-entorno24">
+          <small>{t("The workshop")} · {t("namespace {ns}", { ns: a.namespace })}</small>
+          <h2>{a.title}</h2>
+          <div className="fila-entorno24 entre-entorno24"><TejaComplemento category={a.category} /><AddonPhaseBadge phase={st.phase} /></div>
+          {a.description && <p>{a.description}</p>}
+          {st.message && <p className="mensaje-entorno24">{st.message}</p>}
+          <dl className="datos-entorno24">
+            <div><dt>{t("From")}</dt><dd>{sourceLabel(a) || "—"}</dd></div>
+            <div><dt>{t("Definition")}</dt><dd>{a.fromGit ? <span className="mono">{a.sourceFile?.split("@")[0] ?? `addons/${a.name}.yaml`}</span> : t("In the cluster, not in git")}{st.revision && <small>{t("rendered {rev}", { rev: st.revision.length === 40 ? st.revision.slice(0, 7) : st.revision })}</small>}</dd></div>
+            <div><dt>{t("Synchronization")}</dt><dd>{a.suspend ? t("Suspended") : a.manualSync ? t("By hand") : t("By itself")}{st.lastSynced && <small>{t("last applied {when}", { when: timeAgo(st.lastSynced) })}</small>}</dd></div>
+            {lan[a.name] && <div><dt>{t("On your local network")}</dt><dd><LANLinks entries={lan[a.name]} /></dd></div>}
+          </dl>
+          {a.fromGit && <div className="acciones-entorno24">
+            <button disabled={busy} onClick={() => act(() => installedApi.patch(a.name, { suspend: !a.suspend }))}>{a.suspend ? t("Resume") : t("Suspend")}{!a.suspend && <Dibujo24 de="pause" />}</button>
+            <button disabled={busy} aria-expanded={editing !== undefined} onClick={() => setEditing(editing === undefined ? (a.definition ?? "") : undefined)}>{t("Edit definition")}</button>
+          </div>}
+          {editing !== undefined && (
+            <div className="editar-entorno24">
+              <label htmlFor="definicion-complemento">addons/{a.name}.yaml</label>
+              <textarea id="definicion-complemento" className="code" spellCheck={false} value={editing} onChange={(e) => setEditing(e.target.value)} />
+              <div className="acciones-entorno24">
+                <button className="primary" disabled={busy} onClick={() => act(async () => { await installedApi.save(a.name, { yaml: editing }); setEditing(undefined); })}>{t("Commit changes")}</button>
+                <button onClick={() => setEditing(undefined)}>{t("Cancel")}</button>
+              </div>
+            </div>
+          )}
+          <ErrorBox error={err} />
+        </section>
 
-      <div className="row">
-        {(st.phase === "OutOfSync" || (a.manualSync && changesWaiting)) && (
-          <button className="primary" disabled={busy} onClick={() => act(() => installedApi.sync(a.name))}>{t("Sync: apply the changes below")}</button>
-        )}
-        {st.phase === "Blocked" && a.fromGit && (
-          <button disabled={busy} onClick={() => act(() => installedApi.patch(a.name, { allowAdoptChanges: true }))}>
-            {t("Allow these changes and take over")}
-          </button>
-        )}
-        {a.fromGit && (
-          <button disabled={busy} onClick={() => act(() => installedApi.patch(a.name, { suspend: !a.suspend }))}>
-            {a.suspend ? t("Resume") : t("Suspend")}
-          </button>
-        )}
-        {a.fromGit && <button disabled={busy} onClick={() => setEditing(a.definition ?? "")}>{t("Edit definition")}</button>}
-        {a.sourceFile && <span className="small muted">{t("from")} <span className="mono">{a.sourceFile.split("@")[0]}</span></span>}
-      </div>
-
-      {editing !== undefined && (
-        <div className="card stack" style={{ marginTop: 12 }}>
-          <strong>addons/{a.name}.yaml</strong>
-          <textarea className="code" spellCheck={false} value={editing} onChange={(e) => setEditing(e.target.value)} />
-          <div className="row">
-            <button className="primary" disabled={busy} onClick={() => act(async () => { await installedApi.save(a.name, { yaml: editing }); setEditing(undefined); })}>{t("Commit changes")}</button>
-            <button onClick={() => setEditing(undefined)}>{t("Cancel")}</button>
+        <section className="panel-entorno24 hoja-entorno24">
+          <small>{t("Synchronization")}</small>
+          <h2>{!p ? t("Sync status") : changesWaiting ? t("What a sync will change") : t("Nothing to change")}</h2>
+          <p>{p ? t("What is saved, compared with what is in the cluster.") : t("Not previewed yet.")}</p>
+          {p && (
+            <dl className="datos-entorno24">
+              <div><dt>{t("to create")}</dt><dd>{p.create}</dd></div>
+              <div><dt>{t("to update")}</dt><dd>{p.update}</dd></div>
+              <div><dt>{t("to delete")}</dt><dd>{p.prune}</dd></div>
+              <div><dt>{t("unchanged")}</dt><dd>{p.unchanged}</dd></div>
+            </dl>
+          )}
+          {(p?.items ?? []).map((it) => (
+            <details className="cambio-entorno24" key={`${it.kind}/${it.namespace}/${it.name}`}>
+              <summary><span className={`badge ${it.action === "create" ? "ok" : it.action === "prune" ? "bad" : "warn"}`}>{t(it.action)}</span> <span className="mono">{it.kind} {it.namespace ? `${it.namespace}/` : ""}{it.name}</span></summary>
+              {it.diff && <pre className="file">{it.diff}</pre>}
+            </details>
+          ))}
+          <div className="acciones-entorno24">
+            {(st.phase === "OutOfSync" || (a.manualSync && changesWaiting)) && (
+              <button className="primary" disabled={busy} onClick={() => act(() => installedApi.sync(a.name))}>{t("Sync: apply these changes")}<Dibujo24 de="refresh" /></button>
+            )}
+            {st.phase === "Blocked" && a.fromGit && (
+              <button disabled={busy} onClick={() => act(() => installedApi.patch(a.name, { allowAdoptChanges: true }))}>{t("Allow these changes and take over")}</button>
+            )}
           </div>
-        </div>
+        </section>
+      </div>
+
+      {st.objects && st.objects.length > 0 && (
+        <details className="panel-entorno24 hoja-entorno24 plegado-entorno24">
+          <summary>{t("Objects")} · {st.objects.length}</summary>
+          <dl className="datos-entorno24">
+            {st.objects.map((o) => (
+              <div key={`${o.group}/${o.kind}/${o.namespace}/${o.name}`}><dt>{o.kind}</dt><dd className="mono">{o.namespace ? `${o.namespace}/` : ""}{o.name}</dd></div>
+            ))}
+          </dl>
+        </details>
       )}
 
       {st.hooks && st.hooks.length > 0 && (
-        <details className="card small" style={{ marginTop: 12 }}>
-          <summary><strong>{t("Helm hooks")}</strong> <span className="muted">{t("run like Helm: on install, on upgrade (a new version or values) and on uninstall; never on a plain resync")}</span></summary>
-          <ul style={{ margin: "8px 0", paddingLeft: 18 }}>
-            {st.hooks.map((h) => <li key={h.name}><span className="mono">{h.kind} {h.name}</span> <span className="muted">{t("on {events}", { events: h.events.join(", ") })}</span></li>)}
-          </ul>
+        <details className="panel-entorno24 hoja-entorno24 plegado-entorno24">
+          <summary>{t("Helm hooks")} · {st.hooks.length}</summary>
+          <p>{t("run like Helm: on install, on upgrade (a new version or values) and on uninstall; never on a plain resync")}</p>
+          <ul>{st.hooks.map((h) => <li key={h.name}><span className="mono">{h.kind} {h.name}</span> <small>{t("on {events}", { events: h.events.join(", ") })}</small></li>)}</ul>
           {(st.hookRuns ?? []).length > 0 && (
             <>
-              <div className="muted">{t("Recent runs")}</div>
+              <h3>{t("Recent runs")}</h3>
               {[...st.hookRuns!].reverse().map((r, i) => (
-                <div key={i} className="row" style={{ gap: 8 }}>
+                <div key={i} className="fila-entorno24">
                   <span className={`badge ${r.status === "succeeded" ? "ok" : "bad"}`}>{t(r.status)}</span>
                   <span className="mono">{r.event} {r.name}</span>
-                  <span className="muted">{timeAgo(r.finished)}</span>
+                  <small>{timeAgo(r.finished)}</small>
                   {r.message && <span style={{ color: "var(--bad)" }}>{r.message}</span>}
                 </div>
               ))}
@@ -291,66 +333,30 @@ export function AddonDetail({ name }: { name: string }) {
         </details>
       )}
 
-      <h3 className="ld-h3">{changesWaiting ? t("What a sync will change") : t("Sync status")}</h3>
-      {p ? (
-        <div className="card stack">
-          <div className="row small">
-            <span><strong>{p.create}</strong> {t("to create")}</span>
-            <span><strong>{p.update}</strong> {t("to update")}</span>
-            <span><strong>{p.prune}</strong> {t("to delete")}</span>
-            <span className="muted">{t("{n} unchanged", { n: p.unchanged })}</span>
-            {st.lastSynced && <span className="muted">{t("last applied {when}", { when: timeAgo(st.lastSynced) })}</span>}
-          </div>
-          {(p.items ?? []).map((it) => (
-            <details key={`${it.kind}/${it.namespace}/${it.name}`}>
-              <summary className="small"><span className={`badge ${it.action === "create" ? "ok" : it.action === "prune" ? "bad" : "warn"}`}>{t(it.action)}</span> <span className="mono">{it.kind} {it.namespace ? `${it.namespace}/` : ""}{it.name}</span></summary>
-              {it.diff && <pre className="file" style={{ marginTop: 6 }}>{it.diff}</pre>}
-            </details>
-          ))}
-        </div>
-      ) : <p className="muted">{t("Not previewed yet.")}</p>}
-
-      {st.objects && st.objects.length > 0 && (
-        <>
-          <h3 className="ld-h3">{t("Objects")} <span className="muted small">{st.objects.length}</span></h3>
-          <details className="card">
-            <summary className="small">{t("Show everything this add-on manages")}</summary>
-            <table className="svc-ports" style={{ marginTop: 8 }}>
-              <tbody>
-                {st.objects.map((o) => (
-                  <tr key={`${o.group}/${o.kind}/${o.namespace}/${o.name}`}><td className="small">{o.kind}</td><td className="mono small">{o.namespace ? `${o.namespace}/` : ""}{o.name}</td></tr>
-                ))}
-              </tbody>
-            </table>
-          </details>
-        </>
-      )}
-
       {a.fromGit && (
-        <>
-          <h3 className="ld-h3">{t("Remove")}</h3>
-          <div className="card stack small">
-            <div className="row">
-              <button disabled={busy} onClick={() => setConfirm("remove")}>{t("Stop managing (keep running)")}</button>
-              <button disabled={busy} className="danger" onClick={() => setConfirm("uninstall")}>{t("Uninstall")}</button>
-            </div>
-            {confirm && (
-              <div className="alert">
-                {confirm === "remove"
-                  ? t("rendimiento stops managing this add-on; everything it installed keeps running as it is.")
-                  : t("This deletes the {n} objects this add-on installed, except CRDs, namespaces and volumes (their data is kept).", { n: st.objects?.length ?? 0 })}
-                <div className="row" style={{ marginTop: 8 }}>
-                  <button className={confirm === "uninstall" ? "danger" : "primary"} disabled={busy}
-                    onClick={() => act(async () => { await installedApi.remove(a.name, confirm === "uninstall"); nav("/addons"); })}>
-                    {confirm === "uninstall" ? t("Uninstall") : t("Stop managing")}
-                  </button>
-                  <button onClick={() => setConfirm(undefined)}>{t("Cancel")}</button>
-                </div>
-              </div>
-            )}
+        <details className="panel-entorno24 hoja-entorno24 plegado-entorno24">
+          <summary>{t("Remove the add-on")}</summary>
+          <p>{t("Stopping leaves everything running. Uninstalling deletes what it installed, and keeps the volumes, the namespaces and the CRDs.")}</p>
+          <div className="acciones-entorno24">
+            <button disabled={busy} onClick={() => setConfirm("remove")}>{t("Stop managing (keep running)")}</button>
+            <button disabled={busy} className="danger" onClick={() => setConfirm("uninstall")}>{t("Uninstall")}</button>
           </div>
-        </>
+          {confirm && (
+            <div className="alert">
+              {confirm === "remove"
+                ? t("rendimiento stops managing this add-on; everything it installed keeps running as it is.")
+                : t("This deletes the {n} objects this add-on installed, except CRDs, namespaces and volumes (their data is kept).", { n: st.objects?.length ?? 0 })}
+              <div className="acciones-entorno24">
+                <button className={confirm === "uninstall" ? "danger" : "primary"} disabled={busy}
+                  onClick={() => act(async () => { await installedApi.remove(a.name, confirm === "uninstall"); nav("/addons"); })}>
+                  {confirm === "uninstall" ? t("Uninstall") : t("Stop managing")}
+                </button>
+                <button onClick={() => setConfirm(undefined)}>{t("Cancel")}</button>
+              </div>
+            </div>
+          )}
+        </details>
       )}
-    </main>
+    </>
   );
 }

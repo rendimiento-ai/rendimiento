@@ -30,7 +30,7 @@ Bitbucket asks for the consumer's permissions on every authorization, signing in
 
 ## Connecting it {#connecting-it}
 
-On **Environment → Where your code lives**, the Bitbucket card asks for:
+On **Environment → Connections → Code**, the Bitbucket card asks for:
 
 - **Workspace**: its name, as in its address `bitbucket.org/my-team` (the address itself works too).
 - **Key** and **Secret** of the consumer above.

@@ -282,7 +282,7 @@ export function ParaUsted({ me, cola, onCola }: { me: string; cola?: Cola; onCol
             {(p.infra ?? []).map((h) => (
               <Fila key={`i${h.id}`} tono="teja" signo="⚙" que={t("The infrastructure agent asks: {what}", { what: tituloHallazgo(h) })}
                 mas={h.accion === "sin-ci" ? t("It would label the node rendimiento.ai/construye=no") : t("It would restart the daemon's pod")}
-                accion={<Link className="et-boton principal teja" to="/environment#agente-infra">{t("See")}</Link>} />
+                accion={<Link className="et-boton principal teja" to="/infraestructura#agente-infra">{t("See")}</Link>} />
             ))}
             {(p.proteger?.length ?? 0) > 0 && (
               <Fila tono="grana" signo="!" que={tn(p.proteger!.length, "Protect the default branch: {n} app", "Protect the default branch: {n} apps")}
