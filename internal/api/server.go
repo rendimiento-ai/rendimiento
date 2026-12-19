@@ -28,6 +28,7 @@ import (
 
 	"github.com/rendimiento-ai/rendimiento/api/v1alpha1"
 	"github.com/rendimiento-ai/rendimiento/instalar"
+	"github.com/rendimiento-ai/rendimiento/internal/abiertas"
 	"github.com/rendimiento-ai/rendimiento/internal/actualizar"
 	"github.com/rendimiento-ai/rendimiento/internal/addon"
 	"github.com/rendimiento-ai/rendimiento/internal/agentes"
@@ -638,6 +639,7 @@ func (s *Server) Handler() http.Handler {
 	auth(store.MemberCollaborator, "PUT /api/apps/{app}/addons/{addon}", s.putAppAddon)
 	auth(store.MemberAdmin, "PUT /api/apps/{app}/auto-encargo", s.putAppAutoEncargo)
 	auth(store.MemberAdmin, "PUT /api/apps/{app}/auto-merge", s.putAppAutoMerge)
+	auth(store.MemberAdmin, "PUT /api/apps/{app}/integration-queue", s.putAppIntegrationQueue)
 	// Where the app keeps its configuration in git (GitOps, encargo 157).
 	auth(store.MemberGuest, "GET /api/apps/{app}/gitops", s.getGitOps)
 	auth(store.MemberAdmin, "PUT /api/apps/{app}/gitops", s.putGitOps)
@@ -2177,7 +2179,16 @@ func (s *Server) appAbiertas(w http.ResponseWriter, r *http.Request, _ string) {
 		httpError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	writeJSON(w, out)
+	// Where each pull request stands in the integration queue (encargo
+	// 118), read now: the list itself is kept a couple of minutes.
+	cola, err := s.Store.IntegrationQueue(r.Context(), a.ID)
+	if err != nil {
+		s.Log.Warn("open branches: integration queue", "app", a.Name, "err", err)
+	}
+	writeJSON(w, struct {
+		*abiertas.Abiertas
+		Cola []store.IntegrationTurn `json:"cola,omitempty"`
+	}{out, cola})
 }
 
 // triggerRun queues a run by hand ("Run now"), of the default branch unless

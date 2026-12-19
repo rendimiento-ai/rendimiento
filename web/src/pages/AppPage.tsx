@@ -1073,6 +1073,35 @@ function AutoMergeSetting({ app }: { app: App }) {
       </label>
       {mode === "approved" && <span className="small muted">{t("Your yes is given in rendimiento: Merge this branch on the run's page, or accepting the encargo that delivered the branch. rendimiento opens the pull request into {branch} if there is none, merges it once the run passes and deletes the branch; the merge deploys as always. A pull request opened in GitHub waits for that yes. If it conflicts, or GitHub asks for a review first, it is not merged and the run says so.", { branch: app.defaultBranch })}</span>}
       {mode === "any" && <span className="small muted">{t("Opening the pull request into {branch} is the yes, whoever opens it: anyone who can push a branch to the repository can have it merged once its run passes. A fork's pull request is never merged, a dependency update that Renovate left open waits for a person's yes, and a branch without a pull request is only tested. If it conflicts, or GitHub asks for a review first, it is not merged and the run says so.", { branch: app.defaultBranch })}</span>}
+      {mode !== "off" && <ColaIntegraSetting app={app} admin={admin} />}
+    </div>
+  );
+}
+
+/**
+ * The integration queue (encargo 118): what rendimiento would merge is first tested on top of the default branch, one
+ * pull request at a time, and merged only if that passes. Two branches that pass alone but break a test together then
+ * never both reach the default branch. Only GitHub can make the candidate today.
+ */
+function ColaIntegraSetting({ app, admin }: { app: App; admin: boolean }) {
+  const [on, setOn] = useState(!!app.integrationQueue);
+  const [busy, setBusy] = useState(false);
+  const github = forjaOf(app) === "github";
+  return (
+    <div className="stack" style={{ gap: 4 }}>
+      <label className="row" style={{ gap: 8 }}>
+        <input id="integration-queue" type="checkbox" checked={on} disabled={!admin || busy || (!github && !on)} onChange={(e) => {
+          const v = e.target.checked;
+          setBusy(true);
+          api.setAppIntegrationQueue(app.name, v).then(() => { setBusy(false); setOn(v); }, (err: Error) => { setBusy(false); alert(err.message); });
+        }} />
+        <span>{t("Test each one on top of {branch} before merging it", { branch: app.defaultBranch })}</span>
+      </label>
+      <span className="small muted">
+        {github
+          ? t("rendimiento merges {branch} with the pull request on a temporary branch, runs this app's steps on that commit, and merges only if they pass: two branches that pass alone but break a test together never both reach {branch}. One is tested at a time, in the order they were approved, so each merge waits for one more run. If the test fails, it leaves the queue, its run says why, and the agent of its encargo is asked to update the branch.", { branch: app.defaultBranch })
+          : t("Only an app on GitHub can test a pull request on top of {branch} for now.", { branch: app.defaultBranch })}
+      </span>
     </div>
   );
 }

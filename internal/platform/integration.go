@@ -16,7 +16,9 @@ import (
 )
 
 // advanceIntegrationQueue checks the first approved request against the forge.
-// It prepares CI evidence and never publishes a candidate to the default branch.
+// It prepares CI evidence; it merges the pull request only for an app that
+// merges by itself through its queue, once the candidate passed on top of
+// the default branch it still is (cola_integra.go, encargo 118).
 func (p *Platform) advanceIntegrationQueue(ctx context.Context, app *store.App) error {
 	repo := p.repos(app)
 	merger, ok := repo.(forja.IntegrationMerger)
@@ -49,7 +51,13 @@ func (p *Platform) advanceIntegrationRequest(ctx context.Context, app *store.App
 		return err
 	}
 	if item.RunID == 0 {
-		return p.prepareIntegrationCandidate(ctx, app, repo, merger, item, base)
+		err := p.prepareIntegrationCandidate(ctx, app, repo, merger, item, base)
+		if item.Publish && errors.Is(err, forja.ErrConflict) {
+			// It no longer merges with the default branch, which moved
+			// while it waited: it leaves the queue (encargo 118).
+			return p.integracionFallida(ctx, app, item, nil)
+		}
+		return err
 	}
 	if item.Base != base {
 		return p.Store.RetireIntegrationCandidate(ctx, item, "")
@@ -60,14 +68,17 @@ func (p *Platform) advanceIntegrationRequest(ctx context.Context, app *store.App
 	}
 	switch run.Status {
 	case store.RunFailed, store.RunCancelled:
-		return p.Store.RetireIntegrationCandidate(ctx, item, "failed")
+		return p.integracionFallida(ctx, app, item, run)
 	case store.RunSucceeded:
 		ready, err := p.Store.IntegrationCandidateReady(ctx, item.ID, base, item.Head)
 		if err != nil {
 			return err
 		}
 		if !ready {
-			return p.Store.RetireIntegrationCandidate(ctx, item, "failed")
+			return p.integracionFallida(ctx, app, item, run)
+		}
+		if item.Publish {
+			return p.integrarCandidato(ctx, app, repo, item)
 		}
 	}
 	return nil

@@ -14,6 +14,7 @@ import { AhorroLinea, Escalera } from "../components/peldanos";
 import { EsqCosa, EsqRenglones } from "../components/esqueleto";
 import { anotar } from "../uso";
 import { ProbarIntegracion } from "../components/probar-integracion";
+import { EnCola } from "../components/cola-integra";
 import { SoloAbrir } from "../components/solo-abrir";
 import { ProbadaCorriendo } from "../components/probada-corriendo";
 import { Fijadas } from "../components/fijadas";
@@ -148,6 +149,7 @@ export function RunPage() {
       {run.merge === "conflict" && <Conflict run={run} app={name} />}
       <Untested run={run} app={app} />
       {app && <Approve run={run} app={app} onApproved={setRun} />}
+      {app && (run.merge === "queued" || run.merge === "broke") && <EnCola key={run.id} run={run} app={app} />}
       {app && forjaOf(app) === "github" && !app.autoMerge && !run.deploy && run.status === "succeeded" &&
         run.branch !== app.defaultBranch && run.event !== "integration-candidate" &&
         <ProbarIntegracion key={run.id} run={run} app={app} />}
@@ -467,7 +469,8 @@ function Approve({ run, app, onApproved }: { run: Run; app: App; onApproved: (r:
   const conexion = useConexion();
   const alive = run.status === "queued" || run.status === "running" || run.status === "succeeded";
   const policies = (app.spec.policies ?? []).length > 0;
-  if ((!app.autoMerge && !policies) || run.deploy || run.branch === app.defaultBranch || !alive || run.merge === "merged" || run.merge === "conflict") return null;
+  if ((!app.autoMerge && !policies) || run.deploy || run.branch === app.defaultBranch || !alive || run.merge === "merged" || run.merge === "conflict" ||
+    run.merge === "queued" || run.merge === "broke") return null; // the integration queue says where it stands (EnCola)
   const pol = run.policy;
   const yeses = pol?.approvedBy ?? [];
   const missing = pol && !pol.auto ? Math.max((pol.people ?? 1) - yeses.length, 0) : 0;

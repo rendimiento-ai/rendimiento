@@ -5067,4 +5067,14 @@ export const es: Record<string, string> = {
   "{pkg} {version} ({image}): no known advisories.": "{pkg} {version} ({image}): sin avisos conocidos.",
   "{pkg} {version} ({image}) has {n} advisory.": "{pkg} {version} ({image}) tiene {n} aviso.",
   "{pkg} {version} ({image}) has {n} advisories.": "{pkg} {version} ({image}) tiene {n} avisos.",
+  // The integration queue (components/cola-integra.tsx, Settings → This app's pull requests), encargo 118.
+  "Out of the queue": "Fuera de la cola",
+  "The merge with {branch} failed in {steps}: not merged": "La mezcla con {branch} falló en {steps}: no se integró",
+  "The merge with {branch} failed: not merged": "La mezcla con {branch} falló: no se integró",
+  "In the queue, turn {n}": "En la cola, turno {n}",
+  "Tested now on top of {branch}; it is merged only if it passes": "Se prueba ahora encima de {branch}; solo se integra si pasa",
+  "Waits for the ones ahead of it, then it is tested on top of {branch}": "Espera a las de adelante y luego se prueba encima de {branch}",
+  "Test each one on top of {branch} before merging it": "Probar cada una encima de {branch} antes de integrarla",
+  "rendimiento merges {branch} with the pull request on a temporary branch, runs this app's steps on that commit, and merges only if they pass: two branches that pass alone but break a test together never both reach {branch}. One is tested at a time, in the order they were approved, so each merge waits for one more run. If the test fails, it leaves the queue, its run says why, and the agent of its encargo is asked to update the branch.": "rendimiento mezcla {branch} con la solicitud en una rama temporal, corre los pasos de esta aplicación sobre esa confirmación y solo la integra si pasan: dos ramas que pasan solas pero juntas rompen una prueba nunca llegan las dos a {branch}. Se prueba una a la vez, en el orden en que se aprobaron, así que cada integración espera una ejecución más. Si la prueba falla, sale de la cola, su ejecución dice por qué y se le pide al agente de su encargo que actualice la rama.",
+  "Only an app on GitHub can test a pull request on top of {branch} for now.": "Por ahora solo una aplicación en GitHub puede probar una solicitud encima de {branch}.",
 };

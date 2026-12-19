@@ -1712,4 +1712,10 @@ var catalog = map[string]string{
 	"this platform has no mirror of OSV to load dumps into":                                                                    "esta plataforma no tiene un espejo de OSV donde cargar volcados",
 	"this platform has no registry to load images into (REGISTRY)":                                                             "esta plataforma no tiene un registro donde cargar imágenes (REGISTRY)",
 	"the import was interrupted (the platform restarted); import the package again":                                            "la importación se interrumpió (la plataforma se reinició); importe el paquete otra vez",
+	// The integration queue of an app that merges by itself (encargo 118).
+	"pull request #%d waits in the integration queue: it is tested on top of %s before it is merged":       "la solicitud de incorporación n.º %d espera en la cola de integración: se prueba encima de %s antes de integrarla",
+	"pull request #%d passed on top of %s but was not merged: %s":                                          "la solicitud de incorporación n.º %d pasó encima de %s, pero no se integró: %s",
+	"merged pull request #%d after its tests passed on top of %s (run #%d)":                                "se integró la solicitud de incorporación n.º %d después de que sus pruebas pasaran encima de %s (ejecución #%d)",
+	"pull request #%d conflicts with %s, which moved while it waited in the integration queue: not merged": "la solicitud de incorporación n.º %d tiene conflictos con %s, que avanzó mientras esperaba en la cola de integración: no se integró",
+	"pull request #%d passed alone, but its tests failed on top of %s in run #%d (%s): not merged":         "la solicitud de incorporación n.º %d pasó sola, pero sus pruebas fallaron encima de %s en la ejecución #%d (%s): no se integró",
 }
