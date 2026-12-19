@@ -2,12 +2,31 @@ import { expect, test } from "./vigia";
 
 // Each page brings its own stylesheet, and it stays when the person goes on to another page. A page must look the same
 // opened by itself and reached after all the others (scripts/check-estilos.mjs looks for the cause).
-const paginas = ["/", "/new", "/ia", "/universe", "/numeros", "/uso", "/senales"];
+// pushState changes the URL before React commits the new page. The previous
+// page also has a hero and no skeletons, so identify the destination first.
+const destino = {
+  "/": ".hero24 p[data-listo]",
+  "/new": ".nueva24",
+  "/ia": ".ia24",
+  "/universe": ".universo24 [data-listo]",
+  "/numeros": "#visitas[data-listo]",
+  "/uso": ".uso24",
+  "/senales": ".senales24 #senales",
+};
+type Pagina = keyof typeof destino;
+const paginas = Object.keys(destino) as Pagina[];
 
 for (const width of [1280, 390])
   test(`the Apps pages keep their layout after visiting the others, at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    const abrir = async (a: string) => {
+    const abrir = async (a: Pagina) => {
+      await expect(page.locator("main " + destino[a]).first(), a).toBeVisible();
+      if (a === "/numeros") {
+        // Visits and delivery load independently. An error also marks visits
+        // as settled, but the error screen is not the layout being compared.
+        await expect(page.locator("#entregas .delivery24 .stats24")).toBeVisible();
+        await expect(page.locator("#visitas .n24-retry")).toHaveCount(0);
+      }
       await expect(page.locator("main .hero24 h1")).toBeVisible();
       await expect(page.locator("main [aria-busy='true']"), a).toHaveCount(0);
       await page.evaluate(() => document.fonts.ready);
@@ -32,7 +51,7 @@ for (const width of [1280, 390])
     }
     // Now without reloading: the stylesheets pile up.
     await page.goto(paginas[0]);
-    const ir = async (a: string) => {
+    const ir = async (a: Pagina) => {
       await page.evaluate((to) => {
         history.pushState({}, "", to);
         dispatchEvent(new PopStateEvent("popstate", { state: {} }));
