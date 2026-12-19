@@ -51,13 +51,15 @@ kubectl -n <app> get secret postgres-credentials -o jsonpath='{.data.uri}' | bas
 
 ## The services catalog
 
-The **Services** page lists every Service in the cluster, so an app can find what to call. For each:
+The **Services** page is a directory of every Service in the cluster, so an app can find what to call: first your apps and add-ons, then what was deployed another way, then the cluster's own plumbing. Each card says what the service is, how many of its pods are ready, whether it is internal, public or on the local network, and its port. When the [Universe](universe.md) measured its calls, it also shows the p95 of the last hour (that of the caller that waits the longest; from 500 ms on, **High latency**) and a link to its requests there.
+
+Search by name, address, image, protocol or category, and filter by app (or group) and by access; the filters stay in the page's address, so a view can be shared. Open a card for:
 
 - **where it comes from**: an app (with the repository folder and release), an add-on, an ArgoCD app, a Helm release, or a hand-made deployment; and its images, with links to their registry pages;
-- **what it exposes**: ports, protocol, public URLs, a LAN address (a link on the card itself when it's a web UI, such as Grafana or MinIO's console), the health check, documented endpoints, and whether network policies restrict who can connect;
+- **what it exposes**: ports, protocol, public URLs, a LAN address (a link when it's a web UI, such as Grafana or MinIO's console), the health check, documented endpoints, and whether network policies restrict who can connect;
 - **how to connect**: the cluster address, the short address from the same app, and a `rendimiento.yaml` snippet to paste (for databases, a `secretEnv` form, since credentials belong in secrets);
 - **who uses it**: every workload whose environment variables point at it (by cluster DNS name, short name within the namespace, or LAN address). Values stored in secrets cannot be seen.
 
-Services are grouped by **category**: Databases, Caches & queues, AI, Storage, Monitoring & analytics, Web & APIs, Developer tools, Platform. Categories are guessed from the protocol, name and image (not the registry host), or set with `catalog.category`.
+A card's tile shows the service's **category**: Databases, Caches & queues, AI, Storage, Monitoring & analytics, Web & APIs, Developer tools, Platform. Categories are guessed from the protocol, name and image (not the registry host), or set with `catalog.category`.
 
 Describe your own services for others with a `catalog:` block ([reference](spec.md#catalog)); the ollama and linguistic services in jobsentry are examples.
