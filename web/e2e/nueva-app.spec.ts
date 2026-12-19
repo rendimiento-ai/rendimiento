@@ -44,7 +44,14 @@ for (const ejemplo of ejemplos) {
     );
     for (const href of pestanas) {
       await test.step(href, async () => {
-        await page.goto(href);
+        // As a person would, without loading the whole page again (twenty
+        // examples took five minutes). A link only the first tab has is
+        // opened by its address, and so is the open tab's own: it turns
+        // into the section last seen in it.
+        const enlace = page.locator(`main a[href="${href}"]:not(.app-pestana.on):visible`).first();
+        if (await enlace.count()) await enlace.click();
+        else await page.goto(href);
+        await expect(page).toHaveURL(new RegExp(`${href.replace(/[?.]/g, "\\$&")}$`));
         await expect(page.locator("main h1").first()).toContainText(nombre);
       });
     }
