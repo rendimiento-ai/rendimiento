@@ -29,7 +29,7 @@ import { Ayudante } from "./components/ayudante";
 import { olvidarGuardado, quienEs, registrarTrabajador } from "./trabajador/registro";
 import "./fuentes/fuentes.css";
 import "./styles.css";
-import { Marco } from "./cotija/Marco";
+import { conMarco24, Marco } from "./cotija/Marco";
 
 registrarTrabajador(); // the page opens without a connection, from what this browser kept
 
@@ -69,7 +69,7 @@ const Members = perezosa(() => import("./pages/Members").then((m) => m.Members))
 function Shell() {
   const [state, setState] = useState<{ login?: string; role?: MemberRole; org?: Org; operator?: boolean; demo?: boolean; cluster?: boolean; buzon?: boolean; sistema?: Sistema; configured?: boolean; book?: BookLinks; activity?: boolean; signIn?: SignIn[]; github?: boolean; contact?: string; productSite?: boolean; loading: boolean; sinRespuesta?: boolean }>({ loading: true });
   const telefono = useTelefono();
-  const v24 = ["/numeros", "/uso", "/senales"].includes(useLocation().pathname);
+  const v24 = conMarco24(useLocation().pathname);
   const [altura, setAltura] = useState<Altura>(0);
   useUso(!!state.login);
 

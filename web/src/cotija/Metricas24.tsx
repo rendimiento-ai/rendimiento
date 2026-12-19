@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import { session } from "../api";
 import { t } from "../i18n";
 import { iconos } from "./Arte";
@@ -48,7 +48,8 @@ export function Flags({ count }: { count: number }) {
 
 /** Números, Uso and Señales de vida, for the operators, under the town. */
 function SubMetricas() {
-  if (!session.operator) return null;
+  const path = useLocation().pathname;
+  if (!session.operator || !["/numeros", "/uso", "/senales"].includes(path)) return null;
   return (
     <nav className="sub24" aria-label={t("Metrics")}>
       <NavLink to="/numeros">
@@ -68,9 +69,9 @@ function SubMetricas() {
 }
 
 /**
- * The top of a metrics page in Cotija v24: where the person is, the page's name and what it is for, the town whose
- * motif tells the page's own story (paper flags, monarchs or lanterns; each page says what they stand for), the Apps sections and,
- * for the operators, the three metrics pages.
+ * The top of a page of Apps in Cotija v24: where the person is, the page's name and what it is for, the town whose
+ * motif tells the page's own story (see Motivo; `flags` is how many), the Apps sections and, on a metrics page and for
+ * the operators, the three metrics pages.
  */
 export function Encabezado24({
   icon,

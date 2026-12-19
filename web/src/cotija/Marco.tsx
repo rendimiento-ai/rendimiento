@@ -24,7 +24,7 @@ export function SeccionesApps() {
   const [open, setOpen] = useState(false);
   // Uso and Señales de vida are part of Números.
   const path = useLocation().pathname;
-  const current = path === "/uso" || path === "/senales" ? "/numeros" : path;
+  const current = path === "/uso" || path === "/senales" ? "/numeros" : (/^\/(universe|services)(?=\/)/.exec(path)?.[0] ?? path);
   const tabs = apps();
   const tile = ([, title, glyph, caption]: Tab) => (
     <>
@@ -178,4 +178,9 @@ export function Marco({ actions, environment, inbox }: { actions: ReactNode; env
       </div>
     </header>
   );
+}
+
+/** Whether a page wears the Cotija v24 frame: the Apps sections, with what opens inside them. */
+export function conMarco24(path: string): boolean {
+  return /^\/(new|ia|numeros|uso|senales|universe(\/.*)?|services(\/.*)?)?$/.test(path);
 }
