@@ -9,7 +9,8 @@
 // problems) translate too, and code that makes messages needs no language.
 //
 // Spanish is Mexican Spanish (es-MX), formal (usted), technical terms in
-// Spanish; see es.go. TestCatalog checks every M format has its Spanish.
+// Spanish; see es.go and es_<theme>.go. TestCatalog checks every M format
+// has its Spanish.
 package i18n
 
 import (
