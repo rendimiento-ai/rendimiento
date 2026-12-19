@@ -4,7 +4,7 @@
 
 1. **New app** → pick the repository.
 2. Check the proposal: one form per detected service. Set the public URL (a subdomain under one of your Cloudflare zones), size, health check, storage and needs. Choose **from source** (Railpack) or **add a Dockerfile** if the folder has none.
-3. **Open PR & deploy**. rendimiento opens a PR adding `rendimiento.yaml` (and the Dockerfile if chosen). The PR's branch is built and checked right away.
+3. **Review the settings**, then **Open PR & deploy**. rendimiento opens a PR adding `rendimiento.yaml` (and the Dockerfile if chosen). The PR's branch is built and checked right away.
 4. **Merge the PR.** That push to the default branch builds, releases and deploys. The DNS record and certificate follow within a minute or two.
 
 A repository that already contains `rendimiento.yaml` skips the PR: its first build starts immediately.

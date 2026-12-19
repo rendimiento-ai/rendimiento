@@ -1,14 +1,15 @@
-// The Agents tab of the AI page (decision 193): the plaza, a stall for each of the platform's agents and each person's
-// MCP key, with its Cotija drawing, what it does and how it goes; pressing one opens its drawer beside the page (a
-// sheet from below on a phone) with its own choices and its permissions. The drawings are the agents' own
+// The Agents tab of the AI page (decision 193, Cotija v24): the plaza, a stall with its awning for each of the
+// platform's agents and each person's MCP key; the chosen one's card and use (ia-ficha.tsx) are under them, and its
+// drawer (a sheet from below on a phone) holds its own choices and its permissions. The drawings are the agents' own
 // (permisos-dibujos.tsx); the page's tabs have theirs here.
 import { useEffect, useRef, type ReactNode } from "react";
-import { api, dollars, type IAView } from "../api";
+import { api, dollars, type AlDiaAjustes, type IAView, type PermisosView } from "../api";
 import { ErrorBox, usePoll } from "./ui";
 import { t } from "../i18n";
 import { DibujoAgente } from "./permisos-dibujos";
 import { DibujoAlDia } from "./al-dia";
 import { nombreSujeto, PermisosDe } from "./permisos";
+import { Consumo, Ficha } from "./ia-ficha";
 
 /** The drawings of the page's tabs and of what it asks, in the same one-line stroke. */
 const trazos: Record<string, string> = {
@@ -29,33 +30,33 @@ export function DibujoIA({ id, className = "" }: { id: string; className?: strin
   );
 }
 
-/** What each of the platform's agents does, in a line. */
+/** What each of the platform's agents does, in two or three words. */
 const queHace: Record<string, string> = {
-  coder: "Does encargos on a branch and tests them",
-  diagnostician: "Explains every failed run",
-  estimator: "Weighs what each encargo will cost",
-  "al-dia": "Reads each dependency update",
-  vigia: "Reviews the week and leaves findings",
-  clasificador: "Sorts the comments people send",
-  platica: "Talks ideas over with you",
-  resumen: "Tells the day in short",
-  traductor: "Translates what people write",
-  aprendiz: "Learns from what was delivered",
+  coder: "Does encargos",
+  diagnostician: "Understands failures",
+  estimator: "Estimates each encargo",
+  "al-dia": "Reads updates",
+  vigia: "Reviews every week",
+  clasificador: "Sorts comments",
+  platica: "Talks ideas over",
+  resumen: "Tells the day",
+  traductor: "Translates explanations",
+  aprendiz: "Keeps what was learned",
+  pregonero: "Tells what is ready",
+  ayudante: "Answers questions",
 };
 
-/** Each stall's color, from the town's. */
-const tonos = ["anil", "rosa", "cempasuchil", "nopal", "morado", "grana"];
-
-interface Puesto { id: string; nombre: string; que: string; como?: string; on: boolean; llave?: boolean }
+export interface Puesto { id: string; nombre: string; que: string; como?: string; on: boolean; llave?: boolean }
 
 const codeAgentText: Record<string, string> = { off: "Off", asked: "Only what you send it", system: "What rendimiento opens, if cheap", auto: "Every cheap one" };
 
-/** The stalls: the platform's agents in the order the page lists them, «Put up to date» after the estimator, then the keys. */
-function puestos(v: IAView, sujetos: { id: string; kind: string; name?: string }[], alDia?: { encendido: boolean; quien: string }): Puesto[] {
+/** The stalls: the platform's agents in the order the page lists them, «Put up to date» after the estimator, the two
+ * that have no permissions of their own (El Pregonero and the hummingbird), then the keys. */
+function puestos(v: IAView, sujetos: PermisosView["sujetos"], alDia?: AlDiaAjustes): Puesto[] {
   const s = v.settings;
   const como: Record<string, { como: string; on: boolean }> = {
     coder: { como: codeAgentText[s.codeAgent] ?? s.codeAgent, on: s.codeAgent !== "off" },
-    diagnostician: { como: s.autoDiagnose ? "Explains them" : "Off", on: s.autoDiagnose },
+    diagnostician: { como: "Every run that fails", on: s.autoDiagnose },
     estimator: { como: t("Up to {amount} for the platform's AI", { amount: dollars(s.encargoAutoMicros) }), on: true },
   };
   const out: Puesto[] = [];
@@ -64,40 +65,94 @@ function puestos(v: IAView, sujetos: { id: string; kind: string; name?: string }
     out.push({ id, nombre: nombreSujeto({ id }), que: queHace[id] ?? "", como: como[id]?.como, on: como[id]?.on ?? true });
     if (id === "estimator") {
       out.push({ id: "al-dia", nombre: t("Put up to date"), que: queHace["al-dia"], on: alDia?.encendido ?? true,
-        como: alDia ? (alDia.encendido ? (alDia.quien === "local" ? "With your own agent" : "With the coding agent") : "Off") : undefined });
+        como: alDia ? (alDia.quien === "local" ? "With your own agent" : "With the coding agent") : undefined });
     }
   }
-  for (const x of sujetos.filter((x) => x.kind === "mcp")) out.push({ id: x.id, nombre: nombreSujeto(x), que: "A person's agent, over MCP", on: true, llave: true });
+  out.push({ id: "pregonero", nombre: t("El Pregonero"), que: queHace.pregonero, on: true });
+  out.push({ id: "ayudante", nombre: t("The hummingbird"), que: queHace.ayudante, on: true });
+  for (const x of sujetos.filter((x) => x.kind === "mcp")) out.push({ id: x.id, nombre: nombreSujeto(x), que: "A person's agent", on: true, llave: true });
   return out;
 }
 
-/** The plaza and, when one is chosen, its drawer. */
-export function Plaza({ v, agente, onAgente, onCerrar, cajon }: {
-  v: IAView; agente?: string; onAgente: (id: string) => void; onCerrar: () => void; cajon: (id: string) => ReactNode;
+/** The stalls with what each may do, for the page: its town hangs a weaving for each agent that is on. */
+export function usePuestos(v?: IAView) {
+  const { data: permisos, error, reload: otraVez } = usePoll(api.permisos, [], 0);
+  const { data: alDia, reload: otraVezAlDia } = usePoll(() => api.alDiaAjustes().catch(() => undefined), [], 0);
+  return {
+    lista: v ? puestos(v, permisos?.sujetos ?? [], alDia) : [], listo: !!permisos || !!error,
+    permisos, alDia, error, reload: () => { otraVez(); otraVezAlDia(); },
+  };
+}
+
+/** The drawings El Pregonero and the hummingbird bring, in the same stroke as the agents'. */
+const propios: Record<string, string> = {
+  pregonero: "M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14M8 6v8",
+  ayudante: "M2.5 5.5 9 9.2M9 9.2a3 3 0 0 1 5.2-1.6c1.6 2 1.3 6-1 8.6L9.5 20l-.3-4.2C7.6 13.8 7.8 11 9 9.2M13.8 8.2C16 5 19 3.5 21.5 3.5c0 4-2.5 8-6.6 8.9M11.5 8.5v.01",
+};
+
+function Dibujo({ id }: { id: string }) {
+  if (id === "al-dia") return <DibujoAlDia id="sol" />;
+  if (!propios[id]) return <DibujoAgente id={id} />;
+  return <svg className="dibujo-agente" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={propios[id]} /></svg>;
+}
+
+/** The colors of the round marks, one after the other under the awnings. */
+const marcas = ["orbit", "nopal", "sprout", "bot"];
+
+/** The plaza: the stalls, the chosen one's card with the use beside it, and, when asked, its drawer. */
+export function Plaza({ v, puestos: { lista, permisos, alDia, error, reload }, puesto, agente, onPuesto, onAgente, onCerrar, onSaved, cajon, lado }: {
+  v: IAView; puestos: ReturnType<typeof usePuestos>; puesto?: string; agente?: string;
+  onPuesto: (id: string) => void; onAgente: (id: string) => void; onCerrar: () => void; onSaved: () => void;
+  cajon: (id: string) => ReactNode; lado: ReactNode;
 }) {
-  const { data, error } = usePoll(api.permisos, [], 0);
-  const { data: alDia } = usePoll(() => api.alDiaAjustes().catch(() => undefined), [], 0);
-  const lista = puestos(v, data?.sujetos ?? [], alDia);
-  const elegido = agente ? lista.find((p) => p.id === agente) : undefined;
+  const ficha = useRef<HTMLDivElement>(null);
+  const abierto = useRef(agente);
+  const i = Math.max(0, lista.findIndex((p) => p.id === (agente ?? puesto)));
+  const p = lista[i];
+  const enCajon = agente ? lista.find((x) => x.id === agente) : undefined;
+  // What the drawer saved shows on the card, and the focus goes back to what opened it.
+  useEffect(() => {
+    if (abierto.current && !agente) { reload(); document.getElementById("cambiar24")?.focus(); }
+    abierto.current = agente;
+  }, [agente]);
+  const escoger = (id: string) => {
+    onPuesto(id);
+    // With many stalls the card may start below the screen: bring it up.
+    requestAnimationFrame(() => {
+      const top = ficha.current?.getBoundingClientRect().top ?? 0;
+      const quieto = document.documentElement.dataset.motion === "off" || matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (top > innerHeight - 200) ficha.current?.scrollIntoView({ behavior: quieto ? "auto" : "smooth", block: "start" });
+    });
+  };
   return (
     <>
-      <p className="small muted" style={{ margin: "0 0 12px" }}>{t("Each agent in its stall. Press one to see what it does by itself, what it may do and how it goes.")}</p>
       <ErrorBox error={error} />
-      <div className="ia-plaza">
-        {lista.map((p, i) => (
-          <button key={p.id} type="button" id={`agente-${p.id}`} className={`ia-puesto tono-${tonos[i % tonos.length]}${p.on ? "" : " apagado"}${agente === p.id ? " on" : ""}`}
-            style={{ animationDelay: `${Math.min(i, 10) * 0.04}s` }} aria-haspopup="dialog" aria-expanded={agente === p.id} onClick={() => onAgente(p.id)}>
-            <span className="ia-puesto-dibujo">{p.id === "al-dia" ? <DibujoAlDia id="sol" /> : <DibujoAgente id={p.id} />}</span>
-            <strong>{p.nombre}</strong>
-            <span className="small muted">{t(p.que)}</span>
-            {p.como && <span className={`ia-puesto-como small${p.on ? "" : " off"}`}>{t(p.como)}</span>}
+      <div className="puestos24" role="group" aria-label={t("The agents' stalls")}>
+        {lista.map((x, n) => (
+          <button key={x.id} type="button" id={`agente-${x.id}`} className={`panel24 puesto24${x.on ? "" : " apagado"}`} aria-pressed={n === i} onClick={() => escoger(x.id)}>
+            <span className="toldo24" aria-hidden="true" />
+            <span className={`mark24 ${marcas[n % marcas.length]}`}><Dibujo id={x.id} /></span>
+            <span className="puesto24-texto">
+              <b>{x.nombre}</b>
+              <small>{t(x.que)}</small>
+              {!x.on && <small className="pausado24">{t("Paused agent")}</small>}
+            </span>
           </button>
         ))}
       </div>
+      {p && (
+        <div className="columnas24" ref={ficha}>
+          <Ficha p={p} n={i + 1} de={lista.length} v={v} permisos={permisos} alDia={alDia} onSaved={() => { onSaved(); reload(); }} onCajon={() => onAgente(p.id)} />
+          <aside aria-label={t("Spending and what it asks of you")}>
+            <Consumo p={p} v={v} />
+            {lado}
+          </aside>
+        </div>
+      )}
       {agente && (
-        <Cajon id={agente} nombre={elegido?.nombre ?? agente} que={elegido ? t(elegido.que) : ""} onCerrar={onCerrar}>
+        <Cajon id={agente} nombre={enCajon?.nombre ?? agente} que={enCajon ? t(enCajon.que) : ""} onCerrar={onCerrar}>
           {cajon(agente)}
-          {agente !== "al-dia" && <PermisosDe sujeto={agente} />}
+          {permisos?.sujetos.some((s) => s.id === agente) && <PermisosDe sujeto={agente} />}
         </Cajon>
       )}
     </>
@@ -121,7 +176,7 @@ function Cajon({ id, nombre, que, onCerrar, children }: { id: string; nombre: st
       <div className="ia-cajon-fondo" aria-hidden="true" onClick={onCerrar} />
       <aside className="ia-cajon" role="dialog" aria-modal="false" aria-labelledby="ia-cajon-titulo" key={id}>
         <header className="ia-cajon-cabeza">
-          <span className="ia-puesto-dibujo">{id === "al-dia" ? <DibujoAlDia id="sol" /> : <DibujoAgente id={id} />}</span>
+          <span className="ia-puesto-dibujo"><Dibujo id={id} /></span>
           <div style={{ flex: 1, minWidth: 0 }}>
             <h2 id="ia-cajon-titulo">{nombre}</h2>
             {que && <span className="small muted">{que}</span>}

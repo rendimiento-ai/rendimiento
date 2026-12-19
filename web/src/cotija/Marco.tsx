@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
-import { session } from "../api";
+import { api, envApi, session } from "../api";
+import { usePoll } from "../components/ui";
 import { lang, t } from "../i18n";
 import { flor, iconos } from "./Arte";
 import "./marco.css";
@@ -24,7 +25,7 @@ export function SeccionesApps() {
   const [open, setOpen] = useState(false);
   // Uso and Señales de vida are part of Números.
   const path = useLocation().pathname;
-  const current = path === "/uso" || path === "/senales" ? "/numeros" : path;
+  const current = path === "/uso" || path === "/senales" ? "/numeros" : (/^\/(universe|services)(?=\/)/.exec(path)?.[0] ?? path);
   const tabs = apps();
   const tile = ([, title, glyph, caption]: Tab) => (
     <>
@@ -39,7 +40,12 @@ export function SeccionesApps() {
     <nav className="secciones24" aria-label={t("Apps")}>
       <button aria-expanded={open} onClick={() => setOpen(!open)}>
         {tile(tabs.find((x) => x[0] === current) ?? tabs[0])}
-        <strong>{t("Change")} ﹀</strong>
+        <strong>
+          {t("Change")}
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </strong>
       </button>
       <div className={open ? "open" : ""}>
         {tabs.map((tab) => (
@@ -57,9 +63,22 @@ export function SeccionesApps() {
   );
 }
 
+/** The open problems and what waits in the environment, for the counts the bar keeps in sight. */
+function useCuentas(environment: boolean) {
+  const { data: problemas } = usePoll(() => (session.operator ? api.problemCount() : Promise.resolve(undefined)), [], 30000);
+  const { data: version } = usePoll(() => (environment ? envApi.version().catch(() => undefined) : Promise.resolve(undefined)), [environment], 5 * 60000);
+  const nueva = !!version?.status?.available && !!version.status.latest;
+  return { abiertos: problemas?.open ?? 0, nueva, desplegar: !nueva && !!version?.status?.manifests?.changed?.length };
+}
+
+// Where the Guide opens the book from each page: the tour's own section.
+const guias: Record<string, string> = { "/": "apps", "/new": "new-app", "/services": "services", "/numeros": "numbers" };
+
 export function Marco({ actions, environment, inbox }: { actions: ReactNode; environment: boolean; inbox: boolean }) {
+  const path = useLocation().pathname;
   const [menu, setMenu] = useState("");
   const nav = useRef<HTMLElement>(null);
+  const { abiertos, nueva, desplegar } = useCuentas(environment);
   useEffect(() => {
     if (!menu) return;
     const outside = (event: PointerEvent) => {
@@ -68,7 +87,7 @@ export function Marco({ actions, environment, inbox }: { actions: ReactNode; env
     document.addEventListener("pointerdown", outside);
     return () => document.removeEventListener("pointerdown", outside);
   }, [menu]);
-  const group = (id: string, glyph: Glyph, name: string, children: ReactNode) => (
+  const group = (id: string, glyph: Glyph, name: string, children: ReactNode, cuenta = 0) => (
     <div className="grupo24">
       <button
         className={id === "apps" ? "en24" : ""}
@@ -78,6 +97,7 @@ export function Marco({ actions, environment, inbox }: { actions: ReactNode; env
       >
         {iconos[glyph]}
         {name}
+        {cuenta > 0 && <span className="nav-count" aria-hidden="true">{cuenta}</span>}
       </button>
       <div id={"opciones-" + id} hidden={menu !== id} onClick={() => setMenu("")}>
         {children}
@@ -116,9 +136,13 @@ export function Marco({ actions, environment, inbox }: { actions: ReactNode; env
             )),
           )}
           {environment && (
-            <Link to="/environment">
+            <Link
+              to="/environment"
+              title={nueva ? t("A new version of rendimiento is ready") : desplegar ? t("make deploy is needed") : undefined}
+            >
               {iconos.sun}
               {t("Environment")}
+              {(nueva || desplegar) && <span className="nav-count">{nueva ? t("new") : "make deploy"}</span>}
             </Link>
           )}
           {session.operator &&
@@ -142,13 +166,19 @@ export function Marco({ actions, environment, inbox }: { actions: ReactNode; env
             "bell-ring",
             t("The plaza"),
             <>
-              {session.operator && <Link to="/problems">{t("Problems")}</Link>}
+              {session.operator && (
+                <Link to="/problems" aria-label={abiertos ? t("Problems, {n} open", { n: abiertos }) : undefined}>
+                  {t("Problems")}
+                  {abiertos > 0 && <span className="nav-count">{abiertos}</span>}
+                </Link>
+              )}
               <Link to="/integrar">{t("To merge")}</Link>
               {session.role !== "guest" && <Link to="/bitacora">{t("Bitácora")}</Link>}
               {session.operator && <Link to="/registro">{t("Log")}</Link>}
               {session.mercado && <Link to="/mercado">{t("Market")}</Link>}
               {inbox && <Link to="/buzon">{t("Comments")}</Link>}
             </>,
+            abiertos,
           )}
           {group(
             "access",
@@ -164,9 +194,7 @@ export function Marco({ actions, environment, inbox }: { actions: ReactNode; env
           <a
             className="guia24"
             href={
-              lang === "es"
-                ? "https://aprende.rendimiento.ai/start/tour/#numbers"
-                : "https://learn.rendimiento.ai/start/tour/#numbers"
+              (lang === "es" ? "https://aprende" : "https://learn") + ".rendimiento.ai/start/tour/#" + (guias[path] ?? "top-bar")
             }
             aria-label={t("Guide")}
           >
@@ -178,4 +206,9 @@ export function Marco({ actions, environment, inbox }: { actions: ReactNode; env
       </div>
     </header>
   );
+}
+
+/** Whether a page wears the Cotija v24 frame: the Apps sections, with what opens inside them. */
+export function conMarco24(path: string): boolean {
+  return /^\/(new|ia|numeros|uso|senales|universe(\/.*)?|services(\/.*)?)?$/.test(path);
 }

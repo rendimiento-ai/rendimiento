@@ -1,15 +1,15 @@
 import { fileURLToPath } from "node:url";
 import { test, expect, vigilar } from "./vigia";
 
-// The home page (the Apps page): the Today band, the folded scoreboard, the
-// Numbers page that took the visits and delivery, and Customize home. Files
+// The home page (the Apps page): the day's cards, the folded scoreboard, the
+// Numbers page, and Customize. How it is drawn is in inicio24.spec.ts. Files
 // run in name order: by now nueva-app.spec.ts has made the apps. The test
 // server runs nothing, so what runs, what waits and yesterday's numbers are
 // the page's own.
 const estadoVecina = fileURLToPath(new URL(".estado-vecina.json", import.meta.url));
 const hace = (s: number) => new Date(Date.now() - s * 1000).toISOString();
 
-test("the Today band: Running, Waiting for you and Need help, each with its links", async ({ page, problemas }, info) => {
+test("the day's cards: In progress, Waits for your review and Requires attention, each with its links", async ({ page, problemas }, info) => {
   const es = info.project.name === "es";
   const paso = (id: string, dependsOn: string[], status: string, desde?: number) => ({ id, service: id.split(":")[0], kind: "task", dependsOn, status, ...(desde ? { startedAt: hace(desde) } : {}) });
   const corre = {
@@ -41,6 +41,7 @@ test("the Today band: Running, Waiting for you and Need help, each with its link
 
   const esperan = page.locator("main section.hoy-esperan");
   await expect(esperan.locator(".hoy-cifra")).toHaveText("3");
+  await expect(esperan).toHaveAttribute("data-cuenta", "3");
   await expect(esperan.locator('a[href="/apps/una-que-espera/mesa"]')).toContainText("2");
   await expect(esperan.locator('a[href="/apps/otra-que-espera/mesa"]')).toBeVisible();
 
@@ -51,7 +52,7 @@ test("the Today band: Running, Waiting for you and Need help, each with its link
   const cajas = await Promise.all([corren, esperan, ayuda].map(async (l) => (await l.boundingBox())!));
   expect(new Set(cajas.map((c) => Math.round(c.y))).size, "one row").toBe(1);
   expect(Math.abs(cajas[0].width - cajas[2].width), "the same width").toBeLessThan(2);
-  expect(cajas[0].y).toBeLessThan((await page.locator("main .mosaico .teja").first().boundingBox())!.y);
+  expect(cajas[0].y).toBeLessThan((await page.locator("main .plaza24 .app24").first().boundingBox())!.y);
   // The notices that were strips here live in the bell now.
   await expect(page.locator("main .bando.publicada")).toHaveCount(0);
 
@@ -66,13 +67,13 @@ test("the Today band: Running, Waiting for you and Need help, each with its link
   await page.setViewportSize({ width: 1280, height: 900 });
   corriendo = { ahora: [], recientes: [{ ...corre, status: "succeeded", steps: undefined, finishedAt: hace(60) }] };
   await page.reload();
-  await expect(corren.locator(".ahora-calma")).toContainText(es ? "Todo en calma." : "All quiet.");
+  await expect(corren.locator(".calma24")).toContainText(es ? "Todo en calma." : "All quiet.");
   await expect(corren.locator('a[href="/apps/una-que-corre/runs/880101"]')).toBeVisible();
-  await expect(corren.locator(".hoy-cifra")).toHaveText("0");
+  await expect(corren).toHaveAttribute("data-cuenta", "0");
   expect(problemas).toEqual([]);
 });
 
-test("yesterday's scoreboard is one line of the greeting that opens in place", async ({ page, problemas }, info) => {
+test("yesterday's scoreboard is one line beside the day's title that opens in place", async ({ page, problemas }, info) => {
   const es = info.project.name === "es";
   const ayer = new Date(Date.now() - 864e5);
   const dia = `${ayer.getFullYear()}-${String(ayer.getMonth() + 1).padStart(2, "0")}-${String(ayer.getDate()).padStart(2, "0")}`;
@@ -91,11 +92,11 @@ test("yesterday's scoreboard is one line of the greeting that opens in place", a
   const marcador = page.locator("#marcador-del-dia");
   await expect(marcador).toContainText(es ? "El marcador del día" : "The day's scoreboard");
   await expect(linea).toHaveAttribute("aria-expanded", "true");
-  // Right under the greeting, above the band.
-  expect((await marcador.boundingBox())!.y).toBeLessThan((await page.locator("main .hoy").boundingBox())!.y);
+  // Right under its line, above the cards.
+  expect((await marcador.boundingBox())!.y).toBeLessThan((await page.locator("main .hoy24").boundingBox())!.y);
   await marcador.getByRole("button", { name: es ? "Plegarlo" : "Fold it" }).click();
   await expect(marcador).toHaveCount(0);
-  // The quiet line under the mosaic opens it too.
+  // The quiet line at the foot opens it too.
   const pie = page.locator("main nav.inicio-pie");
   await expect(pie.locator('a[href="/numeros"]')).toBeVisible();
   await pie.getByRole("button", { name: es ? /3 de 3 versiones sanas/ : /3 of 3 releases healthy/ }).click();
@@ -138,21 +139,21 @@ const orden = (page: import("@playwright/test").Page) => page.locator("#inicio-a
 const deNuevo = async (page: import("@playwright/test").Page) => {
   await page.evaluate(() => localStorage.removeItem("rendimiento.inicio"));
   await page.reload();
-  await expect(page.locator("main .hero-vida .sub[data-listo]")).toBeVisible();
+  await expect(page.locator("main .hero24 p[data-listo]")).toBeVisible();
 };
 
-test("Customize home: a section off stays off, the order changes, and back to the usual", async ({ page, problemas }, info) => {
+test("Customize: a section off stays off, the order changes, and back to the usual", async ({ page, problemas }, info) => {
   const es = info.project.name === "es";
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/");
-  const abrir = page.getByRole("button", { name: es ? "Personalizar inicio" : "Customize home" });
+  const abrir = page.getByRole("button", { name: es ? "Personalizar" : "Customize", exact: true });
   await abrir.click();
   const panel = page.locator("#inicio-ajustes");
   await expect(panel).toBeVisible();
   expect(await orden(page)).toEqual(["corriendo", "esperan", "ayuda", "apps", "marcador", "visitas", "entregas", "lluvia"]);
 
   // Off: it goes at once, and stays gone once saved, on any device.
-  await panel.getByRole("switch", { name: es ? "Corriendo" : "Running" }).click();
+  await panel.getByRole("switch", { name: es ? "En curso" : "In progress" }).click();
   await expect(page.locator("main section.hoy-corriendo")).toHaveCount(0);
   await panel.getByRole("button", { name: es ? "Guardar" : "Save" }).click();
   await expect(panel).toHaveCount(0);
@@ -162,7 +163,7 @@ test("Customize home: a section off stays off, the order changes, and back to th
 
   // The order: with the arrows (and the keyboard on them), and by dragging.
   await abrir.click();
-  const mosaico = es ? "Sus aplicaciones (el mosaico)" : "Your apps (the mosaic)";
+  const mosaico = es ? "Todas las aplicaciones" : "All the apps";
   const subir = panel.getByRole("button", { name: es ? `Subir ${mosaico}` : `Move ${mosaico} up` });
   await subir.click();
   await subir.click();
@@ -176,7 +177,7 @@ test("Customize home: a section off stays off, the order changes, and back to th
   await expect(panel).toHaveCount(0);
   await deNuevo(page);
   const y = async (sel: string) => (await page.locator(sel).first().boundingBox())?.y ?? -1;
-  await expect.poll(async () => (await y("main .mosaico .teja")) < (await y("main section.hoy-ayuda")), { message: "the mosaic first" }).toBe(true);
+  await expect.poll(async () => (await y("main .plaza24 .app24")) < (await y("main section.hoy-ayuda")), { message: "the apps first" }).toBe(true);
 
   // Back to the usual: the built-in home again.
   await abrir.click();
@@ -185,7 +186,7 @@ test("Customize home: a section off stays off, the order changes, and back to th
   await panel.getByRole("button", { name: es ? "Cancelar" : "Cancel" }).click();
   await deNuevo(page);
   await expect(page.locator("main section.hoy-corriendo")).toBeVisible();
-  await expect.poll(async () => (await y("main section.hoy-corriendo")) < (await y("main .mosaico .teja")), { message: "the band first again" }).toBe(true);
+  await expect.poll(async () => (await y("main section.hoy-corriendo")) < (await y("main .plaza24 .app24")), { message: "the cards first again" }).toBe(true);
   expect(problemas).toEqual([]);
 });
 
@@ -194,9 +195,9 @@ test("an administrator makes a home the default for whoever never chose", async 
   // prueba starts with no home of her own, whatever the test before left.
   expect((await page.request.delete("/api/inicio")).ok()).toBeTruthy();
   await page.goto("/");
-  await page.getByRole("button", { name: es ? "Personalizar inicio" : "Customize home" }).click();
+  await page.getByRole("button", { name: es ? "Personalizar" : "Customize", exact: true }).click();
   const panel = page.locator("#inicio-ajustes");
-  await panel.getByRole("switch", { name: es ? "Necesitan ayuda" : "Need help" }).click();
+  await panel.getByRole("switch", { name: es ? "Requiere atención" : "Requires attention" }).click();
   await panel.getByRole("button", { name: es ? "Hacer esto lo predeterminado para todos" : "Make this the default for everyone" }).click();
   await expect(panel).toContainText(es ? "prueba fijó lo predeterminado" : "The default was set by prueba");
   await panel.getByRole("button", { name: es ? "Cancelar" : "Cancel" }).click();
@@ -217,7 +218,7 @@ test("an administrator makes a home the default for whoever never chose", async 
   }
 
   // Back to the built-in default.
-  await page.getByRole("button", { name: es ? "Personalizar inicio" : "Customize home" }).click();
+  await page.getByRole("button", { name: es ? "Personalizar" : "Customize", exact: true }).click();
   await panel.getByRole("button", { name: es ? "Volver a lo de fábrica" : "Back to the built-in default" }).click();
   await expect(panel.getByRole("button", { name: es ? "Volver a lo de fábrica" : "Back to the built-in default" })).toHaveCount(0);
   await panel.getByRole("button", { name: es ? "Cancelar" : "Cancel" }).click();

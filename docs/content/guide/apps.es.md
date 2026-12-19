@@ -4,7 +4,7 @@
 
 1. **Nueva aplicación** → elija el repositorio.
 2. Revise la propuesta: un formulario por cada servicio detectado. Defina la URL pública (un subdominio en una de sus zonas de Cloudflare), el tamaño, la comprobación de estado, el almacenamiento y las necesidades. Elija **desde el código fuente** (Railpack) o **agregar un Dockerfile** si la carpeta no tiene uno.
-3. **Abrir solicitud y desplegar**. rendimiento abre una solicitud de incorporación que agrega `rendimiento.yaml` (y el Dockerfile, si lo eligió). La rama de la solicitud se construye y se comprueba de inmediato.
+3. **Revisar configuración** y luego **Abrir solicitud y desplegar**. rendimiento abre una solicitud de incorporación que agrega `rendimiento.yaml` (y el Dockerfile, si lo eligió). La rama de la solicitud se construye y se comprueba de inmediato.
 4. **Integre la solicitud.** Ese envío a la rama principal construye, publica y despliega. El registro DNS y el certificado llegan en uno o dos minutos.
 
 Un repositorio que ya contiene `rendimiento.yaml` se salta la solicitud: su primera construcción empieza de inmediato.

@@ -1,0 +1,5 @@
+- **Apps:** the home page has the new Cotija design: how everything is in one sentence, the team's day, each app with its last 24 hours by the hour, and visits and deliveries, on from the start for whoever never chose their home. It has its own search box, and Customize keeps what each person chose.
+- **New app:** four steps (Code, Adjustments, Final check, First run). Going back keeps what you typed, nothing is created before the final check, and the last step follows the app's first run.
+- **AI agents:** the page opens on a stall for each agent; the chosen one shows what it does, how far its permission goes, its model and what its latest calls cost. The coding agent, the diagnostician and Put up to date can be paused there.
+- **Universe:** the map is now a valley with its pueblos, in 2D, 3D or as a list; the panel says each app's release and latency, a chart shows when a delay began, and the address can open one service (`casa=`).
+- **Services:** the page is now a directory of cards with each service's health, p95 latency and access, with filters that stay in the address; each service has its own page, and its requests open in the Universe.

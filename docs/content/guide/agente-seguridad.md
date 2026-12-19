@@ -17,7 +17,7 @@ Any agent with a cargo may suggest an update with the MCP tool `seguridad_sugeri
 
 ## The single option {#the-option}
 
-An advisory that affects apps shows in the day-to-day with one option, on the **Waiting for you** card of Today and in the bell:
+An advisory that affects apps shows in the day-to-day with one option, on the **Waits for your review** card of the home page and in the bell:
 
 > Send an agent to fix the 2 affected apps, total cost ~$0.42
 

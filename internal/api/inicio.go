@@ -14,11 +14,11 @@ import (
 
 // seccionesInicio are the home page's sections, in their built-in order
 // and with whether they show at first. The interface knows the same list
-// (web/src/inicio.ts). Visits and delivery live on the Numbers page; the
+// (web/src/inicio.ts). Visits and deliveries show in short, whole on the Numbers page; the
 // scoreboard is folded into one line of the greeting.
 var seccionesInicio = []store.SeccionInicio{
 	{ID: "corriendo", On: true}, {ID: "esperan", On: true}, {ID: "ayuda", On: true}, {ID: "apps", On: true},
-	{ID: "marcador", On: false}, {ID: "visitas", On: false}, {ID: "entregas", On: false}, {ID: "lluvia", On: true},
+	{ID: "marcador", On: false}, {ID: "visitas", On: true}, {ID: "entregas", On: true}, {ID: "lluvia", On: true},
 }
 
 // InicioView is the signed-in person's home page: its sections in order,

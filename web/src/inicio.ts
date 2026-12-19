@@ -5,15 +5,19 @@
 import { useEffect, useState } from "react";
 import { api, type InicioView, type SeccionInicio } from "./api";
 
-/** The home page's sections, in their built-in order and with whether they show at first (the same in internal/api/inicio.go). */
+/**
+ * The home page's sections, in their built-in order (internal/api/inicio.go has the same) and with whether they show at
+ * first. Visits and deliveries show here for whoever never chose, though the server's list has them off: what someone
+ * saved, or an administrator set, stays as it is (seccionesDe).
+ */
 export const SECCIONES = [
   { id: "corriendo", on: true },
   { id: "esperan", on: true },
   { id: "ayuda", on: true },
   { id: "apps", on: true },
   { id: "marcador", on: false },
-  { id: "visitas", on: false },
-  { id: "entregas", on: false },
+  { id: "visitas", on: true },
+  { id: "entregas", on: true },
   { id: "lluvia", on: true },
 ] as const;
 
@@ -21,17 +25,17 @@ export type IdSeccion = (typeof SECCIONES)[number]["id"];
 
 /** Each section's name in the Customize panel. */
 export const NOMBRES: Record<IdSeccion, string> = {
-  corriendo: "Running",
-  esperan: "Waiting for you",
-  ayuda: "Need help",
-  apps: "Your apps (the mosaic)",
+  corriendo: "In progress",
+  esperan: "Waits for your review",
+  ayuda: "Requires attention",
+  apps: "All the apps",
   marcador: "Yesterday's scoreboard, unfolded",
   visitas: "Visits",
-  entregas: "Delivery",
+  entregas: "Deliveries",
   lluvia: "Petal rain on a new release",
 };
 
-/** The three cards of the Today band. */
+/** The three cards of the day. */
 export const TARJETAS: ReadonlySet<string> = new Set<IdSeccion>(["corriendo", "esperan", "ayuda"]);
 
 const GUARDADO = "rendimiento.inicio";
@@ -47,6 +51,11 @@ export function completar(lista: readonly SeccionInicio[], base: readonly Seccio
     out.push({ id: s.id, on: s.on });
   }
   return out;
+}
+
+/** What an answer of the server shows: the person's own, the administrators' default, or the built-in home. */
+export function seccionesDe(v: InicioView): SeccionInicio[] {
+  return completar(v.propias || v.predeterminadoPor ? v.secciones : []);
 }
 
 function leer(): SeccionInicio[] | undefined {
@@ -68,7 +77,7 @@ export function useInicio() {
   const [vista, setVista] = useState<InicioView>();
   const [secciones, setSecciones] = useState<SeccionInicio[]>(() => completar(leer() ?? []));
   const aplicar = (v: InicioView) => {
-    const s = completar(v.secciones);
+    const s = seccionesDe(v);
     setVista(v);
     setSecciones(s);
     recordar(s);

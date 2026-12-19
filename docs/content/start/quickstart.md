@@ -37,7 +37,7 @@ The GitHub App is yours, in your account: rendimiento's code never passes throug
 
 ## 4. Deploy {#deploy}
 
-Press **New app**, choose your copy of `hola` in the list (**Missing a repo?** takes you to GitHub to give the app access to it), and press **Deploy**. The run page shows the build as it happens; when it ends, the app answers at
+Press **New app**, choose your copy of `hola` in the list (**Missing a repo?** takes you to GitHub to give the app access to it), press **Review the settings** and then **Deploy**. The run page shows the build as it happens; when it ends, the app answers at
 
 **<http://hola.localhost:8000>**
 

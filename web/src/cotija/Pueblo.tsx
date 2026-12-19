@@ -1,5 +1,5 @@
 // Original vector artwork from Cotija v24. The strings of flags follow the selected day.
-import { memo } from "react";
+import { memo, type ReactNode } from "react";
 import "./motivos.css";
 const Paisaje = memo(function Paisaje() {
   return <>
@@ -752,8 +752,9 @@ const Paisaje = memo(function Paisaje() {
 </g></>;
 });
 
-/** What the town counts with: paper flags (Números), monarchs (Uso) or hanging lanterns (Señales de vida). */
-export type Motivo = "banderines" | "monarcas" | "faroles";
+/** What each page's town tells its story with: paper flags (Números), monarchs (Uso), hanging lanterns (Señales de vida),
+ *  balloons (Mis apps), sunflowers (Nueva aplicación), weavings (Agentes de IA), stars (Universo) or stalls (Servicios). */
+export type Motivo = "banderines" | "monarcas" | "faroles" | "globos" | "girasoles" | "telares" | "estrellas" | "puestos";
 
 /** Where each monarch flies (x, y, size): the first, big one beside the town, the rest over it. */
 const vuelos = [[10,100,.96],[345,134,.5],[465,106,.5],[176,74,.5],[420,62,.46],[92,72,.44],[522,74,.44],[262,40,.44]];
@@ -793,6 +794,69 @@ function Faroles({ lit }: { lit: boolean }) {
   ))}</>;
 }
 
+const tonos = ["#d83c58", "#00897e", "#ef8037", "#4e6bad"];
+
+/** What floats over the town on the other pages of Apps: where (x, y, turn, size) and how the i-th one is drawn. */
+const flotantes: Partial<Record<Motivo, { en: number[][]; dibujo: (i: number) => ReactNode }>> = {
+  globos: {
+    en: [[-30,83,8,1.02],[377,64,5,.64],[121,91,-2,.45]],
+    dibujo: (i) => <g stroke="#8c4333" strokeWidth="1" strokeLinejoin="round">
+      <path fill={tonos[i]} d="M0-31 18-23 26-6 21 10 6 29H-6L-22 10-26-6-18-23Z" />
+      <path fill="#ffbd33" d="M0-31 10-21 13-4 10 11 3 29H-3L-10 11-13-4-10-21Z" />
+      <path fill={tonos[i+1]} d="M-26-6-13 3 0-8 13 3 26-6 21 10 10 16 0 8-10 16-22 10Z" />
+      <path fill="#ffefbc" d="m0-8 7 8-7 8-7-8Z" />
+      <path fill="#ffed99" d="M-6 29H6v4H-6Z" />
+      <path fill="#fff3b0" stroke="none" opacity=".6" d="M-17-21-4-27-12-19-21-9Z" />
+    </g>,
+  },
+  girasoles: {
+    en: [[59,100,4,1],[148,90,10,.65],[437,89,6,.65]],
+    dibujo: () => <>
+      <path d="M0 0V38" stroke="#286a47" strokeWidth="4" />
+      <path fill="#4a9554" d="M0 32Q-21 32-20 16Q-2 15 0 32M0 23Q2 10 18 9Q18 24 0 23" />
+      <g transform="scale(1.23)">
+        {Array.from({length:13},(_,p)=><ellipse key={p} cy="-9" rx="4.5" ry="8" transform={`rotate(${p*360/13})`} fill={p%2 ? "#ed860d" : "#f7ad25"} />)}
+        <circle r="8" fill="#c05213" /><circle r="5" fill="#863d1c" />
+      </g>
+    </>,
+  },
+  telares: {
+    en: [[59,90,4,1],[148,85,10,.65],[437,94,6,.65]],
+    dibujo: (i) => <>
+      <path d="M-22-23H22V19L14 26H-14L-22 19Z" fill={tonos[i]} />
+      <path fill="#ffdf82" d="M0-19 19 0 0 19-19 0Z" />
+      <path fill={tonos[i+1]} d="M0-11 11 0 0 11-11 0Z" />
+      <path d="M-22-23H22M-20 24H20" stroke="#833f33" strokeWidth="4" />
+    </>,
+  },
+  estrellas: {
+    en: [[59,68,4,1],[148,58,10,.65],[437,57,6,.65],[211,68,-3,.65],[498,59,-10,.65]],
+    dibujo: () => <>
+      <path d="M0-20 5-6 19-7 9 3 13 18 0 10-13 18-9 3-19-7-5-6Z" fill="#ffcd56" stroke="#ad592c" strokeWidth="2" />
+      <circle r="5" fill="#fff4bb" />
+    </>,
+  },
+  puestos: {
+    en: [[66,100,3,.94],[455,100,1,.7]],
+    dibujo: (i) => <g stroke="#69402d" strokeWidth="2" strokeLinejoin="round">
+      <path fill="#e4a45a" d="M-23-9h46v32h-46Z" /><path fill="#ffe5a6" d="M-18-8H18V8H-18Z" /><path fill="#744034" d="M-26 8H26V12H-26Z" />
+      {[-2,0,2,4,6].map((d,k)=><path key={k} fill={k%2 ? "#ffebb6" : tonos[i]} strokeWidth=".7" d={`M${-20+8*k}-20h8l${d} 13q-5 10-10 0Z`} />)}
+      <path d="M-16 16h32" stroke="#fff3c9" strokeDasharray="3 3" />
+    </g>,
+  },
+};
+
+/** One for each thing the page counts, up to the places it has. */
+function Flotantes({ motivo, count }: { motivo: Motivo; count: number }) {
+  const f = flotantes[motivo];
+  if (!f) return null;
+  return <>{f.en.slice(0, Math.max(0, count)).map(([x,y,a,s],i) => (
+    <g key={i} transform={`translate(${x} ${y}) rotate(${a}) scale(${s})`}>
+      <g className="flotante" style={{animationDelay: `-${i*1.7}s`}}>{f.dibujo(i)}</g>
+    </g>
+  ))}</>;
+}
+
 /** The town. `flags` is what the page counts, shown with its motif; the bunting is then only decoration. */
 export function Pueblo({ flags, motivo = "banderines" }: { flags: number; motivo?: Motivo }) {
   const cuenta = motivo === "banderines";
@@ -812,5 +876,6 @@ export function Pueblo({ flags, motivo = "banderines" }: { flags: number; motivo
     })}
     {motivo === "monarcas" && <Monarcas count={flags} />}
     {motivo === "faroles" && <Faroles lit={flags > 0} />}
+    <Flotantes motivo={motivo} count={flags} />
   </svg>;
 }

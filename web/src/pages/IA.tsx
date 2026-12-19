@@ -10,10 +10,13 @@ import { EsqBloques, EsqTabla } from "../components/esqueleto";
 import { Boleta } from "../components/boleta";
 import { ComoLeVa } from "../components/agente-cuentas";
 import { TopePlatica } from "../components/platica";
-import { PicadoPermisos } from "../components/permisos-dibujos";
-import { DibujoIA, Plaza } from "../components/ia-plaza";
+import { DibujoIA, Plaza, usePuestos } from "../components/ia-plaza";
+import { blocked, ModeloDelAgente, modelOf } from "../components/ia-ficha";
 import { AlDiaTarjeta } from "../components/al-dia";
 import { ReglasPermisos } from "../components/permisos-reglas";
+import { iconos } from "../cotija/Arte";
+import { Encabezado24 } from "../cotija/Metricas24";
+import "../cotija/ia24.css";
 
 const providerLabel: Record<AIProvider, string> = { local: "local model", own: "own key", platform: "the platform's" };
 const providerName: Record<AIProvider, string> = { local: "The local model", own: "Your own key", platform: "The platform's" };
@@ -29,57 +32,62 @@ const escalateName: Record<"" | AIProvider, string> = { "": "Do not escalate", l
 /** The tabs of the AI page (decision 193): each one a single question. */
 export type PestanaIA = "resumen" | "modelo" | "agentes" | "reglas" | "gasto" | "plataforma";
 const pestanas: { id: PestanaIA; nombre: string; dibujo: string }[] = [
+  { id: "agentes", nombre: "The agents", dibujo: "telar" },
   { id: "resumen", nombre: "Summary", dibujo: "sol" },
   { id: "modelo", nombre: "The model", dibujo: "olla" },
-  { id: "agentes", nombre: "The agents", dibujo: "telar" },
   { id: "reglas", nombre: "Permission rules", dibujo: "balanza" },
   { id: "gasto", nombre: "Spending and calls", dibujo: "peso" },
   { id: "plataforma", nombre: "Platform (operators)", dibujo: "casa" },
 ];
 
-/** Where an address on the AI page leads: ?tab= and ?agente=, and the hashes other pages link to (#permisos-<id>, #al-dia). */
-export function destinoIA(search: string, hash: string): { tab: PestanaIA; agente?: string } {
+/** Where an address on the AI page leads: ?tab=, ?puesto= (the stall chosen) and ?agente= (its drawer, open), and the
+ * hashes other pages link to (#permisos-<id>, #al-dia), which open a drawer. */
+export function destinoIA(search: string, hash: string): { tab: PestanaIA; puesto?: string; agente?: string } {
   const q = new URLSearchParams(search);
   const tab = q.get("tab") as PestanaIA | null;
   let agente = q.get("agente") ?? undefined;
   if (!agente && hash.startsWith("#permisos-")) agente = decodeURIComponent(hash.slice(10));
   if (!agente && hash === "#al-dia") agente = "al-dia";
-  const porHash = hash === "#permisos" || !!agente;
-  return { tab: tab && pestanas.some((p) => p.id === tab) ? tab : porHash ? "agentes" : "resumen", agente };
+  return { tab: tab && pestanas.some((p) => p.id === tab) ? tab : "agentes", puesto: q.get("puesto") ?? undefined, agente };
 }
 
 /**
- * The organization's AI, in tabs (decision 193): Summary (who answers, what it spent, how the agents go and what they ask
- * of you, and a box to try it), The model (who answers, new failures, the cap), The agents (a stall for each, with its
- * drawer), Spending and calls, and the platform's AI for operators. Administrators change it; collaborators try it.
+ * The organization's AI, in tabs (decision 193). The agents open first: a stall for each, the chosen one's card and
+ * what it spent, and its drawer. Then Summary (who answers, what it spent, what the agents ask of you, and a box to try
+ * it), The model (who answers, new failures, the cap), the permission rules, Spending and calls, and the platform's AI
+ * for operators. Administrators change it; collaborators try it.
  */
 export function IA() {
   const { data, error, reload } = usePoll(api.ia, [], 30000);
   const location = useLocation();
   const nav = useNavigate();
-  const { tab, agente } = destinoIA(location.search, location.hash);
-  const ir = (to: { tab: PestanaIA; agente?: string }) => {
+  const { tab, puesto, agente } = destinoIA(location.search, location.hash);
+  const puestos = usePuestos(data);
+  const ir = (to: { tab: PestanaIA; puesto?: string; agente?: string }) => {
     const q = new URLSearchParams();
-    if (to.tab !== "resumen") q.set("tab", to.tab);
+    if (to.tab !== "agentes" || to.puesto || to.agente) q.set("tab", to.tab);
+    if (to.puesto) q.set("puesto", to.puesto);
     if (to.agente) q.set("agente", to.agente);
     nav({ search: q.toString() ? `?${q}` : "", hash: "" });
   };
   const visibles = pestanas.filter((p) => p.id !== "plataforma" || session.operator);
   return (
-    <div className="ia-pagina">
-      <PicadoPermisos />
-      <h1>{t("AI")}</h1>
-      <p className="sub">{t("Who answers, what the agents do and what it costs. One thing at a time.")}</p>
-      <nav className="ia-pestanas" aria-label={t("Parts of the AI page")}>
+    <>
+      <Encabezado24 icon={iconos.bot} trail={`${t("Apps")} · ${t("AI agents")}`} title={t("AI agents")} motivo="telares"
+        flags={Math.min(3, puestos.lista.filter((p) => p.on).length)}>
+        <p>{t("See who looks after your apps, what each one may do and when it needs your permission.")}</p>
+      </Encabezado24>
+      <div className="ia24">
+      <nav className="sub24" aria-label={t("Parts of the AI page")}>
         {visibles.map((p) => (
-          <Link key={p.id} to={p.id === "resumen" ? "/ia" : `/ia?tab=${p.id}`} className={`ia-pestana${tab === p.id ? " on" : ""}`}
+          <Link key={p.id} to={p.id === "agentes" ? "/ia" : `/ia?tab=${p.id}`}
             aria-current={tab === p.id ? "page" : undefined} onClick={(e) => { e.preventDefault(); ir({ tab: p.id }); }}>
             <DibujoIA id={p.dibujo} />{t(p.nombre)}
           </Link>
         ))}
       </nav>
       <ErrorBox error={error} />
-      {!data && !error && <EsqBloques alturas={[190, 420]} />}
+      {!data && !error && <EsqBloques alturas={tab === "agentes" ? [88, 88, 420] : [190, 420]} />}
       {data && tab === "resumen" && (
         <div className="ia-tab" key="resumen">
           <Summary v={data} />
@@ -96,8 +104,13 @@ export function IA() {
       )}
       {data && tab === "agentes" && (
         <div className="ia-tab" key="agentes">
-          <Plaza v={data} agente={agente} onAgente={(id) => ir({ tab: "agentes", agente: id })} onCerrar={() => ir({ tab: "agentes" })}
-            cajon={(id) => <CajonDe id={id} v={data} onSaved={reload} />} />
+          <Falta v={data} otra />
+          {puestos.listo ? (
+            <Plaza v={data} puestos={puestos} puesto={puesto} agente={agente} onSaved={reload}
+              onPuesto={(id) => ir({ tab: "agentes", puesto: id })} onAgente={(id) => ir({ tab: "agentes", agente: id })}
+              onCerrar={() => ir({ tab: "agentes", puesto: agente })} cajon={(id) => <CajonDe id={id} v={data} onSaved={reload} />}
+              lado={<LoQuePide v={data} onAgente={(id) => ir({ tab: "agentes", agente: id })} />} />
+          ) : <EsqBloques alturas={[88, 88, 420]} />}
         </div>
       )}
       {tab === "reglas" && (
@@ -117,38 +130,8 @@ export function IA() {
           <VigiaIA />
         </div>
       )}
-    </div>
-  );
-}
-
-/** The gateway's name of each agent of the drawers, for the model it uses (encargo 120). */
-const fuenteDe: Record<string, string> = {
-  coder: "agent: coder", diagnostician: "agent: diagnostician", estimator: "agent: estimator",
-  "al-dia": "agent: al día", platica: "agent: conversation", vigia: "agent: lookout",
-};
-
-/** Which model this agent thinks with: the organization's, or one of its own (encargo 120). */
-function ModeloDelAgente({ id, v, onSaved }: { id: string; v: IAView; onSaved: () => void }) {
-  const fuente = fuenteDe[id];
-  const [busy, setBusy] = useState(false);
-  if (!fuente) return null;
-  const actual = v.settings.agentes?.[fuente] ?? "";
-  const admin = session.role === "admin";
-  return (
-    <label className="field" style={{ maxWidth: 420 }}><span>{t("This agent's model")}</span>
-      <select value={actual} disabled={!admin || busy} onChange={(e) => {
-        const agentes = { ...(v.settings.agentes ?? {}) } as Record<string, string>;
-        if (e.target.value) agentes[fuente] = e.target.value; else delete agentes[fuente];
-        setBusy(true);
-        api.setIAAgentes(agentes).then(() => { setBusy(false); onSaved(); }, (err: Error) => { setBusy(false); alert(err.message); });
-      }}>
-        <option value="">{t("The organization's ({provider})", { provider: t(v.settings.provider === "local" ? "local" : v.settings.provider === "own" ? "your key" : "the platform's") })}</option>
-        <option value="local">{t("The local model: nothing leaves this installation")}</option>
-        <option value="own">{t("Your organization's key")}</option>
-        <option value="platform">{t("The platform's key")}</option>
-      </select>
-      <span className="small muted">{t("Apps whose data does not leave always use the local model, whatever is chosen here.")}</span>
-    </label>
+      </div>
+    </>
   );
 }
 
@@ -209,20 +192,28 @@ function LoQuePide({ v, onAgente }: { v: IAView; onAgente: (id: string) => void 
   );
 }
 
-/** The model a provider would use, as the gateway picks it. */
-function modelOf(v: IAView, p: AIProvider): string {
-  if (p === "local") return v.localModel ?? "";
-  if (p === "platform") return v.platformModel ?? "";
-  return v.settings.model || (v.settings.kind === "openai" ? "" : "claude-haiku-5-5");
-}
-
-/** Why a provider cannot answer now ("" when it can): the gateway then falls back to the local model. */
-function blocked(v: IAView, p: AIProvider | ""): string {
-  if (p === "own" && !v.keyHint) return t("your key is not set");
-  if (p === "platform" && !v.platformAvailable) return t("the platform does not offer it");
-  if (p === "platform" && Math.min(v.settings.allowanceMicros, v.settings.capMicros) <= 0) return t("your allowance of the platform's is $0");
-  if (p === "local" && !v.localModel) return t("there is no local model");
-  return "";
+/** One notice for what is missing, said once even when both choices miss the same thing; `otra`: what fixes it is on
+ * the other tabs. */
+function Falta({ v, otra = false }: { v: IAView; otra?: boolean }) {
+  const s = v.settings;
+  const missing = [...new Set([blocked(v, s.provider), s.autoDiagnose ? blocked(v, s.escalateTo) : ""].filter(Boolean))];
+  if (!missing.length) return null;
+  return (
+    <div className="ia-alert small">
+      <strong>{t("Something is missing:")}</strong>{" "}
+      {v.localModel
+        ? t("{why}, so the local model answers for now.", { why: missing.join("; ") })
+        : t("{why}, and there is no local model to fall back on, so nothing answers: failed runs are not explained and agents cannot work.", { why: missing.join("; ") })}{" "}
+      {otra ? <Link to="/ia?tab=resumen">{t("See how to fix it")}</Link> : <>
+        {!v.localModel && (session.operator
+          ? t("Connect a local model just below, or add your own key further down.")
+          : t("Add your own key below, or ask the platform's operators to connect a local model."))}{" "}
+        {missing.some((m) => m === blocked(v, "platform")) && (session.operator
+          ? t("Give your organization an allowance below, under the platform's AI.")
+          : t("Ask the platform's operators for an allowance."))}
+      </>}
+    </div>
+  );
 }
 
 /** How things stand now, saved: who answers, failures, and what was spent. */
@@ -235,24 +226,9 @@ function Summary({ v, soloGasto = false }: { v: IAView; soloGasto?: boolean }) {
   const answers: AIProvider | "" = !why ? s.provider : v.localModel ? "local" : "";
   const platformLimit = Math.min(s.capMicros, s.allowanceMicros);
   const spent = v.spentOwnMicros + v.spentPlatformMicros;
-  // One notice for what is missing, said once even when both choices miss the same thing.
-  const missing = [...new Set([why, escWhy].filter(Boolean))];
   return (
     <div className="card ia-summary">
-      {!soloGasto && missing.length > 0 && (
-        <div className="ia-alert small">
-          <strong>{t("Something is missing:")}</strong>{" "}
-          {v.localModel
-            ? t("{why}, so the local model answers for now.", { why: missing.join("; ") })
-            : t("{why}, and there is no local model to fall back on, so nothing answers: failed runs are not explained and agents cannot work.", { why: missing.join("; ") })}{" "}
-          {!v.localModel && (session.operator
-            ? t("Connect a local model just below, or add your own key further down.")
-            : t("Add your own key below, or ask the platform's operators to connect a local model."))}{" "}
-          {missing.some((m) => m === blocked(v, "platform")) && (session.operator
-            ? t("Give your organization an allowance below, under the platform's AI.")
-            : t("Ask the platform's operators for an allowance."))}
-        </div>
-      )}
+      {!soloGasto && <Falta v={v} />}
       {!soloGasto && <div className="ia-fact">
         <span className="small muted">{t("Answers now")}</span>
         <strong>{answers ? t(providerName[answers]) : t("Nobody")}</strong>

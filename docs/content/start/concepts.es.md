@@ -81,7 +81,7 @@ erDiagram
 :   Una tarea que un paquete ejecuta en un momento de su vida (antes de una actualización, antes de eliminarse…). rendimiento los ejecuta igual que Helm.
 
 **Catálogo de servicios**
-:   Cada Service del clúster, agrupado por lo que hace (bases de datos, inteligencia artificial, almacenamiento…), con su origen, lo que expone, cómo conectarse y quién ya lo llama. [Necesidades y el catálogo](../guide/needs.md#the-services-catalog).
+:   Cada Service del clúster, con lo que hace (base de datos, inteligencia artificial, almacenamiento…), su origen, lo que expone, cómo conectarse y quién ya lo llama. [Necesidades y el catálogo](../guide/needs.md#the-services-catalog).
 
 **Entorno**
 :   La salud de todo aquello de lo que depende rendimiento (clúster, entrada, certificados, almacenamiento, BuildKit, registro, DNS, GitHub), con soluciones para lo que falte.

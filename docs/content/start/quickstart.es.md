@@ -37,7 +37,7 @@ La aplicación de GitHub es suya, en su cuenta: el código de rendimiento nunca 
 
 ## 4. Desplegar {#deploy}
 
-Oprima **Nueva aplicación**, elija su copia de `hola` en la lista (**¿Falta un repositorio?** lo lleva a GitHub para darle acceso a la aplicación) y oprima **Desplegar**. La página de la ejecución muestra la construcción mientras ocurre; cuando termina, la aplicación responde en
+Oprima **Nueva aplicación**, elija su copia de `hola` en la lista (**¿Falta un repositorio?** lo lleva a GitHub para darle acceso a la aplicación), oprima **Revisar configuración** y luego **Desplegar**. La página de la ejecución muestra la construcción mientras ocurre; cuando termina, la aplicación responde en
 
 **<http://hola.localhost:8000>**
 

@@ -1,0 +1,527 @@
+/* New app in the Cotija v24 frame: the bar of four steps, the card of the step and the seedbed beside it. */
+.camino4 {
+  display: flex;
+  gap: 12px;
+  list-style: none;
+  padding: 0;
+  margin: 18px 0;
+}
+.camino4 li {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  color: var(--muted);
+  border-bottom: 3px solid var(--line24);
+  padding-bottom: 9px;
+}
+.camino4 li span {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  background: var(--sand24);
+}
+.camino4 li.va {
+  color: var(--red24);
+  border-color: var(--accent);
+}
+.camino4 li.va span {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+.camino4 button,
+.camino4 button:hover {
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+}
+.camino4 button:hover {
+  text-decoration: underline;
+}
+
+.dos-nueva24 {
+  display: grid;
+  grid-template-columns: minmax(0, 1.95fr) minmax(270px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.nueva24 small {
+  display: block;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.nueva24 .panel24 > small,
+.campos24 > small {
+  font-weight: 700;
+}
+.pagina24 .nueva24 h2 {
+  font-size: clamp(21px, 2vw, 28px);
+  font-weight: 800;
+  line-height: 1.17;
+  margin: 6px 0 14px;
+}
+.nueva24 h2:focus {
+  outline: none;
+}
+.nueva24 .panel24 p {
+  line-height: 1.55;
+  margin: 13px 0;
+}
+.nueva24 .panel24 .nota-nueva24 {
+  margin: 14px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.nueva24 .panel24 a:not(.btn) {
+  color: var(--red24);
+  font-weight: 750;
+}
+.nueva24 .alert {
+  margin: 0 0 14px;
+}
+
+/* Step 1: the filters and the repositories. */
+.filtros-nueva24 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.filtros-nueva24:empty {
+  display: none;
+}
+.filtros-nueva24 .choose24 {
+  flex-wrap: wrap;
+}
+.filtros-nueva24 .choose24 button {
+  flex: 1 0 auto;
+  justify-content: center;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.filtros-nueva24 .choose24 button[aria-pressed="true"] {
+  background: var(--accent);
+}
+.filtros-nueva24 select {
+  flex: 0 1 200px;
+  width: auto;
+}
+.filtros-nueva24 input {
+  flex: 1 1 200px;
+  width: auto;
+  min-width: 0;
+}
+.repos24 {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 600px;
+  overflow: auto;
+}
+.repos24 li {
+  border-top: 1px solid var(--line24);
+}
+.nueva24 .repo24 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 16px 4px 16px 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  opacity: 1;
+}
+.nueva24 .repo24:is(:hover, [aria-current]) {
+  background: var(--sand24);
+}
+.nueva24 .repo24:focus-visible {
+  outline-offset: -2px;
+}
+.repo24-texto {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.repo24 b {
+  font-size: 17px;
+  line-height: 1.35;
+}
+.repo24 > svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  margin-left: auto;
+}
+.repo24 .mark24 {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 800;
+}
+.repo24 .mark24 svg {
+  width: 17px;
+  height: 17px;
+}
+.mark24.gitlab {
+  background: #fbebc7;
+  color: #7a4a00;
+}
+.mark24.bitbucket {
+  background: #edf1fb;
+  color: #23408e;
+}
+.mark24.forgejo {
+  background: #fbe4ee;
+  color: #b21956;
+}
+
+.nueva24 [role="alert"]:empty {
+  display: none;
+}
+
+/* Step 2: the form. */
+.campos24:not([hidden]) {
+  display: grid;
+  gap: 14px;
+}
+.campos24 > * {
+  min-width: 0;
+}
+.pagina24 .campos24 > h2 {
+  margin: -8px 0 0;
+}
+.campos24 .alert,
+.nueva24 .campos24 p {
+  margin: 0;
+}
+.campos24 fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  display: grid;
+  gap: 14px;
+}
+.campos24 .field,
+.campos24 .field > span,
+.necesita24 > span {
+  font-size: 15px;
+  font-weight: 750;
+  color: var(--text);
+  min-width: 0;
+}
+.campos24 .field > span {
+  display: block;
+  margin-bottom: 5px;
+}
+.campos24 .field small {
+  margin-top: 5px;
+  font-weight: 650;
+}
+.campos24 .field small.mal {
+  color: var(--bad);
+}
+.campos24 :is(input:not([type="checkbox"], [type="radio"]), select, textarea),
+.filtros-nueva24 :is(input, select) {
+  min-height: 42px;
+  padding: 10px;
+  background: var(--bg);
+  border: 1px solid var(--line24);
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+}
+.campos24 input[aria-invalid="true"] {
+  border-color: var(--bad);
+}
+:is(.campos24, .filtros-nueva24) input::placeholder {
+  font-weight: 400;
+  color: var(--muted);
+  opacity: 1;
+}
+.campos24 :disabled {
+  cursor: not-allowed;
+}
+.par24 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 12px;
+}
+.par24.ancho {
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+}
+.par24 .domain-input > * {
+  min-width: 0;
+}
+.necesita24 > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+}
+.necesita24 .chip-btn {
+  min-height: 34px;
+  font-weight: 700;
+}
+.opcion24 {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 12px;
+  cursor: pointer;
+}
+.opcion24 input {
+  flex: none;
+  margin-top: 4px;
+}
+.migra24 {
+  border: 1px solid var(--line24);
+  border-left: 4px solid var(--warn);
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+.migra24.ok {
+  border-left-color: var(--ok);
+}
+.migra24 ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+.migra24 .alert {
+  margin-top: 12px;
+}
+.migra24 > small {
+  margin-top: 10px;
+}
+.nueva24 pre {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+/* The folds, in the card and in the seedbed. */
+.nueva24 details {
+  padding: 14px 0;
+  border-block: 1px solid var(--line24);
+  min-width: 0;
+}
+.nueva24 details + details {
+  border-top: 0;
+  margin-top: -14px;
+}
+.campos24 .mas-nueva24 {
+  margin-top: 14px;
+}
+.nueva24 .campos24 > div + details {
+  border-top: 0;
+  margin-top: -14px;
+}
+.nueva24 details details {
+  border-bottom: 0;
+  padding-bottom: 0;
+  margin-top: 14px;
+}
+.nueva24 summary {
+  cursor: pointer;
+  font-weight: 800;
+  color: var(--red24);
+}
+.nueva24 summary small {
+  display: inline;
+  margin-left: 6px;
+  font-weight: 400;
+}
+.nueva24 details[open] > summary {
+  margin-bottom: 14px;
+}
+.mas-nueva24 fieldset + p {
+  margin-top: 12px;
+}
+
+.botones24 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+}
+.botones24 :is(button, .btn) {
+  min-height: 44px;
+  padding: 8px 13px;
+  gap: 9px;
+  font-size: 14px;
+  font-weight: 750;
+  border-color: var(--line24);
+  background: var(--card);
+  text-align: left;
+}
+.botones24 :is(button, .btn):not(.primary):hover {
+  background: var(--sand24);
+}
+.botones24 .primary {
+  color: var(--accent-text);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.botones24 svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+
+/* Step 3: what will be created. */
+.resumen24 + .resumen24 {
+  margin-top: 20px;
+}
+.pagina24 .resumen24 h3 {
+  font-size: 19px;
+}
+.cifras-nueva24 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 18px 0;
+}
+.cifras-nueva24 > div {
+  border-left: 3px solid var(--line24);
+  padding-left: 11px;
+  min-width: 0;
+}
+.cifras-nueva24 > div:first-child {
+  border-color: var(--accent);
+}
+.cifras-nueva24 strong {
+  display: block;
+  font: 700 clamp(18px, 2vw, 24px) / 1.25 Fraunces, Georgia, serif;
+}
+.resumen24 dl {
+  margin: 14px 0;
+  border-top: 1px solid var(--line24);
+}
+.resumen24 dl > div {
+  display: grid;
+  grid-template-columns: minmax(110px, 1fr) 2fr;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line24);
+}
+.resumen24 dt {
+  color: var(--muted);
+}
+.resumen24 dd {
+  margin: 0;
+  font-weight: 700;
+  min-width: 0;
+}
+.nueva24 .forja-nota {
+  margin: 16px 0;
+  background: var(--soft24);
+}
+.nueva24 .forja-nota p {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+.arranque24 .badge {
+  margin-right: 8px;
+}
+
+/* The seedbed: the plant grows from its pot. */
+.vivero24 {
+  display: grid;
+  justify-items: center;
+  padding: 10px;
+  border-radius: 14px;
+  background: linear-gradient(var(--sand24) 85%, var(--line24) 85%);
+}
+.vivero24 svg {
+  width: 78px;
+  height: 94px;
+  transform-origin: center bottom;
+  transform: scale(var(--crece));
+  transition: transform 0.6s ease-out;
+}
+.semillero24 > details {
+  margin: 16px 0;
+}
+.semillero24 details p {
+  font-size: 14px;
+}
+.semillero24 details button {
+  min-height: 40px;
+  font-weight: 750;
+  font-size: 14px;
+}
+.hallado24 .detect {
+  min-width: 0;
+}
+
+@media (max-width: 1020px) {
+  .dos-nueva24 {
+    gap: 12px;
+  }
+  .pagina24 .nueva24 .panel24 {
+    padding: 16px;
+  }
+}
+@media (max-width: 820px) {
+  .dos-nueva24 {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+}
+@media (max-width: 740px) {
+  .camino4 {
+    gap: 6px;
+  }
+  .camino4 li,
+  .camino4 button {
+    flex-direction: column;
+    font-size: 12px;
+  }
+  .pagina24 .nueva24 .panel24 {
+    padding: 15px;
+    border-radius: 14px;
+  }
+  .nueva24 .panel24 > small,
+  .campos24 > small {
+    font-size: 11px;
+  }
+}
+@media (max-width: 560px) {
+  .par24.ancho {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cifras-nueva24 > div {
+    padding-left: 6px;
+  }
+  .cifras-nueva24 small {
+    font-size: 11px;
+  }
+}
+@media (max-width: 370px) {
+  .par24 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cifras-nueva24 {
+    gap: 3px;
+  }
+  .cifras-nueva24 strong {
+    font-size: 16px;
+  }
+}

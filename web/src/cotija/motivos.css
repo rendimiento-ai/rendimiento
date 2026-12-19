@@ -1,4 +1,4 @@
-/* The town's motifs: monarchs (Uso) and hanging lanterns (Señales de vida). Still when motion is off. */
+/* The town's motifs: monarchs, hanging lanterns and what floats over the town. Still when motion is off. */
 .pueblo24 {
   overflow: visible;
   pointer-events: none;
@@ -33,6 +33,9 @@
     transform-origin: top center;
     animation: ondear24 3s ease-in-out infinite alternate;
   }
+  :root:not([data-motion="off"]) .pueblo24 .flotante {
+    animation: flotante24 6s ease-in-out infinite;
+  }
   :root:not([data-motion="off"]) .pueblo24 .monarca {
     animation: monarca24-vuelo 7s ease-in-out infinite;
   }
@@ -60,5 +63,10 @@
 @keyframes farol24-luz {
   50% {
     opacity: 0.35;
+  }
+}
+@keyframes flotante24 {
+  50% {
+    transform: translate(3px, -8px) rotate(5deg);
   }
 }
