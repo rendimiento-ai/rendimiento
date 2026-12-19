@@ -133,9 +133,9 @@ test("New app: four steps, back and forth, at every width", async ({ page, probl
   await expect(actual).toContainText("1");
   await expect(page.locator(".camino4 button"), "no step to jump to yet").toHaveCount(0);
   await expect(page.locator("button.repo24")).toHaveCount(3);
-  await page.locator(".filtros24 input").fill("jardin");
+  await page.locator(".filtros-nueva24 input").fill("jardin");
   await expect(page.locator("button.repo24")).toHaveCount(1);
-  await page.locator(".filtros24 input").fill("");
+  await page.locator(".filtros-nueva24 input").fill("");
   await cabe("step 1");
   const alturas = [await planta()];
 
@@ -149,7 +149,7 @@ test("New app: four steps, back and forth, at every width", async ({ page, probl
   await nombre.fill("mi-app");
   await detalle.locator("input[type=number]").fill("8080");
   await detalle.locator(".par24 select").first().selectOption("2");
-  await detalle.locator(".mas24 > summary").click();
+  await detalle.locator(".mas-nueva24 > summary").click();
   const entorno = detalle.locator("textarea");
   await entorno.fill("MODO=pruebas\nSIN_TERMINAR");
   await cabe("step 2");
@@ -166,7 +166,7 @@ test("New app: four steps, back and forth, at every width", async ({ page, probl
   await detalle.locator("button[type=submit]").click();
   await expect(actual).toContainText("3");
   await expect(detalle).toContainText("mi-app");
-  await expect(detalle.locator(".cifras24 strong")).toHaveText(["8080", "2", /./]);
+  await expect(detalle.locator(".cifras-nueva24 strong")).toHaveText(["8080", "2", /./]);
   await expect(detalle).toContainText("/salud");
   await cabe("step 3");
   alturas.push(await planta());

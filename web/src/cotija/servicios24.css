@@ -13,8 +13,8 @@
   width: 49px;
   height: 49px;
 }
-.pagina24 .servicios24 .enlace24,
-.pagina24 .servicios24 .enlace24:hover {
+.pagina24 .servicios24 .enlace-servicios24,
+.pagina24 .servicios24 .enlace-servicios24:hover {
   background: none;
   border: 0;
   box-shadow: none;
@@ -26,12 +26,12 @@
 }
 
 /* The search and the two lists. */
-.filtros24 {
+.filtros-servicios24 {
   display: flex;
   gap: 12px;
   margin: 18px 0 14px;
 }
-.pagina24 .filtros24 :is(select, .buscar24) {
+.pagina24 .filtros-servicios24 :is(select, .buscar-servicios24) {
   min-height: 40px;
   box-sizing: border-box;
   border: 1px solid var(--line24);
@@ -41,16 +41,16 @@
   font-size: 14px;
   font-weight: 750;
 }
-.pagina24 .filtros24 select {
+.pagina24 .filtros-servicios24 select {
   width: 197px;
   flex: none;
   padding: 8px 13px;
   text-overflow: ellipsis;
 }
-.pagina24 .filtros24 select + select {
+.pagina24 .filtros-servicios24 select + select {
   width: 167px;
 }
-.filtros24 .buscar24 {
+.filtros-servicios24 .buscar-servicios24 {
   flex: 1;
   min-width: 0;
   display: flex;
@@ -58,7 +58,7 @@
   gap: 9px;
   padding: 0 13px;
 }
-.pagina24 .filtros24 .buscar24 input {
+.pagina24 .filtros-servicios24 .buscar-servicios24 input {
   flex: 1;
   min-width: 0;
   border: 0;
@@ -70,11 +70,11 @@
   font-weight: 500;
   color: var(--text);
 }
-.filtros24 .buscar24 input::placeholder {
+.filtros-servicios24 .buscar-servicios24 input::placeholder {
   color: var(--muted);
   opacity: 1;
 }
-.filtros24 .buscar24:focus-within {
+.filtros-servicios24 .buscar-servicios24:focus-within {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
@@ -123,7 +123,7 @@ section:first-of-type > .grupo-servicios {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
 }
-.tarjeta24 {
+.tarjeta-servicios24 {
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -155,25 +155,25 @@ section:first-of-type > .grupo-servicios {
   display: block;
   line-height: 18px;
 }
-.tarjeta24 h4 {
+.tarjeta-servicios24 h4 {
   margin: 3px 0;
   font: 700 21px/1.22 Fraunces, Georgia, serif;
   letter-spacing: -0.035em;
 }
-.tarjeta24 h4 a {
+.tarjeta-servicios24 h4 a {
   color: var(--text);
   text-decoration: none;
 }
-.tarjeta24 h4 a::after {
+.tarjeta-servicios24 h4 a::after {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: 17px 17px 0 0;
 }
-.tarjeta24 h4 a:focus-visible {
+.tarjeta-servicios24 h4 a:focus-visible {
   outline: 0;
 }
-.tarjeta24 h4 a:focus-visible::after {
+.tarjeta-servicios24 h4 a:focus-visible::after {
   outline: 3px solid var(--accent);
   outline-offset: -3px;
 }
@@ -233,11 +233,11 @@ section:first-of-type > .grupo-servicios {
   text-decoration: none;
 }
 .tarjeta24-pie a:hover,
-.servicios24 a.enlace24:hover {
+.servicios24 a.enlace-servicios24:hover {
   text-decoration: underline;
 }
 
-.ficha24 {
+.ficha-servicios24 {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -249,24 +249,24 @@ section:first-of-type > .grupo-servicios {
   background: var(--idle-bg);
   color: var(--idle);
 }
-.servicios24 .ficha24 .glifo24 {
+.servicios24 .ficha-servicios24 .glifo24 {
   width: 15px;
   height: 15px;
 }
-.ficha24.ok {
+.ficha-servicios24.ok {
   background: var(--ok-bg);
   color: var(--ok);
 }
-.ficha24.warn {
+.ficha-servicios24.warn {
   background: var(--warn-bg);
   color: var(--warn);
 }
-.ficha24.bad {
+.ficha-servicios24.bad {
   background: var(--bad-bg);
   color: var(--bad);
 }
 
-.pagina24 .servicios24 :is(.mas24, .falla-servicios button, .copiar24 button) {
+.pagina24 .servicios24 :is(.mas-servicios24, .falla-servicios button, .copiar24 button) {
   min-height: 40px;
   padding: 8px 13px;
   border: 1px solid var(--line24);
@@ -278,7 +278,7 @@ section:first-of-type > .grupo-servicios {
   font-size: 14px;
   font-weight: 750;
 }
-.pagina24 .servicios24 .mas24 {
+.pagina24 .servicios24 .mas-servicios24 {
   display: block;
   margin: 16px auto 0;
 }
@@ -296,14 +296,14 @@ section:first-of-type > .grupo-servicios {
   font-size: 13px;
   color: var(--muted);
 }
-.pagina24 .servicios24 .vacio24 {
+.pagina24 .servicios24 .vacio-servicios24 {
   text-align: center;
   padding: 36px 22px;
 }
-.pagina24 .vacio24 h3 {
+.pagina24 .vacio-servicios24 h3 {
   font-size: 21px;
 }
-.vacio24 p {
+.vacio-servicios24 p {
   margin: 8px 0 0;
   color: var(--muted);
 }
@@ -350,13 +350,13 @@ section:first-of-type > .grupo-servicios {
 .migas24 .glifo24 {
   width: 15px;
 }
-.dos24 {
+.dos-servicios24 {
   display: grid;
   grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr);
   gap: 20px;
   align-items: start;
 }
-.dos24 .panel24 + .panel24 {
+.dos-servicios24 .panel24 + .panel24 {
   margin-top: 20px;
 }
 .servicios24 .sobre24 {
@@ -367,7 +367,7 @@ section:first-of-type > .grupo-servicios {
   margin: 10px 0 16px;
   line-height: 1.55;
 }
-.pagina24 .dos24 h3 {
+.pagina24 .dos-servicios24 h3 {
   font-size: 16px;
   font-weight: 700;
   margin: 18px 0 8px;
@@ -409,7 +409,7 @@ section:first-of-type > .grupo-servicios {
   width: 15px;
   height: 15px;
 }
-.servicios24 .nota24 {
+.servicios24 .nota-servicios24 {
   display: block;
   margin-top: 8px;
 }
@@ -449,11 +449,11 @@ section:first-of-type > .grupo-servicios {
 a.quien24:hover {
   background: var(--sand24);
 }
-.quien24 + .enlace24 {
+.quien24 + .enlace-servicios24 {
   display: inline-block;
   margin-top: 12px;
 }
-.fichas24 {
+.fichas-servicios24 {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
@@ -526,20 +526,20 @@ a.quien24:hover {
   }
 }
 @media (max-width: 860px) {
-  .dos24 {
+  .dos-servicios24 {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 650px) {
-  .filtros24 {
+  .filtros-servicios24 {
     flex-wrap: wrap;
     gap: 8px;
     margin: 12px 0 14px;
   }
-  .filtros24 .buscar24 {
+  .filtros-servicios24 .buscar-servicios24 {
     flex-basis: 100%;
   }
-  .pagina24 .filtros24 :is(select, select + select) {
+  .pagina24 .filtros-servicios24 :is(select, select + select) {
     flex: 1 1 0;
     width: 0;
     min-width: 0;

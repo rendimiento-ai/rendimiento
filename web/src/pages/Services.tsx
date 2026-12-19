@@ -82,7 +82,7 @@ function Tile({ e }: { e: CatalogEntry }) {
 }
 
 function Chip({ tone, icon, children }: { tone: "ok" | "warn" | "bad" | "idle"; icon: Trazo; children: ReactNode }) {
-  return <span className={`ficha24 ${tone}`}><Glifo de={icon} />{children}</span>;
+  return <span className={`ficha-servicios24 ${tone}`}><Glifo de={icon} />{children}</span>;
 }
 
 function Ready({ e }: { e: CatalogEntry }) {
@@ -185,7 +185,7 @@ function Updated({ data, setData }: { data: Catalog; setData: State["setData"] }
     <>
       <div className="al-dia24">
         <span>{t("updated {when}", { when: timeAgo(data.generated) })}</span>
-        <button className="enlace24" onClick={refresh} disabled={refreshing}>{refreshing ? t("Looking…") : t("Refresh")}</button>
+        <button className="enlace-servicios24" onClick={refresh} disabled={refreshing}>{refreshing ? t("Looking…") : t("Refresh")}</button>
       </div>
       <ErrorBox error={error} />
     </>
@@ -250,8 +250,8 @@ function Directory({ data, error, reload, setData, measured }: State) {
         <p>{t("Know each service and see how it connects with the others.")}</p>
       </Encabezado24>
 
-      <div className="filtros24" role="search">
-        <label className="buscar24">
+      <div className="filtros-servicios24" role="search">
+        <label className="buscar-servicios24">
           <Glifo de="search" />
           <input ref={search} type="search" placeholder={t("Name, address, image or protocol")} aria-label={t("Search services")} value={q}
             onChange={(e) => { setQ(e.target.value); set({ q: e.target.value }); }} />
@@ -282,10 +282,10 @@ function Directory({ data, error, reload, setData, measured }: State) {
         <>
           <div className="cuenta24">
             <h2 aria-live="polite">{tn(entries.length, "{shown} of {n} service", "{shown} of {n} services", { shown: shown.length })}</h2>
-            <button className="enlace24" onClick={clear}>{t("Clear filters")}</button>
+            <button className="enlace-servicios24" onClick={clear}>{t("Clear filters")}</button>
           </div>
           {shown.length === 0 && (
-            <div className="panel24 vacio24">
+            <div className="panel24 vacio-servicios24">
               <h3>{filtered ? t("No service matches") : t("No services yet")}</h3>
               <p>{filtered ? t("Try another word, or clear the filters to see them all.") : t("They appear here as soon as something runs in the cluster.")}</p>
             </div>
@@ -300,7 +300,7 @@ function Directory({ data, error, reload, setData, measured }: State) {
                 <ul className="tarjetas24">
                   {(open ? g.items : g.items.slice(0, FIRST)).map((e) => <Card key={e.id} e={e} m={measured.get(e.id)} from={location.search} />)}
                 </ul>
-                {!open && <button className="mas24" onClick={() => set({ all: [...all, g.id].filter(Boolean).join(",") })}>{t("Show all {n}", { n: g.items.length })}</button>}
+                {!open && <button className="mas-servicios24" onClick={() => set({ all: [...all, g.id].filter(Boolean).join(",") })}>{t("Show all {n}", { n: g.items.length })}</button>}
               </section>
             );
           })}
@@ -324,7 +324,7 @@ function Skeleton() {
 function Card({ e, m, from }: { e: CatalogEntry; m?: Measured; from: string }) {
   const slow = (m?.p95 ?? 0) >= SLOW_MS, access = accesses[accessOf(e)], owner = ownerOf(e);
   return (
-    <li className="tarjeta24">
+    <li className="tarjeta-servicios24">
       <div className="tarjeta24-cuerpo">
         <div className="tarjeta24-cabeza">
           <Tile e={e} />
@@ -367,11 +367,11 @@ function One({ id, data, error, reload, setData, measured }: State & { id: strin
       <Failed error={error} reload={reload} />
       {!data && !error && (
         <Esqueleto>
-          <div className="dos24"><Hueso h={420} r={18} /><Hueso h={420} r={18} /></div>
+          <div className="dos-servicios24"><Hueso h={420} r={18} /><Hueso h={420} r={18} /></div>
         </Esqueleto>
       )}
       {data && !e && (
-        <div className="panel24 vacio24">
+        <div className="panel24 vacio-servicios24">
           <h2>{t("This service is not in the cluster")}</h2>
           <p>{t("It may have been removed or have another name now.")} <Link to="/services">{t("See the directory")}</Link></p>
         </div>
@@ -385,7 +385,7 @@ function One({ id, data, error, reload, setData, measured }: State & { id: strin
 function Detail({ e, entries, m }: { e: CatalogEntry; entries: CatalogEntry[]; m?: Measured }) {
   const callers = [...new Map(e.usedBy.map((u) => [`${u.app ?? u.namespace}/${u.workload}`, u])).values()];
   return (
-    <div className="dos24">
+    <div className="dos-servicios24">
       <div>
         <section className="panel24">
           <small className="sobre24">{t("Access")} · {t(accesses[accessOf(e)].detail)}</small>
@@ -417,13 +417,13 @@ function Detail({ e, entries, m }: { e: CatalogEntry; entries: CatalogEntry[]; m
               {e.lanURL
                 ? <a className="fuera24" href={e.lanURL} target="_blank" rel="noreferrer">{e.lan}<Glifo de="external" /></a>
                 : <code>{e.lan}</code>}
-              <small className="nota24">{t("LoadBalancer: anyone on the home network can reach it")}</small>
+              <small className="nota-servicios24">{t("LoadBalancer: anyone on the home network can reach it")}</small>
             </>
           )}
           <details>
             <summary>{t("Example for rendimiento.yaml")}</summary>
             <Copyable text={e.snippet} block />
-            <small className="nota24">{t("It goes in the service that calls. It does not give network access.")}</small>
+            <small className="nota-servicios24">{t("It goes in the service that calls. It does not give network access.")}</small>
           </details>
         </section>
 
@@ -432,7 +432,7 @@ function Detail({ e, entries, m }: { e: CatalogEntry; entries: CatalogEntry[]; m
             <small className="sobre24">{t("What it exposes")}</small>
             <h2>{t("Documented routes")}</h2>
             {!!e.endpoints?.length && <ul className="rutas24">{e.endpoints.map((x) => <li key={x}>{x}</li>)}</ul>}
-            {e.docs && <a className="enlace24" href={e.docs} target="_blank" rel="noreferrer">{t("API documentation ↗")}</a>}
+            {e.docs && <a className="enlace-servicios24" href={e.docs} target="_blank" rel="noreferrer">{t("API documentation ↗")}</a>}
           </section>
         )}
 
@@ -453,7 +453,7 @@ function Detail({ e, entries, m }: { e: CatalogEntry; entries: CatalogEntry[]; m
               ? <Link key={u.namespace + u.workload} className="quien24" to={to}>{body}<Glifo de="right" /></Link>
               : <div key={u.namespace + u.workload} className="quien24">{body}</div>;
           })}
-          {m?.map && <Link className="enlace24" to={m.map}>{t("Find its house in the Universe")} →</Link>}
+          {m?.map && <Link className="enlace-servicios24" to={m.map}>{t("Find its house in the Universe")} →</Link>}
         </section>
       </div>
 
@@ -461,7 +461,7 @@ function Detail({ e, entries, m }: { e: CatalogEntry; entries: CatalogEntry[]; m
         <section className="panel24">
           <small className="sobre24">{t("Last hour")}</small>
           <h2>{t("Health of the service")}</h2>
-          <div className="fichas24">
+          <div className="fichas-servicios24">
             <Ready e={e} />
             {(m?.p95 ?? 0) >= SLOW_MS && <HighLatency />}
           </div>
@@ -476,7 +476,7 @@ function Detail({ e, entries, m }: { e: CatalogEntry; entries: CatalogEntry[]; m
           <p>{e.origin.summary}</p>
           <Facts e={e} />
           {e.origin.app && (
-            <Link className="enlace24" to={`/${e.origin.kind === "addon" ? "addons" : "apps"}/${e.origin.app}`}>
+            <Link className="enlace-servicios24" to={`/${e.origin.kind === "addon" ? "addons" : "apps"}/${e.origin.app}`}>
               {e.origin.kind === "addon" ? t("See add-on") : t("See app")} →
             </Link>
           )}

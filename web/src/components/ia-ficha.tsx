@@ -119,7 +119,7 @@ function Permiso({ id, permisos, alDia }: { id: string; permisos?: PermisosView;
       <ul className="alcance24">
         {modos.map(([m, nombre]) => <li key={m} className={m}><b>{t(nombre)}</b> {de(m)}</li>)}
       </ul>
-      {reglas && <p className="nota24">{t("The permission rules decide before these modes.")} <Link to="/ia?tab=reglas">{t("See the rules")}</Link></p>}
+      {reglas && <p className="nota-ia24">{t("The permission rules decide before these modes.")} <Link to="/ia?tab=reglas">{t("See the rules")}</Link></p>}
     </>
   );
 }
@@ -174,7 +174,7 @@ export function Ficha({ p, n, de, v, permisos, alDia, onSaved, onCajon }: {
     : ["ok", p.llave ? t("With its own key") : t("Available"), palomita];
   const ultimo = p.id === "coder" ? v.coder?.recent[0] : undefined;
   return (
-    <section className="panel24 ficha24" aria-labelledby="ficha24-nombre">
+    <section className="panel24 ficha-ia24" aria-labelledby="ficha24-nombre">
       <div className="kicker24">{t("Stall {n} of {total}", { n, total: de })}</div>
       <h2 id="ficha24-nombre">{p.nombre}</h2>
       <div className="estado24">
@@ -185,9 +185,9 @@ export function Ficha({ p, n, de, v, permisos, alDia, onSaved, onCajon }: {
       <h3>{t("How far does its permission go?")}</h3>
       <Permiso id={p.id} permisos={permisos} alDia={alDia} />
       <div className="enlaces24">
-        <button type="button" id="cambiar24" className="enlace24" aria-haspopup="dialog" onClick={onCajon}>{t("See its settings and permissions")} →</button>
-        {ultimo && <Link className="enlace24" to={`/ruta?tab=encargos#encargo-${ultimo.id}`}>{t("Encargo #{n}", { n: ultimo.id })} · {ultimo.title} →</Link>}
-        {p.id === "pregonero" && <Link className="enlace24" to="/integrar">{t("To merge")} →</Link>}
+        <button type="button" id="cambiar24" className="enlace-ia24" aria-haspopup="dialog" onClick={onCajon}>{t("See its settings and permissions")} →</button>
+        {ultimo && <Link className="enlace-ia24" to={`/ruta?tab=encargos#encargo-${ultimo.id}`}>{t("Encargo #{n}", { n: ultimo.id })} · {ultimo.title} →</Link>}
+        {p.id === "pregonero" && <Link className="enlace-ia24" to="/integrar">{t("To merge")} →</Link>}
       </div>
       <details open>
         <summary>{t("Model and privacy")}</summary>
@@ -207,10 +207,10 @@ export function Consumo({ p, v }: { p: Puesto; v: IAView }) {
   const tope = v.settings.capMicros;
   const pct = tope > 0 ? (gastado / tope) * 100 : 0;
   return (
-    <section className="panel24 ficha24 consumo24" aria-labelledby="consumo24-titulo">
+    <section className="panel24 ficha-ia24 consumo24" aria-labelledby="consumo24-titulo">
       <div className="kicker24">{t("This month's use")}</div>
       <h2 id="consumo24-titulo">{t("Spending and calls")}</h2>
-      <div className="cifras24">
+      <div className="cifras-ia24">
         {firma && <div><small>{t("This agent")}</small><strong>{dollars(suyas.reduce((n, u) => n + u.costMicros, 0))}</strong><small>{t("in its latest calls")}</small></div>}
         {firma && <div><small>{t("Its calls")}</small><strong>{suyas.length}</strong><small>{t("of the latest {n}", { n: v.usage.length })}</small></div>}
         <div><small>{t("Organization")}</small><strong>{dollars(gastado)}</strong><small>{t("of {total}", { total: dollars(tope) })}</small></div>
@@ -220,7 +220,7 @@ export function Consumo({ p, v }: { p: Puesto; v: IAView }) {
         ? t("The organization has used {pct}% of its monthly cap.", { pct: pct.toLocaleString(locale, { maximumFractionDigits: 1 }) })
         : t("The monthly cap is $0: only the local model answers.")}{" "}
         {t("Changing the model keeps the spending history.")}</p>
-      <Link className="enlace24" to="/ia?tab=gasto">{t("See every call")} →</Link>
+      <Link className="enlace-ia24" to="/ia?tab=gasto">{t("See every call")} →</Link>
     </section>
   );
 }

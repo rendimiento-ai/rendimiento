@@ -71,13 +71,13 @@ test("each agent has its stall, and the chosen one says what it does, what it ma
   await page.locator("#agente-diagnostician").click();
   await expect(page).toHaveURL(/\/ia\?tab=agentes&puesto=diagnostician$/);
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  const ficha = page.locator(".ficha24").first(), consumo = page.locator(".consumo24");
+  const ficha = page.locator(".ficha-ia24").first(), consumo = page.locator(".consumo24");
   await expect(ficha.locator("h2")).toHaveText(es ? "El agente diagnosticador" : "The diagnostician");
   await expect(ficha.locator(".sello24.ok")).toHaveText(es ? "Disponible" : "Available");
   await expect(ficha.locator(".alcance24 .ask")).toContainText(es ? "Ver la infraestructura de su app" : "See its app's infrastructure");
   await expect(ficha.locator(".alcance24 .off")).toContainText(es ? "Acciones con efecto" : "Actions with effect");
   await expect(ficha.locator("details")).toContainText("qwen3.5:4b");
-  await expect(consumo.locator(".cifras24 strong")).toHaveText(["$0.02", "16", "$1.38"]);
+  await expect(consumo.locator(".cifras-ia24 strong")).toHaveText(["$0.02", "16", "$1.38"]);
   await expect(consumo).toContainText(es ? "de las últimas 30" : "of the latest 30");
   await expect(consumo).toContainText("13.8");
 
@@ -85,7 +85,7 @@ test("each agent has its stall, and the chosen one says what it does, what it ma
   await page.locator('[id="agente-mcp:7"]').click();
   await expect(ficha.locator("h2")).toContainText("laptop-ana");
   await expect(ficha.locator("select, .accion24")).toHaveCount(0);
-  await expect(consumo.locator(".cifras24 strong")).toHaveText(["$1.38"]);
+  await expect(consumo.locator(".cifras-ia24 strong")).toHaveText(["$1.38"]);
   await page.goBack();
   await expect(ficha.locator("h2")).toHaveText(es ? "El agente diagnosticador" : "The diagnostician");
   expect(problemas).toEqual([]);
@@ -95,7 +95,7 @@ test("an agent is paused and turned on again, and its model is chosen on its car
   const es = info.project.name === "es";
   const guardado = await lleno(page);
   await page.goto("/ia?tab=agentes&puesto=coder");
-  const ficha = page.locator(".ficha24").first();
+  const ficha = page.locator(".ficha-ia24").first();
   const pausar = ficha.getByRole("button", { name: es ? "Pausar agente" : "Pause agent" });
   const encender = ficha.getByRole("button", { name: es ? "Encender agente" : "Turn agent on" });
   await pausar.click();
@@ -138,9 +138,9 @@ test("without a model the agents say so, and who does not administer cannot paus
   });
   await page.goto("/ia");
   await expect(page.locator(".ia-alert")).toBeVisible();
-  await expect(page.locator(".ficha24 .sello24.warn")).toHaveText(es ? "Ningún modelo le contesta" : "No model answers it");
-  await expect(page.locator(".ficha24 .accion24")).toHaveCount(0);
-  await expect(page.locator(".ficha24 select")).toBeDisabled();
+  await expect(page.locator(".ficha-ia24 .sello24.warn")).toHaveText(es ? "Ningún modelo le contesta" : "No model answers it");
+  await expect(page.locator(".ficha-ia24 .accion24")).toHaveCount(0);
+  await expect(page.locator(".ficha-ia24 select")).toBeDisabled();
   await expect(page.locator('.ia24 .sub24 a[href="/ia?tab=plataforma"]')).toHaveCount(0);
   await page.locator(".ia-alert a").click();
   await expect(page.locator(".ia-summary")).toBeVisible();
@@ -155,7 +155,7 @@ test("nothing leaves its card from a phone to a desk", async ({ page }) => {
       await expect(page.locator(".ia-tab")).toBeVisible();
       if (tab.startsWith("agentes")) await expect(page.locator(".consumo24")).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth), `${tab} at ${width} px`).toBeLessThanOrEqual(width);
-      const fuera = await page.locator(".puesto24, .ficha24, .ia-tab > .card").evaluateAll((cajas) => cajas.flatMap((caja) => {
+      const fuera = await page.locator(".puesto24, .ficha-ia24, .ia-tab > .card").evaluateAll((cajas) => cajas.flatMap((caja) => {
         const borde = caja.getBoundingClientRect();
         return [...caja.querySelectorAll("*")].filter((x) => {
           const r = x.getBoundingClientRect();
@@ -169,5 +169,5 @@ test("nothing leaves its card from a phone to a desk", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 600 });
   await page.goto("/ia");
   await page.locator("#agente-coder").click();
-  await expect(page.locator(".ficha24").first()).toBeInViewport();
+  await expect(page.locator(".ficha-ia24").first()).toBeInViewport();
 });

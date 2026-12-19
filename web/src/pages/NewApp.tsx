@@ -271,7 +271,7 @@ export function NewApp() {
           })}
         </ol>
 
-        <div className="dos24">
+        <div className="dos-nueva24">
           <section className="panel24 paso24" data-paso={step}>
             {step === 1 && (
               <>
@@ -302,7 +302,7 @@ export function NewApp() {
                     {t(", then reload this page and connect it here. For the repositories of a GitHub organization, ask the platform's operators to give its account to this organization.")}
                   </div>
                 )}
-                <div className="filtros24">
+                <div className="filtros-nueva24">
                   {otras.length + (sinGitHub ? 0 : 1) > 1 && (
                     <div className="choose24 forja-pestanas" role="group" aria-label={t("Where the code lives")}>
                       {(["all", ...(sinGitHub ? [] : ["github"]), ...otras] as Pestana[]).map((p) => (
@@ -344,9 +344,9 @@ export function NewApp() {
                     );
                   })}
                 </ul>
-                {cands.length > 0 && shown.length === 0 && <p className="nota24">{t("No repository has that name.")}</p>}
+                {cands.length > 0 && shown.length === 0 && <p className="nota-nueva24">{t("No repository has that name.")}</p>}
                 {installs && !sinGitHub && (
-                  <p className="nota24">{t("Missing a repo?")} <a href={installs.installURL} target="_blank" rel="noreferrer">{t("Give the GitHub App access to it")}</a>.</p>
+                  <p className="nota-nueva24">{t("Missing a repo?")} <a href={installs.installURL} target="_blank" rel="noreferrer">{t("Give the GitHub App access to it")}</a>.</p>
                 )}
               </>
             )}
@@ -565,7 +565,7 @@ function Resumen({ service: s, solo }: { service: Service; solo: boolean }) {
   return (
     <section className="resumen24">
       {!solo && <h3>{s.name}</h3>}
-      <div className="cifras24">
+      <div className="cifras-nueva24">
         <div><small>{t("Port")}</small><strong>{s.port || "—"}</strong><small>{s.port ? "HTTP" : t("not set")}</small></div>
         <div><small>{t("Instances")}</small><strong>{s.replicas || 1}</strong><small>{(s.replicas ?? 1) > 1 ? t("zero-downtime") : t("a single copy")}</small></div>
         <div><small>{t("Access")}</small><strong>{publica ? t("Public access") : s.lan ? t("Local network") : t("Private access")}</strong><small>{publica || (s.lan ? s.lan.ip : t("No domain"))}</small></div>
@@ -710,7 +710,7 @@ function ServiceForm({ service: s, zones, disabled, onChange }: { service: Servi
         </div>
         <Needs needs={s.needs ?? []} onChange={(needs) => set({ needs: needs.length ? needs : undefined })} />
       </fieldset>
-      <details className="mas24">
+      <details className="mas-nueva24">
         <summary>{t("More options")} <small>{t("disk, secrets, tests, environment variables")}</small></summary>
         <fieldset disabled={disabled}>
           <div className="par24">

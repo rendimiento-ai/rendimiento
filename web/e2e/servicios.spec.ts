@@ -92,26 +92,26 @@ test("the directory has every service of the cluster, its health, its latency an
   await expect(page.locator(".pueblo24 .flotante")).toHaveCount(2);
   await expect(page.locator(".cuenta24 h2")).toContainText("115");
 
-  const api = page.locator(".tarjeta24").filter({ has: page.locator('a[href="/services/shop/api"]') });
+  const api = page.locator(".tarjeta-servicios24").filter({ has: page.locator('a[href="/services/shop/api"]') });
   await expect(api).toContainText("Answers the shop's questions.");
   // The slowest caller's p95, from 500 ms on said as high.
   await expect(api.locator(".tarjeta24-salud")).toContainText("684 ms");
-  await expect(api.locator(".ficha24.warn")).toBeVisible();
+  await expect(api.locator(".ficha-servicios24.warn")).toBeVisible();
   await expect(api.locator(".tarjeta24-pie")).toContainText("8080");
   await expect(api.locator(".tarjeta24-pie a")).toHaveAttribute("href", /^\/universe\?barrio=centre&pueblo=shop&casa=/);
-  const web = page.locator(".tarjeta24").filter({ has: page.locator('a[href="/services/shop/web"]') });
-  await expect(web.locator(".ficha24.ok")).toContainText("1");
+  const web = page.locator(".tarjeta-servicios24").filter({ has: page.locator('a[href="/services/shop/web"]') });
+  await expect(web.locator(".ficha-servicios24.ok")).toContainText("1");
   // Nothing was measured of this one: no latency and no link to its requests.
-  const db = page.locator(".tarjeta24").filter({ has: page.locator('a[href="/services/shop/postgres"]') });
+  const db = page.locator(".tarjeta-servicios24").filter({ has: page.locator('a[href="/services/shop/postgres"]') });
   await expect(db.locator("h4")).toHaveText("PostgreSQL");
   await expect(db.locator(".tarjeta24-salud b, .tarjeta24-pie a")).toHaveCount(0);
-  await expect(page.locator(".tarjeta24").filter({ has: page.locator('a[href="/services/library/web"]') }).locator(".ficha24.warn")).toBeVisible();
+  await expect(page.locator(".tarjeta-servicios24").filter({ has: page.locator('a[href="/services/library/web"]') }).locator(".ficha-servicios24.warn")).toBeVisible();
 
   // A long group opens when asked.
   const interior = page.locator("section").filter({ has: page.locator('a[href="/services/cluster-things/thing-0"]') });
-  await expect(interior.locator(".tarjeta24")).toHaveCount(24);
-  await interior.locator(".mas24").click();
-  await expect(interior.locator(".tarjeta24")).toHaveCount(110);
+  await expect(interior.locator(".tarjeta-servicios24")).toHaveCount(24);
+  await interior.locator(".mas-servicios24").click();
+  await expect(interior.locator(".tarjeta-servicios24")).toHaveCount(110);
 
   await page.locator(".al-dia24 button").click();
   await expect.poll(() => pedidas.some((u) => u.includes("refresh=1"))).toBe(true);
@@ -122,34 +122,34 @@ test("the directory has every service of the cluster, its health, its latency an
 test("the directory's filters live in the address and outlive a visit to a service", async ({ page }) => {
   await lleno(page);
   await page.goto("/services");
-  const cuenta = page.locator(".cuenta24 h2"), limpiar = page.locator(".cuenta24 button"), caja = page.locator(".buscar24 input");
-  const [app, acceso] = [page.locator(".filtros24 select").first(), page.locator(".filtros24 select").last()];
+  const cuenta = page.locator(".cuenta24 h2"), limpiar = page.locator(".cuenta24 button"), caja = page.locator(".buscar-servicios24 input");
+  const [app, acceso] = [page.locator(".filtros-servicios24 select").first(), page.locator(".filtros-servicios24 select").last()];
   await expect(cuenta).toContainText("115");
   await caja.pressSequentially("shop.example.com", { delay: 5 });
   await expect(page).toHaveURL(/[?&]q=shop\.example\.com/);
-  await expect(page.locator(".tarjeta24")).toHaveCount(1);
+  await expect(page.locator(".tarjeta-servicios24")).toHaveCount(1);
   await limpiar.click();
   await expect(caja).toHaveValue("");
   await expect(page).toHaveURL(/\/services$/);
 
   await app.selectOption("app:shop");
-  await expect(page.locator(".tarjeta24")).toHaveCount(3);
+  await expect(page.locator(".tarjeta-servicios24")).toHaveCount(3);
   await acceso.selectOption("internal");
-  await expect(page.locator(".tarjeta24")).toHaveCount(2);
+  await expect(page.locator(".tarjeta-servicios24")).toHaveCount(2);
   await expect(page).toHaveURL(/app=shop&access=internal/);
-  await page.locator(".tarjeta24 h4 a").first().click();
+  await page.locator(".tarjeta-servicios24 h4 a").first().click();
   await expect(page).toHaveURL(/\/services\/shop\/api$/);
   await page.locator(".migas24 a").click();
   await expect(page).toHaveURL(/app=shop&access=internal/);
-  await expect(page.locator(".tarjeta24")).toHaveCount(2);
+  await expect(page.locator(".tarjeta-servicios24")).toHaveCount(2);
 
   await page.goto("/services?access=lan");
-  await expect(page.locator(".tarjeta24")).toHaveCount(1);
+  await expect(page.locator(".tarjeta-servicios24")).toHaveCount(1);
   await expect(page.locator(".tarjeta24-pie")).toContainText("8096");
   await page.goto("/services?group=other");
-  await expect(page.locator(".tarjeta24")).toHaveCount(1);
+  await expect(page.locator(".tarjeta-servicios24")).toHaveCount(1);
   await page.goto("/services?q=nothing-like-this");
-  await expect(page.locator(".vacio24")).toBeVisible();
+  await expect(page.locator(".vacio-servicios24")).toBeVisible();
   await limpiar.click();
   await expect(cuenta).toContainText("115");
 });
@@ -166,7 +166,7 @@ test("a service says how to connect, who uses it and where it comes from", async
   await copiar.nth(0).locator("button").click();
   await expect(copiar.nth(0).locator("button")).toHaveText(/Copied|Copiado/);
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("http://api.shop.svc.cluster.local:8080");
-  await page.locator(".dos24 details summary").click();
+  await page.locator(".dos-servicios24 details summary").click();
   await expect(copiar.nth(2)).toContainText("SERVICE_URL");
   await expect(page.locator(".rutas24")).toContainText("GET /orders");
   // A caller in the directory opens there; a job, its app; what rendimiento does not know, nothing.
@@ -185,7 +185,7 @@ test("a service says how to connect, who uses it and where it comes from", async
   await page.goto("/services/music/player");
   await expect(page.locator('a.fuera24[href="http://192.0.2.7:8096"]')).toBeVisible();
   await page.goto("/services/shop/gone");
-  await expect(page.locator('.vacio24 a[href="/services"]')).toBeVisible();
+  await expect(page.locator('.vacio-servicios24 a[href="/services"]')).toBeVisible();
 });
 
 test("a directory that cannot be read says so and can be asked again", async ({ page }) => {
@@ -211,11 +211,11 @@ test("the directory waits while the cluster is read for the first time", async (
   });
   await page.goto("/services");
   await expect(page.locator(".servicios24 .esq")).toBeVisible();
-  await expect(page.locator(".cuenta24, .vacio24")).toHaveCount(0);
+  await expect(page.locator(".cuenta24, .vacio-servicios24")).toHaveCount(0);
   // It asks again by itself.
   const antes = veces;
   leido = true;
-  await expect(page.locator(".vacio24")).toBeVisible();
+  await expect(page.locator(".vacio-servicios24")).toBeVisible();
   expect(veces).toBeGreaterThan(antes);
   await expect(page.locator(".pueblo24 .flotante")).toHaveCount(0);
 });
@@ -225,12 +225,12 @@ test("services stay inside their cards from a phone to a desk", async ({ page })
   for (const width of [320, 390, 768, 1024, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/services");
-    await expect(page.locator(".tarjeta24").first()).toBeVisible();
-    await cabe(page, width, ".tarjeta24, .filtros24");
+    await expect(page.locator(".tarjeta-servicios24").first()).toBeVisible();
+    await cabe(page, width, ".tarjeta-servicios24, .filtros-servicios24");
     for (const id of ["shop/api", "cluster-things/thing-0"]) {
       await page.goto(`/services/${id}`);
-      await page.locator(".dos24 details summary").click();
-      await cabe(page, width, ".dos24 .panel24");
+      await page.locator(".dos-servicios24 details summary").click();
+      await cabe(page, width, ".dos-servicios24 .panel24");
     }
   }
 });

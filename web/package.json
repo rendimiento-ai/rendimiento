@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build && touch dist/.gitkeep",
-    "typecheck": "tsc -b && node scripts/check-i18n.mjs",
+    "typecheck": "tsc -b && node scripts/check-i18n.mjs && node scripts/check-estilos.mjs",
     "e2e": "playwright test -c e2e"
   },
   "dependencies": {
