@@ -27,7 +27,7 @@ Large files are not a problem in themselves. Go is often written in long, flat f
 
 ### Split `api/server.go` by area
 
-`addons.go`, `installed.go` and `credentials.go` already show the pattern. Move the handlers into `apps.go`, `runs.go`, `auth.go`, `setup.go` and `events.go`. Keep `server.go` for the `Server` struct, `Handler()` (all routes in one place is useful) and the shared helpers (`writeJSON`, `httpError`, `auth`). This is a pure move with no behaviour change, and it is a good first contribution.
+`addons.go`, `installed.go` and `credentials.go` already show the pattern. Move the handlers into `apps.go`, `runs.go`, `auth.go`, `setup.go` and `events.go`. The routes are already in one file per area (`rutas_<area>.go`). Keep `server.go` for the `Server` struct, `Handler()` and the shared helpers (`writeJSON`, `httpError`, `auth`). This is a pure move with no behaviour change, and it is a good first contribution.
 
 ### Split `spec.go` into types, defaults and validation
 

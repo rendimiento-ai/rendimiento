@@ -37,7 +37,7 @@ Example: `GET /api/apps/{app}/pods`.
     }
     ```
     Keep logic out of handlers: put it in the platform, store or controller package, and call it.
-2. **Route** in `Server.Handler`: `auth("GET /api/apps/{app}/pods", s.appPods)`. `auth` means a session is required; `login` is the user.
+2. **Route** in its area's file, `internal/api/rutas_<area>.go`: `r.auth(store.MemberGuest, "GET /api/apps/{app}/pods", s.appPods)`. `auth` means a session is required, with at least that role; `login` is the user. Add its line to `internal/api/testdata/rutas/<area>.txt`: `TestRutas` fails and says which one.
 3. **Test** in `internal/api/server_test.go` (a real store, a fake platform where needed).
 4. **Client**: the response type and a function in its area's file in `web/src/api/`.
 5. **Page or component** in `web/src/pages/`; a route in `main.tsx` (and a `NavLink` for a top-level page). Use `usePoll` to load and refresh.

@@ -73,7 +73,7 @@ Una aplicación de una sola página en `web/`: **React 19**, **TypeScript**, **V
 Patrones que se usan en todas partes:
 
 - **`usePoll(load, deps, intervalMs)`** obtiene los datos y los refresca cada cierto tiempo; las páginas lo combinan con eventos enviados por el servidor cuando las actualizaciones deben ser instantáneas (los registros).
-- **Los tipos reflejan el JSON de Go.** `api.ts` declara interfaces que coinciden con las etiquetas JSON de las estructuras de Go; mantenerlas al día es manual por ahora ([reestructuración](../develop/refactoring.md#share-types-between-go-and-typescript)).
+- **Los tipos reflejan el JSON de Go.** `src/api/` declara interfaces que coinciden con las etiquetas JSON de las estructuras de Go; mantenerlas al día es manual por ahora ([reestructuración](../develop/refactoring.md#share-types-between-go-and-typescript)).
 - **Sin biblioteca de estado global.** Cada página es dueña de sus datos; hay poco estado compartido como para justificar una.
 
 ## El universo {#the-universe}

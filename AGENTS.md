@@ -44,7 +44,7 @@ The person you work with merges and deploys; you prepare.
 - **What every branch used to touch is in one file per area** (encargos 180 and 181), so two branches on different things merge cleanly. Put yours in its area's file, or in a new one:
     - a phrase of the UI: `web/src/i18n/es/<area>.ts`; a server message: `internal/i18n/es_<area>.go` (`general` only when several areas say it). New files are found by themselves; a phrase in two files fails the checks.
     - a call or type of the UI's API: `web/src/api/<area>.ts`, the call in its `export default`. Only a new area touches `index.ts`.
-    - RUTAS
+    - a route: `internal/api/rutas_<area>.go`, and its line in `internal/api/testdata/rutas/<area>.txt` (`TestRutas` says which is missing).
 - A new migration is named by its date and time in UTC, `internal/store/migrations/20261219T0315_what.sql` (`date -u +%Y%m%dT%H%M`), never by a number: two branches took the same one.
 - Migrations must work with the **previous** version too: an update runs both at once for a few seconds. Only add (tables, nullable or defaulted columns, indexes); drop or rename in a later release, once nothing reads it.
 - UI and server text are translated to Mexican Spanish (usted, no anglicisms): `npm run typecheck` and `TestCatalog` fail on a missing translation.

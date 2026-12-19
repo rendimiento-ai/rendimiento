@@ -37,7 +37,7 @@ Ejemplo: `GET /api/apps/{app}/pods`.
     }
     ```
     Deje la lógica fuera de los manejadores: póngala en el paquete de la plataforma, del almacén o del controlador, y llámela.
-2. **La ruta** en `Server.Handler`: `auth("GET /api/apps/{app}/pods", s.appPods)`. `auth` significa que se requiere una sesión; `login` es el usuario.
+2. **La ruta** en el archivo de su tema, `internal/api/rutas_<tema>.go`: `r.auth(store.MemberGuest, "GET /api/apps/{app}/pods", s.appPods)`. `auth` significa que se requiere una sesión, con al menos ese rol; `login` es el usuario. Agregue su línea a `internal/api/testdata/rutas/<tema>.txt`: `TestRutas` falla y dice cuál.
 3. **La prueba** en `internal/api/server_test.go` (un almacén real, una plataforma de imitación donde haga falta).
 4. **El cliente**: el tipo de la respuesta y una función en el archivo de su tema, en `web/src/api/`.
 5. **La página o el componente** en `web/src/pages/`; una ruta en `main.tsx` (y un `NavLink` para una página principal). Use `usePoll` para cargar y refrescar.

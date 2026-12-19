@@ -1,6 +1,6 @@
 # HTTP API
 
-All routes are registered in `Server.Handler` (`internal/api/server.go`). The UI uses this API and nothing else, so anything the UI does can be scripted.
+Each area registers its routes in `internal/api/rutas_<area>.go`, and `Server.Handler` calls them; `internal/api/testdata/rutas/` lists them all with the role each takes. The UI uses this API and nothing else, so anything the UI does can be scripted.
 
 - **Auth:** a session cookie set by GitHub login (`/api/auth/login`). Routes marked 🔒 return `401` without one or for people who are not [members](../guide/members.md), and `403` when the person's role is below the route's.
 - **Format:** JSON in and out. Errors are `{"error": "message"}` with a matching status code.

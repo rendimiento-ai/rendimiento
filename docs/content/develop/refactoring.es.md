@@ -27,7 +27,7 @@ Los archivos grandes no son un problema en sí. En Go es común escribir archivo
 
 ### Dividir `api/server.go` por área {#split-apiservergo-by-area}
 
-`addons.go`, `installed.go` y `credentials.go` ya muestran el patrón. Mueva los manejadores a `apps.go`, `runs.go`, `auth.go`, `setup.go` y `events.go`. Deje en `server.go` la estructura `Server`, `Handler()` (tener todas las rutas en un lugar es útil) y los ayudantes compartidos (`writeJSON`, `httpError`, `auth`). Es un movimiento puro sin cambio de comportamiento, y es una buena primera contribución.
+`addons.go`, `installed.go` y `credentials.go` ya muestran el patrón. Mueva los manejadores a `apps.go`, `runs.go`, `auth.go`, `setup.go` y `events.go`. Las rutas ya están en un archivo por tema (`rutas_<tema>.go`). Deje en `server.go` la estructura `Server`, `Handler()` y los ayudantes compartidos (`writeJSON`, `httpError`, `auth`). Es un movimiento puro sin cambio de comportamiento, y es una buena primera contribución.
 
 ### Dividir `spec.go` en tipos, valores predeterminados y validación {#split-specgo-into-types-defaults-and-validation}
 
