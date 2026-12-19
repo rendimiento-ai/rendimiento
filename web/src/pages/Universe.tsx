@@ -9,11 +9,12 @@ import { api, envApi, session, timeAgo, universeApi, type KeptTrace, type Releas
 import { crowd, ms, rate, riders, roadsOf, still, travelers, worst, type Engine, type MapBarda, type MapModel, type MapRoad, type MapView, type Pick, type Status } from "../components/maqueta";
 import { Maqueta } from "../components/maqueta2d";
 import { outsideWhy } from "../components/barda";
-import { ErrorBox, usePoll } from "../components/ui";
+import { ErrorBox } from "../components/ui";
+import { usePeriod } from "../components/usePeriod";
 import { lang, t, tn } from "../i18n";
 import { EsqRenglones, Esqueleto, Hueso } from "../components/esqueleto";
 import { iconos } from "../cotija/Arte";
-import { Encabezado24 } from "../cotija/Metricas24";
+import { Encabezado24, PeriodError } from "../cotija/Metricas24";
 import { trazos } from "../components/universo-trazos";
 import "../cotija/universo24.css";
 
@@ -212,10 +213,9 @@ function systemSays(s: Numbers) {
 /** The Universe page. */
 export function Universe() {
   const [win, setWin] = useState<UniverseWindow>("1h");
-  const { data, error, setData, reload } = usePoll(() => universeApi.get(win), [win], 60000);
+  const { data, error, reload, refresh, refreshing } = usePeriod(win, universeApi.get);
   const [showOther, setShowOther] = useState(true);
   const [showInfra, setShowInfra] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
   const [loose, setLoose] = useState<Pick>(); // what is picked, unless it is a house: that one is in the address
   const [search, setSearch] = useState("");
   const [percent, setPercent] = useState(100);
@@ -302,7 +302,7 @@ export function Universe() {
   }, [world !== undefined, mode]); // eslint-disable-line react-hooks/exhaustive-deps
   const view = useMemo<MapView>(() => ({ level, barrio, pueblo, sel: shownSel }), [level, barrio, pueblo, shownSel]);
   useEffect(() => {
-    if (!world) return;
+    if (!world) { shown.current = null; return; }
     shown.current = { model: world.model, view };
     maqueta.current?.set(world.model, view);
   }, [world, view]);
@@ -326,20 +326,29 @@ export function Universe() {
   const pending = !!data?.catalogPending || !!data?.barda?.outsidePending || !!data?.barda?.callersPending;
   useEffect(() => {
     if (!pending) return;
-    const id = setTimeout(() => universeApi.get(win).then(setData, () => undefined), 3000);
+    const id = setTimeout(reload, 3000);
     return () => clearTimeout(id);
-  }, [pending, data, win]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pending, data, reload]);
 
   const top = (
     <Encabezado24 motivo="estrellas" icon={iconos.orbit} trail={<>{t("Apps")} · {t("Universe")}</>} title={t("Universe")} flags={Math.min(5, world?.systems.size ?? 0)}>
       <p>{t("Follow the travelers along the roads and go into each pueblo to know its services.")}</p>
     </Encabezado24>
   );
+  const periodPicker = (
+    <select aria-label={t("Period")} value={win} onChange={(e) => setWin(e.target.value as UniverseWindow)}>
+      {windows.map((w) => <option key={w.id} value={w.id}>{t(w.label)}</option>)}
+    </select>
+  );
   if (!data || !world) {
     return (
       <div className="universo24">
         {top}
-        {error ? <><ErrorBox error={error} /><button className="n24-retry" onClick={reload}>{t("Try again")}</button></> : <Silueta />}
+        {error ? (
+          <PeriodError error={error} reload={reload}>
+            <div className="u24-modos">{periodPicker}</div>
+          </PeriodError>
+        ) : <Silueta />}
       </div>
     );
   }
@@ -379,11 +388,7 @@ export function Universe() {
               <button aria-pressed={mode === "3d"} onClick={() => { setNo3d(false); setMode("3d"); }}>{trazos.cubo}3D</button>
               <button aria-pressed={mode === "list"} onClick={() => setMode("list")}>{trazos.lista}{t("List")}</button>
             </div>
-            {data.traces && (
-              <select aria-label={t("Period")} value={win} onChange={(e) => setWin(e.target.value as UniverseWindow)}>
-                {windows.map((w) => <option key={w.id} value={w.id}>{t(w.label)}</option>)}
-              </select>
-            )}
+            {data.traces && periodPicker}
           </div>
         </header>
 
@@ -443,7 +448,7 @@ export function Universe() {
                     <datalist id="u-apps">{[...world.systems.keys()].sort().map((id) => <option key={id} value={id} />)}</datalist>
                   </label>
                   <button className={`u24-otra${refreshing ? " girando" : ""}`} disabled={refreshing} title={t("Refresh")} aria-label={refreshing ? t("Refreshing…") : t("Refresh")}
-                    onClick={() => { setRefreshing(true); universeApi.get(win, true).then(setData, () => undefined).finally(() => setRefreshing(false)); }}>{trazos.otraVez}</button>
+                    onClick={refresh}>{trazos.otraVez}</button>
                 </div>
               </div>
               <p className="u24-nota">{data.traces ? t("More calls bring more people. A longer latency makes the travelers take longer on the road.")
@@ -453,7 +458,7 @@ export function Universe() {
 
           <aside className="u24-lado" aria-live="polite">
             <Panel world={world} data={data} win={win} level={level} barrio={here} town={town} sel={shownSel} setSel={setSel} goApp={goApp} enter={enter} people={people}
-              reload={() => universeApi.get(win).then(setData, () => undefined)} />
+              reload={reload} />
             <ComoLeer data={data} />
           </aside>
         </div>

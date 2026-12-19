@@ -290,6 +290,8 @@ export default {
   "{n} unique visitor": "{n} visitante único",
   "{n} unique visitors": "{n} visitantes únicos",
   "Visits per day: {days}": "Visitas por día: {days}",
+  "Shared sites appear under each app and count only once in the total.": "Los sitios compartidos aparecen en cada aplicación y cuentan una sola vez en el total.",
+  "Could not load this period. Try again or choose another one.": "No se pudieron cargar los datos de este periodo. Intente de nuevo o elija otro.",
   "Visitors by app": "Visitantes por aplicación",
   "Deliveries · {day}": "Entregas · {day}",
   "{ok} of the {total} runs passed": "{ok} de {total} ejecuciones pasaron",

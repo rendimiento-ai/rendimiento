@@ -164,6 +164,7 @@ export interface Visits {
 }
 
 export interface DailyVisits {
+  total?: { visits: number[]; pageviews: number[] };
   timeZone: string;
   dates: string[];
   apps: { app: string; visits: number[]; pageviews: number[] }[];

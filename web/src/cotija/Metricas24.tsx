@@ -3,6 +3,7 @@ import { NavLink, useLocation } from "react-router-dom";
 import { session } from "../api";
 import { t } from "../i18n";
 import { iconos } from "./Arte";
+import { ErrorBox } from "../components/ui";
 import { SeccionesApps } from "./Marco";
 import { Pueblo, type Motivo } from "./Pueblo";
 import "../components/metricas.css";
@@ -102,5 +103,22 @@ export function Encabezado24({
       <SeccionesApps />
       <SubMetricas />
     </>
+  );
+}
+
+/** Keep the period and the way to retry together when the chart is unavailable. */
+export function PeriodError({ error, reload, children }: { error: unknown; reload: () => void; children?: ReactNode }) {
+  return (
+    <section className="panel24 period-error24">
+      <div>
+        <strong role="alert">{t("Could not load this period. Try again or choose another one.")}</strong>
+        <details>
+          <summary>{t("Technical details")}</summary>
+          <ErrorBox error={error} />
+        </details>
+      </div>
+      {children}
+      <button className="btn primary n24-retry" onClick={reload}>{t("Try again")}</button>
+    </section>
   );
 }

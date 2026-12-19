@@ -390,14 +390,17 @@ func (s *Server) visitsSummary(w http.ResponseWriter, r *http.Request, _ string)
 		umamiError(w, err)
 		return
 	}
+	// A site can appear on several app rows. Count it only once across apps.
+	for _, pair := range totals {
+		addStats(&out.Current, pair.cur)
+		addStats(&out.Previous, pair.prev)
+	}
 	for i, matched := range lines {
 		line := AppVisits{App: names[i]}
 		for _, site := range matched {
 			addStats(&line.Current, totals[site.ID].cur)
 			addStats(&line.Previous, totals[site.ID].prev)
 		}
-		addStats(&out.Current, line.Current)
-		addStats(&out.Previous, line.Previous)
 		out.Apps = append(out.Apps, line)
 	}
 	sort.SliceStable(out.Apps, func(i, j int) bool { return out.Apps[i].Current.Visitors > out.Apps[j].Current.Visitors })
@@ -425,15 +428,27 @@ func (s *Server) visitsSummary(w http.ResponseWriter, r *http.Request, _ string)
 // Numbers uses seven complete calendar days, not a rolling week or a
 // per-day estimate from visitor counts. Only sites matched above are read.
 type dailyChart struct {
-	TimeZone string     `json:"timeZone"`
-	Dates    []string   `json:"dates"`
-	Apps     []dailyApp `json:"apps"`
+	TimeZone string      `json:"timeZone"`
+	Dates    []string    `json:"dates"`
+	Apps     []dailyApp  `json:"apps"`
+	Total    dailyCounts `json:"total"`
 }
 
 type dailyApp struct {
-	App       string           `json:"app"`
+	App string `json:"app"`
+	dailyCounts
+}
+
+type dailyCounts struct {
 	Visits    [visitDays]int64 `json:"visits"`
 	Pageviews [visitDays]int64 `json:"pageviews"`
+}
+
+func (c *dailyCounts) add(days *[visitDays]analytics.Stats) {
+	for i, day := range days {
+		c.Visits[i] += day.Visits
+		c.Pageviews[i] += day.Pageviews
+	}
 }
 
 func dailyVisits(ctx context.Context, source Analytics, tz *time.Location, now time.Time, names []string, lines [][]analytics.Website) (dailyChart, error) {
@@ -473,14 +488,14 @@ func dailyVisits(ctx context.Context, source Analytics, tz *time.Location, now t
 	if err := ctx.Err(); err != nil {
 		return dailyChart{}, err
 	}
+	for _, days := range bySite {
+		out.Total.add(days)
+	}
 	for j, sites := range lines {
 		row := &out.Apps[j]
 		row.App = names[j]
 		for _, site := range sites {
-			for i, day := range bySite[site.ID] {
-				row.Visits[i] += day.Visits
-				row.Pageviews[i] += day.Pageviews
-			}
+			row.add(bySite[site.ID])
 		}
 	}
 	return out, nil
