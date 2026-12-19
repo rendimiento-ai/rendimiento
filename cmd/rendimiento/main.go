@@ -49,6 +49,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/environment"
 	"github.com/rendimiento-ai/rendimiento/internal/espejos"
 	"github.com/rendimiento-ai/rendimiento/internal/events"
+	"github.com/rendimiento-ai/rendimiento/internal/destino"
 	"github.com/rendimiento-ai/rendimiento/internal/externos"
 	"github.com/rendimiento-ai/rendimiento/internal/forgejo"
 	"github.com/rendimiento-ai/rendimiento/internal/forja"
@@ -79,6 +80,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/restoredrill"
 	"github.com/rendimiento-ai/rendimiento/internal/ruta"
 	"github.com/rendimiento-ai/rendimiento/internal/secretos"
+	"github.com/rendimiento-ai/rendimiento/internal/servidor"
 	"github.com/rendimiento-ai/rendimiento/internal/selfupdate"
 	"github.com/rendimiento-ai/rendimiento/internal/senales"
 	"github.com/rendimiento-ai/rendimiento/internal/sso"
@@ -389,12 +391,15 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 		ia.Keys
 		api.IAKeys
 	} = ia.SecretKeys{Kube: kube, Namespace: ns}
+	// caja is the sealed store of secrets, when there is one: the servers
+	// of one's own keep their SSH keys there (encargo 163).
+	var caja *secretos.Caja
 	if path := os.Getenv("SECRETS_KEY_FILE"); path != "" {
 		llave, err := secretos.LeerLlave(path)
 		if err != nil {
 			return fmt.Errorf("SECRETS_KEY_FILE: %w", err)
 		}
-		caja, err := secretos.Nueva(st, llave)
+		caja, err = secretos.Nueva(st, llave)
 		if err != nil {
 			return fmt.Errorf("SECRETS_KEY_FILE: %w", err)
 		}
@@ -474,6 +479,12 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	p := &platform.Platform{
 		Store: st, Kube: kube, Forja: holder, Forjas: map[string]forja.Repos{gitlab.Name: gitlabForja, bitbucket.Name: bitbucketForja, forgejo.Name: forgejoForja}, Generator: generate.Templates{}, Hub: events.NewHub(), Log: log,
 		Config: platform.Config{InternalGitOrigins: internalGitOrigins, InternalGitRepositories: internalGitRepositories, Registry: env("REGISTRY", "registry.example.lan:5000"), BaseURL: baseURL, Zone: os.Getenv("DNS_ZONE"), Railpack: os.Getenv("RAILPACK_IMAGE") != ""},
+	}
+	if caja != nil {
+		// Environments can run on servers of one's own, over SSH; their
+		// containers read the app's secrets from the cluster.
+		p.Servidores = &destino.Servidores{Clientes: &servidor.Clientes{Registro: &servidor.Registro{Caja: caja}}, Caja: caja,
+			Secretos: destino.Kubernetes{Kube: kube}.ValoresSecreto}
 	}
 	p.LiveQuota = liveQuota(settings)
 	// The security review of a branch's running copy (encargo 168) looks

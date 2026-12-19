@@ -1379,6 +1379,8 @@ export interface Environment {
   domain?: string;
   replicas?: number;
   size?: string;
+  /** The server of one's own it runs on, over SSH (encargo 163). */
+  server?: string;
 }
 
 /** A version an environment before production got (store.EnvironmentVersion). Its number is shared with releases. */
@@ -1405,6 +1407,8 @@ export interface EnvironmentState {
   promotable: boolean;
   /** The environment's address. */
   url?: string;
+  /** The server of one's own it runs on, over SSH (encargo 163). */
+  servidor?: string;
   /** The steps of the newest version on its way here (or of the one that runs), from run (its run) to starting. */
   pasos?: PasoAmbiente[];
   run?: number;
@@ -1631,6 +1635,29 @@ export interface CorreAviso {
   propias?: number;
 }
 
+/** A systemd service that runs on a server of one's own (servidor.ServicioSistema). */
+export interface ServicioSistema {
+  nombre: string;
+  descripcion?: string;
+  /** Its sub-state: running, exited… */
+  estado: string;
+}
+
+/** What runs on a server of one's own besides rendimiento's (destino.CorreServidor, encargo 163). */
+export interface CorreServidor {
+  servidor: string;
+  nuestros: number;
+  sueltos?: CorreSuelto[];
+  servicios?: ServicioSistema[];
+  imagenes?: string[];
+}
+
+/** What runs on a server an app's environments run on (platform.CorreEnServidor). */
+export interface CorreEnServidor extends CorreServidor {
+  ambientes: string[];
+  error?: string;
+}
+
 /** «What runs there» (platform.CorreVista, encargo 162). */
 export interface CorreVista {
   /** cluster, computer, or "" where rendimiento deploys nowhere it can read. */
@@ -1638,6 +1665,8 @@ export interface CorreVista {
   ambientes?: CorreAmbiente[];
   sueltos?: CorreSuelto[];
   nuestros?: number;
+  /** The servers of one's own the app's environments run on (encargo 163). */
+  servidores?: CorreEnServidor[];
   adopciones?: CorreAdopcion[];
   avisos?: CorreAviso[];
   destino: string;
@@ -3319,6 +3348,60 @@ export interface RestoreDrillStatus {
   lastAttempt: RestoreDrillAttempt;
   lastSuccess?: RestoreDrillAttempt;
 }
+
+/** A server of one's own, over SSH, where environments can run (platform.ServidorVista, encargo 163). */
+export interface Servidor {
+  nombre: string;
+  host: string;
+  puerto?: number;
+  usuario: string;
+  /** The line to add to the server's ~/.ssh/authorized_keys. The private half never leaves rendimiento. */
+  llavePublica: string;
+  /** The fingerprint a person confirmed (SHA256:…); none until the first one is confirmed. */
+  huella?: string;
+  confirmadaPor?: string;
+  confirmadaEl?: string;
+  /** Its environments' services listen on the server's network too, not only its 127.0.0.1. */
+  publicar?: boolean;
+  creado: string;
+  /** The environments that name it, as app/environment. */
+  ambientes?: string[];
+}
+
+/** The servers, and whether this platform can keep them (it needs the sealed store of secrets). */
+export interface ServidoresVista {
+  disponible: boolean;
+  servidores: Servidor[];
+}
+
+/** What trying a server found (servidor.Prueba). */
+export interface PruebaServidor {
+  huella: string;
+  /** ok; sin-confirmar the first time (a person confirms huella); cambio when it is not the confirmed one; falla. */
+  estado: "ok" | "sin-confirmar" | "cambio" | "falla";
+  docker?: string;
+  systemd: boolean;
+  error?: string;
+}
+
+/** What a person gives for a server: the key is made by rendimiento. */
+export interface ServidorEntrada {
+  nombre: string;
+  host: string;
+  puerto?: number;
+  usuario: string;
+  publicar: boolean;
+}
+
+export const servidoresApi = {
+  listar: () => request<ServidoresVista>("GET", "/api/servidores"),
+  crear: (s: ServidorEntrada) => request<Servidor>("POST", "/api/servidores", s),
+  cambiar: (nombre: string, s: ServidorEntrada) => request<Servidor>("PUT", `/api/servidores/${encodeURIComponent(nombre)}`, s),
+  borrar: (nombre: string) => request<void>("DELETE", `/api/servidores/${encodeURIComponent(nombre)}`),
+  probar: (nombre: string) => request<PruebaServidor>("POST", `/api/servidores/${encodeURIComponent(nombre)}/probar`),
+  confirmarHuella: (nombre: string, huella: string) => request<Servidor>("POST", `/api/servidores/${encodeURIComponent(nombre)}/huella`, { huella }),
+  corre: (nombre: string) => request<CorreServidor>("GET", `/api/servidores/${encodeURIComponent(nombre)}/corre`),
+};
 
 export const envApi = {
   restoreDrills: () => request<RestoreDrillStatus[]>("GET", "/api/environment/restore-drills"),

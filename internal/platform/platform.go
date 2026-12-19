@@ -125,6 +125,10 @@ type Platform struct {
 	// Ambientes is where the environments before production run (nil:
 	// beside the copies, or in the cluster through Kube; encargo 158).
 	Ambientes Ambientes
+	// Servidores runs the environments whose spec names a server of one's
+	// own, over SSH (encargo 163; nil: there are no servers, which needs
+	// the sealed store of secrets).
+	Servidores *destino.Servidores
 	// PreviewEvery is how often copies are swept and caught up (0: every
 	// 10 minutes).
 	PreviewEvery time.Duration

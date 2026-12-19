@@ -1,0 +1,9 @@
+# error: production runs as its services say
+services:
+  - name: web
+    port: 3000
+    domain: tienda.example.com
+environments:
+  - pruebas
+  - name: produccion
+    server: casa

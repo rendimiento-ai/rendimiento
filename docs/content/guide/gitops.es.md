@@ -2,7 +2,7 @@
 
 Una aplicación puede guardar su configuración en un repositorio de git propio. En modo **Espejo** rendimiento escribe ahí cada versión que deja corriendo: con qué corrió la aplicación, qué versión e imágenes, y dónde. Lo que corre lo sigue decidiendo rendimiento; el repositorio es el registro que cualquiera puede leer, comparar y usar para restaurar. En modo **Git manda** es al revés: lo que se fusiona en el repositorio es lo que corre.
 
-Este es el primero de siete pasos; [ambientes y promoción](ambientes.md) es el segundo, [Git manda](#git-manda) el tercero, y [las formas del repositorio](#forms-of-the-repository) el cuarto, y [Renovate en el repositorio de configuración](#renovate-in-this-project) el quinto.
+Este es el primero de siete pasos; [ambientes y promoción](ambientes.md) es el segundo, [Git manda](#git-manda) el tercero, [las formas del repositorio](#forms-of-the-repository) el cuarto, [Renovate en el repositorio de configuración](#renovate-in-this-project) el quinto, [lo que corre ahí](#what-runs-there) el sexto, y [los servidores propios](servidores.md) el séptimo.
 
 ## Encenderlo {#turning-it-on}
 
@@ -122,6 +122,7 @@ Bajo los ambientes, en la pestaña Versiones de la aplicación, **Lo que corre a
 
 - **En un clúster:** los objetos de los espacios de nombres de la aplicación (uno por ambiente, y el propio de la aplicación para producción) que rendimiento no hizo: Deployments, StatefulSets, DaemonSets, CronJobs, Jobs, Pods, Services, Ingresses, ConfigMaps y reclamos de volumen. Un CronJob hecho con `kubectl create` sale *fuera de git*. Nunca lee Secrets y nunca muestra el valor de una variable.
 - **En una computadora:** los contenedores del motor de contenedores que no son de ningún proyecto.
+- **En un [servidor propio](servidores.md):** por cada servidor donde corre un ambiente, sus contenedores que no son de ningún proyecto, con **Describirlo en el proyecto** (abre la misma solicitud de cambios que adoptar), y sus servicios de systemd aparte de los del propio servidor (`ssh`, `cron`, `docker` y similares), que se muestran: `rendimiento.yaml` no puede describirlos.
 
 **Adoptar al proyecto** (colaboradores) abre una solicitud de cambios que agrega el objeto al `rendimiento.yaml` de la aplicación: un CronJob queda como entrada de `jobs`, un Deployment o un contenedor como entrada de `services`, con su imagen, su horario o su puerto y sus réplicas. Una variable con valor simple entra con nombre y valor, salvo que su nombre o su valor parezcan un secreto; una que viene de un Secret queda como referencia a ese Secret; lo que no puede llevar se lista en la descripción de la solicitud para terminarlo a mano. Los comentarios del archivo se quedan. Integrarla es lo que adopta: con el mismo nombre, rendimiento toma el objeto en su lugar en el siguiente despliegue, sin una segunda copia. Cerrarla no cambia nada. Los tipos que `rendimiento.yaml` no puede describir (un ConfigMap, un Pod suelto) se muestran pero no se adoptan.
 

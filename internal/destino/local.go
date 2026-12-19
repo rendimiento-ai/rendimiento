@@ -62,6 +62,20 @@ type Local struct {
 	// port); tests replace it.
 	Responde func(ctx context.Context, addr string, h *spec.Health) bool
 
+	// Where the containers run, when it is not this computer (a server of
+	// one's own over SSH, encargo 163): PuertoLibre finds a free port
+	// there, Dial reaches its 127.0.0.1, and Publicar is the address its
+	// services are published on ("": 127.0.0.1 only; "0.0.0.0": the
+	// server's network too). nil: this computer.
+	PuertoLibre func(ctx context.Context) (int, error)
+	Dial        func(ctx context.Context, network, addr string) (net.Conn, error)
+	Publicar    string
+	// Secretos reads the values of one of the app's secrets where the
+	// platform keeps them (nil: sealed in the Caja, as on this computer).
+	// A server's environment reads them from the cluster when the platform
+	// runs there.
+	Secretos func(ctx context.Context, app, nombre string) (map[string]string, error)
+
 	dormido atomic.Bool // rendimiento sleeps: the proxy answers «Volvemos pronto»
 
 	mu      sync.Mutex
@@ -199,12 +213,12 @@ func (l *Local) desplegar(ctx context.Context, app string, rel *store.Release, d
 		}
 		port := 0
 		if svc.Port > 0 {
-			if port, err = puertoLibre(); err != nil {
+			if port, err = l.puertoLibre(ctx); err != nil {
 				fail("%v", err)
 				l.quitar(ctx, nuevos)
 				return
 			}
-			c.Puertos = []string{fmt.Sprintf("127.0.0.1:%d:%d", port, svc.Port)}
+			c.Puertos = []string{fmt.Sprintf("%s:%d:%d", l.publicar(), port, svc.Port)}
 			c.Etiquetas[etPuerto] = strconv.Itoa(port)
 		}
 		res := spec.ResourcesFor(svc.Size, svc.Resources)
@@ -327,7 +341,7 @@ func (l *Local) responde(ctx context.Context, addr string, h *spec.Health) bool 
 	if l.Responde != nil {
 		return l.Responde(ctx, addr, h)
 	}
-	return responde(ctx, addr, h)
+	return respondeCon(ctx, l.dial, addr, h)
 }
 
 // responde checks a service once: an HTTP answer below 500 on its health
@@ -336,18 +350,32 @@ func (l *Local) responde(ctx context.Context, addr string, h *spec.Health) bool 
 // driver), even when nothing listens inside, and then closes it at once:
 // that is no answer.
 func responde(ctx context.Context, addr string, h *spec.Health) bool {
+	return respondeCon(ctx, nil, addr, h)
+}
+
+// dialer reaches a container's port (net.Dialer.DialContext's shape).
+type dialer func(ctx context.Context, network, addr string) (net.Conn, error)
+
+// respondeCon is responde reaching addr through dial (nil: this computer).
+func respondeCon(ctx context.Context, dial dialer, addr string, h *spec.Health) bool {
+	if dial == nil {
+		dial = (&net.Dialer{}).DialContext
+	}
 	if h != nil && h.Path != "" && !h.TCP {
 		ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 		defer cancel()
 		req, _ := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+addr+h.Path, nil)
-		resp, err := http.DefaultClient.Do(req)
+		client := &http.Client{Transport: &http.Transport{DialContext: dial, DisableKeepAlives: true}}
+		resp, err := client.Do(req)
 		if err != nil {
 			return false
 		}
 		resp.Body.Close()
 		return resp.StatusCode < 500
 	}
-	conn, err := net.DialTimeout("tcp", addr, 2*time.Second)
+	dctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	conn, err := dial(dctx, "tcp", addr)
 	if err != nil {
 		return false
 	}
@@ -619,6 +647,15 @@ func secretoNombre(app, nombre string) string { return "app/" + app + "/secret/"
 
 // secreto is one of the app's secrets, its keys and values (none when not set).
 func (l *Local) secreto(ctx context.Context, app, nombre string) (map[string]string, error) {
+	if l.Secretos != nil {
+		return l.Secretos(ctx, app, nombre)
+	}
+	return l.ValoresSecreto(ctx, app, nombre)
+}
+
+// ValoresSecreto are the values of one of the app's secrets sealed in the
+// Caja (none when it is not set), for the containers that read it.
+func (l *Local) ValoresSecreto(ctx context.Context, app, nombre string) (map[string]string, error) {
 	raw, ok, err := l.Caja.Leer(ctx, secretoNombre(app, nombre))
 	if err != nil || !ok {
 		return map[string]string{}, err
@@ -871,7 +908,7 @@ func (l *Local) LlavesSecreto(ctx context.Context, app, nombre string) ([]string
 // GuardarSecreto adds, replaces or (nil) removes keys of one of the app's
 // secrets, sealed in the Caja.
 func (l *Local) GuardarSecreto(ctx context.Context, app, nombre string, valores map[string]*string) error {
-	vals, err := l.secreto(ctx, app, nombre)
+	vals, err := l.ValoresSecreto(ctx, app, nombre)
 	if err != nil {
 		return err
 	}
@@ -942,6 +979,30 @@ func (l *Local) Ruta(host string) string {
 }
 
 // puertoLibre asks the system for a free port on 127.0.0.1.
+// puertoLibre is a free port where the containers run.
+func (l *Local) puertoLibre(ctx context.Context) (int, error) {
+	if l.PuertoLibre != nil {
+		return l.PuertoLibre(ctx)
+	}
+	return puertoLibre()
+}
+
+// publicar is the address the services' ports are published on.
+func (l *Local) publicar() string {
+	if l.Publicar != "" {
+		return l.Publicar
+	}
+	return "127.0.0.1"
+}
+
+// dial reaches a port where the containers run (nil: this computer).
+func (l *Local) dial(ctx context.Context, network, addr string) (net.Conn, error) {
+	if l.Dial != nil {
+		return l.Dial(ctx, network, addr)
+	}
+	return (&net.Dialer{}).DialContext(ctx, network, addr)
+}
+
 func puertoLibre() (int, error) {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {

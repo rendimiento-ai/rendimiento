@@ -40,6 +40,11 @@ type Environment struct {
 	// (default: the service's own size, asking for a quarter of its
 	// requests, as a copy does).
 	Size Size `json:"size,omitempty"`
+	// Server runs the environment on a server of one's own, over SSH, as
+	// containers of its Docker (encargo 163): the name it has on the
+	// Environment page's servers. "" runs it where the platform runs its
+	// apps. Its destino.yaml says `servidor: <name>`.
+	Server string `json:"server,omitempty"`
 }
 
 // UnmarshalJSON reads an environment written as its name alone, or as a
@@ -181,7 +186,7 @@ func (s *Spec) validateEnvironments() []error {
 			if i != len(s.Environments)-1 {
 				errs = append(errs, fmt.Errorf("%s: %s is always the last environment", p, e.Name))
 			}
-			if e.Domain != "" || e.Replicas != 0 || e.Size != "" {
+			if e.Domain != "" || e.Replicas != 0 || e.Size != "" || e.Server != "" {
 				errs = append(errs, fmt.Errorf("%s: production runs as its services say; its settings go on them", p))
 			}
 			continue
@@ -201,6 +206,9 @@ func (s *Spec) validateEnvironments() []error {
 		}
 		if _, ok := sizes[e.Size]; e.Size != "" && !ok {
 			errs = append(errs, fmt.Errorf("%s.size %q must be small, medium or large", p, e.Size))
+		}
+		if e.Server != "" && (!dnsLabel.MatchString(e.Server) || len(e.Server) > 40) {
+			errs = append(errs, fmt.Errorf("%s.server %q must be the name of a server on the Environment page: a lowercase DNS label of up to 40 characters", p, e.Server))
 		}
 		if e.Domain != "" {
 			switch {

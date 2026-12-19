@@ -127,6 +127,7 @@ plugins:
             Renovate: Renovate
             Configuration in git (GitOps): Configuración en git (GitOps)
             Environments and promotion: Ambientes y promoción
+            Servers of your own: Servidores propios
             Putting an app up to date (each dependency update, read): Poner una aplicación al día (cada actualización de dependencias, leída)
             The security review of each run: La revisión de seguridad de cada ejecución
             The security agent: El agente de seguridad
@@ -248,6 +249,7 @@ nav:
       - Renovate: guide/renovate.md
       - Configuration in git (GitOps): guide/gitops.md
       - Environments and promotion: guide/ambientes.md
+      - Servers of your own: guide/servidores.md
       - Putting an app up to date (each dependency update, read): guide/al-dia.md
       - The security review of each run: guide/seguridad.md
       - The security agent: guide/agente-seguridad.md
