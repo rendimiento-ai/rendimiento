@@ -123,8 +123,15 @@ func TestCacheARatosDisco(t *testing.T) {
 	}
 	ctx := context.Background()
 	p := pod()
-	if n := k.cacheARatos(ctx, p, step, nil); n != "bueno" {
+	f, err := k.mirar(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := k.cacheARatos(ctx, p, step, f); n != "bueno" {
 		t.Fatalf("the node with disk: %q", n)
+	}
+	if f.motivos["presion"] != "pressure" || f.motivos["lleno"] != "disk" {
+		t.Fatalf("disk exclusions: %v", f.motivos)
 	}
 	if len(p.Spec.InitContainers) != 2 || p.Spec.InitContainers[0].Name != "limpiar-caches" || p.Spec.InitContainers[1].Name != "clone" {
 		t.Fatalf("the cleaning goes first: %+v", p.Spec.InitContainers)

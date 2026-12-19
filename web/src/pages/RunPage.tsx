@@ -10,6 +10,7 @@ import { TextoConFormato } from "../components/texto";
 import { Rama } from "../components/lo-ultimo";
 import { forjaOf } from "../forja";
 import { Pasos } from "../components/pasos";
+import { EsperaNodo, esperaNodo } from "../components/espera-nodo";
 import { AhorroLinea, Escalera } from "../components/peldanos";
 import { EsqCosa, EsqRenglones } from "../components/esqueleto";
 import { anotar } from "../uso";
@@ -113,6 +114,7 @@ export function RunPage() {
   if (error) return <Falla error={error} reintentar={() => { setError(undefined); setVuelta((v) => v + 1); }} />;
   if (!run) return <EsqCosa volver acciones cuerpo="pasos" />;
   const step = run.steps?.find((s) => s.id === selected);
+  const registro = esperaNodo(step ? logs[step.id] : undefined);
 
   return (
     <>
@@ -174,7 +176,8 @@ export function RunPage() {
                 )}
               </div>
               {step.message && step.status !== "succeeded" && step.status !== "reused" && step.status !== "waiting" && <div className="alert">{step.message}</div>}
-              <Registro text={logs[step.id]} innerRef={logRef} onScroll={(near) => { follow.current = near; }}
+              {step.status === "running" && registro.snapshot && <EsperaNodo snapshot={registro.snapshot} />}
+              <Registro text={registro.text} innerRef={logRef} onScroll={(near) => { follow.current = near; }}
                 empty={step.status === "waiting" ? step.message ?? t("It waits for a higher rung of the branch.") : step.status === "pending" ? t("Waiting to start…") : step.status === "skipped" ? t("Skipped.") : step.status === "reused" ? t("Nothing in this service changed, so it was not rebuilt: ") + (step.message ?? "") : t("No output yet.")} />
             </div>
           )}

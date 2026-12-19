@@ -1,0 +1,16 @@
+export default {
+  "Insufficient CPU": "Falta CPU",
+  "Insufficient memory": "Falta memoria",
+  "Space held for an older step": "Espacio reservado para un paso anterior",
+  "Excluded by node or step settings": "Excluido por la configuración del nodo o del paso",
+  "Node is not ready": "El nodo aún no está listo",
+  "New workloads disabled": "El nodo no admite trabajos nuevos",
+  "Node reserved for other workloads": "Nodo reservado para otros trabajos",
+  "Less than 15% disk space free for caches": "Menos del 15 % de disco libre para cachés",
+  "Node reports disk pressure": "El nodo reporta poco espacio en disco",
+  "Image architecture could not be confirmed": "No se pudo confirmar la arquitectura de la imagen",
+  "{cpu}m CPU · {memory} MiB": "{cpu}m de CPU · {memory} MiB",
+  "Waiting for a node": "En espera de un nodo",
+  "Requested by this step": "Lo que pide este paso",
+  "Available after reservations at the last check": "Disponible después de las reservas en la última revisión",
+} satisfies Record<string, string>;

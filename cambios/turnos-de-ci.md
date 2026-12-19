@@ -1,0 +1,1 @@
+- **Build queue:** After three minutes each older step protects room on one compatible node. Smaller steps can use spare capacity. Select a waiting step to see requests, remaining capacity and placement restrictions by node.

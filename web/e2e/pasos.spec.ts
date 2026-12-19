@@ -136,3 +136,27 @@ test("a run's steps follow the live events: a finished step stops", async ({ pag
   await expect(pasos.locator(".hilos-avanza")).toHaveCount(1);
   expect(problemas).toEqual([]);
 });
+
+test("queued steps show the latest placement reasons only until they start", async ({ page, problemas }, info) => {
+  const es = info.project.name === "es";
+  const queue = "rendimiento: waiting for room: it asks for 2050m of CPU\n" +
+    "rendimiento: queue 2050 1207959552 previous:0:0:memory\n" +
+    "rendimiento: queue 2050 1207959552 worker2:1960:3221225472:cpu+priority desktop:3490:4294967296:disk\n";
+  await abrir(page);
+  await page.route(`**/api/runs/${id}/steps/*/log`, (r) => r.fulfill({ contentType: "text/plain", body: queue }));
+  await page.reload();
+  const panel = page.getByRole("region", { name: es ? "En espera de un nodo" : "Waiting for a node" });
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 820 });
+    await expect(panel).toContainText("2050m");
+    await expect(panel).toContainText("1960m");
+    await expect(panel).toContainText(es ? "Espacio reservado" : "Space held");
+    await expect(panel).toContainText(es ? "15 % de disco" : "15% disk");
+    await expect(panel).not.toContainText("previous");
+    expect(await panel.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBeTruthy();
+  }
+  await page.route(`**/api/runs/${id}/steps/*/log`, (r) => r.fulfill({ contentType: "text/plain", body: queue + "rendimiento: there is room on worker3; the step starts\n" }));
+  await page.reload();
+  await expect(page.locator(".ejecucion-registro")).toContainText("there is room on worker3");
+  await expect(panel).toHaveCount(0);
+});

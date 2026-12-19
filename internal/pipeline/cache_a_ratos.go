@@ -58,23 +58,43 @@ func (k *KubeExecutor) cacheARatos(ctx context.Context, pod *corev1.Pod, step St
 	}
 	off := append(k.nodesOff(), step.evitar...)
 	var cabe []candidato
+	f.motivos = map[string]string{}
 	for _, n := range k.nodosARatos(ctx) {
 		// The pod's own rules count too (afin): a step that keeps a node
 		// out (nodes that do not build, a drawer with tests off) pinned
 		// there would ask for that node and not that node at once, and
 		// wait for ever.
-		if n.Spec.Unschedulable || !nodoListo(n) || k.ajustesDe(n.Name).SinPruebas || slicesContains(off, n.Name) || !afin(pod, n) {
+		if n.Spec.Unschedulable || !nodoListo(n) {
 			continue
 		}
-		if presionDisco(n) || k.sinDisco(n.Name) {
+		if k.ajustesDe(n.Name).SinPruebas || slicesContains(off, n.Name) || !afin(pod, n) {
+			f.motivos[n.Name] = "excluded"
+			continue
+		}
+		if presionDisco(n) {
+			f.motivos[n.Name] = "pressure"
+			continue
+		}
+		if k.sinDisco(n.Name) {
+			f.motivos[n.Name] = "disk"
 			continue
 		}
 		if a := n.Labels["kubernetes.io/arch"]; a != archPrincipal && !k.imagenesDe(ctx, pod, a) {
+			f.motivos[n.Name] = "arch"
 			continue
 		}
 		c, m := Pide(pod)
 		if l := f.libre[n.Name]; l[0] >= c && l[1] >= m {
 			cabe = append(cabe, candidato{n.Name, l[0] - c})
+		} else {
+			var why []string
+			if l[0] < c {
+				why = append(why, "cpu")
+			}
+			if l[1] < m {
+				why = append(why, "memory")
+			}
+			f.motivos[n.Name] = strings.Join(why, "+")
 		}
 	}
 	if len(cabe) == 0 {
