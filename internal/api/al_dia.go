@@ -28,11 +28,11 @@ type AlDiaView struct {
 }
 
 // alDiaRoutes adds the routes of the reports and their choices.
-func (s *Server) alDiaRoutes(auth func(role, pattern string, h func(http.ResponseWriter, *http.Request, string))) {
-	auth(store.MemberGuest, "GET /api/apps/{app}/al-dia", s.appAlDia)
-	auth(store.MemberCollaborator, "POST /api/apps/{app}/al-dia/{id}/poner", s.ponerAlDia)
-	auth(store.MemberGuest, "GET /api/ia/al-dia", s.getAlDiaAjustes)
-	auth(store.MemberAdmin, "PUT /api/ia/al-dia", s.putAlDiaAjustes)
+func (s *Server) alDiaRoutes(r *rutas) {
+	r.auth(store.MemberGuest, "GET /api/apps/{app}/al-dia", s.appAlDia)
+	r.auth(store.MemberCollaborator, "POST /api/apps/{app}/al-dia/{id}/poner", s.ponerAlDia)
+	r.auth(store.MemberGuest, "GET /api/ia/al-dia", s.getAlDiaAjustes)
+	r.auth(store.MemberAdmin, "PUT /api/ia/al-dia", s.putAlDiaAjustes)
 }
 
 func (s *Server) appAlDia(w http.ResponseWriter, r *http.Request, _ string) {

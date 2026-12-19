@@ -1,0 +1,11 @@
+# The routes of gitops (rutas_gitops.go); TestRutas says what each word means.
+GET /api/apps/{app}/gitops org guest
+PUT /api/apps/{app}/gitops org admin
+GET /api/apps/{app}/gitops/desvio-ramas org guest
+POST /api/apps/{app}/gitops/desvio/{ambiente}/guardar org admin
+POST /api/apps/{app}/gitops/desvio/{ambiente}/regresar org admin
+POST /api/apps/{app}/gitops/export org collaborator
+POST /api/apps/{app}/gitops/promover/{ambiente} org collaborator
+PUT /api/apps/{app}/gitops/renovate org admin
+POST /api/apps/{app}/gitops/sincronizar org collaborator
+GET /api/apps/{app}/gitops/vista-previa org guest

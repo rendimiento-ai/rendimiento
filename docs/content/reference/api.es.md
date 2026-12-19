@@ -1,6 +1,6 @@
 # API HTTP
 
-Todas las rutas se registran en `Server.Handler` (`internal/api/server.go`). La interfaz usa esta API y nada más, así que todo lo que hace la interfaz se puede automatizar con guiones.
+Cada tema registra sus rutas en `internal/api/rutas_<tema>.go`, y `Server.Handler` los llama; `internal/api/testdata/rutas/` las enumera todas con el rol que pide cada una. La interfaz usa esta API y nada más, así que todo lo que hace la interfaz se puede automatizar con guiones.
 
 - **Autenticación:** una galleta de sesión que pone el inicio de sesión con GitHub (`/api/auth/login`). Las rutas marcadas con 🔒 devuelven `401` sin ella o para quien no es [miembro](../guide/members.md), y `403` cuando la función de la persona es menor que la que pide la ruta.
 - **Formato:** JSON de entrada y de salida. Los errores son `{"error": "mensaje"}` con el código de estado correspondiente.

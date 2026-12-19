@@ -19,7 +19,7 @@ Ejemplo: `terminationGracePeriod` (los segundos que tiene un pod para apagarse).
     go test ./internal/render -run Golden -update && git diff internal/render/testdata
     ```
 6. **Vuelva a generar** el CRD, porque el recurso `App` incluye la especificación: `make generate`. Confirme `deploy/crds/`.
-7. **La interfaz**, si la gente debe definirlo en el asistente: el tipo `Service` en `web/src/api.ts` y un campo en `ServiceForm` (`pages/NewApp.tsx`).
+7. **La interfaz**, si la gente debe definirlo en el asistente: el tipo `Service` en `web/src/api/aplicaciones.ts` y un campo en `ServiceForm` (`pages/NewApp.tsx`).
 8. **El libro**: una fila en [la referencia](../guide/spec.md).
 9. **El despliegue**: `kubectl apply -f deploy/crds/rendimiento.ai_apps.yaml` **antes** de la plataforma nueva (si no, el servidor de la API tira el campo nuevo), luego `make image` y reinicie.
 
@@ -37,9 +37,9 @@ Ejemplo: `GET /api/apps/{app}/pods`.
     }
     ```
     Deje la lógica fuera de los manejadores: póngala en el paquete de la plataforma, del almacén o del controlador, y llámela.
-2. **La ruta** en `Server.Handler`: `auth("GET /api/apps/{app}/pods", s.appPods)`. `auth` significa que se requiere una sesión; `login` es el usuario.
+2. **La ruta** en el archivo de su tema, `internal/api/rutas_<tema>.go`: `r.auth(store.MemberGuest, "GET /api/apps/{app}/pods", s.appPods)`. `auth` significa que se requiere una sesión, con al menos ese rol; `login` es el usuario. Agregue su línea a `internal/api/testdata/rutas/<tema>.txt`: `TestRutas` falla y dice cuál.
 3. **La prueba** en `internal/api/server_test.go` (un almacén real, una plataforma de imitación donde haga falta).
-4. **El cliente**: el tipo de la respuesta y una función en `web/src/api.ts`.
+4. **El cliente**: el tipo de la respuesta y una función en el archivo de su tema, en `web/src/api/`.
 5. **La página o el componente** en `web/src/pages/`; una ruta en `main.tsx` (y un `NavLink` para una página principal). Use `usePoll` para cargar y refrescar.
 6. **El libro**: la [referencia de la API](../reference/api.md), y el capítulo de la guía al que pertenece la función.
 
@@ -65,7 +65,8 @@ Ejemplo: `GET /api/apps/{app}/pods`.
 
 ## Cambiar la base de datos {#change-the-database}
 
-1. Agregue `internal/store/migrations/000N_que.sql`. Nunca edite una migración que ya corrió en algún lado.
+1. Agregue `internal/store/migrations/<fecha>T<hora>_que.sql`, con el momento en que la escribe en UTC: `date -u +%Y%m%dT%H%M` da `20261219T0315`. Las numeradas (`0001_` a `0117_`) están cerradas: dos ramas abiertas tomaban el mismo número siguiente. Nunca edite ni renombre una migración que ya corrió en algún lado.
+    Cada una corre una sola vez, por su nombre. Una que se integra después de otra más nueva también corre, así que una base en uso y una vacía pueden aplicar las de dos ramas en distinto orden: cada una debe valerse sola. Si la suya necesita la tabla de otra, integre primero esa y póngale a la suya una fecha posterior; las pruebas empiezan con una base vacía y fallan si el orden está mal.
 2. Agregue métodos al almacén, cada uno con un comentario de documentación, SQL simple y `ErrNotFound` para las filas que no existen.
 3. Pruebas en `internal/store/store_test.go` (corren contra el Postgres de prueba).
 4. La migración corre sola en el siguiente arranque de la plataforma.

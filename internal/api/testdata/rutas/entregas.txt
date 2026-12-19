@@ -1,0 +1,7 @@
+# The routes of entregas (rutas_entregas.go); TestRutas says what each word means.
+GET /api/apps/{app}/ambientes org guest
+POST /api/apps/{app}/ambientes/{ambiente}/promover org admin
+GET /api/apps/{app}/releases org guest
+GET /api/apps/{app}/releases/{number}/evidence org guest
+GET /api/apps/{app}/releases/{number}/tasks/{task}/log org guest
+POST /api/apps/{app}/rollback org admin

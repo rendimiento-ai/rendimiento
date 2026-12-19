@@ -19,11 +19,11 @@ import (
 // link of the branch that writes the rule into renovate.json.
 
 // retencionesRoutes adds the routes of an app's retentions.
-func (s *Server) retencionesRoutes(auth func(role, pattern string, h func(http.ResponseWriter, *http.Request, string))) {
-	auth(store.MemberGuest, "GET /api/apps/{app}/retenciones", s.appRetenciones)
-	auth(store.MemberCollaborator, "POST /api/apps/{app}/retenciones", s.retener)
-	auth(store.MemberCollaborator, "POST /api/apps/{app}/retenciones/{id}/levantar", s.levantarRetencion)
-	auth(store.MemberGuest, "GET /api/runs/{id}/fijadas", s.runFijadas)
+func (s *Server) retencionesRoutes(r *rutas) {
+	r.auth(store.MemberGuest, "GET /api/apps/{app}/retenciones", s.appRetenciones)
+	r.auth(store.MemberCollaborator, "POST /api/apps/{app}/retenciones", s.retener)
+	r.auth(store.MemberCollaborator, "POST /api/apps/{app}/retenciones/{id}/levantar", s.levantarRetencion)
+	r.auth(store.MemberGuest, "GET /api/runs/{id}/fijadas", s.runFijadas)
 }
 
 // runFijadas are the pins a branch's run adds without a retention: its

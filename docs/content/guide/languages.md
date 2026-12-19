@@ -36,5 +36,5 @@ So messages stored long ago translate too, and code that makes messages needs no
 
 ## Adding text
 
-- **In the UI**, write the phrase in English inside `t("…")` (or `tn(n, "one", "many")` for a count) and add its Spanish to `web/src/i18n/es.ts`. `npm run typecheck` fails if a phrase has no Spanish or its `{placeholders}` differ.
-- **In Go**, make the message with `M("format %s", value)` and add the format's Spanish to `internal/i18n/es.go`. `TestCatalog` fails if a format has no Spanish or a different number of values.
+- **In the UI**, write the phrase in English inside `t("…")` (or `tn(n, "one", "many")` for a count) and add its Spanish to its area's file in `web/src/i18n/es/` (`servidores.ts`, `gitops.ts`…; a new area, a new file, found by itself). `npm run typecheck` fails if a phrase has no Spanish if its `{placeholders}` differ, or if two files have the same phrase.
+- **In Go**, make the message with `M("format %s", value)` and add the format's Spanish to its area's file, `internal/i18n/es_<area>.go`. `TestCatalog` fails if a format has no Spanish or a different number of values, or is in two files.

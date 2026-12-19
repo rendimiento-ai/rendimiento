@@ -27,7 +27,6 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/rendimiento-ai/rendimiento/api/v1alpha1"
-	"github.com/rendimiento-ai/rendimiento/instalar"
 	"github.com/rendimiento-ai/rendimiento/internal/abiertas"
 	"github.com/rendimiento-ai/rendimiento/internal/actualizar"
 	"github.com/rendimiento-ai/rendimiento/internal/addon"
@@ -57,13 +56,11 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/notify"
 	"github.com/rendimiento-ai/rendimiento/internal/platform"
 	"github.com/rendimiento-ai/rendimiento/internal/probados"
-	"github.com/rendimiento-ai/rendimiento/internal/procedencia"
 	"github.com/rendimiento-ai/rendimiento/internal/render"
 	"github.com/rendimiento-ai/rendimiento/internal/renovate"
 	"github.com/rendimiento-ai/rendimiento/internal/restoredrill"
 	"github.com/rendimiento-ai/rendimiento/internal/selfupdate"
 	"github.com/rendimiento-ai/rendimiento/internal/senales"
-	"github.com/rendimiento-ai/rendimiento/internal/sso"
 	"github.com/rendimiento-ai/rendimiento/internal/store"
 	"github.com/rendimiento-ai/rendimiento/internal/trampas"
 	"github.com/rendimiento-ai/rendimiento/internal/universe"
@@ -168,6 +165,7 @@ type Server struct {
 	Integrar   agentes.Integrar
 	AgentLang  string
 	routes     []route     // authenticated routes and their roles (see Handler)
+	publicas   []route     // routes that need no session (see rutas)
 	fallas     ritmoFallas // reports of the UI's error pages, per session (fallas.go)
 	SetupToken string      // guards the one-time GitHub App setup
 	AppName    string      // name for the GitHub App, e.g. "rendimiento-example"
@@ -280,490 +278,47 @@ const sessionCookie = "rendimiento_session"
 // session-protected /api routes and the embedded UI.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
-	// The public half of the key the platform signs images with (encargo
-	// 117), for `cosign verify --key`: public, like any public key.
-	mux.HandleFunc("GET /api/firma/cosign.pub", func(w http.ResponseWriter, r *http.Request) {
-		if s.Platform == nil || s.Platform.Firmas == nil {
-			http.Error(w, "this platform signs no images", http.StatusNotFound)
-			return
-		}
-		pub, err := procedencia.PublicaPEM(&s.Platform.Firmas.Llave.PublicKey)
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-		w.Header().Set("Content-Type", "application/x-pem-file")
-		_, _ = w.Write(pub)
-	})
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
-		// The window of rendimiento for Windows follows the version inside
-		// it; only this computer is told, not the internet.
-		if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil && net.ParseIP(host).IsLoopback() && s.Version != "" {
-			w.Header().Set("X-Rendimiento-Version", s.Version)
-		}
-		io.WriteString(w, "ok")
-	})
-	mux.HandleFunc("GET /llms.txt", s.llmsTxt)
+	s.routes, s.publicas = nil, nil
+	r := &rutas{s: s, mux: mux}
+	// One line per topic: its routes are in rutas_<topic>.go, and the list the
+	// test holds them to in testdata/rutas/<topic>.txt.
+	s.rutasGeneral(r.de("general"))
+	s.rutasAplicaciones(r.de("aplicaciones"))
+	s.rutasEjecuciones(r.de("ejecuciones"))
+	s.rutasEntregas(r.de("entregas"))
+	s.rutasEntorno(r.de("entorno"))
+	s.rutasCapacidad(r.de("capacidad"))
+	s.rutasServidores(r.de("servidores"))
+	s.rutasGitops(r.de("gitops"))
+	s.rutasSeguridad(r.de("seguridad"))
+	s.rutasPermisos(r.de("permisos"))
+	s.rutasAgentes(r.de("agentes"))
+	s.rutasEncargos(r.de("encargos"))
+	s.rutasRuta(r.de("ruta"))
+	s.rutasPlaza(r.de("plaza"))
+	s.rutasUniverso(r.de("universo"))
+	s.rutasServicios(r.de("servicios"))
+	s.rutasNumeros(r.de("numeros"))
+	s.rutasProblemas(r.de("problemas"))
+	s.rutasComplementos(r.de("complementos"))
+	s.rutasForjas(r.de("forjas"))
+	s.rutasAcceso(r.de("acceso"))
+	s.rutasInstalacion(r.de("instalacion"))
+	s.rutasSitio(r.de("sitio"))
+	s.rutasMercado(r.de("mercado"))
+	s.rutasCopias(r.de("copias"))
+	s.rutasRetenciones(r.de("retenciones"))
 
-	// Public endpoints.
-	mux.HandleFunc("POST /api/webhooks/github", s.webhook)
-	// Who answers at this address: the test of a new BASE_URL.
-	mux.HandleFunc("GET "+probados.RutaIdentidad, s.identidad)
-	mux.HandleFunc("POST "+gitlab.WebhookPath, s.gitlabWebhook)
-	mux.HandleFunc("GET "+gitlab.CallbackPath, s.gitlabCallback)
-	mux.HandleFunc("GET /api/auth/gitlab/{id}", s.gitlabLogin)
-	mux.HandleFunc("POST "+bitbucket.WebhookPath, s.bitbucketWebhook)
-	mux.HandleFunc("GET "+bitbucket.CallbackPath, s.bitbucketCallback)
-	mux.HandleFunc("GET /api/auth/bitbucket/{id}", s.bitbucketLogin)
-	mux.HandleFunc("POST "+forgejo.WebhookPath, s.forgejoWebhook)
-	mux.HandleFunc("GET "+forgejo.CallbackPath, s.forgejoCallback)
-	mux.HandleFunc("GET /api/auth/forgejo/{id}", s.forgejoLogin)
-	// Signing in without a forja (internal/api/sso.go).
-	mux.HandleFunc("GET "+sso.CallbackPath, s.oidcCallback)
-	mux.HandleFunc("GET /api/auth/oidc/{id}", s.oidcLogin)
-	mux.HandleFunc("POST /api/auth/ldap/{id}", s.ldapLogin)
-	mux.HandleFunc("POST /api/auth/ldap/{id}/factor", s.ldapFactor)
-	if !s.StatsInternalOnly {
-		mux.HandleFunc("GET /api/public/stats", s.publicStats)
-	}
-	mux.HandleFunc("GET /api/public/activity", s.publicActivity)
-	mux.HandleFunc("GET /api/auth/login", s.login)
-	mux.HandleFunc("GET /api/auth/callback", s.callback)
-	mux.HandleFunc("POST /api/auth/logout", s.logout)
-	mux.HandleFunc("GET /demo/{code}", s.openDemo)
-	mux.HandleFunc("GET /instalar", func(w http.ResponseWriter, _ *http.Request) {
-		// curl -fsSL https://rendimiento.ai/instalar | sh
-		w.Header().Set("Content-Type", "text/x-shellscript; charset=utf-8")
-		_, _ = w.Write(instalar.Script)
-	})
-	mux.HandleFunc("POST /api/senales", s.recibirSenal)
-	mux.HandleFunc("POST /api/senales/comentarios", s.recibirOpinion)
-	mux.HandleFunc("GET /api/senales/comentarios/{id}/respuesta", s.respuestaOpinion)
-	mux.HandleFunc("GET /api/setup/status", s.setupStatus)
-	mux.HandleFunc("GET /api/setup/github", s.setupStart)
-	mux.HandleFunc("GET /api/setup/github/callback", s.setupCallback)
-	// Installing with GitLab or Bitbucket (internal/api/instalar.go).
-	mux.HandleFunc("POST /api/setup/token", s.setupToken)
-	mux.HandleFunc("POST /api/setup/gitlab", s.setupGitLab)
-	mux.HandleFunc("POST /api/setup/bitbucket", s.setupBitbucket)
-	mux.HandleFunc("POST /api/setup/forgejo", s.setupForgejo)
-
-	// Everything else requires a session.
-	// Everything else requires a session, and each route says the least
-	// role it takes in the organization (guest reads; collaborator also
-	// acts; admin also deploys and administers). Routes is what the test
-	// walks to check no route is open to less than it should be.
-	s.routes = nil
-	auth := func(role, pattern string, h func(http.ResponseWriter, *http.Request, string)) {
-		s.routes = append(s.routes, route{pattern: pattern, role: role})
-		mux.Handle(pattern, s.requireRole(false, role, s.anotando(pattern, false, h)))
-	}
-	// plat is a platform route: the cluster, add-ons, the platform itself.
-	// It takes the role in the platform's own (default) organization, so
-	// people of other organizations never see the cluster's insides.
-	plat := func(role, pattern string, h func(http.ResponseWriter, *http.Request, string)) {
-		s.routes = append(s.routes, route{pattern: pattern, role: role, platform: true})
-		if s.Kube == nil && clusterOnly(pattern) {
-			h = func(w http.ResponseWriter, _ *http.Request, _ string) {
-				httpError(w, http.StatusServiceUnavailable, "this computer has no cluster: this page is for rendimiento on Kubernetes")
-			}
-		}
-		mux.Handle(pattern, s.requireRole(true, role, s.anotando(pattern, true, h)))
-	}
-	// anonima is the one way to keep a change out of the bitácora: a route
-	// whose row would say who did something that is kept without a name.
-	// porque says why; TestRoutesOutOfTheBitacora lists every such route.
-	anonima := func(role, pattern, porque string, h func(http.ResponseWriter, *http.Request, string)) {
-		s.routes = append(s.routes, route{pattern: pattern, role: role, sinBitacora: porque})
-		mux.Handle(pattern, s.requireRole(false, role, h))
-	}
-	auth(store.MemberGuest, "GET /api/me", s.me)
-	// The person's accounts on other forjas, linked to them (internal/api/forjas.go).
-	auth(store.MemberGuest, "GET /api/me/identities", s.myIdentities)
-	auth(store.MemberGuest, "POST /api/me/identities/gitlab/{id}", s.linkGitLab)
-	auth(store.MemberGuest, "POST /api/me/identities/bitbucket/{id}", s.linkBitbucket)
-	auth(store.MemberGuest, "POST /api/me/identities/forgejo/{id}", s.linkForgejo)
-	auth(store.MemberGuest, "POST /api/me/identities/oidc/{id}", s.linkOIDC)
-	auth(store.MemberGuest, "POST /api/me/identities/ldap/{id}", s.linkLDAP)
-	// The organization's sign-in connections (internal/api/sso.go).
-	auth(store.MemberAdmin, "GET /api/sso", s.listSSO)
-	auth(store.MemberAdmin, "POST /api/sso", s.addSSO)
-	auth(store.MemberAdmin, "PUT /api/sso/{id}", s.putSSO)
-	auth(store.MemberAdmin, "DELETE /api/sso/{id}", s.deleteSSO)
-	auth(store.MemberAdmin, "POST /api/sso/{id}/probar", s.probarSSO)
-	auth(store.MemberAdmin, "GET /api/sso/factors", s.orgFactors)
-	auth(store.MemberAdmin, "DELETE /api/sso/{id}/factors/{login}", s.removeFactor)
-	auth(store.MemberGuest, "GET /api/me/factors", s.myFactors)
-	auth(store.MemberGuest, "POST /api/me/factors/{id}/recovery", s.newRecoveryCodes)
-	auth(store.MemberGuest, "POST /api/me/factors/{id}/remove", s.removeMyFactor)
-	auth(store.MemberGuest, "DELETE /api/me/identities", s.unlinkIdentity)
-	// Where the apps' code lives: GitHub and the GitLabs connected here.
-	plat(store.MemberGuest, "GET /api/forjas", s.listForjas)
-	plat(store.MemberAdmin, "POST /api/forjas/gitlab", s.connectGitLab)
-	plat(store.MemberAdmin, "POST /api/forjas/gitlab/{id}/authorize", s.reauthorizeGitLab)
-	plat(store.MemberAdmin, "DELETE /api/forjas/gitlab/{id}", s.deleteGitLab)
-	plat(store.MemberAdmin, "GET /api/forjas/gitlab/{id}/acceso", s.forjaAcceso(gitlab.Name))
-	auth(store.MemberAdmin, "GET /api/forjas/gitlab/{id}/projects", s.gitlabProjects)
-	plat(store.MemberAdmin, "POST /api/forjas/bitbucket", s.connectBitbucket)
-	plat(store.MemberAdmin, "POST /api/forjas/bitbucket/{id}/authorize", s.reauthorizeBitbucket)
-	plat(store.MemberAdmin, "DELETE /api/forjas/bitbucket/{id}", s.deleteBitbucket)
-	plat(store.MemberAdmin, "GET /api/forjas/bitbucket/{id}/acceso", s.forjaAcceso(bitbucket.Name))
-	auth(store.MemberAdmin, "GET /api/forjas/bitbucket/{id}/repos", s.bitbucketRepos)
-	plat(store.MemberAdmin, "POST /api/forjas/forgejo", s.connectForgejo)
-	plat(store.MemberAdmin, "POST /api/forjas/forgejo/{id}/authorize", s.reauthorizeForgejo)
-	plat(store.MemberAdmin, "DELETE /api/forjas/forgejo/{id}", s.deleteForgejo)
-	plat(store.MemberAdmin, "GET /api/forjas/forgejo/{id}/acceso", s.forjaAcceso(forgejo.Name))
-	auth(store.MemberAdmin, "GET /api/forjas/forgejo/{id}/repos", s.forgejoRepos)
-	// The home page as each person lays it out, and the default (internal/api/inicio.go).
-	auth(store.MemberGuest, "GET /api/inicio", s.verInicio)
-	auth(store.MemberGuest, "PUT /api/inicio", s.putInicio)
-	auth(store.MemberGuest, "DELETE /api/inicio", s.borrarInicio)
-	plat(store.MemberAdmin, "PUT /api/inicio/predeterminado", s.putInicioPredeterminado)
-	plat(store.MemberAdmin, "DELETE /api/inicio/predeterminado", s.borrarInicioPredeterminado)
-	// How the interface is used, as totals (internal/api/uso.go).
-	anonima(store.MemberGuest, "POST /api/uso", "the interface's use is kept as totals: a row would tie each batch to who sent it", s.anotarUso)
-	plat(store.MemberAdmin, "GET /api/uso", s.verUso)
-	plat(store.MemberAdmin, "GET /api/uso/etapas", s.verEtapas)
-	plat(store.MemberAdmin, "PUT /api/uso", s.putUso)
-	// The UI's error pages, reported to the Problems page.
-	anonima(store.MemberGuest, "POST /api/fallas", "who saw a broken page is not kept", s.recibirFalla)
-	// Writing to the team from this installation, and its answers (decision 145).
-	auth(store.MemberGuest, "GET /api/al-equipo", s.abrirMisComentarios)
-	auth(store.MemberGuest, "POST /api/al-equipo", s.enviarMiComentario)
-	auth(store.MemberGuest, "GET /api/al-equipo/sin-ver", s.respuestasEquipoSinVer)
-	auth(store.MemberGuest, "GET /api/orgs", s.listOrgs)
-	plat(store.MemberAdmin, "POST /api/orgs", s.createOrg)
-	auth(store.MemberGuest, "POST /api/orgs/{id}/switch", s.switchOrg)
-	auth(store.MemberGuest, "GET /api/members", s.listMembers)
-	auth(store.MemberGuest, "GET /api/ia", s.iaView)
-	auth(store.MemberAdmin, "PUT /api/ia", s.putIA)
-	auth(store.MemberAdmin, "PUT /api/ia/agentes", s.putIAAgentes)
-	auth(store.MemberCollaborator, "POST /api/ia/test", s.testIA)
-	auth(store.MemberGuest, "GET /api/ia/cuentas", s.iaCuentas)
-	plat(store.MemberAdmin, "GET /api/ia/orgs", s.iaOrgs)
-	plat(store.MemberAdmin, "GET /api/ia/local", s.getLocalModel)
-	plat(store.MemberAdmin, "PUT /api/ia/local", s.putLocalModel)
-	plat(store.MemberAdmin, "POST /api/ia/local/probe", s.probeLocal)
-	plat(store.MemberAdmin, "PUT /api/ia/orgs/{id}/allowance", s.putIAAllowance)
-	plat(store.MemberAdmin, "PUT /api/ia/cap", s.putIACap)
-	// Platicar una entrada: a conversation about a Ruta entry (platica.go).
-	s.platicaRoutes(auth)
-	s.ayudanteRoutes(auth)
-	s.buscarRoutes(auth)
-	auth(store.MemberAdmin, "PUT /api/members/{login}", s.putMember)
-	auth(store.MemberAdmin, "DELETE /api/members/{login}", s.deleteMember)
-	auth(store.MemberAdmin, "GET /api/demo-links", s.listDemoLinks)
-	auth(store.MemberAdmin, "POST /api/demo-links", s.createDemoLink)
-	auth(store.MemberAdmin, "DELETE /api/demo-links/{id}", s.deleteDemoLink)
-	auth(store.MemberAdmin, "GET /api/installations", s.installations)
-	auth(store.MemberAdmin, "GET /api/installations/{id}/repos", s.repos)
-	auth(store.MemberAdmin, "POST /api/installations/{id}/connect", s.connectInstallation)
-	auth(store.MemberAdmin, "DELETE /api/installations/{id}", s.disconnectInstallation)
-	plat(store.MemberAdmin, "GET /api/org-installations", s.orgInstallations)
-	plat(store.MemberAdmin, "PUT /api/org-installations/{id}", s.giveInstallation)
-	plat(store.MemberAdmin, "DELETE /api/org-installations/{id}", s.takeInstallation)
-	auth(store.MemberAdmin, "GET /api/zones", s.zones)
-	plat(store.MemberGuest, "GET /api/environment", s.environment)
-	plat(store.MemberAdmin, "GET /api/environment/restore-drills", s.restoreDrills)
-	plat(store.MemberAdmin, "GET /api/environment/restore-drills/targets", s.restoreDrillTargets)
-	plat(store.MemberAdmin, "GET /api/environment/restore-drills/{id}", s.restoreDrillResult)
-	plat(store.MemberAdmin, "POST /api/environment/restore-drills", s.queueRestoreDrill)
-	plat(store.MemberGuest, "GET /api/environment/capacity", s.getCapacity)
-	plat(store.MemberAdmin, "PUT /api/environment/capacity", s.putCapacity)
-	// «Sugerir»: what the last two weeks say of the capacity (encargo 128).
-	plat(store.MemberAdmin, "GET /api/environment/capacity/sugerir", s.sugerirCapacidad)
-	plat(store.MemberAdmin, "GET /api/environment/trampas", s.getTrampas)
-	plat(store.MemberAdmin, "POST /api/environment/trampas/probar", s.probarTrampas)
-	plat(store.MemberAdmin, "POST /api/environment/trampas/rotar", s.rotarTrampas)
-	// «What leaves here» (encargo 110): the list, and the test from a pod.
-	// Servers of one's own, over SSH, for environments (internal/api/servidores.go, encargo 163).
-	plat(store.MemberAdmin, "GET /api/servidores", s.listarServidores)
-	plat(store.MemberAdmin, "POST /api/servidores", s.crearServidor)
-	plat(store.MemberAdmin, "PUT /api/servidores/{nombre}", s.cambiarServidor)
-	plat(store.MemberAdmin, "DELETE /api/servidores/{nombre}", s.borrarServidor)
-	plat(store.MemberAdmin, "POST /api/servidores/{nombre}/probar", s.probarServidor)
-	plat(store.MemberAdmin, "POST /api/servidores/{nombre}/huella", s.confirmarHuella)
-	plat(store.MemberAdmin, "GET /api/servidores/{nombre}/corre", s.correServidor)
-	plat(store.MemberAdmin, "GET /api/environment/externos", s.getExternos)
-	plat(store.MemberAdmin, "POST /api/environment/externos/probar", s.probarExternos)
-	// The mirror of OSV at home (encargo 169): one computer has it too.
-	plat(store.MemberAdmin, "GET /api/osv/volcados", s.getVolcadosOSV)
-	plat(store.MemberAdmin, "PUT /api/osv/volcados/{eco}/partes/{n}", s.putParteOSV)
-	plat(store.MemberAdmin, "POST /api/osv/volcados/{eco}/cargar", s.cargarVolcadoOSV)
-	plat(store.MemberAdmin, "DELETE /api/osv/volcados/{eco}", s.borrarVolcadoOSV)
-	// A node's drawer: what it did, and what a node «a ratos» does (nodos.go).
-	plat(store.MemberGuest, "GET /api/environment/nodes/{node}/cifras", s.cifrasNodo)
-	plat(store.MemberAdmin, "PUT /api/environment/a-ratos/{node}", s.putARatos)
-	// The infrastructure agent (agente_infra.go).
-	plat(store.MemberGuest, "GET /api/environment/agente", s.getAgenteInfra)
-	plat(store.MemberAdmin, "PUT /api/environment/agente", s.putAgenteInfra)
-	plat(store.MemberAdmin, "POST /api/environment/agente/mirar", s.mirarAgenteInfra)
-	plat(store.MemberAdmin, "POST /api/environment/agente/hallazgos/{id}/hacer", s.hacerAgenteInfra)
-	plat(store.MemberAdmin, "POST /api/environment/agente/hallazgos/{id}/no-ahora", s.noAhoraAgenteInfra)
-	// The platform's live settings show how the cluster is laid out: its
-	// administrators only, to read them too.
-	plat(store.MemberAdmin, "GET /api/environment/settings", s.getSettings)
-	plat(store.MemberAdmin, "GET /api/environment/settings/boundary-check", s.boundaryCheck)
-	plat(store.MemberAdmin, "PUT /api/environment/settings/{key}", s.putSetting)
-	plat(store.MemberAdmin, "DELETE /api/environment/settings/{key}", s.deleteSetting)
-	// Keys and settings: the keys are tested before they are saved, and
-	// never shown (internal/api/llaves.go).
-	plat(store.MemberAdmin, "GET /api/llaves", s.getLlaves)
-	plat(store.MemberAdmin, "POST /api/llaves/{llave}", s.postLlave)
-	plat(store.MemberAdmin, "POST /api/ajustes-probados/{ajuste}/prueba", s.probarAjuste)
-	plat(store.MemberAdmin, "POST /api/ajustes-probados/{ajuste}", s.cambiarAjuste)
-	plat(store.MemberAdmin, "DELETE /api/ajustes-probados/{ajuste}", s.volverAjuste)
-	plat(store.MemberGuest, "GET /api/platform/version", s.platformVersion)
-	plat(store.MemberAdmin, "GET /api/platform/published", s.platformPublished)
-	plat(store.MemberAdmin, "POST /api/platform/install", s.platformInstall)
-	plat(store.MemberAdmin, "POST /api/platform/back", s.platformBack)
-	plat(store.MemberAdmin, "PUT /api/platform/auto-update", s.platformAutoUpdate)
-	plat(store.MemberAdmin, "POST /api/platform/update", s.updatePlatform)
-	// Updating without internet (encargo 122): a signed package, uploaded
-	// in pieces or put in IMPORTAR_DIR (importar.go).
-	plat(store.MemberAdmin, "GET /api/platform/importar", s.getImportar)
-	plat(store.MemberAdmin, "PUT /api/platform/importar/partes/{n}", s.putParteImportar)
-	plat(store.MemberAdmin, "POST /api/platform/importar", s.pedirImportar)
-	// Dormir and Despertar, on a computer (internal/api/dormir.go).
-	plat(store.MemberGuest, "GET /api/dormir", s.getDormir)
-	plat(store.MemberAdmin, "POST /api/dormir", s.postDormir)
-	plat(store.MemberAdmin, "POST /api/despertar", s.postDespertar)
-	plat(store.MemberAdmin, "PUT /api/dormir/opciones", s.putDormirOpciones)
-	plat(store.MemberGuest, "GET /api/services", s.services)
-	plat(store.MemberGuest, "GET /api/stats/delivery", s.delivery)
-	auth(store.MemberGuest, "GET /api/stats/visits", s.visitsSummary)
-	plat(store.MemberAdmin, "GET /api/registro", s.listRegistro)
-	// The lookout on the Log page (internal/api/vigia.go).
-	plat(store.MemberAdmin, "GET /api/vigia", s.getVigia)
-	plat(store.MemberAdmin, "GET /api/vigia/nuevos", s.vigiaNuevos)
-	plat(store.MemberAdmin, "PUT /api/vigia", s.putVigia)
-	plat(store.MemberAdmin, "POST /api/vigia/revisar", s.revisarVigia)
-	plat(store.MemberAdmin, "POST /api/vigia/hallazgos/{id}/encargo", s.decidirHallazgo(store.HallazgoEncargo))
-	plat(store.MemberAdmin, "POST /api/vigia/hallazgos/{id}/ruta", s.decidirHallazgo(store.HallazgoRuta))
-	plat(store.MemberAdmin, "POST /api/vigia/hallazgos/{id}/descartar", s.decidirHallazgo(store.HallazgoDescartado))
-	plat(store.MemberGuest, "GET /api/problems", s.listProblems)
-	plat(store.MemberGuest, "GET /api/problems/count", s.problemCount)
-	plat(store.MemberCollaborator, "POST /api/problems/{id}/dismiss", s.dismissProblem)
-	plat(store.MemberGuest, "GET /api/problems/se-reparan", s.seReparan)
-	plat(store.MemberAdmin, "PUT /api/problems/se-reparan", s.putSeRepara)
-	auth(store.MemberGuest, "GET /api/ruta", s.listRuta)
-	auth(store.MemberCollaborator, "POST /api/ruta", s.addRuta)
-	auth(store.MemberCollaborator, "PUT /api/ruta/{id}", s.updateRuta)
-	auth(store.MemberCollaborator, "POST /api/ruta/{id}/archive", s.archiveRuta)
-	auth(store.MemberGuest, "GET /api/ruta/activity", s.rutaActivity)
-	// What is known of the open to-dos, and a person's «Sigue abierto» (Ruta 267).
-	auth(store.MemberGuest, "GET /api/ruta/estado", s.rutaEstado)
-	auth(store.MemberCollaborator, "POST /api/ruta/{id}/sigue-abierto", s.sigueAbierto)
-	auth(store.MemberGuest, "GET /api/ruta/portada", s.portada)
-	// «Ahora»: which agent works on what, and its last call (Ruta 267).
-	auth(store.MemberGuest, "GET /api/ruta/ahora", s.rutaAhora)
-	// Lo aprendido: the lessons each part learned, and what people teach it (lecciones.go).
-	auth(store.MemberGuest, "GET /api/lecciones", s.listLecciones)
-	auth(store.MemberGuest, "GET /api/lecciones/{id}", s.getLeccion)
-	auth(store.MemberCollaborator, "POST /api/lecciones", s.ensenarLeccion)
-	auth(store.MemberCollaborator, "PUT /api/lecciones/{id}", s.editarLeccion)
-	auth(store.MemberCollaborator, "POST /api/lecciones/{id}/estado", s.estadoLeccion)
-	// The bitácora: every action, by people and agents (collaborators and
-	// administrators: arguments can show more than guests should see).
-	// The señales de vida: what this installation sends, for the operators.
-	plat(store.MemberAdmin, "GET /api/senales/estado", s.verSenales)
-	// The comments people write to the team, where they are received (decision 145).
-	plat(store.MemberAdmin, "GET /api/opiniones", s.listarOpiniones)
-	plat(store.MemberAdmin, "GET /api/opiniones/cuenta", s.cuentaOpiniones)
-	plat(store.MemberAdmin, "GET /api/opiniones/{id}", s.verOpinion)
-	plat(store.MemberAdmin, "PUT /api/opiniones/{id}", s.cambiarOpinion)
-	plat(store.MemberAdmin, "POST /api/opiniones/{id}/reclasificar", s.reclasificarOpinion)
-	plat(store.MemberAdmin, "POST /api/opiniones/{id}/respuesta", s.responderOpinion)
-	plat(store.MemberAdmin, "POST /api/opiniones/{id}/ruta", s.pasarOpinionALaRuta)
-	plat(store.MemberAdmin, "PUT /api/senales/estado", s.putSenales)
-	plat(store.MemberAdmin, "GET /api/senales/instalaciones", s.listarInstalaciones)
-	plat(store.MemberAdmin, "PUT /api/senales/instalaciones/{id}/equipo", s.marcarEquipo)
-	auth(store.MemberCollaborator, "GET /api/bitacora", s.listBitacora)
-	auth(store.MemberCollaborator, "GET /api/bitacora/verificar", s.verifyBitacora)
-	// Changes to production agents ask for; an administrator decides.
-	auth(store.MemberCollaborator, "GET /api/aprobaciones", s.listAprobaciones)
-	auth(store.MemberAdmin, "POST /api/aprobaciones/{id}/decidir", s.decidirAprobacion)
-	auth(store.MemberGuest, "GET /api/activity/stream", s.activityStream)
-	auth(store.MemberGuest, "GET /api/encargos", s.listEncargos)
-	auth(store.MemberCollaborator, "POST /api/encargos", s.createEncargo)
-	auth(store.MemberGuest, "GET /api/encargos/{id}", s.getEncargo)
-	auth(store.MemberCollaborator, "POST /api/encargos/{id}/review", s.reviewEncargo)
-	auth(store.MemberCollaborator, "POST /api/encargos/{id}/cancel", s.cancelEncargo)
-	auth(store.MemberCollaborator, "POST /api/encargos/{id}/soltar", s.soltarEncargo)
-	auth(store.MemberCollaborator, "POST /api/encargos/{id}/route", s.routeEncargo)
-	auth(store.MemberCollaborator, "POST /api/encargos/{id}/estimate", s.reestimateEncargo)
-	auth(store.MemberCollaborator, "POST /api/encargos/do", s.doEncargos)
-	auth(store.MemberGuest, "GET /api/encargos/cola", s.cola)
-	auth(store.MemberCollaborator, "POST /api/encargos/cola/orden", s.reorderCola)
-	auth(store.MemberCollaborator, "POST /api/encargos/{id}/app", s.setEncargoApp)
-	auth(store.MemberCollaborator, "POST /api/encargos/{id}/stop", s.stopEncargo)
-	auth(store.MemberCollaborator, "POST /api/encargos/{id}/actualizar", s.pedirActualizar)
-	// What the coding agent asks: a person answers, or passes it to their agent (preguntas.go).
-	auth(store.MemberCollaborator, "POST /api/encargos/{id}/answer", s.answerEncargo)
-	auth(store.MemberCollaborator, "POST /api/encargos/{id}/pass", s.passEncargo)
-	// What each agent may do (permisos.go): seen by members, changed by
-	// administrators; an agent's request answered (a no by a collaborator).
-	auth(store.MemberGuest, "GET /api/permisos", s.permisosView)
-	auth(store.MemberAdmin, "PUT /api/permisos/{sujeto}", s.putPermisos)
-	auth(store.MemberAdmin, "DELETE /api/permisos/dados/{id}", s.deletePermisoDado)
-	auth(store.MemberCollaborator, "POST /api/permisos/pedidos/{id}", s.answerPermiso)
-	// Rules finer than one mode (encargo 125), and «what may this key do?».
-	auth(store.MemberAdmin, "POST /api/permisos/reglas", s.postPermisoRegla)
-	auth(store.MemberAdmin, "PUT /api/permisos/reglas/{id}", s.putPermisoRegla)
-	auth(store.MemberAdmin, "DELETE /api/permisos/reglas/{id}", s.deletePermisoRegla)
-	auth(store.MemberGuest, "GET /api/permisos/simular", s.simularPermisos)
-	// What people say about agents' work (a cargo, an encargo), and agents'
-	// answers, which reach the person who commented in the bell.
-	auth(store.MemberGuest, "GET /api/comentarios", s.listComentarios)
-	auth(store.MemberCollaborator, "POST /api/comentarios", s.addComentario)
-	auth(store.MemberGuest, "GET /api/comentarios/respuestas", s.respuestasSinVer)
-	auth(store.MemberGuest, "POST /api/comentarios/vistos", s.verRespuestas)
-	auth(store.MemberAdmin, "GET /api/agent-keys", s.listAgentKeys)
-	auth(store.MemberAdmin, "POST /api/agent-keys", s.createAgentKey)
-	auth(store.MemberAdmin, "DELETE /api/agent-keys/{id}", s.revokeAgentKey)
-	auth(store.MemberAdmin, "PUT /api/agent-keys/{id}/modelo", s.putAgentKeyModelo)
-	plat(store.MemberGuest, "GET /api/addon-catalog", s.addonCatalog)
-	plat(store.MemberGuest, "GET /api/installed", s.listInstalled)
-	plat(store.MemberGuest, "GET /api/installed/{name}", s.getInstalled)
-	plat(store.MemberAdmin, "PUT /api/installed/{name}", s.putInstalled)
-	plat(store.MemberAdmin, "POST /api/installed/{name}/sync", s.syncInstalled)
-	plat(store.MemberAdmin, "PATCH /api/installed/{name}", s.patchInstalled)
-	plat(store.MemberAdmin, "DELETE /api/installed/{name}", s.deleteInstalled)
-	plat(store.MemberGuest, "GET /api/addons", s.listAddons)
-	plat(store.MemberGuest, "GET /api/addons/{addon}", s.getAddon)
-	plat(store.MemberAdmin, "PUT /api/addons/{addon}", s.putAddon)
-	plat(store.MemberGuest, "GET /api/addons/{addon}/runs", s.listAddonRuns)
-	plat(store.MemberCollaborator, "POST /api/addons/{addon}/runs", s.startAddonRun)
-	plat(store.MemberGuest, "GET /api/addons/{addon}/runs/{id}", s.getAddonRun)
-	auth(store.MemberGuest, "GET /api/apps/{app}/addons", s.appAddons)
-	auth(store.MemberCollaborator, "PUT /api/apps/{app}/addons/{addon}", s.putAppAddon)
-	auth(store.MemberAdmin, "PUT /api/apps/{app}/auto-encargo", s.putAppAutoEncargo)
-	auth(store.MemberAdmin, "PUT /api/apps/{app}/auto-merge", s.putAppAutoMerge)
-	auth(store.MemberAdmin, "PUT /api/apps/{app}/integration-queue", s.putAppIntegrationQueue)
-	// Where the app keeps its configuration in git (GitOps, encargo 157).
-	auth(store.MemberGuest, "GET /api/apps/{app}/gitops", s.getGitOps)
-	auth(store.MemberAdmin, "PUT /api/apps/{app}/gitops", s.putGitOps)
-	auth(store.MemberAdmin, "PUT /api/apps/{app}/gitops/renovate", s.putRenovateGit)
-	auth(store.MemberCollaborator, "POST /api/apps/{app}/gitops/export", s.exportGitOps)
-	auth(store.MemberGuest, "GET /api/apps/{app}/gitops/vista-previa", s.vistaPreviaGit)
-	auth(store.MemberCollaborator, "POST /api/apps/{app}/gitops/sincronizar", s.sincronizarGit)
-	auth(store.MemberAdmin, "POST /api/apps/{app}/gitops/desvio/{ambiente}/regresar", s.regresarDesvio)
-	auth(store.MemberAdmin, "POST /api/apps/{app}/gitops/desvio/{ambiente}/guardar", s.guardarDesvio)
-	// Other forms of the repository (encargo 160).
-	auth(store.MemberCollaborator, "POST /api/apps/{app}/gitops/promover/{ambiente}", s.promoverEnGit)
-	auth(store.MemberGuest, "GET /api/apps/{app}/gitops/desvio-ramas", s.desvioRamas)
-	// What runs there and git does not describe (encargo 162).
-	auth(store.MemberGuest, "GET /api/apps/{app}/corre", s.getCorre)
-	auth(store.MemberCollaborator, "POST /api/apps/{app}/corre/adoptar", s.adoptarCorre)
-	plat(store.MemberAdmin, "POST /api/corre/contenedores/{nombre}/quitar", s.quitarSuelto)
-	auth(store.MemberAdmin, "PUT /api/apps/{app}/solo-local", s.putAppSoloLocal)
-	// How the app's default branch is protected on its forja (encargo 141).
-	auth(store.MemberGuest, "GET /api/apps/{app}/proteccion", s.getProteccion)
-	auth(store.MemberCollaborator, "POST /api/apps/{app}/proteccion", s.revisarProteccion)
-	auth(store.MemberGuest, "GET /api/apps/{app}/proteccion/regla", s.reglaProteccion)
-	// Who enters an app: its list, kept by the organization's administrators.
-	auth(store.MemberAdmin, "GET /api/apps/{app}/members", s.getAppMembers)
-	auth(store.MemberAdmin, "PUT /api/apps/{app}/members", s.putAppList)
-	auth(store.MemberAdmin, "PUT /api/apps/{app}/members/{login}", s.putAppMember)
-	auth(store.MemberAdmin, "DELETE /api/apps/{app}/members/{login}", s.deleteAppMember)
-	plat(store.MemberAdmin, "POST /api/dns/sync", s.dnsSync)
-	plat(store.MemberAdmin, "POST /api/notifications/test", s.testNotification)
-	auth(store.MemberAdmin, "POST /api/propose", s.propose)
-	plat(store.MemberAdmin, "GET /api/namespaces/{name}/migration", s.migration)
-	plat(store.MemberGuest, "GET /api/mercado", s.listMercado)
-	plat(store.MemberCollaborator, "POST /api/mercado", s.openPuesto)
-	plat(store.MemberCollaborator, "POST /api/mercado/preview", s.previewMercado)
-	plat(store.MemberGuest, "GET /api/mercado/{app}", s.getPuesto)
-	plat(store.MemberCollaborator, "PUT /api/mercado/{app}", s.savePuesto)
-	auth(store.MemberGuest, "GET /api/apps", s.listApps)
-	auth(store.MemberAdmin, "POST /api/apps", s.createApp)
-	auth(store.MemberGuest, "GET /api/apps/{app}", s.getApp)
-	auth(store.MemberAdmin, "DELETE /api/apps/{app}", s.deleteApp)
-	auth(store.MemberGuest, "GET /api/apps/{app}/impact", s.deleteImpact)
-	auth(store.MemberGuest, "GET /api/apps/{app}/barda", s.appBarda)
-	auth(store.MemberAdmin, "POST /api/apps/{app}/disconnect", s.disconnectApp)
-	auth(store.MemberGuest, "GET /api/apps/{app}/runs", s.listRuns)
-	auth(store.MemberGuest, "GET /api/apps/{app}/nodos", s.appNodos)
-	auth(store.MemberGuest, "GET /api/apps/{app}/branch-kinds", s.branchKinds)
-	auth(store.MemberGuest, "GET /api/apps/{app}/caminos", s.appCaminos)
-	auth(store.MemberGuest, "GET /api/apps/{app}/abiertas", s.appAbiertas)
-	auth(store.MemberGuest, "GET /api/apps/{app}/choques", s.appChoques)
-	// Its live copies, on the Caminos tab (copias.go).
-	s.copiasRoutes(auth)
-	// Its dependency updates' reports, and putting it up to date (al_dia.go, decision 191).
-	s.alDiaRoutes(auth)
-	// The dependencies it holds back, and their Renovate rules (retenciones.go, encargo 143).
-	s.retencionesRoutes(auth)
-	// The security review of each run, and its passes (seguridad.go, encargo 167).
-	s.seguridadRoutes(auth)
-	s.seguridadAgenteRoutes(auth)
-	// The rungs in its Settings: suggestions, olfato and simulator (peldanos.go, encargo 174).
-	s.peldanosRoutes(auth)
-	auth(store.MemberGuest, "GET /api/apps/{app}/libreta", s.appLibreta)
-	auth(store.MemberCollaborator, "POST /api/apps/{app}/libreta", s.anotarPedido)
-	auth(store.MemberCollaborator, "POST /api/apps/{app}/libreta/{id}/discard", s.descartarPedido)
-	auth(store.MemberGuest, "GET /api/apps/{app}/mesa", s.appMesa)
-	auth(store.MemberCollaborator, "POST /api/apps/{app}/mesa/close", s.closeSpare)
-	auth(store.MemberGuest, "GET /api/mesa", s.mesaCounts)
-	auth(store.MemberGuest, "GET /api/corriendo", s.corriendo)
-	auth(store.MemberCollaborator, "POST /api/apps/{app}/runs", s.triggerRun)
-	auth(store.MemberGuest, "GET /api/universe", s.universe)
-	auth(store.MemberGuest, "GET /api/summary", s.getSummary)
-	auth(store.MemberCollaborator, "POST /api/summary/redo", s.redoSummary)
-	auth(store.MemberGuest, "GET /api/universe/spans", s.universeSpans)
-	auth(store.MemberGuest, "GET /api/universe/traces", s.universeTraces)
-	auth(store.MemberGuest, "GET /api/universe/traces/{id}", s.universeTrace)
-	auth(store.MemberGuest, "GET /api/apps/{app}/releases", s.listReleases)
-	auth(store.MemberGuest, "GET /api/apps/{app}/reliability", s.reliability)
-	auth(store.MemberGuest, "GET /api/apps/{app}/visits", s.visits)
-	auth(store.MemberGuest, "GET /api/apps/{app}/visits/{site}/sessions/{session}", s.visitActivity)
-	auth(store.MemberGuest, "GET /api/apps/{app}/releases/{number}/tasks/{task}/log", s.releaseTaskLog)
-	auth(store.MemberGuest, "GET /api/apps/{app}/releases/{number}/evidence", s.releaseEvidence)
-	auth(store.MemberAdmin, "POST /api/apps/{app}/rollback", s.rollback)
-	auth(store.MemberGuest, "GET /api/apps/{app}/ambientes", s.getAmbientes)
-	auth(store.MemberAdmin, "POST /api/apps/{app}/ambientes/{ambiente}/promover", s.promover)
-	auth(store.MemberGuest, "GET /api/apps/{app}/resources", s.resources)
-	auth(store.MemberAdmin, "GET /api/apps/{app}/secrets/{secret}", s.getSecret)
-	auth(store.MemberAdmin, "PUT /api/apps/{app}/secrets/{secret}", s.putSecret)
-	auth(store.MemberGuest, "GET /api/apps/{app}/preview-secrets", s.previewSecrets)
-	auth(store.MemberGuest, "GET /api/apps/{app}/events", s.appEvents)
-	auth(store.MemberGuest, "GET /api/runs/{id}", s.getRun)
-	auth(store.MemberCollaborator, "POST /api/runs/{id}/cancel", s.cancelRun)
-	auth(store.MemberCollaborator, "POST /api/runs/{id}/retry", s.retryRun)
-	auth(store.MemberCollaborator, "POST /api/runs/{id}/steps/{step}/run", s.correrPaso)
-	auth(store.MemberCollaborator, "POST /api/runs/{id}/ready", s.listaRun)
-	auth(store.MemberCollaborator, "POST /api/runs/{id}/merge", s.approveMerge)
-	auth(store.MemberGuest, "GET /api/runs/{id}/integration", s.integrationStatus)
-	auth(store.MemberCollaborator, "POST /api/runs/{id}/integration", s.requestIntegrationTest)
-	auth(store.MemberAdmin, "POST /api/runs/{id}/integration/publish", s.approveInternalPublication)
-	// The inbox «Para integrar»: what is ready in every app, merged from one place (bandeja.go, Ruta 272).
-	auth(store.MemberGuest, "GET /api/bandeja", s.getBandeja)
-	auth(store.MemberCollaborator, "POST /api/bandeja/integrar", s.bandejaIntegrar)
-	// When El Pregonero's summary of the day goes out (encargo 127).
-	auth(store.MemberGuest, "GET /api/bandeja/pregonero", s.getPregonero)
-	auth(store.MemberAdmin, "PUT /api/bandeja/pregonero", s.putPregonero)
-	auth(store.MemberCollaborator, "POST /api/runs/{id}/pull", s.openPull)
-	auth(store.MemberGuest, "GET /api/runs/{id}/fix", s.getRunFix)
-	auth(store.MemberCollaborator, "POST /api/runs/{id}/fix", s.runFix)
-	auth(store.MemberCollaborator, "POST /api/runs/{id}/fix/add", s.addFix)
-	auth(store.MemberGuest, "GET /api/runs/{id}/fixes/{fix}/log", s.fixRunLog)
-	auth(store.MemberGuest, "GET /api/runs/{id}/steps/{step}/log", s.stepLog)
-	auth(store.MemberGuest, "GET /api/runs/{id}/dry/{task}/log", s.dryTaskLog)
-	auth(store.MemberGuest, "GET /api/runs/{id}/events", s.runEvents)
-	auth(store.MemberGuest, "GET /api/runs/{id}/diagnosis", s.getDiagnosis)
-	auth(store.MemberCollaborator, "POST /api/runs/{id}/diagnosis", s.askDiagnosis)
-	auth(store.MemberCollaborator, "POST /api/runs/{id}/diagnosis/feedback", s.diagnosisFeedback)
-
-	mux.Handle("/", s.ui())
 	if s.MCP == nil {
 		return s.redirectHosts(s.guard(localized(s.registrando(mux))))
 	}
 	// /mcp has its own auth (agent keys) and speaks JSON-RPC, which the
 	// translating middleware must not touch.
 	outer := http.NewServeMux()
-	outer.Handle("/mcp", s.MCP)
+	r = &rutas{s: s, mux: outer, tema: "agentes"}
+	r.publica("/mcp", s.MCP.ServeHTTP)
 	if s.Git != nil {
-		outer.Handle("/git/", s.Git)
+		r.publica("/git/", s.Git.ServeHTTP)
 	}
 	outer.Handle("/", localized(s.registrando(mux)))
 	return s.redirectHosts(s.guard(outer))
@@ -862,17 +417,6 @@ func randomToken() string {
 	b := make([]byte, 32)
 	_, _ = rand.Read(b)
 	return hex.EncodeToString(b)
-}
-
-// route is an authenticated route, the least role it takes, and whether
-// that role counts in the platform's organization rather than the person's
-// current one.
-type route struct {
-	pattern, role string
-	platform      bool
-	// sinBitacora, when set, is why a change is kept out of the bitácora
-	// on purpose (registered with anonima): a row would say who did it.
-	sinBitacora string
 }
 
 type roleKey struct{}

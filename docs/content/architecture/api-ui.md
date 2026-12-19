@@ -63,7 +63,7 @@ A single-page app in `web/`: **React 19**, **TypeScript**, **Vite**, **react-rou
 | File | Role |
 |---|---|
 | `src/main.tsx` | Routes, top bar, sign-in gate |
-| `src/api.ts` | Every API call and response type, in one place |
+| `src/api/` | Every API call and response type, one file per area; `index.ts` joins them |
 | `src/components/ui.tsx` | Shared pieces: badges, `usePoll` (load and refresh), `Switch`, the resource tree |
 | `src/pages/*.tsx` | One file per page: Dashboard, NewApp, AppPage, RunPage, Services, Universe, Addons, Installed (add-on list, catalog, detail), Mercado, Ruta, Problems, Environment, Version, Setup |
 | `src/components/maqueta.ts` | The Universe's village, drawn on a canvas ([below](#the-universe)) |
@@ -73,7 +73,7 @@ A single-page app in `web/`: **React 19**, **TypeScript**, **Vite**, **react-rou
 Patterns used throughout:
 
 - **`usePoll(load, deps, intervalMs)`** fetches data and refreshes it on an interval; pages combine it with SSE where updates must be instant (logs).
-- **Types mirror the Go JSON.** `api.ts` declares interfaces matching the Go structs' JSON tags; keeping them in sync is manual today ([refactoring](../develop/refactoring.md#share-types-between-go-and-typescript)).
+- **Types mirror the Go JSON.** `src/api/` declares interfaces matching the Go structs' JSON tags; keeping them in sync is manual today ([refactoring](../develop/refactoring.md#share-types-between-go-and-typescript)).
 - **No global state library.** Each page owns its data; there is little shared state to justify one.
 
 ## The Universe

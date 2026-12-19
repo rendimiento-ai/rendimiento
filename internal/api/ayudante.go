@@ -22,9 +22,9 @@ import (
 
 // ayudanteRoutes are the helper's routes: anyone signed in, for their own
 // conversation.
-func (s *Server) ayudanteRoutes(auth func(role, pattern string, h func(http.ResponseWriter, *http.Request, string))) {
-	auth(store.MemberGuest, "GET /api/ayudante", s.getAyudante)
-	auth(store.MemberGuest, "POST /api/ayudante", s.postAyudante)
+func (s *Server) ayudanteRoutes(r *rutas) {
+	r.auth(store.MemberGuest, "GET /api/ayudante", s.getAyudante)
+	r.auth(store.MemberGuest, "POST /api/ayudante", s.postAyudante)
 }
 
 // AyudanteView is a person's conversation with the helper and the AIs it

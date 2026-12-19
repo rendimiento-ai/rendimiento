@@ -1,0 +1,34 @@
+# The routes of forjas (rutas_forjas.go); TestRutas says what each word means.
+GET /api/auth/bitbucket/{id} public
+GET /api/auth/forgejo/{id} public
+GET /api/auth/gitlab/{id} public
+GET /api/forjas platform guest
+POST /api/forjas/bitbucket platform admin
+GET /api/forjas/bitbucket/callback public
+DELETE /api/forjas/bitbucket/{id} platform admin
+GET /api/forjas/bitbucket/{id}/acceso platform admin
+POST /api/forjas/bitbucket/{id}/authorize platform admin
+GET /api/forjas/bitbucket/{id}/repos org admin
+POST /api/forjas/forgejo platform admin
+GET /api/forjas/forgejo/callback public
+DELETE /api/forjas/forgejo/{id} platform admin
+GET /api/forjas/forgejo/{id}/acceso platform admin
+POST /api/forjas/forgejo/{id}/authorize platform admin
+GET /api/forjas/forgejo/{id}/repos org admin
+POST /api/forjas/gitlab platform admin
+GET /api/forjas/gitlab/callback public
+DELETE /api/forjas/gitlab/{id} platform admin
+GET /api/forjas/gitlab/{id}/acceso platform admin
+POST /api/forjas/gitlab/{id}/authorize platform admin
+GET /api/forjas/gitlab/{id}/projects org admin
+GET /api/installations org admin
+DELETE /api/installations/{id} org admin
+POST /api/installations/{id}/connect org admin
+GET /api/installations/{id}/repos org admin
+GET /api/org-installations platform admin
+DELETE /api/org-installations/{id} platform admin
+PUT /api/org-installations/{id} platform admin
+POST /api/webhooks/bitbucket public
+POST /api/webhooks/forgejo public
+POST /api/webhooks/github public
+POST /api/webhooks/gitlab public
