@@ -2,6 +2,8 @@
 
 rendimiento anota cómo se usan sus propias páginas, para quitar clics donde más cuestan: qué páginas abre la gente, desde cuál, cuánto tardan en mostrar sus datos y qué botones principales se usan. Se guarda en la base de datos de rendimiento, en totales por día, y nunca dice quién. Los administradores de la plataforma lo ven en la página **Uso** (**Miembros → Uso de la interfaz**, o `/uso`), y ahí lo apagan.
 
+Elija 7, 14 o 30 días. En el teléfono, cada página medida tiene una tarjeta con su promedio, el porcentaje de cargas de dos segundos o más y la cantidad de mediciones. Arriba puede volver a **Números** o consultar **Señales de vida**.
+
 ## Qué se anota {#what-is-noted}
 
 En cada paso dentro de la interfaz, el navegador forma un renglón y envía la fila cada 15 segundos, y cuando la pestaña se oculta o se cierra:

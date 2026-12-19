@@ -1,8 +1,9 @@
-import { Link } from "react-router-dom";
+import { CabeceraCotija } from "../components/cotija";
+import { EscenaMetricas, RutasMetricas } from "../components/metricas";
 import { api, session } from "../api";
-import { usePoll } from "../components/ui";
+import { ErrorBox, usePoll } from "../components/ui";
 import { EsqBloques } from "../components/esqueleto";
-import { VisitsPanel } from "../components/visits";
+import { VisitorsSummary } from "../components/visits";
 import { DeliveryPanel } from "../components/delivery";
 import { t } from "../i18n";
 
@@ -12,16 +13,19 @@ import { t } from "../i18n";
  * line of it, with a link here.
  */
 export function Numeros() {
-  const { data: visitas, error } = usePoll(() => api.visitsSummary(), [], 300000);
+  const { data: visitas, error, reload } = usePoll(() => api.visitsSummary(), [], 300000);
   const listo = visitas || error !== undefined ? "" : undefined;
   return (
     <>
-      <h1>{t("Numbers")}</h1>
-      <p className="sub">{t("How your apps are visited and how often changes reach them. The home page keeps one line of this.")}</p>
+      <CabeceraCotija title={t("Numbers")} scene={<EscenaMetricas page="numeros" active={!!visitas?.configured && visitas.current.visitors > 0 && !error} />}>
+        <p className="sub">{t("How your apps are visited and how often changes reach them. The home page keeps one line of this.")}</p>
+      </CabeceraCotija>
+      <RutasMetricas page="numeros" />
       <div className="numeros" data-listo={listo}>
         <section id="visitas" aria-label={t("Visits")}>
-          {visitas && visitas.configured && (visitas.apps.length > 0 || visitas.platform)
-            ? <VisitsPanel esqueleto />
+          {error !== undefined ? <><ErrorBox error={error} /><button onClick={reload}>{t("Try again")}</button></>
+            : visitas && visitas.configured && (visitas.apps.length > 0 || visitas.platform)
+            ? <VisitorsSummary data={visitas} />
             : !visitas && error === undefined ? <EsqBloques alturas={[380]} /> : (
               <div className="card">
                 <h2 style={{ marginTop: 0 }}>{t("Visitors")}</h2>
@@ -37,11 +41,6 @@ export function Numeros() {
           <section id="entregas" aria-label={t("Delivery")}>
             <DeliveryPanel esqueleto />
           </section>
-        )}
-        {session.operator && (
-          <p className="small muted">
-            {t("How people use rendimiento's own pages, as totals without names:")} <Link to="/uso">{t("Use of the interface")} ▸</Link>
-          </p>
         )}
       </div>
     </>

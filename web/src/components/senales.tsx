@@ -15,7 +15,11 @@ const LIBRO = lang === "es" ? "https://aprende.rendimiento.ai/guide/senales/" : 
  * platform's operators.
  */
 export function Senales() {
-  const { data, error, setData } = usePoll(api.senales, [], 60000);
+  const state = usePoll(api.senales, [], 60000);
+  return <SenalesPanel {...state} />;
+}
+
+export function SenalesPanel({ data, error, setData }: ReturnType<typeof usePoll<Awaited<ReturnType<typeof api.senales>>>>) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>();
   // Failed: why. On its way: its title, the lines under it and the card with the next señal, in silhouette.
