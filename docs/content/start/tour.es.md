@@ -111,13 +111,14 @@ Una lista a la izquierda, con una caja de búsqueda sobre toda ella, y el comple
 
 ## Entorno {#environment}
 
-Todo aquello de lo que depende rendimiento, comprobado en vivo y dibujado como un pueblo de Cotija:
+Todo aquello de lo que depende rendimiento, comprobado en vivo. Su primera frase dice cómo va, y tiene seis secciones:
 
-- **El bando**: la versión de rendimiento que corre y, cuando hay una más nueva lista, el sello **Actualizar**.
-- **La calle**: cada nodo es una casa (el plano de control es la presidencia municipal, con su torre de reloj y la bandera que cada persona escoge con el botón de la bandera en la barra de arriba, junto al idioma; empieza con el país del navegador). Las ventanas encendidas dicen qué tan ocupado está su procesador, el guardapolvo rojo sube con su memoria y un papelito en la puerta avisa que algo anda mal. Toque una casa para ver su CPU, su memoria, sus condiciones y sus roles.
-- **Los letreros**: los proveedores (clúster, DNS, código fuente, registro) y algunos requisitos (correo, almacenamiento, la base de datos) cuelgan sobre la plaza. Un letrero abre su *ventanilla*: el proveedor en uso y los que vienen; para el DNS, la IP pública, cuándo cambió por última vez y un botón *Actualizar ahora*; para el correo, *Enviar un correo de prueba*; y los detalles y la **solución** cuando algo está mal.
-- **Avisos en la plaza**: un tablero de corcho con cada requisito que pide atención y cada pod o certificado con fallas.
-- **Lo que el pueblo necesita**: las comprobaciones agrupadas (clúster, red, TLS, construcción, integraciones), cada una *Correcto*, *Atención*, *Ausente* o *Error*, con detalles y una **solución** cuando algo está mal. Por ejemplo: el controlador de entrada, cert-manager y su emisor, las clases de almacenamiento, el grupo de BuildKit (cuántos demonios están listos), el registro, el aislamiento del espacio de nombres de construcción y la aplicación de GitHub.
+- **Estado**: los nodos listos, las aplicaciones en línea, la versión de la plataforma y los avisos abiertos. Abajo, una franja por cada cosa que necesita de usted, con su acción; **la calle de los nodos**, una casa para cada uno (las ventanas encendidas dicen qué tan ocupado está su procesador, el humo que trabaja mucho, y el reloj está en el que manda): presione una para ver su procesador, su memoria y lo que corrió hoy en él, y desde ahí abra su página en [Infraestructura](../environment/deploy.md#capacity). Al final, **Todas las revisiones** (clúster, red, TLS, construcción, integraciones), cada una *Correcto*, *Atención*, *Ausente* o *Error*, con sus detalles y una **solución** cuando algo está mal.
+- **Actualizaciones**: la versión que corre, la más nueva, si hace falta `make deploy` y el botón para actualizar. Sin internet, [Importar versión](../environment/importar.md).
+- **[Complementos](../guide/addons.md)**: lo que está instalado en el clúster y lo que puede agregar.
+- **Conexiones**: el código, el DNS, los certificados, el correo, la construcción, las imágenes, los respaldos y la IA. Cada una se abre con sus revisiones y lo que se puede hacer ahí: la IP pública y **Actualizar ahora** en el DNS, **Enviar un correo de prueba** en el correo, las forjas que usted conecta.
+- **Respaldos**: los ensayos de restauración de cada base de datos, y dónde se guardan las copias.
+- **Ajustes** (administradores): llaves y proveedores, aislamiento y cuotas, las trampas y el espejo de OSV.
 
 ## Configuración inicial {#setup}
 

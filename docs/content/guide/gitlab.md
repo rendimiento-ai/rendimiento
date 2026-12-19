@@ -28,7 +28,7 @@ Where an app [merges by itself](apps.md), rendimiento merges the merge request o
 
 ## Connecting it {#connecting-it}
 
-On **Environment → Where your code lives**, the GitLab card asks for:
+On **Environment → Connections → Code**, the GitLab card asks for:
 
 - **Address**: empty for gitlab.com, or your GitLab's, such as `https://git.example.com`. Plain `http://` is only accepted for an address on your own network (`git.example.lan`, an IP).
 - **Application ID** and **Secret** of the application above.

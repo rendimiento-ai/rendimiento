@@ -33,8 +33,8 @@ test("Honeytokens: on, where, test the cut, rotate asks", async ({ page }, info)
   });
   await page.route("**/api/environment/trampas/rotar", (r) => { rotada = true; return r.fulfill({ json: vista(disparos) }); });
 
-  await page.goto("/environment");
-  await page.locator("summary", { hasText: es ? "Seguridad" : "Security" }).click();
+  await page.goto("/environment?parte=ajustes");
+  await page.locator("#seguridad > summary", { hasText: es ? "Seguridad" : "Security" }).click();
   const sec = page.getByRole("region", { name: es ? "Trampas para agentes" : "Honeytokens for agents" });
   await expect(sec).toContainText(es ? "Activas" : "Honeytokens on");
   await expect(sec).toContainText(es ? "Todas en su lugar" : "All in place");

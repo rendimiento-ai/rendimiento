@@ -71,7 +71,7 @@ Quien administra el Forgejo puede hacer la misma aplicación para todo el sitio,
 
 ## Conectarlo {#connecting-it}
 
-En **Entorno → Dónde vive su código**, la tarjeta de Forgejo pide:
+En **Entorno → Conexiones → Código**, la tarjeta de Forgejo pide:
 
 - **Dirección**: la de su Forgejo, como `https://git.example.lan`.
 - El **ID de cliente** y el **secreto de cliente** de la aplicación de arriba.

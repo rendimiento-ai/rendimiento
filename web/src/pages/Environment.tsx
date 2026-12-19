@@ -1,43 +1,45 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { api, envApi, session, timeAgo, type BoundaryCheck, type EnvCheck, type EnvProblem, type EnvProvider, type EnvReport, type EnvStatus, type LiveSetting, type SettingsView } from "../api";
-import { Link } from "react-router-dom";
-import { ErrorBox, usePoll } from "../components/ui";
-import { outsideWhy } from "../components/barda";
-import { lang, t, tn } from "../i18n";
-import { useConexion } from "../conexion";
-import { apagado } from "../components/conexion-aviso";
-import { AvisoDeploy, BotonActualizar, Publicada, useActualizar } from "./Version";
-import { EsqCosa, Esqueleto, Hueso } from "../components/esqueleto";
-import { Forjas } from "../components/forjas";
-import { Capacidad, Casita, NodeCard } from "../components/infra";
-import { AgenteInfraSeccion } from "../components/agente_infra";
-import { Trampas } from "../components/trampas";
-import { Servidores } from "../components/servidores";
-import { Externos } from "../components/externos";
+import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
+import { api, envApi, infraApi, session, timeAgo, type EnvCheck, type EnvNode, type EnvProblem, type EnvReport } from "../api";
+import { Ajustes } from "../components/ajustes-plataforma";
+import { CheckRow, conexionDe, Conexiones, conexionesDe, rank, tono24 } from "../components/conexiones";
+import { EsqCosa } from "../components/esqueleto";
 import { EspejoOSV } from "../components/espejo-osv";
+import { Forjas } from "../components/forjas";
 import { ImportarVersion } from "../components/importar-version";
 import { RestoreDrills } from "../components/restore-drills";
+import { Servidores } from "../components/servidores";
+import { Trampas } from "../components/trampas";
+import { ErrorBox, usePoll } from "../components/ui";
+import { Barra24, CasaNodo, Dibujo24, EncabezadoEntorno, estadoDeNodo, Ficha24, Ir24, Panel24, Pliegue24, Sello24, Teja24, type Dib, type Parte, type Tono } from "../cotija/Entorno24";
+import { MarcoAzulejo } from "../cotija/Servicios24";
+import { lang, t, tn } from "../i18n";
+import { AvisoDeploy, BotonActualizar, Publicada, useActualizar } from "./Version";
 
-const tone: Record<EnvStatus, string> = { ok: "ok", warning: "warn", missing: "bad", error: "bad" };
-const label: Record<EnvStatus, string> = { ok: "OK", warning: "Attention", missing: "Missing", error: "Error" }; // translated where shown
 const categories = ["Cluster", "Networking", "TLS", "Build", "Integrations"];
-const rank: Record<EnvStatus, number> = { ok: 0, warning: 1, missing: 2, error: 3 };
 
-/** A check's status as a colored label: OK, Attention, Missing or Error. */
-export function StatusBadge({ status }: { status: EnvStatus }) {
-  return <span className={`badge ${tone[status]}`}>{t(label[status])}</span>;
+/** The anchors this page has always had, and the section each one is in now. */
+const anclas: Record<string, Parte> = { forjas: "conexiones", importar: "actualizaciones", seguridad: "ajustes", "espejo-osv": "ajustes" };
+/** The ones that moved to the Infrastructure page. */
+const enInfra = ["agente-infra", "servidores", "externos"];
+
+/** Takes the person to the address's anchor once it is on the page: what it names arrives with the data. */
+function useAncla(listo: boolean) {
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (!listo || hash.length < 2) return;
+    const id = hash === "#forjas" && session.cluster ? "conexion-codigo" : decodeURIComponent(hash.slice(1));
+    let veces = 0;
+    const ir = () => {
+      const e = document.getElementById(id);
+      e?.scrollIntoView({ block: "start" });
+      return !!e || ++veces > 30;
+    };
+    if (ir()) return;
+    const cada = setInterval(() => { if (ir()) clearInterval(cada); }, 100);
+    return () => clearInterval(cada);
+  }, [hash, listo]);
 }
-
-/** The worse of some statuses (ok when there are none). */
-function peor(...s: (EnvStatus | undefined)[]): EnvStatus {
-  return s.reduce<EnvStatus>((a, b) => (b && rank[b] > rank[a] ? b : a), "ok");
-}
-
-/** Days from now until an instant (negative: it is past). */
-const diasHasta = (when: string) => Math.floor((new Date(when).getTime() - Date.now()) / 86400000);
-
-/** A key expires within the 30 days the page warns about (llaves.Aviso). */
-const venceProximo = (when?: string) => !!when && diasHasta(when) < 30;
 
 /** The Environment page: where the apps live and what the platform connects to, or, on one computer, its version and where its settings are. */
 export function Environment() {
@@ -53,18 +55,21 @@ const LIBRO_AJUSTES = lang === "es" ? "https://aprende.rendimiento.ai/reference/
  */
 function EnEstaComputadora() {
   const { data, error } = usePoll(() => envApi.published(), [], 30 * 60000);
-  if (error) return <ErrorBox error={error} />;
-  if (!data) return <EsqCosa />;
+  useAncla(!!data);
+  const cabeza = (
+    <EncabezadoEntorno rastro="rendimiento" titulo={t("Environment")}>
+      <p data-listo={data ? "" : undefined}>{t("This computer, where your apps live: its version and its settings.")}</p>
+    </EncabezadoEntorno>
+  );
+  if (error) return <>{cabeza}<ErrorBox error={error} /></>;
+  if (!data) return <>{cabeza}<EsqCosa /></>;
   const a = data.settings;
   return (
-    <>
-      <div>
-        <h1 data-listo="">{t("Environment")}</h1>
-        <p className="sub" style={{ marginBottom: 0 }}>{t("This computer, where your apps live: its version and its settings.")}</p>
-      </div>
-      <div style={{ marginTop: 16 }}><Publicada /></div>
+    <div className="entorno24">
+      {cabeza}
+      <Publicada />
       {session.operator && <Forjas />}
-      {session.operator && <div style={{ marginTop: 16 }}><Servidores /></div>}
+      {session.operator && <div id="servidores"><Servidores /></div>}
       <section className="card stack ajustes">
         <div>
           <h2 style={{ margin: 0 }}>{t("Platform settings")}</h2>
@@ -82,659 +87,354 @@ function EnEstaComputadora() {
           <span className="small">{t("This rendimiento was not started by its installer, so its settings are the environment it was started with: in a container, its -e or --env-file options; by hand, the variables before the command. Change them there and start it again.")}</span>
         )}
       </section>
-    </>
-  );
-}
-
-const picado = ["var(--rosa)", "var(--cempasuchil)", "var(--maiz)", "var(--nopal)", "#1F8A8A", "var(--anil)", "#7B2F8E"];
-
-/** The papel picado hung over the page; it sways a little, and stands still when movement is off. */
-export function PapelPicado({ n = 12 }: { n?: number }) {
-  return (
-    <div className="entorno-picado" aria-hidden="true">
-      {Array.from({ length: n }, (_, i) => <i key={i} style={{ background: picado[i % picado.length], ["--d" as string]: `${(i * -0.37) % 2}s`, ["--s" as string]: `${3 + ((i * 7) % 9) / 10}s` }} />)}
     </div>
   );
 }
 
+/** The sections of the page that are its own (Add-ons is another page). */
+const propias = ["actualizaciones", "conexiones", "respaldos", "ajustes"];
+
 /**
- * The Environment page of a cluster: how it goes, what needs the person, the nodes as small houses, and the services the
- * platform connects to. What the old page had stays reachable: each node's details, the capacity, the dynamic DNS, the test
- * email, every check, and the live settings for administrators (folded).
+ * The Environment page of a cluster, by sections (?parte=): its status (what needs the person, the street of the nodes and
+ * the checks), the updates, the connections, the backups and the settings. The nodes, the capacity, the infrastructure
+ * agent, one's own servers and what leaves here are on the Infrastructure page.
  */
 function Entorno() {
   const [refreshing, setRefreshing] = useState(false);
-  const { data: r, error, setData } = usePoll(() => envApi.report(), [], 30000);
-  const { data: apps } = usePoll(() => api.apps().catch(() => undefined), [], 60000);
-  const version = useActualizar();
-  const [sel, setSel] = useState<string>();
-  const [abierto, setAbierto] = useState<string>();
+  const { data: r, error, setData, reload } = usePoll(() => envApi.report(), [], 30000);
+  const [params] = useSearchParams();
+  const ancla = decodeURIComponent(useLocation().hash.slice(1));
+  useAncla(!!r);
+
+  if (enInfra.includes(ancla)) return <Navigate to={`/infraestructura#${ancla}`} replace />;
+  const pedida = anclas[ancla] ?? (ancla.startsWith("conexion-") ? "conexiones" : params.get("parte") ?? "");
+  const parte = (propias.includes(pedida) && (pedida !== "ajustes" || session.operator) ? pedida : "estado") as Parte;
 
   const refresh = async () => {
     setRefreshing(true);
     try {
       setData(await envApi.report(true));
+    } catch {
+      reload(); // says why
     } finally {
       setRefreshing(false);
     }
   };
 
-  if (error) return <ErrorBox error={error} />;
-  if (!r) return <EsqCosa acciones cuerpo="calle" />;
-  const problems = r.problems ?? [];
-  const nodo = r.nodes.find((n) => n.name === sel);
-  const malos = r.checks.filter((c) => c.status !== "ok");
-  const caidos = malos.filter((c) => c.status === "error" || (c.status === "missing" && c.required)).length + r.nodes.filter((n) => !n.ready && !n.aRatos).length;
-  const avisos = malos.length - malos.filter((c) => c.status === "error" || (c.status === "missing" && c.required)).length + problems.length;
-  const vst = version.data?.status;
-
+  const nuevas = parte === "actualizaciones";
+  const cabeza = (
+    <EncabezadoEntorno parte={parte} titulo={nuevas ? t("Updates") : t("Environment")} icono={nuevas ? <Dibujo24 de="package" /> : undefined}
+      rastro={nuevas ? t("Environment") : r ? `rendimiento · ${r.cluster.name} ${r.cluster.version}` : "rendimiento"}>
+      <p data-listo={r ? "" : undefined}>{nuevas ? t("Review the version, the restart and the changes left to apply.") : r ? comoVa(r) : t("Where your apps live, what rendimiento connects to, and what it needs from you.")}</p>
+    </EncabezadoEntorno>
+  );
+  if (error && !r) return <>{cabeza}<ErrorBox error={error} /></>;
+  if (!r) return <>{cabeza}<EsqCosa cuerpo="calle" /></>;
   return (
-    <div className="entorno">
-      <PapelPicado />
-      <div className="entorno-cabeza">
-        <div>
-          <h1 data-listo="">{t("Environment")}</h1>
-          <p className="sub" style={{ margin: 0 }}>{t("Where your apps live, what rendimiento connects to, and what it needs from you.")}</p>
-        </div>
-        <div className="row small muted entorno-acciones">
-          <span>{t("checked {when}", { when: timeAgo(r.generatedAt) })}</span>
-          <button className="pildora" onClick={refresh} disabled={refreshing}>{refreshing ? t("Checking…") : t("Check again")}</button>
-          <BotonActualizar />
-        </div>
+    <div className="entorno24">
+      {cabeza}
+      <MarcoAzulejo />
+      <ErrorBox error={error} />
+      {parte === "estado" && <Estado r={r} refresh={refresh} refreshing={refreshing} />}
+      {nuevas && <Actualizaciones r={r} importar={ancla === "importar"} />}
+      {parte === "conexiones" && <Conexiones key={ancla} r={r} onSynced={refresh} abierta={ancla === "forjas" ? "codigo" : ancla.replace(/^conexion-/, "")} />}
+      {parte === "respaldos" && <Respaldos r={r} />}
+      {parte === "ajustes" && <AjustesPlataforma key={ancla} ancla={ancla} />}
+    </div>
+  );
+}
+
+const esGrave = (c: EnvCheck) => c.status === "error" || (c.status === "missing" && c.required);
+
+/** What is down and what is a notice, of the checks, the workloads, the certificates and the nodes. */
+function cuentas(r: EnvReport) {
+  const malos = r.checks.filter((c) => c.status !== "ok");
+  const graves = malos.filter(esGrave).length;
+  const llenos = r.nodes.filter((n) => estadoDeNodo(n).tono === "warn");
+  return {
+    malos, llenos,
+    caidos: graves + r.nodes.filter((n) => !n.ready && !n.aRatos).length,
+    avisos: malos.length - graves + (r.problems ?? []).length + llenos.length,
+  };
+}
+
+/** How it goes, in a sentence. */
+function comoVa(r: EnvReport): string {
+  const { caidos, avisos } = cuentas(r);
+  const va = caidos > 0 ? t("Something is down") : avisos > 0 || r.overall !== "ok" ? t("Running, with notices") : t("Everything running");
+  return `${va}. ${tn(r.cluster.nodes, "{ready} of {n} node answers.", "{ready} of {n} nodes answer.", { ready: r.cluster.nodesReady })}`;
+}
+
+/** The version that runs, in a word: its release, its imported name, or its commit. */
+function versionDe(v: ReturnType<typeof useActualizar>["data"]): string | undefined {
+  const s = v?.status;
+  if (s?.current) return s.current.importada ? s.current.version || t("imported") : `#${s.current.release ?? 0}`;
+  return s?.running?.slice(0, 12);
+}
+
+function Cifra({ tono, de, nombre, children }: { tono: Tono; de: Dib; nombre: string; children: ReactNode }) {
+  return <div><Sello24 tono={tono} de={de} /><div><small>{nombre}</small><strong>{children}</strong></div></div>;
+}
+
+/** A row of a panel that leads to its page. */
+function Fila({ a, de, titulo, nota, children }: { a: string; de: Dib; titulo: string; nota: string; children?: ReactNode }) {
+  return (
+    <Link className="renglon-entorno24" to={a}>
+      <Dibujo24 de={de} />
+      <div><h3>{titulo}</h3><small>{nota}</small></div>
+      {children}
+      <Dibujo24 de="right" />
+    </Link>
+  );
+}
+
+/** «Status»: the figures, what needs the person, the street of the nodes and where each check is. */
+function Estado({ r, refresh, refreshing }: { r: EnvReport; refresh: () => void; refreshing: boolean }) {
+  const { data: apps } = usePoll(() => api.apps().catch(() => undefined), [], 60000);
+  const { data: capacidad } = usePoll(() => envApi.capacity().catch(() => undefined), [], 60000);
+  const { data: agente } = usePoll(() => infraApi.ver().catch(() => undefined), [], 60000);
+  const { data: version } = useActualizar();
+  const { malos, llenos, caidos, avisos } = cuentas(r);
+  const conexiones = conexionesDe(r);
+  const puestas = conexiones.filter((c) => !c.off);
+  const bien = puestas.filter((c) => c.status === "ok").length;
+  const respaldos = conexiones.find((c) => c.id === "respaldos")!;
+  const vst = version?.status;
+  const desplegar = !!vst?.manifests?.changed?.length;
+  const num = versionDe(version);
+  return (
+    <>
+      <section className="cifras-entorno24" aria-label={t("Summary")}>
+        <Cifra tono={r.cluster.nodesReady === r.cluster.nodes ? "ok" : "warn"} de="server" nombre={t("Nodes ready")}>{t("{ready} of {n}", { ready: r.cluster.nodesReady, n: r.cluster.nodes })}</Cifra>
+        <Cifra tono="run" de="boxes" nombre={t("Apps online")}>{apps ? t("{ready} of {n}", { ready: apps.filter((a) => a.status?.phase === "Healthy").length, n: apps.length }) : "—"}</Cifra>
+        <Cifra tono="wait" de="package" nombre={t("Platform")}>{num ?? "rendimiento"}</Cifra>
+        <Cifra tono={caidos ? "bad" : avisos ? "warn" : "ok"} de="alert" nombre={t("Notices")}>
+          {caidos > 0 && <>{tn(caidos, "{n} is down", "{n} are down")}{avisos > 0 && " · "}</>}{(avisos > 0 || !caidos) && tn(avisos, "{n} notice open", "{n} notices open")}
+        </Cifra>
+      </section>
+
+      <Necesita checks={malos} nodes={llenos} problems={r.problems ?? []} />
+      <Calle nodes={r.nodes} />
+
+      <div className="pares-entorno24">
+        <Panel24 titulo={t("Checks")} lado={
+          <span className="revisado-entorno24">{t("checked {when}", { when: timeAgo(r.generatedAt) })} <button onClick={refresh} disabled={refreshing}>{refreshing ? t("Checking…") : t("Check again")}</button></span>
+        }>
+          <Fila a="/environment?parte=conexiones" de="shield" titulo={t("Connections")} nota={t("Code, DNS, certificates and five more")}>
+            <Ficha24 tono={bien === puestas.length ? "ok" : "warn"}>{t("{ready} of {n}", { ready: bien, n: puestas.length })}</Ficha24>
+          </Fila>
+          <Fila a="/environment?parte=respaldos" de="database" titulo={t("Backups")} nota={respaldos.checks[0]?.summary ?? respaldos.sub}>
+            <Ficha24 tono={tono24[respaldos.status]}>{respaldos.estado}</Ficha24>
+          </Fila>
+          <Fila a="/infraestructura?parte=capacidad" de="cpu" titulo={t("Capacity")} nota={t("What each node carries, and how much runs at once")}>
+            {capacidad && (capacidad.busy.length ? <Ficha24 tono="warn">{tn(capacidad.busy.length, "{n} busy node", "{n} busy nodes")}</Ficha24> : <Ficha24 tono="ok">{t("With room")}</Ficha24>)}
+          </Fila>
+        </Panel24>
+        <Panel24 titulo={t("Platform")}>
+          <Fila a="/environment?parte=actualizaciones" de="package" titulo={num ? t("Version {v}", { v: num }) : t("Version")} nota={t("See the state of the update")}>
+            {desplegar ? <Ficha24 tono="warn">make deploy</Ficha24> : vst?.available ? <Ficha24 tono="run">{t("New version")}</Ficha24> : vst && <Ficha24 tono="ok">{t("Up to date")}</Ficha24>}
+          </Fila>
+          <Fila a="/infraestructura#agente-infra" de="bot" titulo={t("Infrastructure agent")}
+            nota={agente?.ajuste.ultima ? t("Looked at the cluster {when}", { when: timeAgo(agente.ajuste.ultima) }) : t("It looks at the cluster and says what it sees")}>
+            {!!agente?.hallazgos.length && <Ficha24 tono="warn">{tn(agente.hallazgos.length, "{n} thing to review", "{n} things to review")}</Ficha24>}
+          </Fila>
+        </Panel24>
       </div>
 
-      {/* The version shows once, in the header's button and the Platform figure; what Update cannot do goes first, above
-          the figures, where it is seen. */}
-      <AvisoDeploy />
-
-      <section className="entorno-resumen" aria-label={t("Summary")}>
-        <ComoVa overall={r.overall} caidos={caidos} avisos={avisos} summary={r.summary} />
-        <Cifra color="var(--cempasuchil)" titulo={t("Nodes")} valor={t("{ready} of {n}", { ready: r.cluster.nodesReady, n: r.cluster.nodes })}
-          pie={`${r.cluster.name} ${r.cluster.version} · ${tn(r.cluster.pods, "{n} pod", "{n} pods")}`} />
-        <Cifra color="var(--nopal)" titulo={t("Apps")}
-          valor={apps ? tn(apps.filter((a) => a.status?.phase === "Healthy").length, "{n} online", "{n} online") : "—"}
-          pie={apps ? `${tn(apps.length, "{n} app", "{n} apps")} · ${tn((r.cluster.certificates ?? 0) - (r.cluster.certificatesBad ?? 0), "{n} valid certificate", "{n} valid certificates")}` : ""} />
-        <Cifra color="var(--anil)" titulo={t("Platform")}
-          valor={vst?.current ? (vst.current.importada ? vst.current.version || t("imported") : t("release #{n}", { n: vst.current.release ?? 0 })) : vst?.running ? vst.running.slice(0, 12) : "rendimiento"}
-          pie={vst ? <>{vst.available ? t("A newer one is ready") : t("Up to date")}{vst.app && <> · <Link to={`/apps/${vst.app}/releases`}>{t("Releases")}</Link></>}</> : ""} />
-      </section>
-
-      <Publicada />
-
-      <Necesita checks={malos} problems={problems} onAbrir={setAbierto} />
-
-      <AgenteInfraSeccion />
-
-      <section className="stack-sm" aria-labelledby="entorno-nodos">
-        <h2 id="entorno-nodos" className="entorno-h2">{t("The nodes")}</h2>
-        <div className="casitas">
-          {r.nodes.map((n, i) => <Casita key={n.name} n={n} i={i} on={sel === n.name} onPick={() => setSel(sel === n.name ? undefined : n.name)} />)}
-        </div>
-        <p className="small muted" style={{ margin: 0 }}>{t("Lit windows are the processor; the pink skirting rises with memory. A note floats over a node that is missing something; the one with the clock tower is in charge. Press one to see it.")}</p>
-        {nodo && <div className="calle-nodo"><NodeCard n={nodo} /></div>}
-      </section>
-
-      <Conexiones r={r} abierto={abierto} onAbrir={setAbierto} onSynced={refresh} />
-
-      <details className="entorno-plegable">
-        <summary>{t("Capacity")}</summary>
-        <Capacidad nodes={r.nodes} />
-      </details>
-      <details className="entorno-plegable">
-        <summary>{t("Every check")} <span className="small muted">· {r.summary}</span></summary>
-        <div className="card" style={{ padding: 0, marginTop: 12 }}>
+      <section className="panel-entorno24">
+        <Pliegue24 titulo={<span className="nombre-entorno24">{t("Every check")}<small>{r.summary}</small></span>}>
           {categories.map((cat) => {
             const items = r.checks.filter((c) => c.category === cat);
             if (items.length === 0) return null;
-            return (
-              <div key={cat}>
-                <div className="env-cat">{t(cat)}</div>
-                {items.map((c) => <CheckRow key={c.id} c={c} />)}
-              </div>
-            );
+            return <div key={cat}><h3 className="grupo-entorno24">{t(cat)}</h3>{items.map((c) => <CheckRow key={c.id} c={c} />)}</div>;
           })}
-        </div>
-      </details>
-      {session.operator && (
-        <details className="entorno-plegable" id="servidores">
-          <summary>{t("Servers of your own")} <span className="small muted">· {t("environments over SSH, on machines at home")}</span></summary>
-          <Servidores />
-        </details>
-      )}
-      {session.operator && (
-        <details className="entorno-plegable" id="seguridad">
-          <summary>{t("Security")} <span className="small muted">· {t("honeytokens for agents")}</span></summary>
-          <Trampas />
-        </details>
-      )}
-      {session.operator && (
-        <details className="entorno-plegable" id="externos">
-          <summary>{t("What leaves here")} <span className="small muted">· {t("what is external, and a test")}</span></summary>
-          <Externos />
-        </details>
-      )}
-      {session.operator && (
-        <details className="entorno-plegable" id="importar">
-          <summary>{t("Import version")} <span className="small muted">· {t("update without internet, from a signed package")}</span></summary>
-          <ImportarVersion />
-        </details>
-      )}
-      {session.operator && (
-        <details className="entorno-plegable" id="espejo-osv">
-          <summary>{t("Mirror of OSV")} <span className="small muted">· {t("vulnerability advisories with nothing going out")}</span></summary>
-          <EspejoOSV />
-        </details>
-      )}
-      {session.operator && (
-        <details className="entorno-plegable">
-          <summary>{t("Live settings")}</summary>
-          <Ajustes />
-        </details>
-      )}
-    </div>
-  );
-}
-
-/** «How it goes»: the sun turns slowly; its face and the words follow the overall status. */
-function ComoVa({ overall, caidos, avisos, summary }: { overall: EnvStatus; caidos: number; avisos: number; summary: string }) {
-  const titulo = caidos > 0 ? t("Something is down") : overall !== "ok" || avisos > 0 ? t("Running, with notices") : t("Everything running");
-  const boca = caidos > 0 ? "M27 39q5 -4 10 0" : avisos > 0 ? "M27 37h10" : "M27 37q5 4 10 0";
-  return (
-    <div className={`como-va ${caidos > 0 ? "bad" : avisos > 0 ? "warn" : "ok"}`} title={summary}>
-      <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true" className="sol">
-        <circle cx="32" cy="32" r="30" fill="#F2C14E" />
-        <g className="sol-rayos"><path d="M32 6v8M32 50v8M6 32h8M50 32h8M13.6 13.6l5.7 5.7M44.7 44.7l5.7 5.7M13.6 50.4l5.7-5.7M44.7 19.3l5.7-5.7" stroke="#E8890C" strokeWidth="4" strokeLinecap="round" /></g>
-        <circle cx="32" cy="32" r="13" fill="#FFFDF8" />
-        <path d="M26 31a2 2 0 0 0 4 0M34 31a2 2 0 0 0 4 0" stroke="#8E1B2C" strokeWidth="2.2" fill="none" strokeLinecap="round" />
-        <path d={boca} stroke="#8E1B2C" strokeWidth="2.2" fill="none" strokeLinecap="round" />
-      </svg>
-      <span className="como-va-texto">
-        <span className="como-va-titulo">{t("How it goes")}</span>
-        <strong>{titulo}</strong>
-        <span className="chips">
-          <span className={`chip ${caidos ? "bad" : ""}`}>{tn(caidos, "{n} is down", "{n} are down")}</span>
-          <span className={`chip ${avisos ? "warn" : ""}`}>{tn(avisos, "{n} notice", "{n} notices")}</span>
-        </span>
-      </span>
-    </div>
-  );
-}
-
-/** One number of the summary, with a colored top. */
-function Cifra({ color, titulo, valor, pie }: { color: string; titulo: string; valor: string; pie: ReactNode }) {
-  return (
-    <div className="cifra" style={{ ["--c" as string]: color }}>
-      <span className="cifra-titulo">{titulo}</span>
-      <strong>{valor}</strong>
-      <span className="small">{pie}</span>
-    </div>
-  );
-}
-
-export type Dibujo = "codigo" | "nube" | "candado" | "sobre" | "casa" | "cajas" | "respaldo" | "chispa" | "nodo" | "disco" | "red" | "base" | "archivo" | "grafica" | "escudo" | "engrane" | "reloj";
-
-/** An illustration of a service or a requirement: a white drawing on a colored square. */
-export function Icono({ d, color, size = 44, redondo }: { d: Dibujo; color: string; size?: number; redondo?: boolean }) {
-  const w = "#FFFDF8";
-  const trazos: Record<Dibujo, ReactNode> = {
-    codigo: <><circle cx="15" cy="13" r="4" fill="none" stroke="#F2C14E" strokeWidth="2.5" /><circle cx="15" cy="31" r="4" fill="none" stroke="#F2C14E" strokeWidth="2.5" /><circle cx="30" cy="20" r="4" fill="none" stroke="#F2C14E" strokeWidth="2.5" /><path d="M15 17v10M30 24c0 5-8 3-12 6" stroke="#F2C14E" strokeWidth="2.5" fill="none" /></>,
-    nube: <path d="M11 29a6 6 0 0 1 1.5-11.8A8 8 0 0 1 28 14a6 6 0 0 1 5 11V29z" fill={w} />,
-    candado: <><rect x="13" y="20" width="18" height="14" rx="3" fill={w} /><path d="M16 20v-4a6 6 0 0 1 12 0v4" stroke={w} strokeWidth="3" fill="none" /></>,
-    sobre: <><rect x="10" y="14" width="24" height="17" rx="3" fill={w} /><path d="M11 16l11 8 11-8" stroke={color} strokeWidth="2.5" fill="none" /></>,
-    casa: <path d="M12 32h20M16 32V18h12v14M14 18l8-6 8 6" stroke={w} strokeWidth="2.5" fill="none" strokeLinejoin="round" />,
-    cajas: <><rect x="11" y="12" width="22" height="8" rx="2" fill={w} /><rect x="11" y="24" width="22" height="8" rx="2" fill={w} /><circle cx="15" cy="16" r="1.5" fill={color} /><circle cx="15" cy="28" r="1.5" fill={color} /></>,
-    respaldo: <><rect x="11" y="13" width="22" height="7" rx="2" fill={w} /><path d="M13 20v11h18V20M19 25h6" stroke={w} strokeWidth="2.5" fill="none" /></>,
-    chispa: <path d="M22 10l3 9 9 3-9 3-3 9-3-9-9-3 9-3z" fill="#F2C14E" />,
-    nodo: <><rect x="11" y="11" width="22" height="22" rx="4" fill="none" stroke={w} strokeWidth="2.5" /><rect x="17" y="17" width="10" height="10" rx="2" fill={w} /><path d="M16 8v3M22 8v3M28 8v3M16 33v3M22 33v3M28 33v3" stroke={w} strokeWidth="2" /></>,
-    disco: <><ellipse cx="22" cy="14" rx="10" ry="4" fill={w} /><path d="M12 14v16c0 2.2 4.5 4 10 4s10-1.8 10-4V14" fill="none" stroke={w} strokeWidth="2.5" /><path d="M12 22c0 2.2 4.5 4 10 4s10-1.8 10-4" fill="none" stroke={w} strokeWidth="2" /></>,
-    red: <><circle cx="22" cy="22" r="11" fill="none" stroke={w} strokeWidth="2.5" /><path d="M11 22h22M22 11c-5 6-5 16 0 22M22 11c5 6 5 16 0 22" stroke={w} strokeWidth="2" fill="none" /></>,
-    base: <><ellipse cx="22" cy="13" rx="9" ry="3.5" fill={w} /><path d="M13 13v17c0 2 4 3.5 9 3.5s9-1.5 9-3.5V13" fill={w} opacity=".85" /></>,
-    archivo: <><path d="M14 10h11l6 6v18H14z" fill={w} /><path d="M17 21h10M17 25h10M17 29h7" stroke={color} strokeWidth="2" /></>,
-    grafica: <path d="M12 32h21M15 30v-8M21 30V14M27 30v-11" stroke={w} strokeWidth="3.5" strokeLinecap="round" />,
-    escudo: <path d="M22 10l10 4v7c0 7-4.5 11-10 13-5.5-2-10-6-10-13v-7z" fill={w} />,
-    engrane: <><circle cx="22" cy="22" r="6" fill="none" stroke={w} strokeWidth="3" /><path d="M22 9v5M22 30v5M9 22h5M30 22h5M13 13l3.5 3.5M27.5 27.5L31 31M13 31l3.5-3.5M27.5 16.5L31 13" stroke={w} strokeWidth="3" strokeLinecap="round" /></>,
-    reloj: <><circle cx="22" cy="22" r="11" fill={w} /><path d="M22 15v7l5 3" stroke={color} strokeWidth="2.5" fill="none" strokeLinecap="round" /></>,
-  };
-  return (
-    <svg width={size} height={size} viewBox="0 0 44 44" aria-hidden="true" className="icono">
-      {redondo ? <circle cx="22" cy="22" r="22" fill={color} /> : <rect width="44" height="44" rx="12" fill={color} />}
-      {trazos[d]}
-    </svg>
-  );
-}
-
-/** How each check is drawn: its illustration and color. */
-const dibujoDe: Record<string, [Dibujo, string]> = {
-  kubernetes: ["nodo", "var(--anil)"], "platform-services": ["engrane", "var(--teja)"], nodes: ["nodo", "var(--cempasuchil)"],
-  metrics: ["grafica", "#1F8A8A"], ingress: ["red", "var(--anil)"], "cert-manager": ["candado", "var(--nopal)"],
-  "cluster-issuer": ["candado", "var(--nopal)"], certificates: ["candado", "var(--nopal)"], storage: ["disco", "#7B2F8E"],
-  backups: ["respaldo", "#1F8A8A"], buildkit: ["casa", "var(--teja)"], registry: ["cajas", "var(--anil)"],
-  "build-namespace": ["casa", "var(--teja)"], "build-isolation": ["escudo", "var(--grana)"], dns: ["nube", "var(--cempasuchil)"],
-  notifications: ["sobre", "var(--rosa)"], "log-archive": ["archivo", "#6B5444"], analytics: ["grafica", "var(--rosa)"],
-  ai: ["chispa", "#7B2F8E"], github: ["codigo", "#2B1B12"], database: ["base", "var(--anil)"],
-  "secrets-encryption": ["candado", "var(--grana)"], "backup-destination": ["respaldo", "#1F8A8A"], "security-headers": ["escudo", "var(--grana)"],
-};
-
-/**
- * «What needs you»: one illustrated card per requirement that is not well and per unhealthy workload or certificate, each
- * with what to do about it. Nothing to do is said too.
- */
-function Necesita({ checks, problems, onAbrir }: { checks: EnvCheck[]; problems: EnvProblem[]; onAbrir: (id: string) => void }) {
-  const [todos, setTodos] = useState(false);
-  const orden = [...checks].sort((a, b) => rank[b.status] - rank[a.status]);
-  const tope = 8;
-  const items = orden.length + problems.length;
-  const lista: ReactNode[] = [
-    ...orden.map((c) => <TarjetaCheck key={c.id} c={c} onAbrir={onAbrir} />),
-    ...problems.map((p) => <TarjetaProblema key={p.kind + p.namespace + p.name} p={p} />),
-  ];
-  return (
-    <section className="stack-sm" aria-labelledby="entorno-necesita">
-      <h2 id="entorno-necesita" className="entorno-h2">{t("What needs you")}</h2>
-      {items === 0 ? (
-        <div className="necesita nada">
-          <Icono d="chispa" color="var(--nopal)" size={54} redondo />
-          <span><strong>{t("Nothing for now")}</strong><span className="small">{t("Every requirement is in place and no workload or certificate is failing.")}</span></span>
-        </div>
-      ) : (
-        <div className="necesitas">{todos ? lista : lista.slice(0, tope)}</div>
-      )}
-      {items > tope && <button className="link small" onClick={() => setTodos(!todos)}>{todos ? t("Show fewer") : tn(items - tope, "Show {n} more", "Show {n} more")}</button>}
-    </section>
-  );
-}
-
-/** A requirement that is not well: what it says, and its action (change its key, open its service, or see how to fix it). */
-function TarjetaCheck({ c, onAbrir }: { c: EnvCheck; onAbrir: (id: string) => void }) {
-  const [ver, setVer] = useState(false);
-  const [d, color] = dibujoDe[c.id] ?? ["engrane", "var(--teja)"];
-  const grave = c.status === "error" || (c.status === "missing" && c.required);
-  const conexion = conexionDe[c.id];
-  let accion: ReactNode;
-  if (c.id === "dns" && session.operator) accion = <Link className="btn primary pildora" to="/environment/llaves?llave=cloudflare">{t("Change the token")}</Link>;
-  else if (conexion) accion = <a className="btn pildora" href={`#conexion-${conexion}`} onClick={() => onAbrir(conexion)}>{t("See")}</a>;
-  else accion = <button className="pildora" aria-expanded={ver} onClick={() => setVer(!ver)}>{ver ? t("Hide") : t("See")}</button>;
-  return (
-    <div className={`necesita ${grave ? "bad" : "warn"}`}>
-      <div className="necesita-fila">
-        <span className={grave ? undefined : "flota"}><Icono d={d} color={color} size={54} redondo /></span>
-        <span className="necesita-texto"><strong>{c.name}</strong><span className="small">{c.summary}</span></span>
-        {accion}
-      </div>
-      {ver && (
-        <div className="env-more">
-          {c.details?.map((x) => <div key={x} className="small">• {x}</div>)}
-          {c.fix && <pre className="file" style={{ whiteSpace: "pre-wrap" }}>{c.fix}</pre>}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** An unhealthy workload or certificate in the cluster, and how to look at it. */
-function TarjetaProblema({ p }: { p: EnvProblem }) {
-  const [ver, setVer] = useState(false);
-  const cert = p.kind.toLowerCase().includes("certificate");
-  return (
-    <div className="necesita warn">
-      <div className="necesita-fila">
-        <Icono d={cert ? "candado" : "cajas"} color={cert ? "var(--nopal)" : "var(--grana)"} size={54} redondo />
-        <span className="necesita-texto"><strong>{p.kind} <span className="mono">{p.namespace}/{p.name}</span></strong><span className="small">{p.reason}{p.since ? ` · ${timeAgo(p.since)}` : ""}</span></span>
-        <button className="pildora" aria-expanded={ver} onClick={() => setVer(!ver)}>{ver ? t("Hide") : t("See")}</button>
-      </div>
-      {ver && <pre className="file" style={{ whiteSpace: "pre-wrap" }}>kubectl -n {p.namespace} describe {p.kind.toLowerCase()} {p.name}</pre>}
-    </div>
-  );
-}
-
-/** The connection whose card opens for each check (the «See» of what needs you). */
-const conexionDe: Record<string, string> = {
-  github: "codigo", dns: "dns", "cert-manager": "certificados", "cluster-issuer": "certificados", certificates: "certificados",
-  notifications: "correo", buildkit: "construccion", registry: "imagenes", backups: "respaldos", ai: "ia",
-};
-
-interface Conexion {
-  id: string;
-  titulo: string;
-  sub: string;
-  status: EnvStatus;
-  estado: string;
-  off?: boolean;
-  dibujo: Dibujo;
-  color: string;
-  checks: EnvCheck[];
-  provider?: EnvProvider;
-}
-
-/**
- * «What it connects to»: a card per service the platform talks to (where the code lives, DNS, certificates, email, the
- * builder, the image registry, backups, AI), each with a dot that breathes with its status. Pressed, it opens its window:
- * what it says, its checks, and what can be done there (the dynamic DNS, a test email, the forjas, changing its key).
- */
-function Conexiones({ r, abierto, onAbrir, onSynced }: { r: EnvReport; abierto?: string; onAbrir: (id?: string) => void; onSynced: () => void }) {
-  const ch = (id: string) => r.checks.find((c) => c.id === id);
-  const prov = (slot: string) => r.providers.find((p) => p.slot === slot);
-  const una = (...ids: string[]) => ids.map(ch).filter((c): c is EnvCheck => !!c);
-  const estado = (s: EnvStatus, okText: string) => (s === "ok" ? okText : t(label[s]));
-  const dnsP = prov("dns");
-  const dnsS = peor(dnsP?.status, ch("dns")?.status);
-  const certs = una("cert-manager", "cluster-issuer", "certificates");
-  const certS = peor(...certs.map((c) => c.status));
-  const fuente = prov("source");
-  const ia = ch("ai");
-  const lista: Conexion[] = [
-    { id: "codigo", titulo: t("Code"), sub: fuente?.name ?? "—", status: peor(fuente?.status, ch("github")?.status), estado: estado(peor(fuente?.status, ch("github")?.status), t("Connected")), dibujo: "codigo", color: "#2B1B12", checks: una("github"), provider: fuente },
-    {
-      id: "dns", titulo: "DNS", sub: dnsP ? (dnsP.zones ? `${dnsP.name} · ${tn(dnsP.zones, "{n} zone", "{n} zones")}` : dnsP.name) : "—",
-      status: venceProximo(dnsP?.expiresAt) && dnsS === "ok" ? "warning" : dnsS,
-      estado: dnsP?.expiresAt && venceProximo(dnsP.expiresAt) ? t("Expires in {n} days", { n: Math.max(0, diasHasta(dnsP.expiresAt)) }) : dnsP?.active === "manual" ? t("By hand") : estado(dnsS, t("Works")),
-      dibujo: "nube", color: "var(--cempasuchil)", checks: una("dns"), provider: dnsP,
-    },
-    { id: "certificados", titulo: t("Certificates"), sub: tn(r.cluster.certificates ?? 0, "{n} certificate", "{n} certificates"), status: certS, estado: certS === "ok" ? t("All valid") : tn(r.cluster.certificatesBad ?? 0, "{n} needs attention", "{n} need attention"), dibujo: "candado", color: "var(--nopal)", checks: certs },
-    { id: "correo", titulo: t("Email"), sub: "Resend", status: ch("notifications")?.status ?? "ok", estado: estado(ch("notifications")?.status ?? "ok", t("Works")), dibujo: "sobre", color: "var(--rosa)", checks: una("notifications") },
-    { id: "construccion", titulo: t("Building"), sub: "BuildKit", status: ch("buildkit")?.status ?? "ok", estado: estado(ch("buildkit")?.status ?? "ok", t("Ready to build")), dibujo: "casa", color: "var(--teja)", checks: una("buildkit", "build-namespace", "build-isolation") },
-    { id: "imagenes", titulo: t("Images"), sub: prov("registry")?.name ?? "—", status: ch("registry")?.status ?? "ok", estado: estado(ch("registry")?.status ?? "ok", t("Answers")), dibujo: "cajas", color: "var(--anil)", checks: una("registry") },
-    { id: "respaldos", titulo: t("Backups"), sub: "Longhorn", status: peor(ch("backups")?.status, ch("backup-destination")?.status), estado: estado(peor(ch("backups")?.status, ch("backup-destination")?.status), t("Up to date")), dibujo: "respaldo", color: "#1F8A8A", checks: una("backups", "backup-destination", "storage") },
-    { id: "ia", titulo: t("AI"), sub: t("Diagnosis and agents"), status: ia?.status ?? "ok", off: !ia || ia.off, estado: !ia || ia.off ? t("Not set up") : estado(ia.status, t("Answers")), dibujo: "chispa", color: "#7B2F8E", checks: una("ai") },
-  ];
-  const v = lista.find((c) => c.id === abierto);
-  return (
-    <section className="stack-sm" aria-labelledby="entorno-conexiones">
-      <div className="row between" style={{ alignItems: "baseline" }}>
-        <h2 id="entorno-conexiones" className="entorno-h2">{t("What it connects to")}</h2>
-        {session.operator && <Link to="/environment/llaves" style={{ fontWeight: 800 }}>{t("Keys and settings")} →</Link>}
-      </div>
-      <div className="conexiones">
-        {lista.map((c, i) => (
-          <button key={c.id} id={`conexion-${c.id}`} className={`conexion ${c.off ? "off" : tone[c.status]}${abierto === c.id ? " on" : ""}`} aria-expanded={abierto === c.id}
-            onClick={() => onAbrir(abierto === c.id ? undefined : c.id)}>
-            <Icono d={c.dibujo} color={c.color} />
-            <span className="conexion-texto">
-              <strong>{c.titulo}</strong>
-              <span className="small">{c.sub}</span>
-              <span className="conexion-estado"><i className="punto" style={{ ["--d" as string]: `${i * -0.4}s` }} />{c.estado}</span>
-            </span>
-          </button>
-        ))}
-      </div>
-      {v && (
-        <div className="ventanilla" key={v.id}>
-          <div className="row between" style={{ alignItems: "baseline" }}>
-            <h3>{v.titulo}: {v.sub}</h3>
-            <StatusBadge status={v.status} />
-          </div>
-          {v.provider && <p style={{ margin: 0 }}>{v.provider.detail}</p>}
-          {v.id === "dns" && r.ddns && <DynamicDNS ddns={r.ddns} onSynced={onSynced} />}
-          {v.id === "codigo" && session.operator && <Forjas />}
-          {v.checks.map((c) => <CheckRow key={c.id} c={c} />)}
-          {v.id === "respaldos" && session.operator && <RestoreDrills />}
-          {session.operator && (v.id === "dns" || v.id === "correo" || v.id === "ia") && (
-            <div className="row">
-              <Link className="btn pildora" to={`/environment/llaves?llave=${v.id === "dns" ? "cloudflare" : v.id}`}>{t("Change its key")}</Link>
-              {v.id === "ia" && <Link to="/ia">{t("The AI page")}</Link>}
-            </div>
-          )}
-        </div>
-      )}
-    </section>
-  );
-}
-
-
-/** Dynamic DNS: the public IP the records follow, when it last changed, and a button to check it now. */
-function DynamicDNS({ ddns, onSynced }: { ddns: NonNullable<EnvReport["ddns"]>; onSynced: () => void }) {
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<string>();
-  const sync = async () => {
-    setBusy(true);
-    setMsg(undefined);
-    try {
-      const res = await envApi.dnsSync();
-      const n = res.updated?.length ?? 0;
-      setMsg(res.changed ? tn(n, "IP changed to {ip}; {n} record updated", "IP changed to {ip}; {n} records updated", { ip: res.ip ?? "" })
-        : n ? tn(n, "{n} record corrected", "{n} records corrected") : t("Still {ip}; nothing to update", { ip: res.ip ?? "" }));
-      onSynced();
-    } catch (e) {
-      setMsg((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <div className="env-more" style={{ margin: 0 }}>
-      <div className="small"><strong>{t("Dynamic DNS")}</strong> · {t("public IP")} <span className="mono">{ddns.ip ?? t("unknown")}</span></div>
-      <div className="small muted">
-        {t("checked {when}", { when: timeAgo(ddns.checkedAt) })}{ddns.changedAt && ` · ${t("last change {when}", { when: timeAgo(ddns.changedAt) })}`}
-      </div>
-      {ddns.error && <div className="small" style={{ color: "var(--bad)" }}>{ddns.error}</div>}
-      <div className="row" style={{ marginTop: 6 }}>
-        <button onClick={sync} disabled={busy}>{busy ? t("Checking…") : t("Update now")}</button>
-        {msg && <span className="small muted">{msg}</span>}
-      </div>
-      <div className="small muted" style={{ marginTop: 6 }}>
-        {t("App records follow your IP automatically. To include a record you made by hand, add")} <code>rendimiento-ddns</code> {t("to its comment in Cloudflare.")}
-      </div>
-    </div>
-  );
-}
-
-/**
- * One requirement: its status and summary; open (already open when it fails) it shows the details and how to fix it.
- */
-function CheckRow({ c }: { c: EnvCheck }) {
-  const [open, setOpen] = useState(c.status !== "ok");
-  const hasMore = (c.details?.length ?? 0) > 0 || !!c.fix;
-  return (
-    <div className="env-check">
-      <div className="row between" style={{ cursor: hasMore ? "pointer" : undefined }} onClick={() => hasMore && setOpen(!open)}>
-        <div className="row" style={{ gap: 12, flexWrap: "nowrap", minWidth: 0 }}>
-          <StatusBadge status={c.status} />
-          <div style={{ minWidth: 0 }}>
-            <div>
-              <strong>{c.name}</strong>
-              {c.version && <span className="mono small muted"> {c.version}</span>}
-              {!c.required && <span className="small muted"> · {t("optional")}</span>}
-            </div>
-            <div className="small muted">{c.summary}</div>
-          </div>
-        </div>
-        <div className="row" style={{ gap: 8, flexWrap: "nowrap" }}>
-          {c.id === "notifications" && c.status === "ok" && <TestEmail />}
-          {hasMore && <span className="small muted">{open ? "▾" : "▸"}</span>}
-        </div>
-      </div>
-      {open && hasMore && (
-        <div className="env-more">
-          {c.details?.map((d) => <div key={d} className="small">• {d}</div>)}
-          {c.fix && c.status !== "ok" && (
-            <div style={{ marginTop: 8 }}>
-              <div className="small muted">{t("How to fix")}</div>
-              <pre className="file" style={{ whiteSpace: "pre-wrap" }}>{c.fix}</pre>
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** Sends a sample notification now, and says what happened. */
-function TestEmail() {
-  const [state, setState] = useState<"idle" | "sending" | "sent" | string>("idle");
-  const send = async (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setState("sending");
-    try {
-      const r = await envApi.testEmail();
-      setState(t("sent to {to}", { to: r.to.join(", ") }));
-    } catch (err) {
-      setState(t("failed: {msg}", { msg: (err as Error).message }));
-    }
-  };
-  return (
-    <>
-      {state !== "idle" && state !== "sending" && <span className="small muted">{state}</span>}
-      <button disabled={state === "sending"} onClick={send}>{state === "sending" ? t("Sending…") : t("Send test email")}</button>
+        </Pliegue24>
+      </section>
     </>
   );
 }
 
-/** What each live setting does, in a sentence. */
-const settingHelp: Record<string, () => string> = {
-  ORG_NETWORK_POLICY: () => t("On: each app's namespace lets in only its own organization's namespaces, the ingress, rendimiento and the ones listed below. It holds only where the cluster's network plugin enforces network policies."),
-  INGRESS_NAMESPACE: () => t("Where the ingress controller runs: public traffic comes in from there. Empty: the usual one for the ingress class."),
-  ORG_NETWORK_POLICY_NAMESPACES: () => t("Other namespaces always let in, such as monitoring, separated by commas."),
-  ORG_NETWORK_POLICY_CIDRS: () => t("Address ranges always let in, such as the nodes' network when the ingress runs on the host network."),
-  ORG_QUOTA_CPU: () => t("The most CPU the apps of one organization other than the platform's may ask for together, such as 4. Empty: no limit."),
-  ORG_QUOTA_MEMORY: () => t("The most memory they may ask for together, such as 8Gi. Empty: no limit."),
-};
-
-/**
- * The platform's settings that change while it runs: the boundary between organizations and its quota. A value saved here
- * wins over the ConfigMap's until it is taken back; every process follows it within 15 seconds, with no restart.
- */
-function Ajustes() {
-  const { data: v, setData, error, reload } = usePoll(envApi.settings, [], 60000);
-  const [edits, setEdits] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState<string>();
-  const [err, setErr] = useState<unknown>();
-  const [check, setCheck] = useState<BoundaryCheck>();
-  // The cluster was slow to say which apps are outside the wall: the settings came without it, so ask again shortly.
-  const pending = !!v?.outsidePending;
-  useEffect(() => {
-    if (!pending) return;
-    const id = setTimeout(reload, 3000);
-    return () => clearTimeout(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pending, v]);
-  // Who calls in comes from the services catalog, still being read: ask again shortly (unless the check was put away).
-  const checkPending = !!check?.pending;
-  useEffect(() => {
-    if (!checkPending) return;
-    const id = setTimeout(() => envApi.boundaryCheck().then((c) => setCheck((was) => was && c), setErr), 3000);
-    return () => clearTimeout(id);
-  }, [checkPending, check]);
-  if (error) return <section className="card"><ErrorBox error={error} /></section>;
-  if (!v) return null;
-  const run = (key: string, p: Promise<SettingsView>) => {
-    setBusy(key); setErr(undefined);
-    p.then((nv) => { setBusy(undefined); setData(nv); setEdits((e) => { const n = { ...e }; delete n[key]; return n; }); },
-      (e) => { setBusy(undefined); setErr(e); });
-  };
-  const save = (key: string, value: string) => run(key, envApi.saveSetting(key, value));
-  const on = v.live.find((s) => s.key === "ORG_NETWORK_POLICY")?.value === "true";
-  const listed = v.live.find((s) => s.key === "ORG_NETWORK_POLICY_NAMESPACES")?.value ?? "";
-  const review = () => { setErr(undefined); envApi.boundaryCheck().then(setCheck, setErr); };
-  const letIn = (ns: string) => {
-    const next = [...listed.split(/[,\s]+/).filter(Boolean), ns].join(",");
-    run("ORG_NETWORK_POLICY_NAMESPACES", envApi.saveSetting("ORG_NETWORK_POLICY_NAMESPACES", next).then((nv) => {
-      setCheck((c) => c && { ...c, callers: c.callers.map((x) => (x.namespace === ns ? { ...x, in: true } : x)) });
-      return nv;
-    }));
-  };
-  const group = (g: LiveSetting["group"], title: string, intro: string) => (
-    <div className="stack" style={{ gap: 10 }}>
-      <div>
-        <h3 style={{ margin: 0 }}>{title}</h3>
-        <p className="small muted" style={{ margin: 0 }}>{intro}</p>
+/** The street of the nodes: pressed, a house shows its figures and the way to its page. */
+function Calle({ nodes }: { nodes: EnvNode[] }) {
+  const [sel, setSel] = useState<string>();
+  if (!nodes.length) return null;
+  const n = nodes.find((x) => x.name === sel) ?? nodes.find((x) => estadoDeNodo(x).nota) ?? nodes[0];
+  return (
+    <Panel24 id="entorno-nodos" titulo={t("The street of the nodes")} lado={<Ir24 a="/infraestructura">{t("Compare resources")}</Ir24>}>
+      <div className="calle-entorno24">
+        {nodes.map((x, i) => <CasaNodo key={x.name} n={x} i={i} on={x === n} onPick={() => setSel(x.name)} />)}
       </div>
-      {v.live.filter((s) => s.group === g).map((s) => <AjusteRow key={s.key} s={s} edit={edits[s.key]} busy={busy === s.key}
-        onEdit={(x) => setEdits({ ...edits, [s.key]: x })} onSave={(x) => save(s.key, x)} onForget={() => run(s.key, envApi.forgetSetting(s.key))}
-        onTurnOn={s.key === "ORG_NETWORK_POLICY" && !on ? review : undefined} />)}
+      <Nodo key={n.name} n={n} />
+    </Panel24>
+  );
+}
+
+function Nodo({ n }: { n: EnvNode }) {
+  const { data: c } = usePoll(() => envApi.cifrasNodo(n.name).catch(() => undefined), [n.name], 60000);
+  const e = estadoDeNodo(n);
+  return (
+    <div className="nodo-entorno24">
+      <div>
+        <div className="fila-entorno24"><h3>{n.name}</h3><Ficha24 tono={e.tono}>{e.nota ?? e.texto}</Ficha24></div>
+        <p>{[n.roles?.length ? n.roles.join(", ") : t("worker"), n.arch, tn(n.pods, "{n} pod", "{n} pods")].join(" · ")}</p>
+        <p>{n.kubelet}</p>
+      </div>
+      <div><Barra24 nombre={t("CPU")} v={e.cpu} /><Barra24 nombre={t("Memory")} v={e.mem} /></div>
+      <div>
+        {c && <><b>{tn(c.pasosHoy, "{n} step today", "{n} steps today")}</b><p>{tn(c.imagenesHoy, "{n} image", "{n} images")}</p></>}
+        <Ir24 a={`/infraestructura/nodos/${encodeURIComponent(n.name)}`}>{t("Inspect the node")}</Ir24>
+      </div>
     </div>
   );
-  const blocked = check?.callers.filter((c) => !c.in) ?? [];
+}
+
+/** «What needs you»: a notice per requirement that is not well, full node and unhealthy workload or certificate. */
+function Necesita({ checks, nodes, problems }: { checks: EnvCheck[]; nodes: EnvNode[]; problems: EnvProblem[] }) {
+  const [todos, setTodos] = useState(false);
+  const tope = 4;
+  const lista: ReactNode[] = [
+    ...[...checks].sort((a, b) => rank[b.status] - rank[a.status]).map((c) => <AvisoCheck key={c.id} c={c} />),
+    ...nodes.map((n) => {
+      const e = estadoDeNodo(n);
+      return (
+        <Aviso key={`nodo-${n.name}`} titulo={`${n.name}: ${e.nota}`} accion={<Ir24 a={`/infraestructura/nodos/${encodeURIComponent(n.name)}`}>{t("See the node")}</Ir24>}>
+          {n.pressure?.length ? n.pressure.join(", ") : n.unschedulable ? t("It takes no new pods.") : t("It uses {n}% of its memory.", { n: Math.round((e.mem ?? 0) * 100) })}
+        </Aviso>
+      );
+    }),
+    ...problems.map((p) => <AvisoProblema key={p.kind + p.namespace + p.name} p={p} />),
+  ];
   return (
-    <section className="card stack ajustes">
-      <div>
-        <h2 style={{ margin: 0 }}>{t("Platform settings")}</h2>
-        <p className="small muted" style={{ margin: 0 }}>{t("A value saved here wins over the ConfigMap's until you take it back. Every part of the platform follows it within 15 seconds, with no restart, and each change goes to the bitácora.")}</p>
-      </div>
-      {v.invalid && <div className="badge bad" style={{ whiteSpace: "normal" }}>{t("A saved value does not check out, so the ConfigMap's are in force: {why}", { why: v.invalid })}</div>}
-      {group("boundary", t("Boundary between organizations"), t("Which namespaces may reach each app. Public traffic comes in through {ns}; rendimiento ({platform}) is always let in.", { ns: v.ingressNamespace || "—", platform: v.platformNamespace }))}
-      {session.cluster && v.apps > 0 && (
-        <div className="small stack" style={{ gap: 4 }}>
-          {on && v.outsidePending ? <Esqueleto><Hueso className="esq-renglon" w="45%" /></Esqueleto> : <span>{on
-            ? t("{inside} of {n} apps are inside the wall.", { inside: v.apps - Object.keys(v.outside ?? {}).length, n: v.apps })
-            : t("The wall is down: none of the {n} apps is walled.", { n: v.apps })}{" "}<Link to="/universe">{t("See it in the Universe")}</Link></span>}
-          {Object.entries(v.outside ?? {}).map(([app, why]) => <span key={app} className="muted"><Link to={`/apps/${app}`}>{app}</Link>: {outsideWhy(why, v.nodes?.[app])}</span>)}
-        </div>
-      )}
-      {check && (
-        <div className="card stack" style={{ background: "var(--surface-2, transparent)" }}>
-          <strong>{t("Before turning it on")}</strong>
-          {!check.ingressFound && <span className="badge warn" style={{ whiteSpace: "normal" }}>{t("The ingress namespace {ns} does not exist: public traffic would be stopped.", { ns: check.ingressNamespace || "—" })}</span>}
-          <p className="small muted" style={{ margin: 0 }}>{t("Namespaces whose workloads point at an app's service in their environment. rendimiento does not see traffic, so this is a guide, not a proof: something that calls an app without saying so in its environment is not listed.")}</p>
-          {check.pending ? <Esqueleto><Hueso className="esq-renglon" w="60%" /></Esqueleto> : <>
-            {check.callers.length === 0 && <span className="small">{t("Nothing outside an app's organization points at its services.")}</span>}
-            {check.callers.map((c) => (
-              <div key={c.namespace} className="row between" style={{ gap: 8 }}>
-                <span><strong className="mono">{c.namespace}</strong> <span className="small muted">{t("calls {what}", { what: c.calls.join(", ") })}</span></span>
-                {c.in ? <span className="badge ok">{t("let in")}</span> : <button disabled={!!busy} onClick={() => letIn(c.namespace)}>{t("Let it in")}</button>}
-              </div>
-            ))}
-          </>}
-          <div className="row" style={{ gap: 8 }}>
-            <button className="primary" disabled={!!busy || !check.ingressFound || !!check.pending} onClick={() => { setCheck(undefined); save("ORG_NETWORK_POLICY", "true"); }}>
-              {blocked.length ? t("Turn it on anyway") : t("Turn it on")}
-            </button>
-            <button disabled={!!busy} onClick={() => setCheck(undefined)}>{t("Cancel")}</button>
-          </div>
-          <span className="small muted">{t("If an app stops answering, turn it off here: the policies go within a minute.")}</span>
-        </div>
-      )}
-      {group("quota", t("Quota of each organization"), t("Checked before each release of an app of another organization; the platform's own apps have no quota."))}
-      <ErrorBox error={err} />
-      <details>
-        <summary className="small">{t("Settings that change only with a deploy")}</summary>
-        <p className="small muted">{t("The platform needs these to start, or they change what already exists (addresses, volumes, records): change them in the ConfigMap and deploy. Secrets show only whether they are set.")}</p>
-        <div className="form-grid">
-          {v.fixed.map((f) => (
-            <div key={f.key} className="small"><span className="mono">{f.key}</span>: {f.secret ? (f.set ? t("set") : t("not set")) : (f.value || <span className="muted">{t("not set")}</span>)}</div>
-          ))}
-        </div>
-      </details>
+    <section aria-label={t("What needs you")} className="avisos-entorno24">
+      {lista.length === 0 && <Aviso bien titulo={t("Nothing for now")}>{t("Every requirement is in place and no workload or certificate is failing.")}</Aviso>}
+      {todos ? lista : lista.slice(0, tope)}
+      {lista.length > tope && <button className="mas-entorno24" onClick={() => setTodos(!todos)}>{todos ? t("Show fewer") : tn(lista.length - tope, "Show {n} more", "Show {n} more")}</button>}
     </section>
   );
 }
 
-/** One live setting: its value, where it comes from, and a control to change it or take it back. */
-function AjusteRow({ s, edit, busy, onEdit, onSave, onForget, onTurnOn }: {
-  s: LiveSetting; edit?: string; busy: boolean; onEdit: (v: string) => void; onSave: (v: string) => void; onForget: () => void; onTurnOn?: () => void;
-}) {
-  const conexion = useConexion();
-  const value = edit ?? s.value;
-  const differs = !!s.saved && s.saved.value !== s.env;
-  const source = s.saved
-    ? t("saved here by {who} {when}", { who: s.saved.updatedBy, when: timeAgo(s.saved.updatedAt) })
-    : s.env ? t("from the ConfigMap") : t("not set");
+function Aviso({ grave, bien, titulo, accion, mas, children }: { grave?: boolean; bien?: boolean; titulo: ReactNode; accion?: ReactNode; mas?: ReactNode; children: ReactNode }) {
+  const [ver, setVer] = useState(false);
   return (
-    <div className="field">
-      <span className="row between" style={{ gap: 8 }}>
-        <span className="mono">{s.key}</span>
-        <span className="small muted">{source}</span>
-      </span>
-      {!s.applies ? <span className="small muted">{t("Does not apply on one computer.")}</span> : s.key === "ORG_NETWORK_POLICY" ? (
-        <span className="row" style={{ gap: 8 }}>
-          <span className={`badge ${s.value === "true" ? "ok" : ""}`}>{s.value === "true" ? t("on") : t("off")}</span>
-          {s.value === "true"
-            ? <button disabled={busy} onClick={() => onSave("false")}>{t("Turn it off")}</button>
-            : <button disabled={busy} onClick={onTurnOn}>{t("Review and turn it on")}</button>}
-        </span>
-      ) : (
-        <span className="row" style={{ gap: 8 }}>
-          <input id={`ajuste-${s.key}`} value={value} onChange={(e) => onEdit(e.target.value)} placeholder={t("not set")} style={{ flex: 1, minWidth: 0 }} />
-          {edit !== undefined && edit !== s.value && <button className="primary" {...apagado(conexion, busy)} onClick={() => onSave(edit)}>{busy ? t("Saving…") : t("Save")}</button>}
-        </span>
-      )}
-      <span className="small muted">{settingHelp[s.key]?.()}</span>
-      {differs && (
-        <span className="small">
-          {t("The ConfigMap says {env}, and is ignored while this is saved.", { env: s.env || t("nothing") })}{" "}
-          <button className="link" disabled={busy} onClick={onForget}>{t("Back to the ConfigMap's value")}</button>
-        </span>
-      )}
-      {s.saved && !differs && <button className="link small" disabled={busy} onClick={onForget}>{t("Back to the ConfigMap's value")}</button>}
+    <div className={`aviso-entorno24 ${bien ? "ok" : grave ? "bad" : "warn"}`}>
+      <Dibujo24 de={bien ? "check" : grave ? "cross" : "alert"} />
+      <div><strong>{titulo}</strong><p>{children}</p></div>
+      {accion}
+      {mas && <button className="mas-entorno24" aria-expanded={ver} onClick={() => setVer(!ver)}>{ver ? t("Hide") : t("See")}</button>}
+      {ver && <div className="detalle-entorno24">{mas}</div>}
     </div>
+  );
+}
+
+/** A requirement that is not well: what it says, and its action (change its key, open its connection, or how to fix it). */
+function AvisoCheck({ c }: { c: EnvCheck }) {
+  const conexion = conexionDe[c.id];
+  const accion = c.id === "dns" && session.operator ? <Ir24 a="/environment/llaves?llave=cloudflare">{t("Change the token")}</Ir24>
+    : conexion ? <Ir24 a={`/environment?parte=conexiones#conexion-${conexion}`}>{t("See")}</Ir24> : undefined;
+  return (
+    <Aviso grave={esGrave(c)} titulo={c.name} accion={accion} mas={!accion && (c.details?.length || c.fix) ? (
+      <>
+        {c.details?.map((x) => <div key={x}>{x}</div>)}
+        {c.fix && <pre className="file">{c.fix}</pre>}
+      </>
+    ) : undefined}>{c.summary}</Aviso>
+  );
+}
+
+/** An unhealthy workload or certificate in the cluster, and how to look at it. */
+function AvisoProblema({ p }: { p: EnvProblem }) {
+  return (
+    <Aviso titulo={<>{p.kind} <span className="mono">{p.namespace}/{p.name}</span></>} mas={<pre className="file">kubectl -n {p.namespace} describe {p.kind.toLowerCase()} {p.name}</pre>}>
+      {p.reason}{p.since ? ` · ${timeAgo(p.since)}` : ""}
+    </Aviso>
+  );
+}
+
+/** «Updates»: the version that runs, the newest one and what updating does; and importing a version without internet. */
+function Actualizaciones({ r, importar }: { r: EnvReport; importar: boolean }) {
+  const { data: v, error } = useActualizar();
+  const s = v?.status;
+  const m = s?.manifests;
+  const nombre = (x: { importada?: number; version?: string; release?: number }) => (x.importada ? x.version || t("imported") : `#${x.release ?? 0}`);
+  return (
+    <>
+      {error && !v ? <ErrorBox error={error} /> : null}
+      {v && s && (
+        <div className="pares-entorno24 iguales-entorno24">
+          <section className="panel-entorno24 hoja-entorno24">
+            <small>{t("Your own installation")} · {r.cluster.distribution}</small>
+            <h2>rendimiento {versionDe(v)}</h2>
+            <div className="fila-entorno24 entre-entorno24">
+              <Teja24 color="#137669" de="package" />
+              {s.available ? <Ficha24 tono="run">{t("New version")}</Ficha24> : <Ficha24 tono="ok">{t("Up to date")}</Ficha24>}
+            </div>
+            <dl className="datos-entorno24">
+              {s.latest && <div><dt>{t("Newest version")}</dt><dd>{nombre(s.latest)} · {timeAgo(s.latest.at)}</dd></div>}
+              {s.latest?.sha && <div><dt>{t("Commit")}</dt><dd className="mono">{s.latest.sha.slice(0, 7)}</dd></div>}
+              {m && <div><dt>{t("Manifests")}</dt><dd>{m.changed?.length ? `${t("Pending")} · make deploy` : m.applied ? t("Up to date") : t("Not known yet")}</dd></div>}
+            </dl>
+            <AvisoDeploy />
+            {s.app && <Ir24 a={`/apps/${s.app}/releases`}>{t("Releases")}</Ir24>}
+          </section>
+          <section className="panel-entorno24 hoja-entorno24">
+            <small>{t("Maintenance")}</small>
+            <h2>{s.available ? t("Before updating") : t("Nothing to update")}</h2>
+            <p>{s.available
+              ? t("The page and the webhooks may stop answering for about a minute. Runs in progress start again.")
+              : t("The newest version already runs here. When another one is ready, its button shows here.")}</p>
+            <BotonActualizar />
+            {s.available && !session.operator && <p>{t("An administrator of the platform updates it.")}</p>}
+          </section>
+        </div>
+      )}
+      <Publicada />
+      {v && !s && !session.operator && <section className="panel-entorno24 hoja-entorno24"><p>{t("An administrator of the platform updates it.")}</p></section>}
+      {session.operator && (
+        <section className="panel-entorno24">
+          <Pliegue24 id="importar" abierto={importar} titulo={<span className="nombre-entorno24">{t("Import version")}<small>{t("update without internet, from a signed package")}</small></span>}>
+            <ImportarVersion />
+          </Pliegue24>
+        </section>
+      )}
+    </>
+  );
+}
+
+/** «Backups»: the restore drills, and where the copies and the volumes are. */
+function Respaldos({ r }: { r: EnvReport }) {
+  const checks = ["backups", "backup-destination", "storage"].flatMap((id) => r.checks.filter((c) => c.id === id));
+  return (
+    <>
+      {session.operator && <RestoreDrills />}
+      <Panel24 titulo={t("Storage")}>
+        <div className="caja-entorno24">
+          {checks.map((c) => <CheckRow key={c.id} c={c} />)}
+          {checks.length === 0 && <p>{t("Nothing is known of it yet.")}</p>}
+        </div>
+      </Panel24>
+    </>
+  );
+}
+
+/** «Settings»: each group in its fold; what moved to Infrastructure keeps its way from here. */
+function AjustesPlataforma({ ancla }: { ancla: string }) {
+  const nombre = (titulo: string, pie?: string) => <span className="nombre-entorno24">{titulo}{pie && <small>{pie}</small>}</span>;
+  return (
+    <Panel24 titulo={t("Platform settings")}>
+      <Pliegue24 titulo={nombre(t("Keys and providers"))}>
+        <p>{t("The keys rendimiento talks to other services with, and the settings that are tested before they change.")}</p>
+        <Ir24 a="/environment/llaves">{t("Keys and settings")}</Ir24>
+      </Pliegue24>
+      <Pliegue24 titulo={nombre(t("Isolation and quotas"), t("who reaches each app, and how much an organization asks for"))}>
+        <Ajustes />
+        <Ir24 a="/infraestructura#externos">{t("What leaves here")}</Ir24>
+      </Pliegue24>
+      <Pliegue24 id="seguridad" abierto={ancla === "seguridad"} titulo={nombre(t("Security"), t("honeytokens for agents"))}><Trampas /></Pliegue24>
+      <Pliegue24 id="espejo-osv" abierto={ancla === "espejo-osv"} titulo={nombre(t("Mirror of OSV"), t("vulnerability advisories with nothing going out"))}><EspejoOSV /></Pliegue24>
+      <Pliegue24 titulo={nombre(t("Capacity of the runs"))}>
+        <p>{t("How much runs at once, and which nodes take runs, is set with the nodes.")}</p>
+        <Ir24 a="/infraestructura?parte=capacidad">{t("Look at the capacity")}</Ir24>
+      </Pliegue24>
+    </Panel24>
   );
 }
