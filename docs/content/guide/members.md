@@ -10,6 +10,8 @@ People sign in to rendimiento with GitHub, GitLab, Bitbucket or Forgejo (whichev
 
 ## Adding someone {#adding-someone}
 
+If a link points to a member who is no longer available, choose someone from the list. The page leaves the role controls hidden until you make a selection.
+
 On **Members** (your name, first in the account's menu at the right of the top bar), people are listed by role on the left; choosing one shows their role and, line by line, **what they can do**. An administrator presses **Add someone**, picks the forja the person's account is on (only the forjas connected on the Environment page show), writes their **username** there and picks their role; the form says the name they will come in as, and with which button (*Entrará como marta@gitlab.com, con «Iniciar sesión con GitLab»*). They can sign in from then on, at the same address. Changing a role or removing someone takes effect on their next click; a removed person is signed out at once. An organization always keeps at least one administrator.
 
 Each forja names its people its own way, and Members, the setup page and `ALLOWED_USERS` take the same names:
@@ -50,6 +52,8 @@ Only people of the organization can be put on a list. Someone taken out of the o
 An [agent key](agents.md) acts for the organization, not for a person, so people's lists do not apply to it; a key has its own list of apps, chosen when it is made, and its tools see and act on those apps only.
 
 ## The first administrators {#the-first-administrators}
+
+On the final setup step, check the full username before removing another administrator. Cancel the confirmation to keep their access. Wait for any pending change to finish before leaving.
 
 Whoever installs the platform from its [setup page](../environment/deploy.md#installing) becomes its first administrator: they proved the setup token, and they come back from the forja they authorized signed in, even if no setting names them. On the third step they add the other administrators (by forja and username), or later on Members.
 

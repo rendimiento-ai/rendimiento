@@ -66,6 +66,8 @@ Las **contraseñas incorrectas** tienen límite: 5 intentos por cuenta y 20 por 
 
 ## Segundo factor {#second-factor}
 
+En **Sus cuentas**, use **Cuentas ligadas** o **Segundo factor** para ir a esa sección. Si la lista no carga, pulse **Intentar de nuevo**. Esto vuelve a consultar la lista sin cambiar la configuración de acceso.
+
 Una contraseña sola es poco para quien puede desplegar o revertir. Cada conexión dice cómo se pide un segundo factor.
 
 **OpenID Connect.** Lo pide el proveedor, en su propia página, con lo que admita (el código de una app, una llave de seguridad). Marque **Exigir que el proveedor haya pedido un segundo factor** (activado al crear una conexión) y rendimiento no deja entrar a nadie cuyo token de ID no diga que usó uno: el claim `amr` con `otp`, `mfa`, `hwk`, `swk` o `webauthn`, o un nivel `acr` que usted escriba. A quien se rechaza llega a la página de entrar con *Falta su segundo factor*.

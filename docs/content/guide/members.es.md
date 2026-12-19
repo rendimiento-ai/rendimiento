@@ -10,6 +10,8 @@ Las personas entran a rendimiento con GitHub, GitLab, Bitbucket o Forgejo (las q
 
 ## Agregar a alguien {#adding-someone}
 
+Si una liga apunta a un miembro que ya no está disponible, elija a alguien de la lista. La página mantiene ocultos los controles de permisos hasta que haga una selección.
+
 En **Miembros** (su nombre, lo primero en el menú de su cuenta a la derecha de la barra de arriba), las personas aparecen a la izquierda por función; al elegir una se ven su función y, renglón por renglón, **lo que puede hacer**. Un administrador toca **Agregar a alguien**, escoge la forja donde está la cuenta de la persona (solo aparecen las forjas conectadas en la página Entorno), escribe su **usuario** ahí y elige su función; el formulario dice el nombre con el que entrará, y con qué botón (*Entrará como marta@gitlab.com, con «Iniciar sesión con GitLab»*). Desde ese momento puede entrar, en la misma dirección. Cambiar una función o quitar a alguien cuenta desde su siguiente clic; a quien se quita se le cierra la sesión de inmediato. Una organización siempre conserva al menos un administrador.
 
 Cada forja nombra a su gente a su manera, y Miembros, la página de instalación y `ALLOWED_USERS` aceptan los mismos nombres:
@@ -50,6 +52,8 @@ Solo se pueden poner en una lista personas de la organización. A quien se saca 
 Una [llave de agente](agents.md) actúa por la organización, no por una persona, así que las listas de las personas no se le aplican; una llave tiene su propia lista de aplicaciones, que se elige al crearla, y sus herramientas solo ven y tocan esas aplicaciones.
 
 ## Los primeros administradores {#the-first-administrators}
+
+En el último paso de la instalación, revise el nombre de usuario completo antes de quitar a otro administrador. Cancele la confirmación para conservar su acceso. Espere a que termine cualquier cambio pendiente antes de salir.
 
 Quien instala la plataforma desde su [página de instalación](../environment/deploy.md#installing) se vuelve su primer administrador: comprobó la ficha de instalación, y vuelve de la forja que autorizó con la sesión iniciada, aunque ningún ajuste lo nombre. En el tercer paso agrega a los demás administradores (por forja y usuario), o después en Miembros.
 

@@ -1,3 +1,4 @@
+import { CabeceraAcceso } from "../components/accesos";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, forjasApi, type Forja, type InstallState, type Member } from "../api";
@@ -7,9 +8,9 @@ import { forjaDeLogin, forjaName, forjaSello, forjasDeEntrada, loginEn, type For
 import { t } from "../i18n";
 
 const pasos = [
-  "The setup token",
-  "Where your code lives",
-  "Who administers",
+  t("The setup token"),
+  t("Where your code lives"),
+  t("Who administers"),
 ];
 
 /** The three steps on the left: done, at hand, or waiting; the second says which forja was connected. */
@@ -19,7 +20,7 @@ function Pasos({ actual, conectada }: { actual: number; conectada?: string }) {
       {pasos.map((p, i) => (
         <div key={p} className={`ld-item setup-paso${i === actual ? " on" : ""}${i < actual ? " hecho" : ""}`} aria-current={i === actual ? "step" : undefined}>
           <span className="setup-num" aria-hidden="true">{i < actual ? "✓" : i + 1}</span>
-          <span className="ld-nombre">{i === 1 && conectada && i < actual ? t("{forja} connected", { forja: conectada }) : t(p)}</span>
+          <span className="ld-nombre">{i === 1 && conectada && i < actual ? t("{forja} connected", { forja: conectada }) : p}</span>
         </div>
       ))}
     </aside>
@@ -304,13 +305,14 @@ export function PrimerosAdmins({ me }: { me: string }) {
   const fjHosts = forjas.filter((x) => x.forja === "forgejo").map((x) => x.host);
   const mia = forjaDeLogin(me, fjHosts);
   return (
-    <main className="setup">
-      <h1>{t("The first administrators")}</h1>
+    <main className="setup acceso-admins">
+      <CabeceraAcceso lugar="admins" title={t("The first administrators")}>
+        <p>{t("You come in first, with the account you just authorized. Add the other administrators now or later, in Members.")}</p>
+      </CabeceraAcceso>
       <div className="lista-detalle">
         <Pasos actual={2} conectada={forjas.find((x) => x.forja === mia)?.label ?? forjaName(mia)} />
         <section className="ld-detalle">
           <h3 className="ld-h3">{t("Who administers")}</h3>
-          <p style={{ margin: 0 }}>{t("You come in first, with the account you just authorized. Add the other administrators now or later, in Members.")}</p>
           {!members && !err && <EsqRenglones n={2} />}
           <ul className="setup-admins">
             {admins.map((m) => (
@@ -318,11 +320,11 @@ export function PrimerosAdmins({ me }: { me: string }) {
                 <span className={`forja-sello ${forjaDeLogin(m.login, fjHosts)}`} aria-hidden="true">{forjaSello(forjaDeLogin(m.login, fjHosts))}</span>
                 <strong className="mono">{m.login}</strong>
                 {yo(m.login) ? <span className="muted small">{t("You · administrator")}</span>
-                  : <button type="button" disabled={busy} onClick={() => act(api.removeMember(m.login))}>{t("Remove")}</button>}
+                  : <button type="button" disabled={busy} onClick={() => confirm(t("Remove {login}? They lose access at once.", { login: m.login })) && act(api.removeMember(m.login))}>{t("Remove")}</button>}
               </li>
             ))}
           </ul>
-          <form className="form-grid" onSubmit={(e) => { e.preventDefault(); if (login) act(api.setMember(login, "admin")); }}>
+          <form className="form-grid" onSubmit={(e) => { e.preventDefault(); if (login && !busy) act(api.setMember(login, "admin")); }}>
             <label className="field"><span>{t("Forja")}</span>
               <select value={elegida} onChange={(e) => setElegida(Number(e.target.value))}>
                 {forjas.map((x, i) => <option key={`${x.forja}-${x.host}`} value={i}>{x.label}</option>)}
@@ -335,7 +337,7 @@ export function PrimerosAdmins({ me }: { me: string }) {
           </form>
           {login && <p className="small muted" style={{ margin: 0 }}>{t("They will come in as {login}.", { login })}</p>}
           <ErrorBox error={err} />
-          <div className="setup-pie"><button className="primary big" onClick={() => navigate("/", { replace: true })}>{t("Finish and go in")}</button></div>
+          <div className="setup-pie"><button className="primary big" disabled={busy} onClick={() => navigate("/", { replace: true })}>{t("Finish and go in")}</button></div>
           <div className="small stack">
             <div><strong>{t("How each one is written")}</strong>
               <p style={{ margin: "2px 0 0" }}>{t("GitHub: ana. GitLab: ana@gitlab.com or ana@git.example.com. Bitbucket: ana@bitbucket.org. Forgejo or Gitea: ana@git.example.lan.")}</p></div>
