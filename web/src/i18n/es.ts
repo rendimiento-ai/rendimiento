@@ -2200,6 +2200,7 @@ export const es: Record<string, string> = {
   "No run matches “{q}”.": "Ninguna ejecución coincide con «{q}».",
   "Deliveries to review, what failed and what passed. Open a branch to act.": "Entregas por revisar, lo que falló y lo que ya pasó. Abra una rama para actuar.",
   "What failed": "Lo que falló",
+  "Review what each branch changes and any conflicts before you merge.": "Revise qué cambia cada rama y si hay conflictos antes de integrar.",
   "To merge": "Para integrar",
   "Running or queued": "Corriendo o en cola",
   "Nothing to do here: they move on their own.": "Nada que hacer aquí: avanzan solas.",

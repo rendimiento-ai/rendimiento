@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { CabeceraCotija } from "../components/cotija";
+import "./plaza.css";
+import { useEffect, useState, useRef } from "react";
 import { api, timeAgo, type BitacoraCheck, type BitacoraRow } from "../api";
 import { locale, t } from "../i18n";
 import { ErrorBox, usePoll } from "../components/ui";
@@ -118,16 +120,39 @@ export function Bitacora() {
   const { data: check, error: checkError } = usePoll(api.verificarBitacora, [], 0);
   const { data: apps } = usePoll(api.apps, [], 0);
 
+  const generation = useRef(0);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
+    const id = ++generation.current;
+    setRows(undefined);
+    setError(undefined);
+    setLoadingMore(false);
     const timer = setTimeout(() => {
-      api.bitacora({ quien, accion, app }).then((r) => { setRows(r); setMore(r.length === 100); setError(undefined); }, setError);
+      api.bitacora({ quien, accion, app }).then((r) => {
+        if (generation.current !== id) return;
+        setRows(r);
+        setMore(r.length === 100);
+      }, err => { if (generation.current === id) setError(err); });
     }, 300);
-    return () => clearTimeout(timer);
-  }, [quien, accion, app]);
+    return () => { clearTimeout(timer); generation.current++; };
+  }, [quien, accion, app, retry]);
 
-  const loadMore = () => {
-    if (!rows?.length) return;
-    api.bitacora({ quien, accion, app, antes: rows[rows.length - 1].id }).then((r) => { setRows([...rows, ...r]); setMore(r.length === 100); }, setError);
+  const loadMore = async () => {
+    if (!rows?.length || loadingMore) return;
+    const id = generation.current;
+    setLoadingMore(true);
+    setError(undefined);
+    try {
+      const r = await api.bitacora({ quien, accion, app, antes: rows[rows.length - 1].id });
+      if (id !== generation.current) return;
+      setRows([...rows, ...r]);
+      setMore(r.length === 100);
+    } catch (err) {
+      if (id === generation.current) setError(err);
+    } finally {
+      if (id === generation.current) setLoadingMore(false);
+    }
   };
 
   // The rows shown, one JSON object per line: what an auditor asks for.
@@ -142,8 +167,18 @@ export function Bitacora() {
 
   return (
     <>
-      <h1>{t("Bitácora")}</h1>
-      <p className="sub">{t("Every action here, by people and by agents: who did what, on what, and how it ended. Each row carries the fingerprint of the one before it, so a row changed or removed in the database shows.")}</p>
+      <CabeceraCotija title={t("Bitácora")} scene={
+        <g stroke="#653528" strokeWidth="2" fill="#ffedc8">
+          <path d="M142 35h56v41h-56z" />
+          <path d="M170 35v41m-22-31h16m-16 8h16m-16 8h16m12-16h16m-16 8h16" />
+          <g className="plaza-sello">
+            <circle cx="188" cy="68" r="10" fill="var(--grana)" />
+            <path d="m188 62 5 6-5 6-5-6z" stroke="none" />
+          </g>
+        </g>
+      }>
+        <p className="sub">{t("Every action here, by people and by agents: who did what, on what, and how it ended. Each row carries the fingerprint of the one before it, so a row changed or removed in the database shows.")}</p>
+      </CabeceraCotija>
       <Aprobaciones />
       <Decididas />
       <ErrorBox error={error ?? checkError} />
@@ -157,7 +192,7 @@ export function Bitacora() {
               : <><Sello estado={check.anclaEstado === "ok" ? "verde" : "parcial"} texto={check.anclaEstado === "ok" ? t("intact and anchored") : t("intact")} grande /> {t("The chain holds: {n} actions checked.", { n: check.revisados.toLocaleString(locale) })} {anclaTexto(check)}</>}
         </div>
       )}
-      <div className="row" style={{ flexWrap: "wrap", gap: 8, margin: "12px 0" }}>
+      <div className="row plaza-filtros-audit" style={{ flexWrap: "wrap", gap: 8, margin: "12px 0" }}>
         <input type="search" value={quien} onChange={(e) => setQuien(e.target.value.trim())} placeholder={t("Who (a login or an agent key)")} aria-label={t("Who")} />
         <input type="search" value={accion} onChange={(e) => setAccion(e.target.value)} placeholder={t("Action (e.g. rollback)")} aria-label={t("Action")} />
         <select value={app} onChange={(e) => setApp(e.target.value)} aria-label={t("App")}>
@@ -165,6 +200,8 @@ export function Bitacora() {
           {apps?.map((a) => <option key={a.name} value={a.name}>{a.name}</option>)}
         </select>
         <span className="spacer" />
+        {!!error && !rows && <button type="button" onClick={() => setRetry(n => n + 1)}>{t("Try again")}</button>}
+        <button type="button" onClick={() => { setQuien(""); setAccion(""); setApp(""); }}>{t("Clear filters")}</button>
         <button type="button" onClick={exportar} disabled={!rows?.length}>{t("Export (JSONL)")}</button>
       </div>
       {!rows && !error && <EsqTabla columnas={5} alto={56} />}
@@ -179,15 +216,15 @@ export function Bitacora() {
                 const args = typeof r.detalle?.argumentos === "string" ? r.detalle.argumentos : "";
                 return (
                   <tr key={r.id} title={`#${r.id} · ${r.huella}`}>
-                    <td title={new Date(r.cuando).toLocaleString(locale)}>{timeAgo(r.cuando)}</td>
-                    <td>{r.quienTipo === "agente" ? t("agent") : r.quienTipo === "plataforma" ? t("platform") : t("person")} · <strong>{r.quien}</strong> <span className="muted">({r.por})</span></td>
-                    <td title={args}>
+                    <td data-label={t("When")} title={new Date(r.cuando).toLocaleString(locale)}>{timeAgo(r.cuando)}</td>
+                    <td data-label={t("Who")}>{r.quienTipo === "agente" ? t("agent") : r.quienTipo === "plataforma" ? t("platform") : t("person")} · <strong>{r.quien}</strong> <span className="muted">({r.por})</span></td>
+                    <td data-label={t("Action")} title={args}>
                       {acciones[r.accion] ? t(acciones[r.accion]) : <span className="mono">{r.accion}</span>}
                       {acciones[r.accion] && <div className="mono small muted">{r.accion}</div>}
                       {detalle(r) && <div className="small">{detalle(r)}</div>}
                     </td>
-                    <td className="mono">{sobre(r)}</td>
-                    <td><span className={`badge ${res.cls}`} title={r.resultado}>{res.label}</span></td>
+                    <td data-label={t("On what")} className="mono">{sobre(r)}</td>
+                    <td data-label={t("Result")}><span className={`badge ${res.cls}`} title={r.resultado}>{res.label}</span></td>
                   </tr>
                 );
               })}
@@ -195,7 +232,7 @@ export function Bitacora() {
           </table>
         </div>
       )}
-      {rows && more && rows.length > 0 && <p><button type="button" onClick={loadMore}>{t("Show older actions")}</button></p>}
+      {rows && more && rows.length > 0 && <p><button type="button" onClick={loadMore} disabled={loadingMore}>{t("Show older actions")}</button></p>}
     </>
   );
 }

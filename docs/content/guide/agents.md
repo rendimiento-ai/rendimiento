@@ -83,6 +83,8 @@ Everything that happens to an encargo is in its **history**. For now an encargo 
 
 ## Ready to merge: one inbox {#ready-to-merge}
 
+Review conflicts and the suggested order first. If an app could not be read, the inbox reports partial results even when no branches are visible.
+
 Agents deliver faster than a person reviews: one weekend can leave forty branches at once. **To merge** (*Para integrar*, in the top bar) gathers what is ready in every app you see, so you don't go from the runs to the Ruta to the pull requests for each branch:
 
 - **One list, in order.** A branch is ready when its last run passed on its head commit. The ones that go in cleanly come first, each app's delivered encargos in the order of their [conflicts](#encargos), then the rest; the ones that conflict come last and say with what.
@@ -187,6 +189,8 @@ Each permission has one of three **modes**, and may be limited to some apps (non
 An MCP key's call answers **needs permission; asked &lt;who made the key&gt;** with the request's number, and the request shows on For you. The agent gives its reason with `permiso_pedir` (the request's number and `por_que`), or asks before calling; once given, its next call works. It learns of the answer by itself, so the person need not tell it: `permiso_esperar` (the request's number) returns within a second of the answer, saying yes (and for how long) or no, and an `encargo_esperar` waiting on a run wakes too, listing the answered request in `pedidos_respondidos`. An action with effect is asked for by its tool, never by hand: a yes is for that very action (retrying run 2404, say), and `permiso_pedir` without a request's number refuses `effects`. Only a person signed in answers (`POST /api/permisos/pedidos/{id}`): an agent's key never reaches the permission routes, so it cannot grant itself.
 
 ### What each use leaves {#permission-audit}
+
+On a phone each action appears as a card. Filter by person or agent, action and app. **Clear filters** returns to the full list. The JSONL export includes only rows loaded for the current query.
 
 Every use of a permission, every request and every answer goes to the **encargo's history** (*infrastructure · read the events of release 71*, *asked for permission*, *ana gave permission, while the encargo lasts*) and to the [bitácora](../architecture/security.md#the-bitacora): who (the agent or the key), the tool, the app, what was read or done, and when. Only a summary: never the values read.
 
