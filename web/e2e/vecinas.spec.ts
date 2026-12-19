@@ -6,7 +6,7 @@ import { test, expect, vigilar } from "./vigia";
 // and "vecina", who administers her own (hack/interfaz makes it and signs
 // her in). Neither finds the other's: not in the lists, not by typing an
 // address, not on any page of the menu.
-const estadoVecina = fileURLToPath(new URL(".estado-vecina.json", import.meta.url));
+const estadoVecina = fileURLToPath(new URL(`${process.env.INTERFAZ_ESTADO ?? "."}/.estado-vecina.json`, import.meta.url));
 
 test("two organizations: neither sees the other's", async ({ page, browser, baseURL, problemas }, info) => {
   const idioma = info.project.name;

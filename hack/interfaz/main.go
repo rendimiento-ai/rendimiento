@@ -34,6 +34,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -43,6 +44,8 @@ import (
 	"time"
 
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/rendimiento-ai/rendimiento/internal/agentes"
 	"github.com/rendimiento-ai/rendimiento/internal/ajustes"
@@ -76,22 +79,47 @@ func main() {
 	addr := flag.String("addr", "127.0.0.1:8090", "where to listen")
 	ui := flag.String("ui", "web/dist", "the built UI")
 	estado := flag.String("estado", "web/e2e/.estado.json", "where to write Playwright's storage state (the session cookie)")
+	base := flag.String("base", "", "a database of DATABASE_URL's server to make and use, so two of these share one server")
 	flag.Parse()
 	// Warnings to stderr; the platform's log (the Log page) keeps INFO too.
 	plain := slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn})
 	central := registrocentral.NewRecorder("interfaz")
 	log := slog.New(central.Handler(plain))
-	if err := run(*addr, *ui, *estado, log, central, slog.New(plain)); err != nil {
+	if err := run(*addr, *ui, *estado, *base, log, central, slog.New(plain)); err != nil {
 		fmt.Fprintln(os.Stderr, "interfaz:", err)
 		os.Exit(1)
 	}
 }
 
-func run(addr, ui, estado string, log *slog.Logger, central *registrocentral.Recorder, plain *slog.Logger) error {
+// otraBase makes an empty database on dsn's server and returns its address.
+func otraBase(ctx context.Context, dsn, nombre string) (string, error) {
+	u, err := url.Parse(dsn)
+	if err != nil {
+		return "", errors.New("-base needs DATABASE_URL as an address (postgres://…)")
+	}
+	c, err := pgx.Connect(ctx, dsn)
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = c.Close(ctx) }()
+	if _, err := c.Exec(ctx, "CREATE DATABASE "+pgx.Identifier{nombre}.Sanitize()); err != nil {
+		return "", err
+	}
+	u.Path = "/" + nombre
+	return u.String(), nil
+}
+
+func run(addr, ui, estado, nueva string, log *slog.Logger, central *registrocentral.Recorder, plain *slog.Logger) error {
 	ctx := context.Background()
 	dsn := os.Getenv("DATABASE_URL")
 	if dsn == "" {
 		return fmt.Errorf("DATABASE_URL is not set: an empty Postgres database")
+	}
+	if nueva != "" {
+		var err error
+		if dsn, err = otraBase(ctx, dsn, nueva); err != nil {
+			return err
+		}
 	}
 	st, err := store.Open(ctx, dsn)
 	if err != nil {

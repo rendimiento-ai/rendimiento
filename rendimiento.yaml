@@ -98,27 +98,16 @@ tasks:
   # built UI on an empty database, with a fake GitHub serving every example
   # of internal/spec/ejemplos, walked through "New app" and every page
   # (web/e2e, hack/ci-interfaz.sh).
-  - name: interfaz-en
+  - name: interfaz
     image: mcr.microsoft.com/playwright:v1.64.1-noble
-    command: PROYECTO=en hack/ci-interfaz.sh
+    command: hack/ci-interfaz.sh
     when: always
     watch: [web, internal, api, hack/interfaz, hack/ci-interfaz.sh, go.mod, go.sum]
     postgres: true
     cache: true
-    # Chromium, the test server and Postgres share it: with one core they
-    # starved when the cluster was busy and waits ran out (runs 1263, 1275
-    # and 1276 of 12-13 Nov failed so, never on the code).
-    # Its size's CPU limit is 1: the request needs a limit of its own.
-    resources: { cpu: "2", cpuLimit: "3", memory: 1Gi, memoryLimit: 3Gi }
-  - name: interfaz-es
-    image: mcr.microsoft.com/playwright:v1.64.1-noble
-    command: PROYECTO=es hack/ci-interfaz.sh
-    when: always
-    watch: [web, internal, api, hack/interfaz, hack/ci-interfaz.sh, go.mod, go.sum]
-    postgres: true
-    cache: true
-    # Chromium, the test server and Postgres share it: with one core they
-    # starved when the cluster was busy and waits ran out (runs 1263, 1275
-    # and 1276 of 12-13 Nov failed so, never on the code).
-    # Its size's CPU limit is 1: the request needs a limit of its own.
-    resources: { cpu: "2", cpuLimit: "3", memory: 1Gi, memoryLimit: 3Gi }
+    # Both languages at once, each with its Chromium and its test server.
+    # With one core for one of them they starved when the cluster was busy
+    # and waits ran out (runs 1263, 1275 and 1276 of 12-13 Nov failed so,
+    # never on the code). Two cores are what a 4-core node has free beside
+    # the platform; the limit lets it use the rest when nobody else does.
+    resources: { cpu: "2", cpuLimit: "4", memory: 2Gi, memoryLimit: 5Gi }
