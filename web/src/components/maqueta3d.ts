@@ -188,7 +188,7 @@ export class Maqueta3D implements Engine {
     const target = new THREE.Vector3((b[0] + b[2]) / 2, 0, (b[1] + b[3]) / 2);
     const vfov = (this.camera.fov * Math.PI) / 180, hfov = 2 * Math.atan(Math.tan(vfov / 2) * this.camera.aspect);
     // The land may lose its corners, for houses big enough to tap.
-    const dist = Math.max((b[2] - b[0]) / 2 / Math.tan(hfov / 2), ((b[3] - b[1]) * 0.72) / 2 / Math.tan(vfov / 2)) * 0.98 + (b[3] - b[1]) * 0.3;
+    const dist = Math.max((b[2] - b[0]) / 2 / Math.tan(hfov / 2), ((b[3] - b[1]) * 0.72) / 2 / Math.tan(vfov / 2)) * 0.92 + (b[3] - b[1]) * 0.2;
     this.homeDist = dist;
     const dir = fresh ? LOOK.clone() : this.camera.position.clone().sub(this.controls.target).normalize();
     return { target, pos: target.clone().add(dir.multiplyScalar(dist)) };
@@ -232,10 +232,10 @@ export class Maqueta3D implements Engine {
     this.P = palette(this.night);
     this.V = valley(this.P, this.night);
     this.controls.enableDamping = !still();
-    this.hemi.color.set(this.night ? "#8A8CCB" : "#FFFDF4");
-    this.hemi.groundColor.set(this.night ? "#26314A" : "#C9C49A");
-    this.hemi.intensity = this.night ? 2.1 : 2.3;
-    this.sun.color.set(this.night ? "#C4CFFF" : "#FFE9C4");
+    this.hemi.color.set(this.night ? "#D5CFE6" : "#FFFDF4");
+    this.hemi.groundColor.set(this.night ? "#57506A" : "#C9C49A");
+    this.hemi.intensity = this.night ? 2.2 : 2.3;
+    this.sun.color.set(this.night ? "#E4E2FF" : "#FFE9C4");
     this.sun.intensity = this.night ? 1.2 : 2.1;
     (this.scene.background as THREE.Texture | null)?.dispose();
     this.scene.background = this.skyTexture();
@@ -444,7 +444,7 @@ export class Maqueta3D implements Engine {
       const n = q.node!, k = hash(n.id);
       if (n.kind === "postgres") h = this.well(x, z, 1.5 * s);
       else if (n.kind === "redis") h = this.jar(x, z, 1.3 * s);
-      else h = this.house(x, z, { w: 1.5 * s, d: 1.1 * s, h: (n.kind === "workload" ? 1.5 : 1) * s, wall: V.walls[k % 5], roof: V.roofs[(k >> 3) % 3 === 0 ? 1 : 0], band: n.kind === "external" ? this.P.outskirts : TONES[(k >> 5) % TONES.length], awning: n.kind === "service" });
+      else h = this.house(x, z, { w: 1.5 * s, d: 1.1 * s, h: (n.kind === "workload" ? 1.5 : 1) * s, wall: V.walls[k % 5], roof: V.roofs[(k >>> 3) % 3 === 0 ? 1 : 0], band: n.kind === "external" ? this.P.outskirts : TONES[(k >>> 5) % TONES.length], awning: n.kind === "service" });
     } else if (q.pueblo) h = this.pueblo(q, x, z, s, a);
     this.label(q, x, z + r * 0.75, r * 0.9, h + 0.2, sel, a);
   }
@@ -465,7 +465,7 @@ export class Maqueta3D implements Engine {
       for (let i = 0; i < Math.min(fence.lan, 3); i++) { const g = Math.PI * (0.12 + i * 0.09); this.box(x + Math.cos(g) * 1.82 * s - 0.1, 0, z + Math.sin(g) * 1.82 * s - 0.04, 0.2, 0.3, 0.08, "#F2C230", a); }
     }
     const band = q.tone < 0 ? this.P.outskirts : TONES[q.tone % TONES.length];
-    const one = (i: number, dx: number, dz: number, k: number) => this.house(x + dx * s, z + dz * s, { w: 1.15 * k * s, d: 0.85 * k * s, h: 0.8 * k * s, wall: V.walls[(h + i * 2) % 5], roof: V.roofs[((h >> 4) + i) % 3 === 0 ? 1 : 0], band, awning: (h + i) % 2 === 0 }, a);
+    const one = (i: number, dx: number, dz: number, k: number) => this.house(x + dx * s, z + dz * s, { w: 1.15 * k * s, d: 0.85 * k * s, h: 0.8 * k * s, wall: V.walls[(h + i * 2) % 5], roof: V.roofs[((h >>> 4) + i) % 3 === 0 ? 1 : 0], band, awning: (h + i) % 2 === 0 }, a);
     let top = one(0, n > 1 ? -0.05 : 0, n > 1 ? 0.35 : 0.1, n > 2 ? 1 : 1.15);
     if (n >= 2) top = Math.max(top, one(1, -0.75, -0.55, 0.8));
     if (n >= 3) one(2, 0.75, -0.5, 0.8);

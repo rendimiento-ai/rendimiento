@@ -324,7 +324,7 @@ export class Maqueta implements Engine {
     if (!p) return;
     this.world(g);
     const { W, H, sky: y } = p, u = W / 880;
-    if (this.night) for (let i = 0; i < 60; i++) { const h = hash(`star${i}`); g.globalAlpha = 0.4 + (h % 50) / 100; g.fillStyle = "#FFF6DC"; g.fillRect(((h % 997) / 997) * W, (((h >> 9) % 97) / 97) * y * 0.8, 1.6 * p.k, 1.6 * p.k); }
+    if (this.night) for (let i = 0; i < 60; i++) { const h = hash(`star${i}`); g.globalAlpha = 0.4 + (h % 50) / 100; g.fillStyle = "#FFF6DC"; g.fillRect(((h % 997) / 997) * W, (((h >>> 9) % 97) / 97) * y * 0.8, 1.6 * p.k, 1.6 * p.k); }
     g.globalAlpha = 1;
     oval(g, W * 0.79, y * 0.36, 22 * p.k, 22 * p.k, V.sun);
     if (this.night) oval(g, W * 0.79 + 9 * p.k, y * 0.36 - 5 * p.k, 19 * p.k, 19 * p.k, V.skyA);
@@ -347,7 +347,7 @@ export class Maqueta implements Engine {
     this.milpa(g, [0, H * 0.82, W * 0.16, H * 0.885, W * 0.26, H, 0, H]);
     this.milpa(g, [W, y * 1.1, W * 0.905, y * 1.34, W, y * 2.25]);
     for (let i = 0; i < 70; i++) {
-      const h = hash(`grass${i}`), gx = ((h % 991) / 991) * W, gy = y * 1.3 + (((h >> 10) % 911) / 911) * (H - y * 1.3), s = 2.6 * u * p.k;
+      const h = hash(`grass${i}`), gx = ((h % 991) / 991) * W, gy = y * 1.3 + (((h >>> 10) % 911) / 911) * (H - y * 1.3), s = 2.6 * u * p.k;
       poly(g, [gx - s, gy - s, gx - s * 0.4, gy, gx + s * 0.4, gy, gx + s, gy - s, gx, gy - s * 0.4], V.grassD);
     }
     const water = (w: number, color: string, dash?: number[]) => { curve(g, p.river); g.strokeStyle = color; g.lineWidth = w * (0.7 + 0.3 * p.k); g.setLineDash(dash ?? []); g.stroke(); g.setLineDash([]); };
@@ -473,7 +473,7 @@ export class Maqueta implements Engine {
     if (n.kind === "postgres") { flowers(g, -50, 2, 4); flowers(g, 32, 2, 4); g.scale(1.05, 1.05); return well(g, V); }
     if (n.kind === "redis") { flowers(g, -48, 2, 4); flowers(g, 30, 2, 4); g.scale(1.1, 1.1); return jar(g, V); }
     const tall = n.kind === "workload";
-    house(g, V, { w: tall ? 48 : 66, h: tall ? 66 : 48, wall: V.walls[h % 5], roof: V.roofs[(h >> 3) % 3 === 0 ? 1 : 0], band: n.kind === "external" ? this.P.outskirts : DAY_TONES[(h >> 5) % DAY_TONES.length], awning: !tall, balcony: tall, chimney: tall });
+    house(g, V, { w: tall ? 48 : 66, h: tall ? 66 : 48, wall: V.walls[h % 5], roof: V.roofs[(h >>> 3) % 3 === 0 ? 1 : 0], band: n.kind === "external" ? this.P.outskirts : DAY_TONES[(h >>> 5) % DAY_TONES.length], awning: !tall, balcony: tall, chimney: tall });
     flowers(g, -54, 3, 4); flowers(g, 26, 4, 4);
     if (this.selected("node", n.id) && q.s * this.plan!.k > 0.8) bunting(g, { x: -62, y: -78 }, { x: 66, y: -78 }, [this.P.rosa, "#E0A21E", "#2E8C7E", "#3F5FA8", "#D9602F"]);
   }
@@ -489,12 +489,12 @@ export class Maqueta implements Engine {
       g.beginPath(); g.ellipse(0, 0, 74, 24, 0, 0, Math.PI * 2); g.strokeStyle = fence.inside ? (this.night ? "#CBBBA0" : "#8F7558") : "#B3261E"; g.lineWidth = fence.inside ? 3 : 3.4; g.stroke(); g.restore();
       for (let i = 0; i < Math.min(fence.lan, 3); i++) { const a = Math.PI * (0.12 + i * 0.09); g.fillStyle = "#F2C230"; g.fillRect(Math.cos(a) * 74 - 4, Math.sin(a) * 24 - 11, 8, 11); g.strokeStyle = "#7A4430"; g.lineWidth = 1; g.strokeRect(Math.cos(a) * 74 - 4, Math.sin(a) * 24 - 11, 8, 11); }
     }
-    const wall = (i: number) => V.walls[(h + i * 2) % 5], roof = (i: number) => V.roofs[((h >> 4) + i) % 3 === 0 ? 1 : 0];
+    const wall = (i: number) => V.walls[(h + i * 2) % 5], roof = (i: number) => V.roofs[((h >>> 4) + i) % 3 === 0 ? 1 : 0];
     const small = (x: number, y: number, i: number) => at(g, x, y, 1, () => house(g, V, { w: 34, h: 27, wall: wall(i), roof: roof(i), band, awning: i % 2 === 0 }));
     if (n >= 4) small(6, -36, 3);
     if (n >= 2) small(-41, -10, 1);
     if (n >= 3) small(42, -12, 2);
-    house(g, V, { w: 58, h: 44, wall: wall(0), roof: roof(0), band, awning: (h >> 6) % 2 === 0, balcony: (h >> 6) % 2 === 1, chimney: n >= 4 });
+    house(g, V, { w: 58, h: 44, wall: wall(0), roof: roof(0), band, awning: (h >>> 6) % 2 === 0, balcony: (h >>> 6) % 2 === 1, chimney: n >= 4 });
     if (kinds.includes("postgres")) at(g, n >= 3 ? 60 : 54, 5, 0.46, () => well(g, V)); else at(g, 57, 3, 0.66, () => tree(g, V, h % 4));
     if (kinds.includes("redis")) at(g, -58, 8, 0.5, () => jar(g, V));
     flowers(g, -54, 6, 4); flowers(g, 22, 7, 3);

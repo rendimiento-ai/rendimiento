@@ -381,7 +381,7 @@ export function treesOf(plan: Plan, ways: Way[]): Tree[] {
     if (plan.river.some((q, j) => j > 0 && distSeg(x, y - 4, plan.river[j - 1], q) < 36)) continue;
     if (lines.some((l) => l.pts.some((q, j) => j > 0 && distSeg(x, y, l.pts[j - 1], q) < l.w / 2 + 14))) continue;
     if (plan.wall && (Math.abs(y - plan.wall.y0) < 40 || Math.abs(y - plan.wall.y1) < 34 || x < 30 || x > plan.W - 30)) continue;
-    out.push({ x, y, s: (0.62 + ((h >> 10) % 40) / 100) * plan.k, kind: (h >> 4) % 4 });
+    out.push({ x, y, s: (0.62 + ((h >>> 10) % 40) / 100) * plan.k, kind: (h >>> 4) % 4 });
   }
   return out.sort((a, b) => a.y - b.y);
 }

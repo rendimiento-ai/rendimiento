@@ -447,7 +447,7 @@ export function Universe() {
         )}
       </section>
 
-      <details className="panel24 u24-region">
+      <details className="panel24 u24-region" open={[...world.systems.values()].filter((s) => s.status === "slow" || s.status === "bad").length > 1}>
         <summary>{t("The whole region")}<small>{t("Barrios, what needs attention and the roads between them")}</small></summary>
         <RegionPanel world={world} data={data} go={go} pick={pickFar} />
       </details>
@@ -563,7 +563,7 @@ function ComoLeer({ data }: { data: UniverseData }) {
         <li>{t("The trees, the river, the fountain and the presidencia with its clock (it tells the real time) mean nothing: they are there for life.")}</li>
         <li>{t("Scroll or pinch to zoom, drag to move, Esc to go up a level.")}</li>
       </ul>
-      <p className="u24-nota">{t("Updated {when}", { when: timeAgo(data.generated) })}</p>
+      <p className="u24-nota">{t("Updated {when}", { when: timeAgo(data.generated) })} · <Link to="/services">{t("Services")}</Link></p>
     </details>
   );
 }

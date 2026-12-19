@@ -311,6 +311,7 @@
 .universo24 .u24-lista button {
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) auto;
+  justify-items: start;
   align-items: center;
   gap: 10px;
   width: 100%;
@@ -524,13 +525,17 @@
   color: var(--red24);
 }
 .u24-pliegue > summary::after {
-  content: "﹀";
+  content: "";
   float: right;
-  font-size: 11px;
-  color: var(--muted);
+  width: 7px;
+  height: 7px;
+  margin: 6px 4px 0 0;
+  border: solid var(--muted);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
 }
 .u24-pliegue[open] > summary::after {
-  transform: scaleY(-1);
+  transform: translateY(4px) rotate(225deg);
 }
 .u24-pliegue[open] > summary {
   margin-bottom: 8px;
@@ -907,6 +912,12 @@
   .universo24 .u24-seg button {
     padding: 0 7px;
     gap: 4px;
+    font-size: 13px;
+  }
+  .universo24 .u24-modos select {
+    width: 124px;
+    padding: 0 6px 0 9px;
+    font-size: 13px;
   }
   .u24-linea {
     display: grid;
