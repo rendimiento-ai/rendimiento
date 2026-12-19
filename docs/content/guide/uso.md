@@ -2,7 +2,7 @@
 
 rendimiento notes how its own pages are used, so that clicks can be taken away where they cost the most: which pages people open, from which, how long they take to show their data, and which main buttons are used. It is kept in rendimiento's own database, as totals per day, and never says who. The platform's administrators see it on the **Use** page (**Members → Use of the interface**, or `/uso`), and turn it off there.
 
-Choose 7, 14 or 30 days. The town at the top hangs one paper flag for each page of **the longest common path**, and none until people walk at least three pages the same way. Below it come the four lists (most opened pages, slowest to show their data, most common moves, actions used most), each row with a bar for its share. On a phone each measured page has a card with its average, the share of loads taking at least two seconds and the sample size. The tabs under the town return to **Numbers** or open **Señales de vida**.
+Choose 7, 14 or 30 days. One monarch flies over the town at the top for each page of **the longest common path** (up to 8), and none until people walk at least three pages the same way. The path comes first, with how often each page was opened. Then come the four lists (most opened pages, slowest to show their data, most common moves, actions used most), each row with a bar for its share. On a phone each measured page has a card with its average, the share of loads taking at least two seconds and the sample size. The tabs under the town return to **Numbers** or open **Señales de vida**.
 
 ## What is noted {#what-is-noted}
 
