@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { api, envApi, infraApi, session, timeAgo, type CapacityView, type Corriendo, type EnvCheck, type EnvNode, type EnvReport, type EnvStatus } from "../api";
+import { useAncla } from "../components/ancla";
 import { AgenteInfraSeccion, hechoTexto, porQue, tituloHallazgo } from "../components/agente_infra";
 import { EsqBloques } from "../components/esqueleto";
 import { TablaExternos } from "../components/externos";
@@ -90,14 +91,6 @@ function Pagina() {
       )}
     </div>
   );
-}
-
-/** Goes to the address's anchor once what it names is drawn. */
-function useAncla(listo: boolean) {
-  const { hash } = useLocation();
-  useEffect(() => {
-    if (listo && hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: "start" });
-  }, [listo, hash]);
 }
 
 function Panel({ titulo, id, children, extra }: { titulo: string; id?: string; children: ReactNode; extra?: ReactNode }) {
@@ -305,7 +298,7 @@ function SelloRevision({ c }: { c: EnvCheck }) {
 }
 
 function ParteCapacidad({ r, cap, ci, onSaved }: { r: EnvReport; cap?: CapacityView; ci?: Corriendo; onSaved: (v: CapacityView) => void }) {
-  useAncla(!!cap);
+  useAncla(useLocation().hash.slice(1), !!cap);
   const total = cap ? cap.saved.parallelRuns || cap.defaults.parallelRuns : 0;
   const corren = ci?.ahora.filter((x) => x.status === "running").length ?? 0;
   const esperan = ci?.ahora.filter((x) => x.status === "queued").length ?? 0;
@@ -351,7 +344,7 @@ function ParteCapacidad({ r, cap, ci, onSaved }: { r: EnvReport; cap?: CapacityV
 
 function Red({ r }: { r: EnvReport }) {
   const { data: v, error, setData } = usePoll(() => (session.operator ? envApi.externos() : Promise.resolve(undefined)), [], 120000);
-  useAncla(!!v || !!error || !session.operator);
+  useAncla(useLocation().hash.slice(1), !!v || !!error || !session.operator);
   const aislamiento = r.checks.find((c) => c.id === "build-isolation");
   const aqui = v?.dependencias.filter((d) => d.estado === "local") ?? [];
   const afuera = v?.dependencias.filter((d) => d.estado === "externo") ?? [];

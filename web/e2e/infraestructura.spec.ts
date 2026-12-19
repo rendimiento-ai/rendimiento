@@ -148,3 +148,25 @@ for (const width of [1280, 1024, 768, 390, 320])
     }
     expect(problemas).toEqual([]);
   });
+
+test("an anchor stays in sight when what is above it comes late, until the person moves the page", async ({ page, problemas }, info) => {
+  await llenar(page, info.project.name === "es");
+  // The steps going are drawn above the limits: here they come once the page is already there.
+  let soltar = () => {};
+  const espera = new Promise<void>((r) => { soltar = r; });
+  await page.route("**/api/corriendo", async (r) => { await espera; await r.fallback(); });
+  await page.setViewportSize({ width: 1280, height: 420 });
+  await abrir(page, "/infraestructura#limites");
+  const limites = page.locator("#limites");
+  const arriba = async () => Math.round((await limites.boundingBox())?.y ?? -1);
+  await expect(limites).toBeInViewport();
+  const antes = await page.evaluate(() => document.body.scrollHeight);
+  soltar();
+  await expect.poll(() => page.evaluate(() => document.body.scrollHeight)).toBeGreaterThan(antes);
+  await expect(limites).toBeInViewport();
+  await expect.poll(arriba).toBeLessThan(200);
+  await page.mouse.move(600, 200);
+  await page.mouse.wheel(0, -5000);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+  expect(problemas).toEqual([]);
+});

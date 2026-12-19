@@ -1,6 +1,7 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
 import { api, envApi, infraApi, session, timeAgo, type EnvCheck, type EnvNode, type EnvProblem, type EnvReport } from "../api";
+import { useAncla } from "../components/ancla";
 import { Ajustes } from "../components/ajustes-plataforma";
 import { CheckRow, conexionDe, Conexiones, conexionesDe, rank, tono24 } from "../components/conexiones";
 import { EsqCosa } from "../components/esqueleto";
@@ -23,22 +24,10 @@ const anclas: Record<string, Parte> = { forjas: "conexiones", importar: "actuali
 /** The ones that moved to the Infrastructure page. */
 const enInfra = ["agente-infra", "servidores", "externos"];
 
-/** Takes the person to the address's anchor once it is on the page: what it names arrives with the data. */
-function useAncla(listo: boolean) {
+/** The element the address's anchor names: the code's connection keeps the old name, #forjas. */
+function useAnclaEntorno(listo: boolean) {
   const { hash } = useLocation();
-  useEffect(() => {
-    if (!listo || hash.length < 2) return;
-    const id = hash === "#forjas" && session.cluster ? "conexion-codigo" : decodeURIComponent(hash.slice(1));
-    let veces = 0;
-    const ir = () => {
-      const e = document.getElementById(id);
-      e?.scrollIntoView({ block: "start" });
-      return !!e || ++veces > 30;
-    };
-    if (ir()) return;
-    const cada = setInterval(() => { if (ir()) clearInterval(cada); }, 100);
-    return () => clearInterval(cada);
-  }, [hash, listo]);
+  useAncla(hash === "#forjas" && session.cluster ? "conexion-codigo" : decodeURIComponent(hash.slice(1)), listo);
 }
 
 /** The Environment page: where the apps live and what the platform connects to, or, on one computer, its version and where its settings are. */
@@ -55,7 +44,7 @@ const LIBRO_AJUSTES = lang === "es" ? "https://aprende.rendimiento.ai/reference/
  */
 function EnEstaComputadora() {
   const { data, error } = usePoll(() => envApi.published(), [], 30 * 60000);
-  useAncla(!!data);
+  useAnclaEntorno(!!data);
   const cabeza = (
     <EncabezadoEntorno rastro="rendimiento" titulo={t("Environment")}>
       <p data-listo={data ? "" : undefined}>{t("This computer, where your apps live: its version and its settings.")}</p>
@@ -104,7 +93,7 @@ function Entorno() {
   const { data: r, error, setData, reload } = usePoll(() => envApi.report(), [], 30000);
   const [params] = useSearchParams();
   const ancla = decodeURIComponent(useLocation().hash.slice(1));
-  useAncla(!!r);
+  useAnclaEntorno(!!r);
 
   if (enInfra.includes(ancla)) return <Navigate to={`/infraestructura#${ancla}`} replace />;
   const pedida = anclas[ancla] ?? (ancla.startsWith("conexion-") ? "conexiones" : params.get("parte") ?? "");
