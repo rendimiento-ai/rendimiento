@@ -149,3 +149,21 @@
     margin: 0 4px;
   }
 }
+
+.pagina24 .period-error24 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 18px 0;
+  border-inline-start: 4px solid var(--link);
+}
+.period-error24 > div:first-child {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.period-error24 summary {
+  margin-top: 6px;
+  font-size: 14px;
+  cursor: pointer;
+}

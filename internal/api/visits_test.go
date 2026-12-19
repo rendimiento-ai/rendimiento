@@ -115,6 +115,9 @@ func TestDailyVisits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if view.Total.Visits[6] != 16 || view.Total.Pageviews[0] != 84 || view.Apps[1].Visits[6] != 8 {
+		t.Fatalf("shared site double counted or missing from app: %+v", view)
+	}
 	if source.calls != 14 || view.Dates[0] != "2026-03-02" || view.Dates[6] != "2026-03-08" || view.Apps[0].Visits[6] != 16 || view.Apps[1].Pageviews[0] != 42 {
 		t.Fatalf("calls %d, chart %+v", source.calls, view)
 	}

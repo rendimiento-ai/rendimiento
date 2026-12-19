@@ -4,6 +4,8 @@ rendimiento anota cómo se usan sus propias páginas, para quitar clics donde m�
 
 Elija 7, 14 o 30 días. Sobre el pueblo de arriba vuela una monarca por cada página de **el recorrido común más largo** (hasta 8), y ninguna hasta que la gente recorra al menos tres páginas por el mismo camino. Primero viene el recorrido, con las veces que se abrió cada página. Después, las cuatro listas (páginas más abiertas, las más lentas en mostrar sus datos, los pasos más comunes y las acciones más usadas), cada renglón con una barra de su parte. En el teléfono, cada página medida tiene una tarjeta con su promedio, el porcentaje de cargas de dos segundos o más y la cantidad de mediciones. Las pestañas bajo el pueblo vuelven a **Números** o abren **Señales de vida**.
 
+Al cambiar de periodo desaparecen las cifras anteriores. Si falla la consulta, pulse **Intentar de nuevo** para consultar el periodo elegido. **Etapas** muestra por separado los últimos 30 días, aunque arriba elija 7 o 14.
+
 ## Qué se anota {#what-is-noted}
 
 En cada paso dentro de la interfaz, el navegador forma un renglón y envía la fila cada 15 segundos, y cuando la pestaña se oculta o se cierra:

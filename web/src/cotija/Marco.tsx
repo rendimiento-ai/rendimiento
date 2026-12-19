@@ -74,6 +74,20 @@ function useCuentas(environment: boolean) {
 // Where the Guide opens the book from each page: the tour's own section.
 const guias: Record<string, string> = { "/": "apps", "/new": "new-app", "/services": "services", "/numeros": "numbers" };
 
+// Open the relevant chapter when a page has more than the tour.
+function GuideLink({ href }: { href: string }) {
+  const path = useLocation().pathname;
+  const topics: Record<string, string> = { "/uso": "uso", "/senales": "senales", "/universe": "universe", "/ia": "ai" };
+  const topic = topics["/" + path.split("/")[1]];
+  const book = lang === "es" ? "https://aprende.rendimiento.ai" : "https://learn.rendimiento.ai";
+  return (
+    <a className="guia24" href={topic ? book + "/guide/" + topic + "/" : href} aria-label={t("Guide")}>
+      {iconos.compass}
+      <span>{t("Guide")}</span>
+    </a>
+  );
+}
+
 export function Marco({ actions, environment, inbox }: { actions: ReactNode; environment: boolean; inbox: boolean }) {
   const path = useLocation().pathname;
   const [menu, setMenu] = useState("");
@@ -191,16 +205,11 @@ export function Marco({ actions, environment, inbox }: { actions: ReactNode; env
           )}
         </nav>
         <div className="acciones24">
-          <a
-            className="guia24"
+          <GuideLink
             href={
               (lang === "es" ? "https://aprende" : "https://learn") + ".rendimiento.ai/start/tour/#" + (guias[path] ?? "top-bar")
             }
-            aria-label={t("Guide")}
-          >
-            {iconos.compass}
-            <span>{t("Guide")}</span>
-          </a>
+          />
           {actions}
         </div>
       </div>

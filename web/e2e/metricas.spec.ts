@@ -68,6 +68,7 @@ test("the lanterns are lit while the señales go from here", async ({ page }) =>
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/senales");
+  await expect(page.locator(".guia24")).toHaveAttribute("href", /\/guide\/senales\/$/);
   await expect(page.locator(".pueblo24 .farol.encendido").first()).toBeAttached();
   await expect(page.locator(".pueblo24 .farol:not(.encendido)")).toHaveCount(0);
   await expect(page.locator(".sub24 a[aria-current]")).toHaveAttribute("href", "/senales");
@@ -129,4 +130,49 @@ test("usage keeps every number inside its card, from a phone to a desk", async (
     expect(fuera, `numbers outside their card at ${width} px`).toBe(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
+});
+
+test("usage never labels old counts with a failed period and retries the selected days", async ({ page }) => {
+  let fail = true;
+  await page.route(/\/api\/uso\?dias=/, route => {
+    const dias = Number(new URL(route.request().url()).searchParams.get("dias"));
+    if (dias === 7 && fail) return route.fulfill({ status: 503, json: { error: "period unavailable" } });
+    return route.fulfill({ json: { dias, encendido: true, pasos: [], acciones: [],
+      paginas: [{ ruta: "/", vistas: dias * 10, medidas: 0, msTotal: 0, cubetas: [0, 0, 0, 0, 0] }] } });
+  });
+  await page.goto("/uso");
+  await expect(page.locator(".guia24")).toHaveAttribute("href", /\/guide\/uso\/$/);
+  await expect(page.locator(".uso-valor").first()).toHaveText("140");
+  await page.locator(".rango24 button").first().press("Enter");
+  const retry = page.locator(".uso24 .n24-retry");
+  await expect(retry).toBeVisible();
+  await expect(page.locator(".uso-valor")).toHaveCount(0);
+  await expect(page.locator(".rango24 button").first()).toHaveAttribute("aria-pressed", "true");
+  fail = false;
+  await retry.click();
+  await expect(page.locator(".uso-valor").first()).toHaveText("70");
+  await expect(retry).toHaveCount(0);
+});
+
+test("Numbers uses distinct sites for both metrics and keeps each app selectable", async ({ page }) => {
+  const stats = { visitors: 8, visits: 15, pageviews: 25, bounces: 0, totalTimeSec: 0 };
+  const apps = ["shop", "catalog"];
+  await page.route("**/api/stats/visits", route => route.fulfill({ json: {
+    configured: true, days: 7, current: stats, previous: stats, apps: apps.map(app => ({ app, current: stats, previous: stats })),
+  } }));
+  const total = { visits: [0, 0, 0, 0, 0, 0, 15], pageviews: [0, 0, 0, 0, 0, 0, 25] };
+  await page.route("**/api/stats/visits?daily=1", route => route.fulfill({ json: {
+    dates: Array.from({ length: 7 }, (_, i) => "2026-01-0" + (i + 1)), timeZone: "UTC", total,
+    apps: apps.map(app => ({ app, ...total })),
+  } }));
+  await page.goto("/numeros");
+  const value = page.locator(".chart24 strong").last();
+  await expect(value).toHaveText("15");
+  await expect(page.locator(".bar24")).toHaveCount(2);
+  await expect(page.locator(".compare24 > small")).toHaveCount(2);
+  await page.locator(".choose24 button").last().click();
+  await expect(value).toHaveText("25");
+  await page.locator(".bar24").last().click();
+  await expect(page.locator(".week24 select")).toHaveValue("catalog");
+  await expect(value).toHaveText("25");
 });
