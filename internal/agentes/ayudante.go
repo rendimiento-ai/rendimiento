@@ -33,8 +33,8 @@ type LugarDeLaApp struct {
 // to a page of the book), so it never sends anyone to a page that does
 // not exist.
 var Lugares = []LugarDeLaApp{
-	{"/", "Home", "Today: what is running, what waits for you, what needs help; the apps at a glance; Customize home.",
-		"Inicio", "Hoy: lo que corre, lo que le espera, lo que necesita ayuda; las apps de un vistazo; Personalizar el inicio.",
+	{"/", "Home", "Today: what is running, what waits for you, what needs attention; every app with its last 24 hours; visits and deliveries; Customize.",
+		"Inicio", "Hoy: lo que corre, lo que espera su revisión, lo que requiere atención; cada app con sus últimas 24 horas; visitas y entregas; Personalizar.",
 		"inicio home hoy today mosaico personalizar customize", "start/tour/"},
 	{"/new", "New app", "Add an app from a repository of GitHub, GitLab or Bitbucket; rendimiento proposes its rendimiento.yaml.",
 		"Nueva app", "Agregue una app desde un repositorio de GitHub, GitLab o Bitbucket; rendimiento propone su rendimiento.yaml.",

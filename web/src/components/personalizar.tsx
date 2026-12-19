@@ -1,19 +1,14 @@
-// Customize home: the home page's sections, each with a switch, in the order
-// they show. Drag a row to move it, or use its arrows (the keyboard's way).
+// Customize: the home page's sections in a dialog, each with a switch, in the
+// order they show. Drag a row to move it, or use its arrows (the keyboard's way).
 // The page changes as it is edited; Save keeps it for this person, on every
 // device. Back to the usual forgets their own; an administrator of the
 // platform can make what they see the default for whoever never chose.
-import { useState, type DragEvent } from "react";
-import { api, session, type InicioView, type SeccionInicio } from "../api";
+import { useEffect, useRef, useState, type DragEvent } from "react";
+import { api, type InicioView, type SeccionInicio } from "../api";
 import { t } from "../i18n";
 import { anotar } from "../uso";
-import { NOMBRES, completar, type IdSeccion } from "../inicio";
+import { NOMBRES, seccionesDe, type IdSeccion } from "../inicio";
 import { ErrorBox, Switch } from "./ui";
-
-/** Whether a section is offered to this person: Delivery is the platform's operators'. */
-export function ofrecida(id: string): boolean {
-  return id !== "entregas" || session.operator;
-}
 
 export function Personalizar({ lista, poner, vista, guardado, cerrar }: {
   lista: SeccionInicio[];
@@ -27,10 +22,12 @@ export function Personalizar({ lista, poner, vista, guardado, cerrar }: {
   const [dicho, setDicho] = useState("");
   const [arrastra, setArrastra] = useState<string>();
   const [sobre, setSobre] = useState<string>();
-  const visibles = lista.filter((s) => ofrecida(s.id));
+
+  const caja = useRef<HTMLDialogElement>(null);
+  useEffect(() => { caja.current?.showModal(); }, []);
 
   const cambiar = (id: string, on: boolean) => poner(lista.map((s) => (s.id === id ? { ...s, on } : s)));
-  /** Moves a section to where another is (the ones not offered keep their place among the rest). */
+  /** Moves a section to where another is. */
   const llevar = (id: string, a: string) => {
     if (id === a) return;
     const sin = lista.filter((s) => s.id !== id);
@@ -40,8 +37,8 @@ export function Personalizar({ lista, poner, vista, guardado, cerrar }: {
     poner(sin);
   };
   const mover = (id: string, paso: -1 | 1) => {
-    const i = visibles.findIndex((s) => s.id === id);
-    const otro = visibles[i + paso];
+    const i = lista.findIndex((s) => s.id === id);
+    const otro = lista[i + paso];
     if (!otro) return;
     llevar(id, otro.id);
     setDicho(t("{section} moved to place {n}", { section: t(NOMBRES[id as IdSeccion]), n: i + paso + 1 }));
@@ -62,13 +59,16 @@ export function Personalizar({ lista, poner, vista, guardado, cerrar }: {
   };
 
   return (
-    <section className="card inicio-ajustes" id="inicio-ajustes" aria-labelledby="inicio-ajustes-t">
+    <dialog ref={caja} className="ajustes24" id="inicio-ajustes" aria-labelledby="inicio-ajustes-t"
+      onCancel={(e) => { e.preventDefault(); if (!busy) cerrar(); }}
+      onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) cerrar(); }}>
+      <div className="ajustes-dentro24">
       <header>
-        <h2 id="inicio-ajustes-t">{t("What your home shows")}</h2>
-        <span className="small muted">{t("Only for you, the same on every device.")}</span>
+        <h2 id="inicio-ajustes-t">{t("Customize your home")}</h2>
+        <p>{t("Choose which sections show and in what order. Only for you, the same on every device.")}</p>
       </header>
       <ol className="inicio-ajustes-lista">
-        {visibles.map((s, i) => {
+        {lista.map((s, i) => {
           const nombre = t(NOMBRES[s.id as IdSeccion]);
           return (
             <li key={s.id} data-seccion={s.id} draggable
@@ -81,24 +81,24 @@ export function Personalizar({ lista, poner, vista, guardado, cerrar }: {
               <span className="inicio-ajuste-nombre">{nombre}</span>
               <span className="inicio-flechas">
                 <button type="button" className="inicio-mover" disabled={i === 0} onClick={() => mover(s.id, -1)} aria-label={t("Move {section} up", { section: nombre })} title={t("Move up")}>↑</button>
-                <button type="button" className="inicio-mover" disabled={i === visibles.length - 1} onClick={() => mover(s.id, 1)} aria-label={t("Move {section} down", { section: nombre })} title={t("Move down")}>↓</button>
+                <button type="button" className="inicio-mover" disabled={i === lista.length - 1} onClick={() => mover(s.id, 1)} aria-label={t("Move {section} down", { section: nombre })} title={t("Move down")}>↓</button>
               </span>
               <Switch checked={s.on} onChange={(on) => cambiar(s.id, on)} label={nombre} />
             </li>
           );
         })}
       </ol>
-      <p className="small muted" style={{ margin: 0 }}>{t("Drag a row to change the order, or use its arrows.")}</p>
+      <p className="nota24">{t("Drag a row to change the order, or use its arrows.")}</p>
       <ErrorBox error={error} />
-      <div className="row inicio-ajustes-botones">
+      <div className="ajustes-botones24">
         <button type="button" className="primary" disabled={busy} onClick={guardar}>{t("Save")}</button>
         <button type="button" disabled={busy} onClick={cerrar}>{t("Cancel")}</button>
-        <button type="button" className="link" disabled={busy || !vista} onClick={() => hacer(() => api.inicioDeSiempre(), t("Back to the usual."), (v) => poner(completar(v.secciones)))}>
+        <button type="button" className="link" disabled={busy || !vista} onClick={() => hacer(() => api.inicioDeSiempre(), t("Back to the usual."), (v) => poner(seccionesDe(v)))}>
           {t("Back to the usual")}
         </button>
       </div>
       {vista?.puedeFijar && (
-        <div className="inicio-ajustes-admin">
+        <div className="ajustes-admin24">
           <button type="button" disabled={busy} onClick={() => hacer(() => api.fijarInicio(lista), t("This is now the default for everyone who never customized their home."))}>
             {t("Make this the default for everyone")}
           </button>
@@ -107,7 +107,7 @@ export function Personalizar({ lista, poner, vista, guardado, cerrar }: {
               {t("Back to the built-in default")}
             </button>
           )}
-          <span className="small muted">
+          <span className="nota24">
             {vista.predeterminadoPor
               ? t("The default was set by {who}; it is what people who never customized their home see.", { who: vista.predeterminadoPor })
               : t("For administrators of the platform: what people who never customized their home see.")}
@@ -115,6 +115,7 @@ export function Personalizar({ lista, poner, vista, guardado, cerrar }: {
         </div>
       )}
       <p className="sr-only" role="status" aria-live="polite">{dicho}</p>
-    </section>
+    </div>
+    </dialog>
   );
 }

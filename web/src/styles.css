@@ -929,41 +929,22 @@ body { background-image: var(--bg-image); background-attachment: fixed; min-heig
 .hero-vida h1 em { font-style: normal; color: var(--accent); }
 /* The hills of Cotija over the apps: each line draws itself in, one after another, when the page appears
    (pathLength=1 on each, --i its turn). The offset only lives in the animation, so without movement they are whole. */
-.cerros { flex: none; overflow: visible; }
-.cerros > * { stroke: var(--anil); stroke-dasharray: 1; animation: cerros-traza 1.1s ease-out both; animation-delay: calc(var(--i, 0) * .16s); }
-.cerros > .cerros-suelo { opacity: .55; }
-:root[data-theme="night"] .cerros > * { stroke: var(--cempasuchil-2); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="day"]) .cerros > * { stroke: var(--cempasuchil-2); } }
 @keyframes cerros-traza { from { stroke-dashoffset: 1; opacity: 0; } 2% { opacity: 1; } to { stroke-dashoffset: 0; } }
 @media (max-width: 640px) {
-  .hero-vida h1 { font-size: 34px; } .cerros { display: none; } .papel-picado { height: 44px; } .bandera { height: 36px; }
+  .hero-vida h1 { font-size: 34px; } .papel-picado { height: 44px; } .bandera { height: 36px; }
   .topbar { gap: 8px 12px; } .topbar .nav-link { font-size: 14px; }
 }
 
 /* Apps: the mosaic with its counters and search. */
-.mosaico-cuentas{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0 12px}
-.mosaico-cuenta{display:flex;align-items:baseline;gap:10px;min-height:44px;padding:8px 16px;border-radius:14px;border:1.5px solid var(--border);background:var(--card);color:var(--text);cursor:pointer;transition:transform .15s}
-.mosaico-cuenta b{font:800 22px/1 Fraunces,Georgia,serif}
-.mosaico-cuenta[aria-pressed="true"]{border-color:var(--grana);box-shadow:0 0 0 2px var(--grana) inset;transform:translateY(-1px)}
-.mosaico-buscar{display:flex;align-items:center;gap:10px;padding:0 14px;min-height:48px;border-radius:999px;border:1.5px solid var(--border);background:var(--card);margin-bottom:18px}
-.mosaico-buscar svg{fill:none;stroke:currentColor;stroke-width:2;opacity:.6}
-.mosaico-buscar input{flex:1;min-width:0;border:none;background:transparent;font:inherit;color:inherit;outline:none}
-.mosaico-buscar kbd{font-size:12px;padding:1px 7px;border:1px solid var(--border);border-radius:6px;opacity:.7}
 .mosaico{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
 .teja{position:relative;background:var(--card);border:1.5px solid var(--border);border-radius:16px;overflow:hidden;cursor:pointer;animation:teja-entra .4s cubic-bezier(.2,.8,.3,1.2) both;animation-delay:calc(var(--i) * 40ms);transition:transform .2s,box-shadow .2s}
 .teja:hover{transform:translateY(-3px);box-shadow:0 14px 26px -18px rgba(0,0,0,.5)}
-.teja-picado{height:14px;background:var(--banda);-webkit-mask:linear-gradient(-45deg,transparent 6px,#000 0) 0 0/12px 100% repeat-x;mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/12px 100%;transform-origin:top}
-.teja:hover .teja-picado{animation:teja-mece 1.2s ease-in-out infinite}
-.teja-cuerpo{display:flex;flex-direction:column;gap:6px;padding:12px 14px 14px}
-.teja-nombre{display:flex;align-items:center;gap:8px}
-.teja-nombre h3{margin:0;font-size:18px;overflow-wrap:anywhere}
-.teja-estado.bien{color:var(--ok)}.teja-estado.mal{color:var(--bad)}
-.teja-url{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .teja.caida{filter:saturate(.55)}
 .teja mark{background:var(--maiz);color:inherit;border-radius:3px}
 @keyframes teja-entra{from{opacity:0;transform:scale(.94) translateY(8px)}}
 @keyframes teja-mece{0%,100%{transform:skewX(-4deg)}50%{transform:skewX(4deg)}}
-@media (prefers-reduced-motion: reduce){.teja,.teja:hover .teja-picado{animation:none}}
+@media (prefers-reduced-motion: reduce){.teja{animation:none}}
 
 /* ---- la Ruta ---- */
 .monarca { flex: none; }
@@ -1703,10 +1684,7 @@ body { background-image: var(--bg-image); background-attachment: fixed; min-heig
 /* ---- the universe: a model village on a canvas, and a market board beside it ---- */
 .universe { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 14px; align-items: start; }
 @media (max-width: 900px) { .universe { grid-template-columns: minmax(0, 1fr); } }
-.u-crumbs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-weight: 700; min-height: 26px; }
-.u-crumbs .link, .universe-side .link { background: none; border: none; padding: 0; color: var(--link); cursor: pointer; font: inherit; }
-.u-stage { position: relative; height: clamp(440px, 72vh, 780px); border-radius: var(--radius); overflow: hidden; border: 1.5px solid var(--border); background: var(--bg); touch-action: none; min-width: 0; }
-@media (max-width: 900px) { .u-stage { height: min(66vh, 560px); } }
+.universe-side .link { background: none; border: none; padding: 0; color: var(--link); cursor: pointer; font: inherit; }
 .u-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
 .u-canvas.pointing { cursor: pointer; }
 .u-canvas.dragging { cursor: grabbing; }
@@ -1715,35 +1693,11 @@ body { background-image: var(--bg-image); background-attachment: fixed; min-heig
 .u-3d-labels { cursor: grab; touch-action: none; }
 .u-3d-labels.pointing { cursor: pointer; }
 .u-3d-labels.dragging { cursor: grabbing; }
-.u-loading { position: absolute; inset: 0; display: grid; place-items: center; z-index: 1; color: var(--muted); pointer-events: none; }
 /* The controls over the map: small boards of frosted paper. */
-.u-bar { position: absolute; top: 10px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px; border-radius: 14px;
-  background: color-mix(in srgb, var(--surface) 90%, transparent); backdrop-filter: blur(6px); border: 1px solid var(--border); box-shadow: 0 8px 22px -14px rgba(43, 27, 18, .45);
-  animation: u-baja .45s cubic-bezier(.2, .8, .3, 1) both; }
 @keyframes u-baja { from { opacity: 0; transform: translateY(-8px); } }
-.u-toggle { height: 34px; border-radius: 999px; padding: 0 12px; font-size: 13px; font-weight: 700; color: var(--muted); background: var(--surface); border: 1.5px solid var(--border); transition: background .2s, color .2s, border-color .2s, transform .15s; }
-.u-toggle:active { transform: scale(.95); }
-.u-toggle[aria-pressed="true"] { background: var(--text); color: var(--surface); border-color: var(--text); }
-.u-find { position: relative; display: flex; align-items: center; }
-.u-find svg { position: absolute; left: 10px; fill: none; stroke: var(--muted); stroke-width: 2.2; stroke-linecap: round; pointer-events: none; transition: transform .2s, stroke .2s; }
-.u-find input { width: 13rem; height: 34px; padding: 0 12px 0 32px; border-radius: 999px; font-size: 14px; transition: width .25s, box-shadow .2s, border-color .2s; }
-.u-find input:focus { width: 16rem; outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent); }
-.u-find:focus-within svg { stroke: var(--accent); transform: scale(1.1) rotate(-8deg); }
-.u-icon { width: 34px; height: 34px; padding: 0; display: grid; place-items: center; border-radius: 50%; }
-.u-icon svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.u-turning svg { animation: u-gira 1s linear infinite; }
 @keyframes u-gira { to { transform: rotate(360deg); } }
-.u-hint { color: var(--muted); background: color-mix(in srgb, var(--surface) 86%, transparent); padding: 4px 9px; border-radius: 8px; }
-@media (max-width: 760px) {
-  .u-find input { width: 34px; padding-right: 0; cursor: pointer; }
-  .u-find input::placeholder { color: transparent; }
-  .u-find input:focus { width: 11rem; padding-right: 12px; }
-  .u-find input:focus::placeholder { color: var(--muted); }
-  .u-hint { display: none; }
-}
 .universe-side { position: sticky; top: 12px; max-height: clamp(440px, 72vh, 780px); overflow-y: auto; min-width: 0; gap: 14px; }
 @media (max-width: 900px) { .universe-side { position: static; max-height: none; } }
-.u-title { font-family: var(--display); font-size: 1.4rem; line-height: 1.15; margin: 0; text-wrap: balance; overflow-wrap: anywhere; }
 .u-h { font-size: 11px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
 .u-status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; padding: 2px 9px; border-radius: 999px; background: var(--idle-bg); margin-top: 4px; }
 .u-status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
@@ -1779,9 +1733,6 @@ body { background-image: var(--bg-image); background-attachment: fixed; min-heig
 .u-band { cursor: pointer; } .u-band path { fill: currentColor; fill-opacity: .32; } .u-band rect { fill: currentColor; }
 .u-band:hover path { fill-opacity: .5; } .u-band.u-none, .u-band.u-ok { color: var(--teja); }
 .u-sankey .center { fill: var(--accent); }
-.u-legend summary { cursor: pointer; }
-.u-legend ul { margin: 8px 0; padding-left: 18px; columns: 2 18rem; column-gap: 28px; }
-.u-legend li { margin-bottom: 4px; break-inside: avoid; }
 
 .u-open { padding: 4px 6px 10px; }
 
@@ -3184,23 +3135,10 @@ button.menu-cuenta-fila { width: 100%; border: 0; background: none; font: inheri
    stacked on a phone. --n is how many come together. */
 .hoy { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 16px; margin-bottom: 18px; }
 @media (max-width: 760px) { .hoy { grid-template-columns: minmax(0, 1fr); gap: 12px; } }
-.hoy-tarjeta { display: flex; flex-direction: column; gap: 8px; min-width: 0; margin: 0; padding: 14px 16px; }
-.hoy-tarjeta header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.hoy-tarjeta h2 { margin: 0; font-family: var(--body); font-size: 15px; font-weight: 800; }
 .hoy-cifra { font-family: var(--display); font-size: 28px; line-height: 1; font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; }
 .hoy-cifra.va { color: var(--warn); }
 .hoy-cifra.mal { color: var(--bad); }
-.hoy-lineas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.hoy-lineas a { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); font-size: 13.5px; text-decoration: none; }
-.hoy-lineas a:hover, .hoy-lineas a:focus-visible { border-color: var(--accent); }
-.hoy-lineas b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; flex: 0 1 auto; }
-.hoy-paso { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12.5px; }
-.hoy-paso .mono { font-size: 12px; color: var(--text); }
-.hoy-tiempo { flex: none; color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
-.hoy-cuenta { flex: none; margin-left: auto; padding: 0 8px; border-radius: 999px; background: var(--bad-bg); color: var(--bad); font-weight: 800; font-size: 12.5px; }
-.hoy-mal { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--bad); }
-.hoy-mas, .hoy-nada { margin: 0; }
-.hoy-nada { font-size: 14px; color: var(--muted); }
+.hoy-mas { margin: 0; }
 .hoy-corre.cola .ahora-punto { background: var(--muted); animation: none; }
 .ahora-punto { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--warn); animation: ahora-late 1.2s ease-in-out infinite; }
 @keyframes ahora-late { 50% { opacity: .35; } }
@@ -3209,10 +3147,9 @@ button.menu-cuenta-fila { width: 100%; border: 0; background: none; font: inheri
 @media (prefers-reduced-motion: reduce) { .ahora-punto { animation: none; } }
 
 /* The greeting's folded scoreboard, Customize home, and the quiet line under the mosaic: links that look like links. */
-.inicio-sub button.link, .inicio-personalizar, .inicio-pie button.link, .inicio-ajustes button.link {
+.inicio-pie button.link, .inicio-ajustes button.link {
   background: none; border: none; padding: 0; color: var(--link); cursor: pointer; font: inherit; text-align: left; }
-.inicio-sub button.link:hover, .inicio-personalizar:hover, .inicio-pie button.link:hover, .inicio-ajustes button.link:hover { text-decoration: underline; }
-.inicio-personalizar { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 14px; font-weight: 600; }
+.inicio-pie button.link:hover, .inicio-ajustes button.link:hover { text-decoration: underline; }
 .inicio-pie { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 28px; color: var(--muted); }
 
 /* Customize home (components/personalizar): a row per section, dragged or moved with its arrows, with its switch. */
@@ -3229,8 +3166,6 @@ button.menu-cuenta-fila { width: 100%; border: 0; background: none; font: inheri
 .inicio-flechas { display: inline-flex; gap: 4px; flex: none; }
 .inicio-mover { width: 32px; height: 32px; padding: 0; border-radius: 8px; line-height: 1; }
 .inicio-mover:disabled { opacity: .35; cursor: default; }
-.inicio-ajustes-botones { flex-wrap: wrap; gap: 8px 12px; }
-.inicio-ajustes-admin { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding-top: 10px; border-top: 1px solid var(--border); }
 
 /* The Numbers page: the panels that used to close the home page. */
 .numeros { display: flex; flex-direction: column; gap: 16px; }
@@ -4243,15 +4178,6 @@ a.et-insignia:hover { text-decoration: none; filter: brightness(.97); }
 /* Home with one search (pages/Dashboard.tsx, components/buscador.tsx, decision 195): the top bar's box filters the
    mosaic, a line says how many match, and each tile carries its shortcuts: its last run (a door straight to it) and
    its runs. The shortcuts come up a moment after their tile; nothing grows. */
-.mosaico-coinciden { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 12px; font-weight: 700; animation: ia-entra .3s ease-out both; }
-.mosaico-coinciden .link { min-height: 40px; }
-.teja-atajos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
-.teja-atajo { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border-radius: 999px; background: var(--surface-2); color: var(--text);
-  font-size: 13.5px; font-weight: 700; text-decoration: none; animation: ia-entra .4s ease-out both; animation-delay: calc(var(--i, 0) * 40ms + .15s); transition: box-shadow .2s; }
-.teja-atajo:hover { color: var(--text); box-shadow: 0 0 0 2px color-mix(in srgb, var(--banda, var(--accent)) 55%, transparent); }
-.teja-atajo.corrida.failed { background: var(--bad-bg); color: var(--bad); }
-.teja-atajo.corrida .badge { font-size: 11.5px; }
-@media (prefers-reduced-motion: reduce) { .mosaico-coinciden, .teja-atajo { animation: none; } }
 
 /* Data by node (components/nodos.tsx, Ruta pendiente 201): colors of the palette, icons beside every figure. */
 .icono { flex: none; vertical-align: -2px; }

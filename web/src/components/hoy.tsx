@@ -1,13 +1,15 @@
-// The Today band at the top of the home page: three cards of the same size,
-// Running, Waiting for you and Need help, each a count and a few lines that
-// lead where the thing is. On a phone they stack. Then, under the mosaic, one
-// quiet line of links to what used to fill the page's foot.
+// The day's three cards on the home page, of the same size: In progress, Waits
+// for your review and Needs attention, each with what is first in full and a
+// few more lines that lead where the thing is. On a phone they stack. Then, at
+// the page's foot, one quiet line of links.
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { api, duration, session, timeAgo, type App, type DayBoard, type RunNow, type Step } from "../api";
-import { t, tn } from "../i18n";
+import { locale, t, tn } from "../i18n";
 import { usePoll } from "./ui";
 import { Hueso } from "./esqueleto";
+import { Icono24, Seguir24 } from "../cotija/Inicio24";
+import { iconos } from "../cotija/Arte";
 import { porMandar, textoMandar } from "./seguridad-agente";
 
 /** The steps in the order they run: by how deep each is in what it waits for, then by name. */
@@ -27,28 +29,42 @@ export function enOrden(steps: Step[]): Step[] {
   return [...steps].sort((a, b) => de(a.id, new Set()) - de(b.id, new Set()) || a.id.localeCompare(b.id));
 }
 
-/** How many lines a card shows; the rest are counted. */
+/** How many things a card shows; the rest are counted. */
 const LINEAS = 3;
 
-/** A card of the band: its title with its count, and what is under it (bones while it loads). */
-function Tarjeta({ id, titulo, cifra, tono, children }: { id: string; titulo: string; cifra?: number; tono?: "mal" | "va"; children: ReactNode }) {
+/** One thing of a card: where it leads, what it is and what about it, and the words of its link. */
+interface Cosa { a: string; que: ReactNode; detalle: ReactNode; seguir: string; title?: string }
+
+/** A card of the day: its mark and title (and how many, when more than one), the first thing in full, then the others in a line each. */
+function Tarjeta({ id, glifo, titulo, cosas, total, calma }: { id: string; glifo: ReactNode; titulo: string; cosas?: Cosa[]; total?: number; calma: ReactNode }) {
+  const n = total ?? cosas?.length;
+  const primera = cosas?.[0];
   return (
-    <section className={`card hoy-tarjeta hoy-${id}`} aria-labelledby={`hoy-${id}-t`} data-cuenta={cifra}>
+    <section className={`panel24 tarjeta24 hoy-${id}`} aria-labelledby={`hoy-${id}-t`} data-cuenta={n}>
       <header>
-        <h2 id={`hoy-${id}-t`}>{titulo}</h2>
-        {cifra !== undefined && <b className={`hoy-cifra${cifra > 0 && tono ? ` ${tono}` : ""}`}>{cifra}</b>}
+        <i className="mark24">{glifo}</i>
+        <h3 id={`hoy-${id}-t`}>{titulo}</h3>
+        {n !== undefined && n > 1 && <b className="hoy-cifra">{n}</b>}
       </header>
-      {children}
+      {!cosas ? <div aria-hidden="true">{[86, 64].map((w) => <Hueso key={w} className="esq-renglon" w={`${w}%`} />)}</div> : !primera ? calma : (
+        <>
+          <Link className="cosa24" to={primera.a} title={primera.title}>
+            <span className="que24">{primera.que}</span>
+            <span className="detalle24">{primera.detalle}</span>
+            <Seguir24>{primera.seguir}</Seguir24>
+          </Link>
+          {cosas.length > 1 && (
+            <ul>
+              {cosas.slice(1, LINEAS).map((c) => (
+                <li key={c.a}><Link to={c.a} title={c.title}><span className="que24">{c.que}</span><span className="detalle24">{c.detalle}</span></Link></li>
+              ))}
+            </ul>
+          )}
+          {cosas.length > LINEAS && <p className="hoy-mas">{tn(cosas.length - LINEAS, "and {n} more", "and {n} more")}</p>}
+        </>
+      )}
     </section>
   );
-}
-
-function Huesos() {
-  return <div aria-hidden="true">{[86, 64].map((w) => <Hueso key={w} className="esq-renglon" w={`${w}%`} />)}</div>;
-}
-
-function Mas({ n }: { n: number }) {
-  return n > 0 ? <p className="hoy-mas small muted">{tn(n, "and {n} more", "and {n} more")}</p> : null;
 }
 
 /** What ended last, in words. */
@@ -58,88 +74,64 @@ function loUltimo(r: RunNow): string {
       : t("{app}: run {n} was cancelled", { app: r.app, n: r.id });
 }
 
-/** One run going on: its app, the step at hand and for how long, as a way to the run. */
-function Carril({ run }: { run: RunNow }) {
-  const pasos = enOrden(run.steps ?? []);
-  const ahora = pasos.filter((s) => s.status === "running");
-  const desde = ahora.map((s) => s.startedAt).filter((x): x is string => !!x).sort()[0] ?? run.startedAt ?? run.createdAt;
-  return (
-    <li className={`hoy-corre${run.status === "queued" ? " cola" : ""}`}>
-      <Link to={`/apps/${run.app}/runs/${run.id}`} title={t("See run {n} →", { n: run.id })}>
-        <i className="ahora-punto" aria-hidden="true" />
-        <b>{run.app}</b>
-        <span className="hoy-paso">{ahora.length
-          ? <><span className="mono">{ahora[0].id}</span>{ahora.length > 1 ? ` +${ahora.length - 1}` : ""}</>
-          : run.status === "queued" ? t("Waiting for its turn") : t("Between steps")}</span>
-        <span className="hoy-tiempo">{duration(desde)}</span>
-      </Link>
-    </li>
-  );
-}
-
-/** Running: the runs queued or running, read again every few seconds while there are some, more calmly while all is quiet. */
-export function HoyCorriendo() {
+/** The runs queued or running, read again every few seconds while there are some, more calmly while all is quiet. */
+export function useCorriendo() {
   const [vivo, setVivo] = useState(false);
   const { data } = usePoll(api.corriendo, [vivo], vivo ? 5000 : 15000);
   useEffect(() => { if (data) setVivo(data.ahora.length > 0); }, [data]);
-  const n = data?.ahora.length;
+  return data;
+}
+
+/** Where a run is: the step at hand, how many at once, or why it waits. */
+export function enQueVa(run: RunNow): string {
+  const ahora = enOrden(run.steps ?? []).filter((s) => s.status === "running");
+  return ahora.length > 1 ? tn(ahora.length, "{n} step in parallel", "{n} steps in parallel")
+    : ahora.length ? ahora[0].id
+      : run.status === "queued" ? t("Waiting for its turn") : t("Between steps");
+}
+
+/** In progress: each run going on, its step and for how long. */
+export function HoyCorriendo({ data }: { data?: { ahora: RunNow[]; recientes: RunNow[] } }) {
   const ultimo = data?.recientes[0];
   return (
-    <Tarjeta id="corriendo" titulo={t("Running")} cifra={n} tono="va">
-      {!data ? <Huesos /> : n === 0 ? (
-        <p className="ahora-calma">
-          <i aria-hidden="true" />
-          <span>{t("All quiet.")}</span>
+    <Tarjeta id="corriendo" glifo={iconos.activity} titulo={t("In progress")}
+      cosas={data?.ahora.map((run) => {
+        const ahora = enOrden(run.steps ?? []).filter((s) => s.status === "running");
+        const desde = ahora.map((s) => s.startedAt).filter((x): x is string => !!x).sort()[0] ?? run.startedAt ?? run.createdAt;
+        return { a: `/apps/${run.app}/runs/${run.id}`, que: `${run.app} · #${run.id}`, detalle: `${enQueVa(run)} · ${duration(desde)}`,
+          seguir: t("Follow the run"), title: ahora.map((s) => s.id).join(", ") || undefined };
+      })}
+      calma={(
+        <div className="calma24">
+          <p>{t("All quiet.")}</p>
           {ultimo && (
-            <span className="muted">
-              {t("Last:")} <Link to={`/apps/${ultimo.app}/runs/${ultimo.id}`}>{loUltimo(ultimo)}</Link> · {timeAgo(ultimo.finishedAt ?? ultimo.createdAt)}
-            </span>
+            <p>{t("Last:")} <Link to={`/apps/${ultimo.app}/runs/${ultimo.id}`}>{loUltimo(ultimo)}</Link> · {timeAgo(ultimo.finishedAt ?? ultimo.createdAt)}</p>
           )}
-        </p>
-      ) : (
-        <>
-          <ul className="hoy-lineas">{data.ahora.slice(0, LINEAS).map((r) => <Carril key={r.id} run={r} />)}</ul>
-          <Mas n={data.ahora.length - LINEAS} />
-        </>
-      )}
-    </Tarjeta>
+        </div>
+      )} />
   );
 }
 
-/** Waiting for you: a vulnerability that affects apps first (encargo 170), with its single option and total cost; then
+/** Waits for your review: a vulnerability that affects apps first (encargo 170), with its single option and total cost; then
  * what each app's work board has on your turn, each a door to that board. */
 export function HoyEsperan() {
   const { data } = usePoll(() => api.mesaCounts().catch(() => []), [], 60000);
   const { data: avisos } = usePoll(() => (session.role !== "guest" ? api.avisosSeguridad().catch(() => []) : Promise.resolve([])), [], 5 * 60000);
   const seg = porMandar(avisos).filter((a) => a.puede);
   const apps = (data ?? []).filter((c) => c.you > 0).sort((a, b) => b.you - a.you || a.app.localeCompare(b.app));
-  const total = seg.length + apps.reduce((n, c) => n + c.you, 0);
-  const lineas = Math.max(0, LINEAS - seg.length);
   return (
-    <Tarjeta id="esperan" titulo={t("Waiting for you")} cifra={data ? total : undefined} tono="mal">
-      {!data ? <Huesos /> : total === 0 ? <p className="hoy-nada">{t("Nothing waits for you.")}</p> : (
-        <>
-          <ul className="hoy-lineas">
-            {seg.slice(0, LINEAS).map((a) => (
-              <li key={`seg-${a.id}`} className="hoy-seguridad">
-                <Link to={`/seguridad#aviso-${a.id}`} title={a.resumen ?? a.aviso}><i className="hoy-mal" aria-hidden="true" /><b>{a.paquete}</b><span className="hoy-paso">{textoMandar(a)}</span></Link>
-              </li>
-            ))}
-            {apps.slice(0, lineas).map((c) => (
-              <li key={c.app}>
-                <Link to={`/apps/${c.app}/mesa`}><b>{c.app}</b><span className="hoy-cuenta">{c.you}</span></Link>
-              </li>
-            ))}
-          </ul>
-          <Mas n={Math.max(0, seg.length - LINEAS) + apps.length - lineas} />
-        </>
-      )}
-    </Tarjeta>
+    <Tarjeta id="esperan" glifo={<Icono24 de="rama" />} titulo={t("Waits for your review")}
+      total={data && seg.length + apps.reduce((n, c) => n + c.you, 0)}
+      cosas={data && [
+        ...seg.map((a): Cosa => ({ a: `/seguridad#aviso-${a.id}`, que: a.paquete, detalle: textoMandar(a), seguir: t("Review the advisory"), title: a.resumen ?? a.aviso })),
+        ...apps.map((c): Cosa => ({ a: `/apps/${c.app}/mesa`, que: c.app, detalle: tn(c.you, "{n} thing on your turn", "{n} things on your turn"), seguir: t("Open its work board") })),
+      ]}
+      calma={<div className="calma24"><p>{t("Nothing waits for you.")}</p></div>} />
   );
 }
 
 /** An app that needs help, and why: in the order a person would look. */
-interface Ayuda { app: string; por: string; a: string }
+export interface Ayuda { app: string; por: string; a: string }
 
 /** The apps that need a hand: withered (a check down, or failing workloads), their last release failed, or none of yesterday's runs passed. */
 export function necesitanAyuda(apps: App[], board: DayBoard | undefined, marchita: (a: App) => boolean): Ayuda[] {
@@ -159,34 +151,23 @@ export function necesitanAyuda(apps: App[], board: DayBoard | undefined, marchit
   return out;
 }
 
-/** Need help: the apps in trouble, each with its reason and a way to it. */
+/** Needs attention: the apps in trouble, each with its reason and a way to it. */
 export function HoyAyuda({ ayuda }: { ayuda?: Ayuda[] }) {
   return (
-    <Tarjeta id="ayuda" titulo={t("Need help")} cifra={ayuda?.length} tono="mal">
-      {!ayuda ? <Huesos /> : ayuda.length === 0 ? <p className="ahora-calma"><i aria-hidden="true" /><span>{t("Every app is well.")}</span></p> : (
-        <>
-          <ul className="hoy-lineas">
-            {ayuda.slice(0, LINEAS).map((x) => (
-              <li key={x.app}>
-                <Link to={x.a}><i className="hoy-mal" aria-hidden="true" /><b>{x.app}</b><span className="hoy-paso">{x.por}</span></Link>
-              </li>
-            ))}
-          </ul>
-          <Mas n={ayuda.length - LINEAS} />
-        </>
-      )}
-    </Tarjeta>
+    <Tarjeta id="ayuda" glifo={<Icono24 de="alerta" />} titulo={t("Requires attention")}
+      cosas={ayuda?.map((x) => ({ a: x.a, que: x.app, detalle: x.por, seguir: t("See what happened") }))}
+      calma={<div className="calma24"><p>{t("Every app is well.")}</p></div>} />
   );
 }
 
-/** The quiet line under the mosaic: the week's visitors (to Numbers), yesterday's releases (opens the scoreboard), the Mercado. */
+/** The quiet line at the foot: the week's visitors (to Numbers), yesterday's releases (opens the scoreboard), the Mercado. */
 export function PieDelInicio({ board, abrirMarcador }: { board?: DayBoard; abrirMarcador: () => void }) {
   const { data: visitas } = usePoll(() => api.visitsSummary().catch(() => undefined), [], 300000);
   const v = visitas?.configured ? visitas : undefined;
   return (
-    <nav className="inicio-pie small" aria-label={t("More numbers")}>
+    <nav className="inicio-pie" aria-label={t("More numbers")}>
       <Link to="/numeros">
-        {v ? tn(v.current.visitors, "{n} visitor in the last {days} days", "{n} visitors in the last {days} days", { days: v.days }) : t("Numbers")} ▸
+        {v ? tn(v.current.visitors, "{n} visitor in the last {days} days", "{n} visitors in the last {days} days", { n: v.current.visitors.toLocaleString(locale), days: v.days }) : t("Numbers")} ▸
       </Link>
       {board && board.releases > 0 && (
         <button type="button" className="link" onClick={abrirMarcador}>

@@ -70,7 +70,7 @@ function Cabeza({ acciones, renglones = 1, ancho = "34%" }: { acciones?: boolean
   );
 }
 
-/** (a) A mosaic of cards with its counters row and search above (Apps, with the Today band above them). Without its head, under the page's real one. */
+/** (a) The home page: the day's three cards, the filters and a card per app. Without its head, under the page's real one. */
 export function EsqMosaico({ cabeza = true, tejas = 6, codigo, franja }: { cabeza?: boolean; tejas?: number; codigo?: boolean; franja?: boolean }) {
   return (
     <Esqueleto codigo={codigo}>
@@ -79,11 +79,10 @@ export function EsqMosaico({ cabeza = true, tejas = 6, codigo, franja }: { cabez
           <div className="esq-cabeza-texto"><Hueso className="esq-titulo esq-titulo-grande" w={340} /><Hueso className="esq-renglon" w={220} /></div>
         </div>
       )}
-      {/* The home's Today band: three cards of the same size. */}
+      {/* The day's three cards, of the same size. */}
       {franja && <div className="esq-franja">{[0, 1, 2].map((i) => <Hueso key={i} className="esq-tarjeta" />)}</div>}
-      <div className="mosaico-cuentas">{[120, 104, 112, 150].map((w, i) => <Hueso key={i} w={w} h={44} r={14} />)}</div>
-      <Hueso className="esq-buscar" />
-      <div className="mosaico">{Array.from({ length: tejas }, (_, i) => <Hueso key={i} className="esq-teja" />)}</div>
+      <Hueso className="esq-filtros24" />
+      <div className="esq-plaza24">{Array.from({ length: tejas }, (_, i) => <Hueso key={i} className="esq-app24" />)}</div>
     </Esqueleto>
   );
 }

@@ -17,7 +17,7 @@ Cualquier agente con un cargo puede sugerir una actualización con la herramient
 
 ## Una sola opción {#the-option}
 
-Un aviso que afecta aplicaciones se ve en el día a día con una sola opción, en la tarjeta **Esperan su atención** de Hoy y en la campana:
+Un aviso que afecta aplicaciones se ve en el día a día con una sola opción, en la tarjeta **Espera su revisión** del inicio y en la campana:
 
 > Mandar un agente a arreglar las 2 apps afectadas, costo total ~$0.42
 

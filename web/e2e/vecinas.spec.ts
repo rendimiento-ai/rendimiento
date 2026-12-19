@@ -49,7 +49,7 @@ test("two organizations: neither sees the other's", async ({ page, browser, base
     // Every page of her menu, and nothing of prueba's on any.
     await suya.goto("/");
     await expect(suya.locator("header.topbar")).toBeVisible();
-    const enlaces = await suya.locator("header.topbar a.nav-link, header.topbar a.btn").evaluateAll((as) =>
+    const enlaces = await suya.locator("header.topbar nav a, .secciones24 a").evaluateAll((as) =>
       [...new Set(as.map((a) => a.getAttribute("href") ?? ""))].filter((h) => h.startsWith("/")),
     );
     expect(enlaces.length).toBeGreaterThan(3);
