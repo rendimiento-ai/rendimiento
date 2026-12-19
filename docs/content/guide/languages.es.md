@@ -36,5 +36,5 @@ Así también se traducen los mensajes guardados hace mucho, y el código que cr
 
 ## Agregar texto {#adding-text}
 
-- **En la interfaz**, escriba la frase en inglés dentro de `t("…")` (o `tn(n, "uno", "varios")` para una cantidad) y agregue su español en `web/src/i18n/es.ts`. `npm run typecheck` falla si una frase no tiene español o si sus `{marcadores}` no coinciden.
-- **En Go**, cree el mensaje con `M("formato %s", valor)` y agregue el español del formato en `internal/i18n/es.go`. `TestCatalog` falla si un formato no tiene español o si tiene un número distinto de valores.
+- **En la interfaz**, escriba la frase en inglés dentro de `t("…")` (o `tn(n, "uno", "varios")` para una cantidad) y agregue su español en el archivo de su tema, en `web/src/i18n/es/` (`servidores.ts`, `gitops.ts`…; un tema nuevo, un archivo nuevo, que se encuentra solo). `npm run typecheck` falla si una frase no tiene español si sus `{marcadores}` no coinciden o si dos archivos tienen la misma frase.
+- **En Go**, cree el mensaje con `M("formato %s", valor)` y agregue el español del formato en el archivo de su tema, `internal/i18n/es_<tema>.go`. `TestCatalog` falla si un formato no tiene español si tiene un número distinto de valores o si está en dos archivos.

@@ -43,7 +43,7 @@ Queries are hand-written strings scanned by hand. [sqlc](https://sqlc.dev) gener
 
 ### Share types between Go and TypeScript
 
-`web/src/api.ts` repeats the JSON shapes that the Go handlers return, by hand. When a Go field changes, nothing fails until a page breaks. Options, from simplest to most complete:
+`web/src/api/` repeats the JSON shapes that the Go handlers return, by hand. When a Go field changes, nothing fails until a page breaks. Options, from simplest to most complete:
 
 - **[tygo](https://github.com/gzuidhof/tygo)**: generates TypeScript interfaces from Go structs. Add it to `make generate`, and let the UI typecheck catch drift.
 - **OpenAPI**: describe the API (hand-written or generated), then generate a typed client with `openapi-typescript`. This also gives outside users documentation for the API. It is worth doing before [open-sourcing](../future/open-source.md).

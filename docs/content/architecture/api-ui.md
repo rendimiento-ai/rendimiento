@@ -63,7 +63,7 @@ A single-page app in `web/`: **React 19**, **TypeScript**, **Vite**, **react-rou
 | File | Role |
 |---|---|
 | `src/main.tsx` | Routes, top bar, sign-in gate |
-| `src/api.ts` | Every API call and response type, in one place |
+| `src/api/` | Every API call and response type, one file per area; `index.ts` joins them |
 | `src/components/ui.tsx` | Shared pieces: badges, `usePoll` (load and refresh), `Switch`, the resource tree |
 | `src/pages/*.tsx` | One file per page: Dashboard, NewApp, AppPage, RunPage, Services, Universe, Addons, Installed (add-on list, catalog, detail), Mercado, Ruta, Problems, Environment, Version, Setup |
 | `src/components/maqueta.ts` | The Universe's village, drawn on a canvas ([below](#the-universe)) |

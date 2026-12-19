@@ -63,7 +63,7 @@ Una aplicación de una sola página en `web/`: **React 19**, **TypeScript**, **V
 | Archivo | Papel |
 |---|---|
 | `src/main.tsx` | Las rutas, la barra superior y la puerta de inicio de sesión |
-| `src/api.ts` | Cada llamada a la API y cada tipo de respuesta, en un solo lugar |
+| `src/api/` | Cada llamada a la API y cada tipo de respuesta, un archivo por tema; `index.ts` los junta |
 | `src/components/ui.tsx` | Piezas compartidas: insignias, `usePoll` (cargar y refrescar), `Switch`, el árbol de recursos |
 | `src/pages/*.tsx` | Un archivo por página: Dashboard, NewApp, AppPage, RunPage, Services, Universe, Addons, Installed (lista de complementos, catálogo y detalle), Mercado, Ruta, Problems, Environment, Version, Setup |
 | `src/components/maqueta.ts` | El pueblo del universo, dibujado en un lienzo ([abajo](#the-universe)) |
