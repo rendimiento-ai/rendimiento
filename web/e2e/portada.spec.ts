@@ -172,6 +172,8 @@ test("Customize home: a section off stays off, the order changes, and back to th
   await panel.locator("li[data-seccion=ayuda]").dragTo(panel.locator("li[data-seccion=corriendo]"));
   expect(await orden(page)).toEqual(["apps", "ayuda", "corriendo", "esperan", "marcador", "visitas", "entregas", "lluvia"]);
   await panel.getByRole("button", { name: es ? "Guardar" : "Save" }).click();
+  // The panel closes once the server kept it: reloading sooner can cut the save short.
+  await expect(panel).toHaveCount(0);
   await deNuevo(page);
   const y = async (sel: string) => (await page.locator(sel).first().boundingBox())?.y ?? -1;
   await expect.poll(async () => (await y("main .mosaico .teja")) < (await y("main section.hoy-ayuda")), { message: "the mosaic first" }).toBe(true);
@@ -189,6 +191,8 @@ test("Customize home: a section off stays off, the order changes, and back to th
 
 test("an administrator makes a home the default for whoever never chose", async ({ page, browser, baseURL, problemas }, info) => {
   const es = info.project.name === "es";
+  // prueba starts with no home of her own, whatever the test before left.
+  expect((await page.request.delete("/api/inicio")).ok()).toBeTruthy();
   await page.goto("/");
   await page.getByRole("button", { name: es ? "Personalizar inicio" : "Customize home" }).click();
   const panel = page.locator("#inicio-ajustes");
