@@ -1,0 +1,11 @@
+# The routes of servidores (rutas_servidores.go); TestRutas says what each word means.
+GET /api/apps/{app}/corre org guest
+POST /api/apps/{app}/corre/adoptar org collaborator
+POST /api/corre/contenedores/{nombre}/quitar platform admin
+GET /api/servidores platform admin
+POST /api/servidores platform admin
+DELETE /api/servidores/{nombre} platform admin
+PUT /api/servidores/{nombre} platform admin
+GET /api/servidores/{nombre}/corre platform admin
+POST /api/servidores/{nombre}/huella platform admin
+POST /api/servidores/{nombre}/probar platform admin

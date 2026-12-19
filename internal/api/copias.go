@@ -18,11 +18,11 @@ import (
 // agent's key never can; each action is in the bitácora.
 
 // copiasRoutes adds the copies' routes.
-func (s *Server) copiasRoutes(auth func(role, pattern string, h func(http.ResponseWriter, *http.Request, string))) {
-	auth(store.MemberGuest, "GET /api/apps/{app}/copias", s.appCopias)
-	auth(store.MemberCollaborator, "POST /api/apps/{app}/copias/{n}/rehacer", s.rehacerCopia)
-	auth(store.MemberCollaborator, "POST /api/apps/{app}/copias/{n}/extender", s.extenderCopia)
-	auth(store.MemberCollaborator, "DELETE /api/apps/{app}/copias/{n}", s.borrarCopia)
+func (s *Server) copiasRoutes(r *rutas) {
+	r.auth(store.MemberGuest, "GET /api/apps/{app}/copias", s.appCopias)
+	r.auth(store.MemberCollaborator, "POST /api/apps/{app}/copias/{n}/rehacer", s.rehacerCopia)
+	r.auth(store.MemberCollaborator, "POST /api/apps/{app}/copias/{n}/extender", s.extenderCopia)
+	r.auth(store.MemberCollaborator, "DELETE /api/apps/{app}/copias/{n}", s.borrarCopia)
 }
 
 // appCopias is what the Caminos tab shows of the app's copies.

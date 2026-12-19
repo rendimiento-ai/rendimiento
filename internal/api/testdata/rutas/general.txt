@@ -1,0 +1,4 @@
+# The routes of general (rutas_general.go); TestRutas says what each word means.
+/ public
+GET /api/buscar org guest
+GET /healthz public

@@ -1,0 +1,6 @@
+# The routes of mercado (rutas_mercado.go); TestRutas says what each word means.
+GET /api/mercado platform guest
+POST /api/mercado platform collaborator
+POST /api/mercado/preview platform collaborator
+GET /api/mercado/{app} platform guest
+PUT /api/mercado/{app} platform collaborator

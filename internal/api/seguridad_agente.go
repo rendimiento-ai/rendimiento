@@ -20,12 +20,12 @@ import (
 // tool does either, so an agent never presses it. An administrator sets an
 // advisory aside, or asks the agent to look now.
 
-func (s *Server) seguridadAgenteRoutes(auth func(role, pattern string, h func(http.ResponseWriter, *http.Request, string))) {
-	auth(store.MemberGuest, "GET /api/seguridad/avisos", s.avisosSeguridad)
-	auth(store.MemberCollaborator, "POST /api/seguridad/avisos/{id}/mandar", s.mandarSeguridad)
-	auth(store.MemberCollaborator, "POST /api/seguridad/avisos/{id}/desplegar", s.desplegarSeguridad)
-	auth(store.MemberAdmin, "POST /api/seguridad/avisos/{id}/descartar", s.descartarSeguridad)
-	auth(store.MemberAdmin, "POST /api/seguridad/vigilar", s.vigilarSeguridad)
+func (s *Server) seguridadAgenteRoutes(r *rutas) {
+	r.auth(store.MemberGuest, "GET /api/seguridad/avisos", s.avisosSeguridad)
+	r.auth(store.MemberCollaborator, "POST /api/seguridad/avisos/{id}/mandar", s.mandarSeguridad)
+	r.auth(store.MemberCollaborator, "POST /api/seguridad/avisos/{id}/desplegar", s.desplegarSeguridad)
+	r.auth(store.MemberAdmin, "POST /api/seguridad/avisos/{id}/descartar", s.descartarSeguridad)
+	r.auth(store.MemberAdmin, "POST /api/seguridad/vigilar", s.vigilarSeguridad)
 }
 
 // agenteSeguridad is the security agent: the one the platform runs, or one

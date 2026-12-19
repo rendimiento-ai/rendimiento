@@ -1,0 +1,33 @@
+# The routes of entorno (rutas_entorno.go); TestRutas says what each word means.
+DELETE /api/ajustes-probados/{ajuste} platform admin
+POST /api/ajustes-probados/{ajuste} platform admin
+POST /api/ajustes-probados/{ajuste}/prueba platform admin
+POST /api/despertar platform admin
+POST /api/dns/sync platform admin
+GET /api/dormir platform guest
+POST /api/dormir platform admin
+PUT /api/dormir/opciones platform admin
+GET /api/environment platform guest cluster
+GET /api/environment/externos platform admin cluster
+POST /api/environment/externos/probar platform admin cluster
+GET /api/environment/restore-drills platform admin cluster
+POST /api/environment/restore-drills platform admin cluster
+GET /api/environment/restore-drills/targets platform admin cluster
+GET /api/environment/restore-drills/{id} platform admin cluster
+GET /api/environment/settings platform admin cluster
+GET /api/environment/settings/boundary-check platform admin cluster
+DELETE /api/environment/settings/{key} platform admin cluster
+PUT /api/environment/settings/{key} platform admin cluster
+GET /api/identidad public
+GET /api/llaves platform admin
+POST /api/llaves/{llave} platform admin
+POST /api/notifications/test platform admin
+PUT /api/platform/auto-update platform admin
+POST /api/platform/back platform admin
+GET /api/platform/importar platform admin
+POST /api/platform/importar platform admin
+PUT /api/platform/importar/partes/{n} platform admin
+POST /api/platform/install platform admin
+GET /api/platform/published platform admin
+POST /api/platform/update platform admin
+GET /api/platform/version platform guest

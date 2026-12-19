@@ -35,8 +35,8 @@ type IndiceBuscable struct {
 	Libro     string          `json:"libro"`
 }
 
-func (s *Server) buscarRoutes(auth func(role, pattern string, h func(http.ResponseWriter, *http.Request, string))) {
-	auth(store.MemberGuest, "GET /api/buscar", s.getBuscar)
+func (s *Server) buscarRoutes(r *rutas) {
+	r.auth(store.MemberGuest, "GET /api/buscar", s.getBuscar)
 }
 
 func (s *Server) getBuscar(w http.ResponseWriter, r *http.Request, _ string) {

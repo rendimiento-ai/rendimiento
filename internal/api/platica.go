@@ -24,15 +24,15 @@ import (
 
 // platicaRoutes are the conversations' routes, and the cap per
 // conversation on the AI page.
-func (s *Server) platicaRoutes(auth func(role, pattern string, h func(http.ResponseWriter, *http.Request, string))) {
-	auth(store.MemberGuest, "GET /api/ruta/{id}/platica", s.getPlatica)
-	auth(store.MemberCollaborator, "POST /api/ruta/{id}/platica", s.postPlatica)
-	auth(store.MemberCollaborator, "PUT /api/ruta/{id}/platica/ia", s.putPlaticaIA)
-	auth(store.MemberCollaborator, "PUT /api/ruta/{id}/platica/idea", s.putPlaticaIdea)
-	auth(store.MemberCollaborator, "POST /api/ruta/{id}/platica/propuesta", s.proponerPlatica)
-	auth(store.MemberCollaborator, "POST /api/ruta/{id}/platica/encargos", s.encargosDePlatica)
-	auth(store.MemberGuest, "GET /api/ia/platica", s.getPlaticaTope)
-	auth(store.MemberAdmin, "PUT /api/ia/platica", s.putPlaticaTope)
+func (s *Server) platicaRoutes(r *rutas) {
+	r.auth(store.MemberGuest, "GET /api/ruta/{id}/platica", s.getPlatica)
+	r.auth(store.MemberCollaborator, "POST /api/ruta/{id}/platica", s.postPlatica)
+	r.auth(store.MemberCollaborator, "PUT /api/ruta/{id}/platica/ia", s.putPlaticaIA)
+	r.auth(store.MemberCollaborator, "PUT /api/ruta/{id}/platica/idea", s.putPlaticaIdea)
+	r.auth(store.MemberCollaborator, "POST /api/ruta/{id}/platica/propuesta", s.proponerPlatica)
+	r.auth(store.MemberCollaborator, "POST /api/ruta/{id}/platica/encargos", s.encargosDePlatica)
+	r.auth(store.MemberGuest, "GET /api/ia/platica", s.getPlaticaTope)
+	r.auth(store.MemberAdmin, "PUT /api/ia/platica", s.putPlaticaTope)
 }
 
 // PlaticaIA is one AI a conversation may choose: one of the AI page's

@@ -1,0 +1,41 @@
+# The routes of agentes (rutas_agentes.go); TestRutas says what each word means.
+PUT /api/apps/{app}/solo-local org admin
+GET /api/ayudante org guest
+POST /api/ayudante org guest
+GET /api/environment/agente platform guest cluster
+PUT /api/environment/agente platform admin cluster
+POST /api/environment/agente/hallazgos/{id}/hacer platform admin cluster
+POST /api/environment/agente/hallazgos/{id}/no-ahora platform admin cluster
+POST /api/environment/agente/mirar platform admin cluster
+GET /api/ia org guest
+PUT /api/ia org admin
+PUT /api/ia/agentes org admin
+PUT /api/ia/cap platform admin
+GET /api/ia/cuentas org guest
+GET /api/ia/local platform admin
+PUT /api/ia/local platform admin
+POST /api/ia/local/probe platform admin
+GET /api/ia/orgs platform admin
+PUT /api/ia/orgs/{id}/allowance platform admin
+POST /api/ia/test org collaborator
+GET /api/lecciones org guest
+POST /api/lecciones org collaborator
+GET /api/lecciones/{id} org guest
+PUT /api/lecciones/{id} org collaborator
+POST /api/lecciones/{id}/estado org collaborator
+GET /api/runs/{id}/diagnosis org guest
+POST /api/runs/{id}/diagnosis org collaborator
+POST /api/runs/{id}/diagnosis/feedback org collaborator
+GET /api/runs/{id}/fix org guest
+POST /api/runs/{id}/fix org collaborator
+POST /api/runs/{id}/fix/add org collaborator
+GET /api/runs/{id}/fixes/{fix}/log org guest
+GET /api/vigia platform admin
+PUT /api/vigia platform admin
+POST /api/vigia/hallazgos/{id}/descartar platform admin
+POST /api/vigia/hallazgos/{id}/encargo platform admin
+POST /api/vigia/hallazgos/{id}/ruta platform admin
+GET /api/vigia/nuevos platform admin
+POST /api/vigia/revisar platform admin
+/git/ public only-with-Git
+/mcp public only-with-MCP
