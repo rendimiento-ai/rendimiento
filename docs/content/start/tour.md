@@ -9,6 +9,7 @@ flowchart TB
     top --> svc[Services /services]
     top --> add[Add-ons /addons]
     top --> env[Environment /environment]
+    top --> infra[Infrastructure /infraestructura] --> nodo[Node page /infraestructura/nodos/:name]
     top --> new[New app /new]
     apps --> app[App page /apps/:name]
     app --> gl[At a glance]
@@ -24,14 +25,14 @@ The band at the foot of every page says which rendimiento answers, for anyone si
 
 ## The top bar {#top-bar}
 
-On a wide screen, the first row has the brand, the **search**, the bell, **New app** (administrators) and your **account** (your initial and login). The second row has every page you can open, each with its drawing: Apps, Universe, [Numbers](#numbers), Services and Add-ons (operators, on a cluster), Environment, Ruta, Bitácora (not guests), AI, Problems with how many are open (operators) and Comments.
+On a wide screen, the first row has the brand, the **search**, the bell, **New app** (administrators) and your **account** (your initial and login). The second row has every page you can open, each with its drawing: Apps, Universe, [Numbers](#numbers), Services and Add-ons (operators, on a cluster), Environment, [Infrastructure](#infrastructure) (operators, on a cluster), Ruta, Bitácora (not guests), AI, Problems with how many are open (operators) and Comments.
 
 - **The search** finds, as you type, apps by their name or repository, runs by their number or branch (among the last ones of your apps, or any number you type), pages by their name, every **setting and place** of rendimiento by any word for it (*keys*, *Cloudflare* or *mail* find Environment → Keys, *capacity* or *memory* the Capacity), each with a **Book** link to its page of the book, and the **book's sections** by their heading, which open the book there in another tab; in your language and with or without accents. Press **/** on any page to go to it (not while writing in a box), the arrows to move, **Enter** to open the first result, **Escape** to empty it and close it. The Apps page also has a box of its own, which filters its cards.
 - **Your account's menu** has who you are (it opens Members), the **organization** (a list when you belong to more than one), the **theme** (day or night, the family of colors and the movement), the **language** and the flag, **My comments** (what you wrote to the team, and its answers) and **Sign out**. Escape or a click outside closes it; the arrows move between its rows.
 
 On a phone the bar is one short row: the brand, a search button that opens the box over the top of the screen, the bell and your initial. The pages and the account are in the sheet that peeks from the bottom.
 
-The pages of Apps (Apps, New app, AI agents, Universe, Services and Numbers) wear the new bar, with the same in another place: the pages in groups (Apps, Environment, Infrastructure, Ruta, The plaza with how many problems are open, Access), and then the Guide, the search, the bell, day or night, the colors, the movement, the hummingbird and your account. Under the title, the sections of Apps. On a phone the groups are two short rows under the brand, the sections open from **Change**, and the theme and the movement are in your account's menu.
+The pages of Apps (Apps, New app, AI agents, Universe, Services and Numbers) and [Infrastructure](#infrastructure) wear the new bar, with the same in another place: the pages in groups (Apps, Environment, Infrastructure, Ruta, The plaza with how many problems are open, Access), and then the Guide, the search, the bell, day or night, the colors, the movement, the hummingbird and your account. Under the title, the sections of Apps, or those of Infrastructure. On a phone the groups are two short rows under the brand, the sections open from **Change**, and the theme and the movement are in your account's menu.
 
 ## Apps
 
@@ -118,6 +119,18 @@ Everything rendimiento depends on, checked live, drawn as a town of Cotija:
 - **The signs**: the providers (cluster, DNS, source, registry) and a few requirements (email, storage, the database) hang over the square. A sign opens its *ventanilla*: the provider in use and the ones coming, and for DNS the public IP, when it last changed and an **Update now** button; for email, **Send test email**; and the details and **fix** when something is wrong.
 - **Notices in the square**: a cork board with every requirement that needs attention and every failing pod or certificate.
 - **What the town needs**: the grouped checks (cluster, networking, TLS, build, integrations), each OK, *Attention*, *Missing* or *Error* with details and a **fix** when something is wrong. For example: the ingress controller, cert-manager and its issuer, storage classes, the BuildKit pool (how many daemons are ready), the registry, the build namespace's isolation, the GitHub App.
+
+## Infrastructure {#infrastructure}
+
+On a cluster, **Infrastructure** shows the machines and what they carry. Above, how many nodes are ready, the pods, the CI steps of your organization going now and the nodes with their memory at 85 % or more. It has three sections:
+
+- **Nodes**: each node with its processor, its memory, the memory its pods reserve and how many pods it has; what is wrong with it is said in words. Choose which to see (the ones that take runs, the ones with notices, the [«a ratos»](../environment/deploy.md#nodes-a-ratos)) and their order; **Check again** asks the cluster now. Below, [the infrastructure agent](../environment/deploy.md#the-infrastructure-agent).
+- **Capacity**: the runs of your organization going now against how many fit at once, each step with a link to its run; how the storage and the backups are; and [which nodes take runs, with the limits](../environment/deploy.md#capacity).
+- **Network and services**: what the platform uses inside your network and outside, and whether builds are isolated; for administrators, [what leaves here](../environment/deploy.md#what-leaves-here) with its test, and [your own servers](../guide/servidores.md).
+
+Press a node for its page: its size, its use, whether it takes runs, what it reserves, what ran on it in the last 7 days compared with the others, and what the infrastructure agent saw there. A node «a ratos» has its switches there.
+
+On one computer there is no such page.
 
 ## Setup
 

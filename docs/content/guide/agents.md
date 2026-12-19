@@ -91,7 +91,7 @@ Agents deliver faster than a person reviews: one weekend can leave forty branche
 - **Each card says what it changes**, from the branch's `cambios/<branch>.md` or what its encargo delivered, and **what it touches**: a migration, the deploy, the dependencies, the interface, only tests or only the book.
 - **Merge**, **Send back** (an encargo, with what is missing for its agent) and **Detail** (its run). Merging approves the branch's last run, as *Merge this branch* does, and marks its encargo reviewed. An app that doesn't merge by itself (its Settings) is merged on the forja instead.
 - **Merge the N clean ones, in order** approves them one by one and stops at the first that does not go in. Renovate's updates go together in one card.
-- **Deliveries waiting** shows each app's delivered encargos against its limit (**Environment → Capacity → Deliveries waiting for you, per app**, 5 if not set, -1 for none). At the limit, agents take no more encargos of that app: `encargo_tomar` says so and the platform's coding agent waits, unless you sent one with *do it now*. That way they work at the pace you review.
+- **Deliveries waiting** shows each app's delivered encargos against its limit (**Infrastructure → Capacity → Deliveries waiting for you, per app**, 5 if not set, -1 for none). At the limit, agents take no more encargos of that app: `encargo_tomar` says so and the platform's coding agent waits, unless you sent one with *do it now*. That way they work at the pace you review.
 
 ### El Pregonero {#el-pregonero}
 
