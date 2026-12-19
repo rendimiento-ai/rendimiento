@@ -1,0 +1,434 @@
+/* The AI page in the Cotija v24 frame (pages/IA.tsx, components/ia-plaza.tsx, ia-ficha.tsx): the tabs, the stalls with
+   their awnings, the chosen agent's card and its use beside it. */
+.ia24 {
+  --toldo: var(--red24);
+}
+.pagina24 .ia24 .sub24 {
+  gap: 4px 22px;
+  flex-wrap: wrap;
+  margin: 10px 0 20px;
+  padding: 0;
+}
+.ia24 .sub24 a {
+  min-height: 44px;
+  box-sizing: border-box;
+  font-size: 14px;
+}
+.ia24 .sub24 .dibujo-ia {
+  width: 18px;
+  height: 18px;
+}
+.ia24 .ia-tab {
+  gap: 20px;
+}
+.pagina24 .ia24 :is(.card, .ia-settings) h2,
+.pagina24 .ia24 .ia-tab > h2 {
+  font-size: 24px;
+}
+.pagina24 .ia24 .ia-tab.card,
+.pagina24 .ia24 .ia-tab > .card {
+  background: var(--card);
+  border: 1px solid var(--line24);
+  border-radius: 18px;
+  box-shadow: 0 3px 0 #4d2f1410;
+  padding: 22px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.ia24 .ia-settings section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ia24 .ia-fact strong {
+  font:
+    700 22px/1.2 Fraunces,
+    Georgia,
+    serif;
+}
+
+/* The stalls. */
+.puestos24 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.pagina24 .puesto24 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  position: relative;
+  overflow: hidden;
+  padding: 31px 15px 14px;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+}
+.pagina24 .puesto24:hover {
+  background: var(--sand24);
+}
+.pagina24 .puesto24[aria-pressed="true"] {
+  border-color: var(--red24);
+  box-shadow: inset 0 0 0 1px var(--red24);
+}
+.pagina24 .puesto24:focus-visible {
+  outline: 3px solid var(--red24);
+  outline-offset: 2px;
+}
+.toldo24 {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 16px;
+  background: repeating-linear-gradient(90deg, var(--toldo) 0 18px, #ffe2a2 18px 36px);
+  mask:
+    radial-gradient(circle at 50% 20%, #000 9px, transparent 10px) 0 4px / 18px 14px repeat-x,
+    linear-gradient(#000, #000) 0 0 / 100% 8px no-repeat;
+}
+.puesto24:nth-child(6n + 1) {
+  --toldo: #8d1c2c;
+}
+.puesto24:nth-child(6n + 2) {
+  --toldo: #21816e;
+}
+.puesto24:nth-child(6n + 3) {
+  --toldo: #d6832b;
+}
+.puesto24:nth-child(6n + 4) {
+  --toldo: #315fa3;
+}
+.puesto24:nth-child(6n + 5) {
+  --toldo: #ba3451;
+}
+.puesto24:nth-child(6n) {
+  --toldo: #834e91;
+}
+.puesto24.apagado .toldo24 {
+  --toldo: #9b8f87;
+}
+.puesto24 .mark24 {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+}
+.puesto24 .mark24 svg {
+  width: 21px;
+  height: 21px;
+}
+.puesto24-texto {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.puesto24 b {
+  display: block;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.puesto24 small {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.puesto24 .pausado24 {
+  color: var(--text);
+  font-weight: 750;
+}
+
+/* The chosen agent's card, and its use beside it. */
+.columnas24 {
+  display: grid;
+  grid-template-columns: minmax(0, 1.95fr) minmax(270px, 1fr);
+  gap: 20px;
+  align-items: start;
+  scroll-margin-top: 12px;
+}
+.columnas24 > aside {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.kicker24 {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.pagina24 .ficha24 h2 {
+  font-size: clamp(21px, 2vw, 28px);
+  line-height: 1.17;
+  margin: 6px 0 14px;
+}
+.pagina24 .ficha24 h3 {
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.ficha24 p {
+  font-size: 15px;
+  line-height: 1.55;
+  margin: 13px 0;
+}
+.ficha24 > small,
+.cifras24 small {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+}
+.ficha24 > small {
+  margin: 10px 0;
+}
+.estado24 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.sello24 {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 30px;
+  font-size: 13px;
+  font-weight: 800;
+  background: var(--idle-bg);
+  color: var(--text);
+}
+.sello24 svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.sello24.ok {
+  background: #e2f0dc;
+  color: #2f6b2c;
+}
+.sello24.warn {
+  background: var(--warn-bg);
+}
+.alcance24 {
+  list-style: none;
+  margin: 13px 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.ficha24 .nota24 {
+  font-size: 14px;
+  color: var(--muted);
+}
+.enlaces24 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 22px;
+}
+.pagina24 .enlace24,
+.pagina24 .enlace24:hover {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--red24);
+  font: 800 14px/1.3 "Nunito Sans", sans-serif;
+  text-align: left;
+  white-space: normal;
+  text-decoration: none;
+  cursor: pointer;
+}
+.pagina24 .enlace24:hover {
+  text-decoration: underline;
+}
+.ficha24 details {
+  margin: 10px 0 16px;
+  padding: 14px 0;
+  border-block: 1px solid var(--line24);
+}
+.pagina24 .ficha24 summary {
+  list-style: none;
+  font-size: 15px;
+  font-weight: 800;
+}
+.ficha24 summary::-webkit-details-marker {
+  display: none;
+}
+.ficha24 summary::after {
+  content: " ﹀";
+  font-size: 11px;
+}
+.ficha24 details[open] summary::after {
+  content: " ︿";
+}
+.ficha24 details p {
+  font-size: 14px;
+  margin-bottom: 0;
+}
+.pagina24 .ficha24 .modelo24 {
+  max-width: none;
+  margin: 0;
+  color: var(--text);
+  font-size: 15px;
+}
+.pagina24 .ficha24 .modelo24 > span:first-child {
+  color: var(--text);
+  font-weight: 750;
+  font-size: 15px;
+}
+.pagina24 .ficha24 .modelo24 select {
+  width: 100%;
+  min-height: 44px;
+  margin: 12px 0 6px;
+  padding: 10px;
+  border: 1px solid var(--line24);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text);
+  font: 750 15px/1.3 "Nunito Sans", sans-serif;
+}
+.pagina24 .ficha24 .accion24 {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 8px 13px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-text);
+  box-shadow: none;
+  font: 750 14px/1.3 "Nunito Sans", sans-serif;
+}
+.accion24 svg {
+  width: 18px;
+  height: 18px;
+}
+.cifras24 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  gap: 8px;
+  margin: 18px 0;
+}
+.cifras24 > div {
+  border-left: 3px solid var(--line24);
+  padding-left: 11px;
+  min-width: 0;
+}
+.cifras24 > div:first-child {
+  border-color: var(--red24);
+}
+.cifras24 strong {
+  display: block;
+  font:
+    700 clamp(18px, 2vw, 24px)/1.3 Fraunces,
+    Georgia,
+    serif;
+}
+.consumo24 progress {
+  width: 100%;
+  accent-color: var(--red24);
+}
+.columnas24 > aside > .ia-pide {
+  background: var(--card);
+  border: 1px solid var(--line24);
+  border-radius: 18px;
+  box-shadow: 0 3px 0 #4d2f1410;
+  margin: 0;
+  padding: 22px;
+}
+
+@media (max-width: 1100px) {
+  .puestos24 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 860px) {
+  .columnas24 {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .columnas24 > aside {
+    gap: 14px;
+  }
+}
+@media (max-width: 650px) {
+  .pagina24 .ia24 .sub24 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0 4px;
+    margin: 8px 0 14px;
+  }
+  .ia24 .sub24 a {
+    justify-content: center;
+    min-height: 52px;
+    padding: 6px 2px;
+    font-size: 12px;
+    line-height: 1.2;
+    text-align: center;
+  }
+  .ia24 .ia-tab {
+    gap: 14px;
+  }
+  .puestos24 {
+    gap: 5px;
+  }
+  .pagina24 .puesto24 {
+    display: block;
+    padding: 22px 3px 9px;
+    text-align: center;
+  }
+  .puesto24 .mark24 {
+    width: 28px;
+    height: 28px;
+    margin: 0 auto 4px;
+  }
+  .puesto24 .mark24 svg {
+    width: 17px;
+    height: 17px;
+  }
+  .puesto24 b {
+    font-size: 12px;
+  }
+  .puesto24 small {
+    font-size: 11px;
+  }
+  .pagina24 .ficha24,
+  .pagina24 .ia24 .ia-tab.card,
+  .pagina24 .ia24 .ia-tab > .card,
+  .columnas24 > aside > .ia-pide {
+    padding: 15px;
+  }
+  .kicker24 {
+    font-size: 11px;
+  }
+  .pagina24 .ficha24 h3 {
+    font-size: 20px;
+  }
+  .cifras24 {
+    gap: 3px;
+  }
+  .cifras24 > div {
+    padding-left: 6px;
+  }
+  .cifras24 strong {
+    font-size: 18px;
+  }
+  .cifras24 small {
+    font-size: 11px;
+  }
+}
+@media (max-width: 350px) {
+  .puestos24 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+:root[data-motion="off"] .ia24 * {
+  animation: none;
+}
