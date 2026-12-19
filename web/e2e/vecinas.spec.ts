@@ -107,21 +107,23 @@ test("an organization's administrator creates an app from her own GitHub", async
   const problemasSuyos = vigilar(suya);
   try {
     await suya.goto("/");
-    await expect(suya.locator("header.topbar a.btn.primary[href='/new']"), "an administrator sees New app").toBeVisible();
+    await expect(suya.locator("a[href='/new']:visible").first(), "an administrator sees New app").toBeVisible();
     await suya.goto("/new");
     const conectar = suya.locator(".conectar-github button");
-    const huerto = suya.locator("button.ld-item", { has: suya.locator(".ld-nombre", { hasText: /^huerto$/ }) });
+    const huerto = suya.locator("button.repo24", { has: suya.locator("b", { hasText: /^huerto$/ }) });
     await expect(conectar.or(huerto).first()).toBeVisible();
     if (await conectar.count()) await conectar.click(); // the first language connects it; the second finds it connected
     await expect(conectar).toHaveCount(0);
     await expect(suya.locator(".sin-github")).toHaveCount(0);
     await huerto.click();
-    const detalle = suya.locator("main.ld-detalle");
+    const detalle = suya.locator("main .paso24");
     await expect(detalle.locator("code", { hasText: "rendimiento.yaml" }).first(), "her repo's rendimiento.yaml is used").toBeVisible();
     await detalle.locator("label.field input").first().fill(nombre);
     await expect(detalle, "the name it will have").toContainText(completo);
-    await detalle.locator("button.primary.big").click();
-    await expect(detalle.locator("h2.ld-titulo")).toContainText(completo);
+    await detalle.locator("button.primary[type=submit]").click();
+    await expect(detalle, "the review says it too").toContainText(completo);
+    await detalle.locator(".botones24 button.primary").last().click();
+    await expect(detalle.locator("h2")).toContainText(completo);
     await detalle.locator(`a.btn.primary[href="/apps/${completo}"]`).click();
     await expect(suya.locator("main h1").first()).toContainText(completo);
 

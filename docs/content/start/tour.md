@@ -55,11 +55,12 @@ Explore the last seven full days of [Umami](../guide/visits.md) by app and day. 
 
 ## New app
 
-One screen, in three moves:
+Four steps, in a bar at the top, with the step's card and, beside it, a seedbed whose plant grows with each one. You can go back to an earlier step without losing what you typed, until the app is created.
 
-1. **Repository**: on the left, every repository the GitHub App can see, with a filter. Picking one runs detection on it. With nothing of your own to deploy yet, the page (and the empty Apps page) links to **the example**, [rendimiento-ai/hola](https://github.com/rendimiento-ai/hola): one page served by nginx, which GitHub copies to your account.
-2. **Configure**: on the right, the app's name and one row per detected service: public URL (subdomain plus zone), size, instances and **Needs** (PostgreSQL, Redis). **More options** unfolds the full form of each service: port, health check, storage, secrets, tests, environment variables and needs (also another service picked from the catalog; pre-ticked when the code uses a client library for them). If the repository has no Dockerfile, you choose between **building from source** (Railpack, recommended) and **adding a generated Dockerfile**. If something is already running in the target namespace (deployed by ArgoCD or by hand), a migration panel offers to **take it over** in place.
-3. **Deploy**: for a new repository, rendimiento opens a pull request adding `rendimiento.yaml` (and a Dockerfile if you chose one); the PR is built and checked, and **merging it deploys**. For a repository that already has `rendimiento.yaml`, the first build starts immediately.
+1. **Code**: every repository the GitHub App can see, and those of the other forjas you connected, with a filter. Picking one runs detection on it. With nothing of your own to deploy yet, the seedbed (and the empty Apps page) links to **the example**, [rendimiento-ai/hola](https://github.com/rendimiento-ai/hola): one page served by nginx, which GitHub copies to your account.
+2. **Adjustments**: the app's name and, for each detected service, its port, instances, health check path, public URL (subdomain plus zone), size and **Needs** (PostgreSQL, Redis, or another service picked from the catalog; pre-ticked when the code uses a client library for them). **More options** unfolds storage, secrets, tests and environment variables. If the repository has no Dockerfile, **How to build** lets you choose between **building from source** (Railpack, recommended) and **adding a generated Dockerfile**. If something is already running in the target namespace (deployed by ArgoCD or by hand), a migration panel offers to **take it over** in place. What was found in the code is in the seedbed's fold.
+3. **Final check**: what will be created, service by service, and what happens in the repository. Nothing is created before this step's button. For a new repository, rendimiento opens a pull request adding `rendimiento.yaml` (and a Dockerfile if you chose one); the PR is built and checked, and **merging it deploys**. For a repository that already has `rendimiento.yaml`, the first build starts immediately.
+4. **First run**: how the app's first run goes, with the links to it, to the app and to the pull request.
 
 ## The app page
 
