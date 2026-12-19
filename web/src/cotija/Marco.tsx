@@ -90,14 +90,14 @@ function useCuentas(environment: boolean) {
 }
 
 // Where the Guide opens the book from each page: the tour's own section.
-const guias: Record<string, string> = { "/": "apps", "/new": "new-app", "/services": "services", "/numeros": "numbers", "/infraestructura": "infrastructure" };
+const guias: Record<string, string> = { "/": "apps", "/new": "new-app", "/services": "services", "/numeros": "numbers", "/infraestructura": "infrastructure", "/environment": "environment", "/addons": "add-ons" };
 
 export function Marco({ actions, environment, inbox }: { actions: ReactNode; environment: boolean; inbox: boolean }) {
   const path = useLocation().pathname;
   const [menu, setMenu] = useState("");
   const nav = useRef<HTMLElement>(null);
   const { abiertos, nueva, desplegar } = useCuentas(environment);
-  const aqui = path.startsWith("/infraestructura") ? "infra" : "apps";
+  const aqui = path.startsWith("/infraestructura") ? "infra" : /^\/(environment|addons)/.test(path) ? "env" : "apps";
   useEffect(() => {
     if (!menu) return;
     const outside = (event: PointerEvent) => {
@@ -157,6 +157,7 @@ export function Marco({ actions, environment, inbox }: { actions: ReactNode; env
           {environment && (
             <Link
               to="/environment"
+              className={aqui === "env" ? "en24" : undefined}
               title={nueva ? t("A new version of rendimiento is ready") : desplegar ? t("make deploy is needed") : undefined}
             >
               {iconos.sun}
@@ -216,7 +217,7 @@ export function Marco({ actions, environment, inbox }: { actions: ReactNode; env
           <a
             className="guia24"
             href={
-              (lang === "es" ? "https://aprende" : "https://learn") + ".rendimiento.ai/start/tour/#" + (guias[path] ?? (aqui === "infra" ? guias["/infraestructura"] : "top-bar"))
+              (lang === "es" ? "https://aprende" : "https://learn") + ".rendimiento.ai/start/tour/#" + (guias[path] ?? (aqui === "infra" ? guias["/infraestructura"] : aqui === "env" ? guias["/environment"] : "top-bar"))
             }
             aria-label={t("Guide")}
           >
@@ -230,7 +231,7 @@ export function Marco({ actions, environment, inbox }: { actions: ReactNode; env
   );
 }
 
-/** Whether a page wears the Cotija v24 frame: the sections of Apps and Infrastructure, with what opens inside them. */
+/** Whether a page wears the Cotija v24 frame: the sections of Apps, Environment and Infrastructure, with what opens inside them. */
 export function conMarco24(path: string): boolean {
-  return /^\/(new|ia|numeros|uso|senales|universe(\/.*)?|services(\/.*)?|infraestructura(\/.*)?)?$/.test(path);
+  return /^\/(new|ia|numeros|uso|senales|universe(\/.*)?|services(\/.*)?|infraestructura(\/.*)?|environment(\/.*)?|addons(\/.*)?)?$/.test(path);
 }

@@ -99,7 +99,7 @@
   flex: none;
 }
 .grupos24 > .grupo24 > button:is(.en24, :hover, [aria-expanded="true"]),
-.grupos24 > a:hover,
+.grupos24 > a:is(.en24, :hover),
 .acciones24 .guia24 {
   color: var(--red24);
   background: var(--sand24);
