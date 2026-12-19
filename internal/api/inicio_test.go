@@ -30,7 +30,7 @@ func ids(secs []store.SeccionInicio) string {
 // the base has them; unknown and repeated ones are dropped.
 func TestCompletarInicio(t *testing.T) {
 	got := completar([]store.SeccionInicio{{ID: "apps", On: true}, {ID: "vieja", On: true}, {ID: "corriendo", On: false}, {ID: "apps", On: false}}, seccionesInicio)
-	want := "apps:on corriendo:off esperan:on ayuda:on marcador:off visitas:off entregas:off lluvia:on"
+	want := "apps:on corriendo:off esperan:on ayuda:on marcador:off visitas:on entregas:on lluvia:on"
 	if ids(got) != want {
 		t.Fatalf("completar = %s, want %s", ids(got), want)
 	}
