@@ -24,6 +24,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/destino"
 	"github.com/rendimiento-ai/rendimiento/internal/gitops"
 	. "github.com/rendimiento-ai/rendimiento/internal/i18n" //nolint:revive // M marks messages for people
+	"github.com/rendimiento-ai/rendimiento/internal/motor"
 	"github.com/rendimiento-ai/rendimiento/internal/osv"
 	"github.com/rendimiento-ai/rendimiento/internal/render"
 	"github.com/rendimiento-ai/rendimiento/internal/spec"
@@ -42,6 +43,10 @@ type CorreVista struct {
 	// Adopciones are the adoptions whose pull request is still open.
 	Adopciones []store.Adopcion `json:"adopciones,omitempty"`
 	Avisos     []AvisoCorre     `json:"avisos,omitempty"`
+	// Servidores are what runs on the servers of one's own the app's
+	// environments run on (encargo 163): their containers of no project and
+	// their systemd services.
+	Servidores []CorreEnServidor `json:"servidores,omitempty"`
 	// Destino says where adopting writes: the app's repository, or in Git
 	// manda the configuration repository.
 	Destino string   `json:"destino"`
@@ -53,6 +58,14 @@ type CorreAmbiente struct {
 	Ambiente string `json:"ambiente"`
 	destino.Corre
 	Uso *destino.Uso `json:"uso,omitempty"`
+}
+
+// CorreEnServidor is what runs on one server, and the environments of the
+// app that run there.
+type CorreEnServidor struct {
+	destino.CorreServidor
+	Ambientes []string `json:"ambientes"`
+	Error     string   `json:"error,omitempty"`
 }
 
 // Kinds of attention.
@@ -111,10 +124,20 @@ func (p *Platform) LoQueCorre(ctx context.Context, app *store.App) (*CorreVista,
 		return nil, err
 	}
 	imagenes := map[string][]string{} // image → environments
+	ambs := p.ambientesDe(ctx, app)
+	enServidor := map[string][]string{} // server → its environments
+	var aqui []string                   // the environments that run where the platform does
+	for _, amb := range ambs {
+		if d := p.destinoDe(app, amb); d.Tipo == "servidor" {
+			enServidor[d.Servidor] = append(enServidor[d.Servidor], amb)
+		} else {
+			aqui = append(aqui, amb)
+		}
+	}
 	switch t := p.Target().(type) {
 	case destino.Kubernetes:
 		v.Donde = "cluster"
-		for _, amb := range p.ambientesDe(ctx, app) {
+		for _, amb := range aqui {
 			ns := p.destinoDe(app, amb).Namespace
 			c, err := t.Corre(ctx, ns)
 			if err != nil {
@@ -148,6 +171,24 @@ func (p *Platform) LoQueCorre(ctx context.Context, app *store.App) (*CorreVista,
 			imagenes[c.Imagen] = append(imagenes[c.Imagen], "")
 		}
 	}
+	servidores := make([]string, 0, len(enServidor))
+	for s := range enServidor {
+		servidores = append(servidores, s)
+	}
+	sort.Strings(servidores)
+	for _, s := range servidores {
+		cs := CorreEnServidor{Ambientes: enServidor[s]}
+		c, err := p.CorreServidor(ctx, s)
+		cs.CorreServidor = c
+		cs.Servidor = s
+		if err != nil {
+			cs.Error = err.Error()
+		}
+		for _, img := range c.Imagenes {
+			imagenes[img] = append(imagenes[img], enServidor[s]...)
+		}
+		v.Servidores = append(v.Servidores, cs)
+	}
 	v.Adopciones = p.adopcionesVivas(ctx, app, v, adopciones)
 	v.Avisos = append(p.avisosSeguridad(ctx, imagenes), v.Avisos...)
 	return v, nil
@@ -171,6 +212,17 @@ func (p *Platform) adopcionesVivas(ctx context.Context, app *store.App, v *Corre
 	leidos := map[string]bool{}
 	for _, a := range v.Ambientes {
 		leidos[a.Ambiente] = true
+	}
+	for _, cs := range v.Servidores {
+		if cs.Error != "" {
+			continue
+		}
+		for _, amb := range cs.Ambientes {
+			leidos[amb] = true
+			for _, x := range cs.Sueltos {
+				fuera[amb+"/"+destino.TipoContenedor+"/"+x.Nombre] = true
+			}
+		}
 	}
 	var out []store.Adopcion
 	for _, a := range as {
@@ -222,6 +274,21 @@ func (p *Platform) AdoptarCorre(ctx context.Context, app *store.App, amb, tipo, 
 	}
 	var ad gitops.Adopcion
 	donde := ""
+	if srv := servidorDe(app.Spec, amb); amb != "" && srv != "" {
+		// A container on the server an environment runs on (encargo 163).
+		if tipo != destino.TipoContenedor {
+			return nil, ErrNoAdoptable
+		}
+		f, err := p.formaEnServidor(ctx, srv, nombre)
+		if err != nil {
+			return nil, err
+		}
+		if ad, err = gitops.AdoptarContenedor(nombre, f); err != nil {
+			return nil, err
+		}
+		donde = M("the server %s", srv)
+		return p.abrirAdopcion(ctx, app, amb, tipo, nombre, donde, ad, by)
+	}
 	switch t := p.Target().(type) {
 	case destino.Kubernetes:
 		if tipo == destino.TipoContenedor || amb == "" {
@@ -273,6 +340,29 @@ func (p *Platform) AdoptarCorre(ctx context.Context, app *store.App, amb, tipo, 
 	default:
 		return nil, destino.ErrSinMirar
 	}
+	return p.abrirAdopcion(ctx, app, amb, tipo, nombre, donde, ad, by)
+}
+
+// formaEnServidor is how a container of no project on a server was made.
+func (p *Platform) formaEnServidor(ctx context.Context, srv, nombre string) (motor.Forma, error) {
+	l, err := p.servidorLocal(ctx, srv)
+	if err != nil {
+		return motor.Forma{}, err
+	}
+	existe, err := p.appsQueExisten(ctx)
+	if err != nil {
+		return motor.Forma{}, err
+	}
+	f, err := l.FormaSuelto(ctx, nombre, existe)
+	if errors.Is(err, destino.ErrDeProyecto) {
+		return motor.Forma{}, ErrYaEsNuestro
+	}
+	return f, err
+}
+
+// abrirAdopcion opens the pull request that adds ad to the app's
+// rendimiento.yaml, and keeps it.
+func (p *Platform) abrirAdopcion(ctx context.Context, app *store.App, amb, tipo, nombre, donde string, ad gitops.Adopcion, by string) (*store.Adopcion, error) {
 	repo, rama, archivo, propio, err := p.dondeAdoptar(ctx, app, amb)
 	if err != nil {
 		return nil, err

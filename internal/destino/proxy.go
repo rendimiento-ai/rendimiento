@@ -22,6 +22,11 @@ import (
 // Here a header the app sends itself is kept, unless the app's
 // rendimiento.yaml gives the header a value of its own.
 func (l *Local) Proxy() http.Handler {
+	var tr http.RoundTripper
+	if l.Dial != nil {
+		// The containers run on a server: its 127.0.0.1 is reached over SSH.
+		tr = &http.Transport{DialContext: l.Dial, MaxIdleConnsPerHost: 4, IdleConnTimeout: 30 * time.Second}
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if l.Dormido() {
 			volvemosPronto(w, r) // rendimiento sleeps: the apps are resting, not gone
@@ -41,6 +46,9 @@ func (l *Local) Proxy() http.Handler {
 		}
 		p := httputil.NewSingleHostReverseProxy(&url.URL{Scheme: "http", Host: addr})
 		p.FlushInterval = -1 // streams (server-sent events) go through as they come
+		if tr != nil {
+			p.Transport = tr
+		}
 		if sp != nil {
 			https := r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
 			p.ModifyResponse = func(res *http.Response) error {

@@ -1,0 +1,7 @@
+# error: must be the name of a server on the Environment page
+services:
+  - name: web
+    port: 3000
+environments:
+  - name: pruebas
+    server: Casa Grande

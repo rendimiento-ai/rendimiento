@@ -687,7 +687,8 @@ function Ambientes({ app }: { app: App }) {
               <strong>{e.ambiente}</strong>
               {e.estado && <span className={`badge ${salud[e.estado] ?? ""}`}>{nombreSalud[e.estado] ?? e.estado}</span>}
             </div>
-            {e.url && <a className="small mono" href={e.url} target="_blank" rel="noreferrer">{e.url.replace(/^https:\/\//, "")}</a>}
+            {e.url && <a className="small mono" href={e.url} target="_blank" rel="noreferrer">{e.url.replace(/^https?:\/\//, "")}</a>}
+            {e.servidor && <span className="small muted">{t("On the server {name}, over SSH", { name: e.servidor })}</span>}
             {(e.pasos?.length ?? 0) > 0 && <PasosAmbiente app={app} ambiente={e.ambiente} pasos={e.pasos!} completo={e.completo} run={e.run} numero={e.numero} />}
             {e.version ? (
               <>

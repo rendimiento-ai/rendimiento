@@ -5,6 +5,20 @@ package i18n
 // problems, statuses). Formal (usted); technical terms in Spanish.
 // Keys are the English formats; TestCatalog checks the two stay in step.
 var catalog = map[string]string{
+	// Servidores propios por SSH (platform/servidores.go, servidor, encargo 163).
+	"servers of one's own need the sealed store of secrets: set SECRETS_KEY_FILE":                  "los servidores propios necesitan el almacén sellado de secretos: defina SECRETS_KEY_FILE",
+	"the server now presents another fingerprint than the one confirmed: try it again and compare": "el servidor ahora presenta otra huella distinta de la que se confirmó: pruébelo de nuevo y compárela",
+	"an environment runs on this server: move it elsewhere in its rendimiento.yaml first":          "un ambiente corre en este servidor: primero llévelo a otro lugar en su rendimiento.yaml",
+	"server %s":     "servidor %s",
+	"the server %s": "el servidor %s",
+	"server %s: the server's fingerprint has not been confirmed yet: it presented %s; a person must confirm it is the server's before rendimiento uses it":                                         "servidor %s: la huella del servidor aún no se confirma: presentó %s; una persona debe confirmar que es la del servidor antes de que rendimiento lo use",
+	"server %s: the server's fingerprint changed: it was %s and now it is %s; if the server was not reinstalled, someone may be in between. Nothing ran on it until a person confirms the new one": "servidor %s: la huella del servidor cambió: era %s y ahora es %s; si el servidor no se reinstaló, puede haber alguien en medio. No se corrió nada en él hasta que una persona confirme la nueva",
+	"the server's fingerprint has not been confirmed yet: it presented %s; a person must confirm it is the server's before rendimiento uses it":                                                    "la huella del servidor aún no se confirma: presentó %s; una persona debe confirmar que es la del servidor antes de que rendimiento lo use",
+	"the server's fingerprint changed: it was %s and now it is %s; if the server was not reinstalled, someone may be in between. Nothing ran on it until a person confirms the new one":            "la huella del servidor cambió: era %s y ahora es %s; si el servidor no se reinstaló, puede haber alguien en medio. No se corrió nada en él hasta que una persona confirme la nueva",
+	"there is no server by that name":                                "no hay un servidor con ese nombre",
+	"a server by that name already exists":                           "ya existe un servidor con ese nombre",
+	"servers need the sealed store of secrets: set SECRETS_KEY_FILE": "los servidores necesitan el almacén sellado de secretos: defina SECRETS_KEY_FILE",
+
 	// Lo que corre ahí (platform/corre.go, encargo 162).
 	"%s already has an entry named %s: rename one of them first": "%s ya tiene una entrada llamada %s: primero cambie el nombre de una de ellas",
 	"%s belongs to a project: it goes with the project":          "%s es de un proyecto: se va con el proyecto",

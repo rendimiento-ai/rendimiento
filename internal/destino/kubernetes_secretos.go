@@ -87,3 +87,29 @@ func (k Kubernetes) GuardarSecreto(ctx context.Context, app, nombre string, valo
 	}
 	return k.Kube.Update(ctx, &existing)
 }
+
+// ValoresSecreto are the values of the Secret in the app's namespace (none
+// when it is not set), for an environment that runs outside the cluster,
+// on a server of one's own (encargo 163): its containers get them as
+// variables, as the cluster's pods do.
+func (k Kubernetes) ValoresSecreto(ctx context.Context, app, nombre string) (map[string]string, error) {
+	sec, err := k.secreto(ctx, app, nombre)
+	if err != nil {
+		return nil, err
+	}
+	err = k.Kube.Get(ctx, client.ObjectKeyFromObject(sec), sec)
+	if apierrors.IsNotFound(err) {
+		return map[string]string{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]string{}
+	for key, v := range sec.Data {
+		out[key] = string(v)
+	}
+	for key, v := range sec.StringData {
+		out[key] = v
+	}
+	return out, nil
+}

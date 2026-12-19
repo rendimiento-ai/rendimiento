@@ -13,6 +13,7 @@ import { Forjas } from "../components/forjas";
 import { LoQueCorrio } from "../components/nodos";
 import { AgenteInfraSeccion } from "../components/agente_infra";
 import { Trampas } from "../components/trampas";
+import { Servidores } from "../components/servidores";
 import { Externos } from "../components/externos";
 import { EspejoOSV } from "../components/espejo-osv";
 import { ImportarVersion } from "../components/importar-version";
@@ -64,6 +65,7 @@ function EnEstaComputadora() {
       </div>
       <div style={{ marginTop: 16 }}><Publicada /></div>
       {session.operator && <Forjas />}
+      {session.operator && <div style={{ marginTop: 16 }}><Servidores /></div>}
       <section className="card stack ajustes">
         <div>
           <h2 style={{ margin: 0 }}>{t("Platform settings")}</h2>
@@ -194,6 +196,12 @@ function Entorno() {
           })}
         </div>
       </details>
+      {session.operator && (
+        <details className="entorno-plegable" id="servidores">
+          <summary>{t("Servers of your own")} <span className="small muted">· {t("environments over SSH, on machines at home")}</span></summary>
+          <Servidores />
+        </details>
+      )}
       {session.operator && (
         <details className="entorno-plegable" id="seguridad">
           <summary>{t("Security")} <span className="small muted">· {t("honeytokens for agents")}</span></summary>

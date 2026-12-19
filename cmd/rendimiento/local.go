@@ -41,6 +41,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/registrocentral"
 	"github.com/rendimiento-ai/rendimiento/internal/ruta"
 	"github.com/rendimiento-ai/rendimiento/internal/secretos"
+	"github.com/rendimiento-ai/rendimiento/internal/servidor"
 	"github.com/rendimiento-ai/rendimiento/internal/store"
 	"github.com/rendimiento-ai/rendimiento/internal/uptime"
 	"github.com/rendimiento-ai/rendimiento/web"
@@ -234,6 +235,10 @@ func runLocal(ctx context.Context, log *slog.Logger, problemLog *problems.Record
 	// back one that does not); its window has no public checks to run here.
 	loc := &destino.Local{Motor: m, Caja: caja}
 	p.Destino = loc
+	// Environments can also run on servers of one's own, over SSH (encargo
+	// 163): their keys are sealed in the Caja, and their containers read the
+	// app's secrets from it as this computer's do.
+	p.Servidores = &destino.Servidores{Clientes: &servidor.Clientes{Registro: &servidor.Registro{Caja: caja}}, Caja: caja, Secretos: loc.ValoresSecreto}
 	// A pull request's copy runs here too, at <app>-pr-<n>.localhost.
 	p.Copias = platform.LocalCopias{Local: loc}
 	p.Verify = platform.VerifySettings{Window: time.Minute, Every: 20 * time.Second,

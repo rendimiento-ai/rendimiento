@@ -2,7 +2,7 @@
 
 An app can keep its configuration in a git repository of its own. In **Espejo** mode rendimiento writes there each version it leaves running: what the app ran with, which version and images, and where. What runs is still decided by rendimiento; the repository is the record anyone can read, compare and restore from. In **Git manda** mode it is the other way around: what is merged in the repository is what runs.
 
-This is the first of seven steps; [environments and promotion](ambientes.md) is the second, [Git manda](#git-manda) the third, and [the forms of the repository](#forms-of-the-repository) the fourth, and [Renovate in the configuration repository](#renovate-in-this-project) the fifth.
+This is the first of seven steps; [environments and promotion](ambientes.md) is the second, [Git manda](#git-manda) the third, [the forms of the repository](#forms-of-the-repository) the fourth, [Renovate in the configuration repository](#renovate-in-this-project) the fifth, [what runs there](#what-runs-there) the sixth, and [servers of your own](servidores.md) the seventh.
 
 ## Turning it on {#turning-it-on}
 
@@ -122,6 +122,7 @@ Under the environments, on the app's Releases tab, **What runs there** reads, re
 
 - **In a cluster:** the objects in the app's namespaces (one per environment, and the app's own for production) that rendimiento did not make: Deployments, StatefulSets, DaemonSets, CronJobs, Jobs, Pods, Services, Ingresses, ConfigMaps and volume claims. A CronJob made with `kubectl create` shows as *outside git*. It never reads Secrets, and it never shows a variable's value.
 - **On a computer:** the containers of the container engine that belong to no project.
+- **On a [server of your own](servidores.md):** for each server an environment runs on, its containers of no project, with **Describe it in the project** (it opens the same pull request as adopting), and its systemd services besides the server's own (`ssh`, `cron`, `docker` and the like), which are shown: `rendimiento.yaml` cannot describe them.
 
 **Adopt into the project** (collaborators) opens a pull request that adds the object to the app's `rendimiento.yaml`: a CronJob becomes a `jobs` entry, a Deployment or a container a `services` entry, with its image, schedule or port and replicas. A variable with a plain value goes in by name and value unless its name or value looks like a secret; one that comes from a Secret stays a reference to that Secret; anything it cannot carry is listed in the pull request's description to finish by hand. Comments in the file stay. Merging it is what adopts: with the same name, rendimiento takes over the object in place on its next deploy, without a second copy. Closing it changes nothing. Kinds `rendimiento.yaml` cannot describe (a ConfigMap, a lone Pod) are shown but not adopted.
 
