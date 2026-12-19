@@ -69,7 +69,7 @@ function EnEstaComputadora() {
       {cabeza}
       <Publicada />
       {session.operator && <Forjas />}
-      {session.operator && <div id="servidores"><Servidores /></div>}
+      {session.operator && <div id="servidores" className="aparte-entorno24"><Servidores /></div>}
       <section className="card stack ajustes">
         <div>
           <h2 style={{ margin: 0 }}>{t("Platform settings")}</h2>
