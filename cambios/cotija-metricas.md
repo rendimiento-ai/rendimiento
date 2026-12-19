@@ -1,0 +1,1 @@
+- **Metrics:** Operators can move between Numbers, Use and Señales de vida. Failed queries have a retry action, and phone layouts label each measurement and installation.

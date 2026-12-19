@@ -2,6 +2,8 @@
 
 rendimiento notes how its own pages are used, so that clicks can be taken away where they cost the most: which pages people open, from which, how long they take to show their data, and which main buttons are used. It is kept in rendimiento's own database, as totals per day, and never says who. The platform's administrators see it on the **Use** page (**Members → Use of the interface**, or `/uso`), and turn it off there.
 
+Choose 7, 14 or 30 days. On a phone each measured page has a card with its average, the share of loads taking at least two seconds and the sample size. Use the links above to return to **Numbers** or review **Señales de vida**.
+
 ## What is noted {#what-is-noted}
 
 On every move inside the interface, the browser queues one line and sends the queue every 15 seconds, and when the tab is hidden or closed:

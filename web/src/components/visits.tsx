@@ -5,7 +5,7 @@
 // with in-row bars. Plain SVG and HTML, like the Reliability tab.
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { api, type App, type VisitMetric, type VisitRange, type VisitReport, type VisitSession, type VisitStats, type VisitStep, type Visits } from "../api";
+import { api, type App, type VisitMetric, type VisitRange, type VisitReport, type VisitSession, type VisitStats, type VisitStep, type Visits, type VisitsSummary } from "../api";
 import { ErrorBox, usePoll } from "./ui";
 import { EsqBloques, Esqueleto, Hueso } from "./esqueleto";
 import { TrendNote, type Trend } from "./delivery";
@@ -345,14 +345,14 @@ export function VisitsTab({ app }: { app: App }) {
   );
 }
 
-/**
- * The dashboard's visitors panel: the last 7 days, all apps Umami counts. With "esqueleto", its skeleton while it
- * comes: for a page that already knows it will show (Numbers), not the home, where it may not.
- */
-export function VisitsPanel({ esqueleto }: { esqueleto?: boolean }) {
+/** Dashboard loads on its own. Numbers already has the summary. */
+export function VisitsPanel() {
   const { data } = usePoll(api.visitsSummary, [], 300000);
-  if (!data && esqueleto) return <EsqBloques alturas={[380]} />;
   if (!data || !data.configured || (data.apps.length === 0 && !data.platform)) return null;
+  return <VisitorsSummary data={data} />;
+}
+
+export function VisitorsSummary({ data }: { data: VisitsSummary }) {
   const c = data.current, p = data.previous, own = data.platform;
   const max = Math.max(...data.apps.map((a) => a.current.visitors), own?.current.visitors ?? 0, 1);
   return (

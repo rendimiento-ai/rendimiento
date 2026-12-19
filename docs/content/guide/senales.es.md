@@ -2,6 +2,8 @@
 
 Una vez por semana, cada instalación de rendimiento le dice a rendimiento.ai que sigue viva, con unos cuantos conteos anónimos. Así el proyecto sabe cuántas instalaciones hay, sobre qué corren y si se usan: es el primer número que la gente le pide a un proyecto de código abierto. Esta página dice exactamente qué se manda, qué nunca, y cómo apagarlo.
 
+El farol se ilumina cuando los envíos están activos. Consulte el estado junto al interruptor. Abra un envío anterior para ver su contenido. En la instalación que recibe las señales, el teléfono muestra una tarjeta por instalación.
+
 ## Qué se manda {#what-goes}
 
 Un `POST https://rendimiento.ai/api/senales` por semana (unas horas antes o después, para que no lleguen todas juntas), y uno unos diez minutos después de que una instalación arranca por primera vez. Exactamente esto, y nada más:

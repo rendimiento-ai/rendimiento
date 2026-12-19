@@ -1294,6 +1294,8 @@ export const es: Record<string, string> = {
   "page views": "páginas vistas",
   "Open in Umami →": "Abrir en Umami →",
   "Different people (browsers) who visited": "Personas distintas (navegadores) que visitaron",
+  "Metrics": "Métricas",
+  "Check what this installation shares each week and inspect past reports.": "Revise qué comparte esta instalación cada semana y consulte los envíos anteriores.",
   "Visits": "Visitas",
   "A visit ends after 30 minutes without activity": "Una visita termina tras 30 minutos sin actividad",
   "Left after one page": "Se fueron tras una página",

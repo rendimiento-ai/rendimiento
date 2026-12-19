@@ -2,6 +2,8 @@
 
 Si [Umami](https://umami.is) cuenta las visitas de sus aplicaciones (es analítica web de código abierto y sin galletas), rendimiento le muestra sus visitantes donde usted ya mira: una pestaña **Visitas** en cada aplicación y un panel **Visitantes** en la página [Números](../start/tour.md#numbers) (el inicio guarda una línea de él). rendimiento solo lee Umami; nunca lo cambia.
 
+En **Números**, los operadores pueden pasar de visitas y entregas a **Uso de la interfaz** y **Señales de vida**. Si falla una consulta, pulse **Intentar de nuevo** en esa sección. Una consulta fallida no significa que hubo cero visitas.
+
 ## Lo que se ve {#what-you-see}
 
 En la pestaña **Visitas** de una aplicación, para **hoy**, **ayer**, los últimos **7** o **30 días**, u **otro día** que usted elija (hasta 90 días atrás):
