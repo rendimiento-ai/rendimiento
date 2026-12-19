@@ -1,0 +1,1 @@
+- **Pruebas de la portada:** «Personalizar inicio» ya no falla a ratos en la integración continua: la prueba espera a que se guarde el orden antes de recargar, y la del inicio predeterminado empieza sin un inicio propio que haya dejado otra prueba.
