@@ -174,19 +174,14 @@ export function EsqCosa({ flor, volver, datos = 0, pestanas, cuerpo: pedido = "b
 /** The houses of the Universe's town in silhouette: where each is (%) and how tall. */
 const casas: [number, number, number][] = [[5, 10, 22], [17, 7, 34], [27, 12, 18], [42, 9, 40], [54, 11, 24], [68, 8, 30], [79, 12, 20], [91, 6, 28]];
 
-/** (d) The Universe: the town in silhouette on its ground, the floating controls where the real ones sit, and the side panel. */
+/** (d) The Universe: the town in silhouette on its ground, and the side panel. */
 export function EsqPueblo({ codigo }: { codigo?: boolean }) {
   return (
     <Esqueleto codigo={codigo} className="stack">
-      <div className="u-head"><Hueso className="esq-titulo" w={180} /><Hueso className="esq-renglon" w={260} /></div>
       <div className="universe">
         <div className="esq-pueblo">
           {casas.map(([x, w, h], i) => <Hueso key={i} className="esq-casa" style={{ left: `${x}%`, width: `${w}%`, height: `${h}%` }} />)}
           <Hueso className="esq-suelo" r={0} />
-          <Hueso className="esq-u-izq" r={14} />
-          <Hueso className="esq-u-der" r={14} />
-          <div className="esq-u-zoom">{Array.from({ length: 3 }, (_, i) => <Hueso key={i} w={36} h={36} r={10} />)}</div>
-          <Hueso className="esq-u-donde" r={999} />
         </div>
         <div className="esq-u-lado">
           <Hueso className="esq-titulo" w="60%" />

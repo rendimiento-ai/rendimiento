@@ -101,7 +101,7 @@ function Latency({ p95 }: { p95: number }) {
   return <>{ms} ms</>;
 }
 
-/** What the Universe measured of a service in the last hour, and where its pueblo is on the map. */
+/** What the Universe measured of a service in the last hour, and where its house is on the map. */
 interface Measured { p95?: number; map?: string; requests: boolean }
 
 function measure(u: Universe | undefined): Map<string, Measured> {
@@ -111,7 +111,7 @@ function measure(u: Universe | undefined): Map<string, Measured> {
   for (const n of u.nodes) {
     const s = n.system ? systems.get(n.system) : undefined;
     // The map leaves the cluster's internals out until the person asks for them: no link into them.
-    const map = s && s.kind !== "infrastructure" ? `/universe?${new URLSearchParams({ barrio: s.barrio, pueblo: s.id })}` : undefined;
+    const map = s && s.kind !== "infrastructure" ? `/universe?${new URLSearchParams({ barrio: s.barrio, pueblo: s.id, casa: n.id })}` : undefined;
     out.set(n.id, { map, requests: !!map && u.traces && (n.kind === "service" || n.kind === "workload") });
   }
   // Like the Universe: the p95 of the caller that waits the longest.

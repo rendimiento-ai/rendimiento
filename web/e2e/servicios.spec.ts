@@ -98,7 +98,7 @@ test("the directory has every service of the cluster, its health, its latency an
   await expect(api.locator(".tarjeta24-salud")).toContainText("684 ms");
   await expect(api.locator(".ficha24.warn")).toBeVisible();
   await expect(api.locator(".tarjeta24-pie")).toContainText("8080");
-  await expect(api.locator(".tarjeta24-pie a")).toHaveAttribute("href", "/universe?barrio=centre&pueblo=shop");
+  await expect(api.locator(".tarjeta24-pie a")).toHaveAttribute("href", /^\/universe\?barrio=centre&pueblo=shop&casa=/);
   const web = page.locator(".tarjeta24").filter({ has: page.locator('a[href="/services/shop/web"]') });
   await expect(web.locator(".ficha24.ok")).toContainText("1");
   // Nothing was measured of this one: no latency and no link to its requests.
@@ -175,7 +175,7 @@ test("a service says how to connect, who uses it and where it comes from", async
   await expect(page.locator(".quien24").nth(1)).toHaveAttribute("href", "/apps/shop");
   await expect(page.locator("a.quien24")).toHaveCount(2);
   await expect(page.locator(".lectura24")).toContainText("684 ms");
-  await expect(page.locator(".explorar24")).toHaveAttribute("href", "/universe?barrio=centre&pueblo=shop");
+  await expect(page.locator(".explorar24")).toHaveAttribute("href", /^\/universe\?barrio=centre&pueblo=shop&casa=/);
   await expect(page.locator(".datos-servicio")).toContainText("registry.example.lan/shop/api:152");
   await expect(page.locator('aside a[href="/apps/shop"]')).toBeVisible();
   await page.locator(".quien24").first().click();
