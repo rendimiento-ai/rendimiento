@@ -262,6 +262,17 @@ func (e *fakeExec) Execute(ctx context.Context, _ string, src pipeline.Source, s
 
 func setup(t *testing.T) (*Platform, *fakeGitHub, *fakeExec, client.Client) {
 	t.Helper()
+	p, gh, exec, kube, trabajar := setupParado(t)
+	trabajar()
+	return p, gh, exec, kube
+}
+
+// setupParado is setup with its workers stopped until the test calls
+// trabajar: a test that writes runs by hand (a history) does it first, or a
+// worker can claim one of them between its CreateRun and its FinishRun, run
+// it again and change what the test wrote (TestOlfatoEnRama, run 2986).
+func setupParado(t *testing.T) (p *Platform, gh *fakeGitHub, exec *fakeExec, kube client.Client, trabajar func()) {
+	t.Helper()
 	// A database of its own, a copy of one migrated once for the package
 	// (the Kubernetes objects of earlier tests stay: see kubeConfig).
 	dsn := pgprueba.Base(t, migrarStore)
@@ -287,23 +298,22 @@ func setup(t *testing.T) (*Platform, *fakeGitHub, *fakeExec, client.Client) {
 		t.Fatal(err)
 	}
 	go func() { _ = mgr.Start(ctx) }()
-	kube, err := client.New(cfg, client.Options{Scheme: scheme})
+	kube, err = client.New(cfg, client.Options{Scheme: scheme})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	gh := &fakeGitHub{checks: map[int64]forja.Check{}, files: map[string]fstest.MapFS{
+	gh = &fakeGitHub{checks: map[int64]forja.Check{}, files: map[string]fstest.MapFS{
 		"main": {"go.mod": {Data: []byte("module hello\ngo 1.23\n")}, "main.go": {Data: []byte("package main")}},
 	}}
-	p := &Platform{
+	p = &Platform{
 		Store: st, Kube: kube, Forja: gh, Generator: generate.Templates{}, Hub: events.NewHub(),
 		Config: Config{Registry: "registry.example.lan:5000", BaseURL: "https://rendimiento.example.com", Zone: "example.com"},
 		Log:    slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
-	exec := &fakeExec{p: p}
+	exec = &fakeExec{p: p}
 	p.Runner = pipeline.NewRunner(exec, p, 2)
-	go p.Work(ctx)
-	return p, gh, exec, kube
+	return p, gh, exec, kube, func() { go p.Work(ctx) }
 }
 
 // The package's tests share one envtest: starting an API server and etcd

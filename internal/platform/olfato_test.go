@@ -185,7 +185,9 @@ func TestRutasDe(t *testing.T) {
 // and the run says why (encargo 174). A branch that does not leaves it
 // waiting.
 func TestOlfatoEnRama(t *testing.T) {
-	p, fake, exec, _ := setup(t)
+	// The workers start after the history is written: one could claim a
+	// run of it, still queued, and run it again (it ran web:build twice).
+	p, fake, exec, _, trabajar := setupParado(t)
 	ctx := context.Background()
 	yaml := `services:
   - name: web
@@ -247,6 +249,7 @@ tasks:
 			t.Fatal(err)
 		}
 	}
+	trabajar()
 	ran := func() string {
 		exec.mu.Lock()
 		defer exec.mu.Unlock()

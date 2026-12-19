@@ -1,0 +1,2 @@
+- **Sleep:** a run claimed just as rendimiento falls asleep is now seen at once: it counts as a publish to wait for, or is cut and runs again on waking. Before, for a moment after its claim, sleep could miss it.
+- **Queue lock:** when the platform loses the run queue's lock, its work stops before anything is told the lock was lost.
