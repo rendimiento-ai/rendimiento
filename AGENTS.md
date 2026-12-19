@@ -41,6 +41,10 @@ The person you work with merges and deploys; you prepare.
 - This repository is **public**: only example values (`example.com`, `registry.example.lan`). Real hostnames, IPs, node names, hardware and email belong in the private overlay (`local.mk`, `DEPLOY_DIR`), never here.
 - Keep the book in the same change: `docs/content/` in English and Spanish (`page.es.md` beside `page.md`, headings keep the English anchor with `{#...}`); check with `mkdocs build --strict` and `make docs-check`.
 - A rule about what an app can be lives in several layers (`spec.Validate`, the CRD markers in `api/v1alpha1`, `web/src/api/`, render, the destinations). When you change one, add an example to `internal/spec/ejemplos` (each layer's tests run them all, envtest with the real schema included) and walk the whole flow, in the real UI when you can, before you call the branch ready.
+- **What every branch used to touch is in one file per area** (encargos 180 and 181), so two branches on different things merge cleanly. Put yours in its area's file, or in a new one:
+    - a phrase of the UI: `web/src/i18n/es/<area>.ts`; a server message: `internal/i18n/es_<area>.go` (`general` only when several areas say it). New files are found by themselves; a phrase in two files fails the checks.
+    - a call or type of the UI's API: `web/src/api/<area>.ts`, the call in its `export default`. Only a new area touches `index.ts`.
+    - RUTAS
 - A new migration is named by its date and time in UTC, `internal/store/migrations/20261219T0315_what.sql` (`date -u +%Y%m%dT%H%M`), never by a number: two branches took the same one.
 - Migrations must work with the **previous** version too: an update runs both at once for a few seconds. Only add (tables, nullable or defaulted columns, indexes); drop or rename in a later release, once nothing reads it.
 - UI and server text are translated to Mexican Spanish (usted, no anglicisms): `npm run typecheck` and `TestCatalog` fail on a missing translation.
