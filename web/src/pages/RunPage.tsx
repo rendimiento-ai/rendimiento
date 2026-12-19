@@ -24,6 +24,13 @@ import { SeguridadDeCopia, SeguridadDeRun } from "../components/seguridad";
 export function RunPage() {
   const { name = "", id = "" } = useParams();
   const runId = Number(id);
+  if (!Number.isInteger(runId) || runId <= 0) return <NoExiste />;
+  // Router navigation can reuse this page. A different run owns a new
+  // stream, selected step, log buffers, diagnosis and security review.
+  return <RunDetail key={name + "/" + runId} name={name} runId={runId} />;
+}
+
+function RunDetail({ name, runId }: { name: string; runId: number }) {
   // Back to the list it was opened from, with its filter (the list puts itself back where it was), else the app's runs.
   const desde = (useLocation().state as { desde?: string } | null)?.desde;
   const volverA = desde && desde.startsWith(`/apps/${name}/`) ? desde : `/apps/${name}/runs`;
@@ -109,7 +116,6 @@ export function RunPage() {
   }, [logs, selected]);
 
   // The page is about the run: one that is not there, or not for this account, is a page of its own.
-  if (!Number.isInteger(runId) || runId <= 0) return <NoExiste />;
   if (error) return <Falla error={error} reintentar={() => { setError(undefined); setVuelta((v) => v + 1); }} />;
   if (!run) return <EsqCosa volver acciones cuerpo="pasos" />;
   const step = run.steps?.find((s) => s.id === selected);

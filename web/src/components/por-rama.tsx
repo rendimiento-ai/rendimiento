@@ -88,11 +88,16 @@ export function filasPorRama(app: App, runs: Run[], mesa?: Mesa, kinds?: BranchK
 /** What a branch is called: its pull request's title, else its encargo's, else its name. */
 const tituloDe = (f: Fila) => f.line?.pullTitle || f.line?.encargos?.[0]?.title || f.branch;
 
-/** Whether a branch matches the search: its name, title, encargos or pull request. */
+/** In either view a run number is exact, and a commit can be abbreviated. */
+export function matchesRun(r: Run, q: string): boolean {
+  return q === String(r.id) || q === "#" + r.id || (!!q && r.sha.toLowerCase().startsWith(q));
+}
+
+/** Whether a branch matches the search: its name, title, encargos, pull request or one of its runs. */
 function casa(f: Fila, q: string): boolean {
   if (!q) return true;
   const enc = (f.line?.encargos ?? []).map((e) => `${t("encargo {n}", { n: e.id })} encargo ${e.id} ${e.title}`).join(" ");
-  return [f.branch, tituloDe(f), enc, f.pull ? `#${f.pull} !${f.pull}` : "", ...f.runs.map((r) => r.sha.slice(0, 7))].join(" ").toLowerCase().includes(q);
+  return f.runs.some(r => matchesRun(r, q)) || [f.branch, tituloDe(f), enc, f.pull ? `#${f.pull} !${f.pull}` : ""].join(" ").toLowerCase().includes(q);
 }
 
 const ABIERTAS = "rendimiento.ramas-abiertas.";
@@ -167,7 +172,7 @@ export function PorRama({ app, runs, kinds, mesa, mesaError, q, abrir, onRan }: 
                     <i className={`ramas-punto ${p.id}`} aria-hidden="true" />{t(p.label)}<span className="ramas-n">{fs.length}</span>
                     <Resumen filas={fs} />
                   </summary>
-                  {fs.map((f) => <FilaRama key={f.branch} app={app} f={f} abierta={abiertas.has(f.branch)} alternar={() => alternar(f.branch)} abrir={abrir} onRan={onRan} />)}
+                  {fs.map((f) => <FilaRama key={f.branch} q={q} app={app} f={f} abierta={abiertas.has(f.branch)} alternar={() => alternar(f.branch)} abrir={abrir} onRan={onRan} />)}
                 </details>
               );
             })}
@@ -192,7 +197,8 @@ function Resumen({ filas }: { filas: Fila[] }) {
 }
 
 /** One branch: its head (state, title, what it needs, its dots) and, open, its last run's steps, its runs and what to do. */
-function FilaRama({ app, f, abierta, alternar, abrir, onRan }: {
+function FilaRama({ app, f, q, abierta, alternar, abrir, onRan }: {
+  q: string;
   app: App; f: Fila; abierta: boolean; alternar: () => void; abrir: (id: number) => void; onRan: () => void;
 }) {
   const last = f.runs[0];
@@ -205,6 +211,7 @@ function FilaRama({ app, f, abierta, alternar, abrir, onRan }: {
   const nota = l ? (yaHecha ? "" : porque(l, app)) : last && (last.status === "failed" || f.branch === app.defaultBranch) ? last.message : "";
   const mala = l ? l.why === "failed" || l.why === "conflict" || (l.why === "review" && last?.status === "failed") : last?.status === "failed";
   const lado = ladoDe(app, f);
+  const matches = !abierta && q ? f.runs.filter(r => matchesRun(r, q)) : [];
   return (
     <article className={`ramas-fila${abierta ? " abierta" : ""}`}>
       <div className="ramas-cabeza" onClick={alternar}>
@@ -224,6 +231,15 @@ function FilaRama({ app, f, abierta, alternar, abrir, onRan }: {
         <Cuentas runs={f.runs} />
         {lado && <span className="ramas-lado small muted">{lado}</span>}
       </div>
+      {matches.length > 0 && (
+        <div className="row" style={{ flexWrap: "wrap" }}>
+          {matches.map(r => (
+            <button key={r.id} type="button" className="small" onClick={() => abrir(r.id)}>
+              {t("Open run {n}", { n: r.id })} · {r.sha.slice(0, 7)}
+            </button>
+          ))}
+        </div>
+      )}
       {abierta && (
         <div className="ramas-panel" id={panel}>
           {last && <Pasos run={last} />}

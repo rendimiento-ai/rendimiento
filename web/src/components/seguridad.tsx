@@ -37,21 +37,46 @@ function donde(h: Hallazgo): string {
   return e.archivo ?? "";
 }
 
-/** A run's security review, on its page: nothing while it runs or when it has none. */
-export function SeguridadDeRun({ run, app, name }: { run: Run; app?: App; name: string }) {
+type RunReviewProps = { run: Run; app?: App; name: string };
+
+export function SeguridadDeRun(props: RunReviewProps) {
+  const { run } = props;
+  if (run.status === "queued" || run.status === "running") {
+    return <p className="small muted" id="seguridad">{t("Security review pending.")}</p>;
+  }
+  return <RunReview key={run.id + "/" + (run.retries ?? 0)} {...props} />;
+}
+
+function RunReview({ run, app, name }: RunReviewProps) {
   const [vista, setVista] = useState<SeguridadVista>();
+  const [failed, setFailed] = useState(false);
   const [vuelta, setVuelta] = useState(0);
-  const terminada = run.status === "succeeded" || run.status === "failed";
+  const retry = () => {
+    setFailed(false);
+    setVista(undefined);
+    setVuelta(n => n + 1);
+  };
   useEffect(() => {
-    if (!terminada) return;
     let vivo = true;
-    api.seguridadDeRun(run.id).then((v) => vivo && setVista(v), () => {});
-    return () => {
-      vivo = false;
-    };
-  }, [run.id, terminada, vuelta]);
-  const rev = vista?.revision;
-  if (!rev) return null;
+    api.seguridadDeRun(run.id).then(
+      v => {
+        if (!vivo) return;
+        if (v.runId !== run.id) setFailed(true);
+        else setVista(v);
+      },
+      () => { if (vivo) setFailed(true); },
+    );
+    return () => { vivo = false; };
+  }, [run.id, vuelta]);
+  if (failed) return (
+    <section className="seguridad alert warn" id="seguridad">
+      <p role="alert">{t("Could not load the security review for run #{n}.", { n: run.id })}</p>
+      <button type="button" onClick={retry}>{t("Try again")}</button>
+    </section>
+  );
+  if (!vista) return <p className="small muted" role="status" id="seguridad">{t("Loading the security review…")}</p>;
+  const rev = vista.revision;
+  if (!rev) return <p className="small muted" id="seguridad">{t("There is no security review on record for this run.")}</p>;
   const hallazgos = rev.hallazgos ?? [];
   if (!rev.detenida && hallazgos.length === 0 && !(rev.noRevisado ?? []).length) {
     return <p className="small muted seguridad-limpia" id="seguridad">{t("Security review: nothing found.")} <Revisado revisado={rev.revisado} /></p>;
@@ -69,7 +94,7 @@ export function SeguridadDeRun({ run, app, name }: { run: Run; app?: App; name: 
       <Hallazgos hallazgos={hallazgos} vista={vista} app={app} name={name} runId={run.id} />
       <NoRevisado lista={rev.noRevisado} />
       <Revisado revisado={rev.revisado} />
-      {rev.detenida && puede && <DejarPasar name={name} runId={run.id} deploy={run.deploy} onHecho={() => setVuelta((n) => n + 1)} />}
+      {rev.detenida && puede && <DejarPasar name={name} runId={run.id} deploy={run.deploy} onHecho={retry} />}
       {rev.detenida && !puede && app && (
         <p className="small muted">{run.deploy ? t("An administrator of the app can let it through.") : t("A person who may merge can let it through.")}</p>
       )}

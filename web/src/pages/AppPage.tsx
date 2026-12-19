@@ -29,7 +29,7 @@ import { apagado, PorQueApagado } from "../components/conexion-aviso";
 import { BuildNow, puedeConstruir } from "../components/construir";
 import { EvidenciaFallo } from "../components/evidencia";
 import { NodosDeLaApp } from "../components/nodos";
-import { PorRama } from "../components/por-rama";
+import { matchesRun, PorRama } from "../components/por-rama";
 import { AvisoProteccion, RepositorioProteccion } from "../components/proteccion";
 import { SeguridadApp } from "../components/seguridad";
 
@@ -474,7 +474,7 @@ function Runs({ app }: { app: App }) {
   const of = (branch: string) => kinds?.branches[branch];
   const fits = (id: string, branch: string) =>
     id === "all" || (id === "pull" ? !!of(branch)?.open : of(branch)?.kind === id);
-  const busca = (r: Run) => !q || [r.branch, r.sha.slice(0, 7), r.message, of(r.branch)?.pull ? `#${of(r.branch)!.pull}` : ""].join(" ").toLowerCase().includes(q);
+  const busca = (r: Run) => !q || matchesRun(r, q) || [r.branch, r.message, of(r.branch)?.pull ? `#${of(r.branch)!.pull}` : ""].join(" ").toLowerCase().includes(q);
   const counts = new Map(runFilters.map((f) => [f.id, (runs ?? []).filter((r) => fits(f.id, r.branch)).length]));
   const asked = params.get("tipo") ?? "all";
   const filter = kinds && runFilters.some((f) => f.id === asked) ? asked : "all";
@@ -519,7 +519,7 @@ function Runs({ app }: { app: App }) {
             <button type="button" aria-pressed={vista === "todas"} onClick={() => ver("todas")}>{t("All runs")}</button>
           </div>
           <input type="search" className="ramas-buscar" value={buscar} onChange={(e) => setBuscar(e.target.value)}
-            placeholder={t("Search a branch, encargo or #pull request")} aria-label={t("Search the runs")} />
+            placeholder={t("Search by run number, commit, branch, encargo or #pull request")} aria-label={t("Search the runs")} />
         </div>
       )}
       {runs && runs.length > 0 && vista === "rama" && (
