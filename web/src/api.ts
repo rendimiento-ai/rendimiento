@@ -336,6 +336,24 @@ export interface IntegrationStatus {
   state?: "queued" | "testing" | "passed" | "failed" | "superseded" | "merged";
   candidateId?: number;
   publishable?: boolean;
+  turn?: number; // its place among the app's open requests, 1 for the one tested now
+  merges?: boolean; // rendimiento merges it once it passes (encargo 118)
+}
+
+/**
+ * Where a pull request stands in its app's integration queue (encargo 118, internal/store.IntegrationTurn): waiting its
+ * turn, tested now on top of the default branch, or taken out because that failed.
+ */
+export interface IntegrationTurn {
+  id: number;
+  pull: number;
+  branch: string;
+  head: string;
+  state: "queued" | "testing" | "failed";
+  turn?: number;
+  run?: number; // the candidate's run
+  failed?: string[]; // the candidate's failed steps
+  at: string;
 }
 
 export interface Run {
@@ -353,7 +371,7 @@ export interface Run {
   steps?: Step[];
   /** The pull request rendimiento tried to merge when this run passed, and what became of it. */
   pull?: number;
-  merge?: "merged" | "conflict" | "blocked" | "resolved";
+  merge?: "merged" | "conflict" | "blocked" | "resolved" | "queued" | "broke";
   /** Who said in rendimiento that this commit is to be merged. */
   approvedBy?: string;
   /** What the app's policies decided for this commit, and who said yes (encargo 116); none until they looked at it. */
@@ -524,6 +542,7 @@ export interface App {
   // app's setting; its rendimiento.yaml's ai.soloLocal is in spec.ai).
   soloLocal?: boolean;
   mergeAny: boolean; // any open pull request, not only the runs a person approved in rendimiento
+  integrationQueue?: boolean; // merging by itself, each pull request is tested on top of the default branch first (encargo 118)
   repo: string;
   installationId: number;
   /** Where its code lives: GitHub, a GitLab or a Forgejo (whose repo starts with its address, git.example.com/group/project) or Bitbucket (bitbucket.org/workspace/repo). */
@@ -1315,7 +1334,7 @@ export interface Encargo {
  * Where a delivered encargo's work is: its branch, and its pull request (pull 0 or missing: none). known is false
  * when the forja did not answer, so whether it has one is not known; repo and forja make the links.
  */
-export interface EncargoDelivery { branch: string; pull?: number; open?: boolean; merged?: boolean; known: boolean; repo: string; forja?: Forja; choques?: ChoquesEncargo }
+export interface EncargoDelivery { branch: string; pull?: number; open?: boolean; merged?: boolean; known: boolean; repo: string; forja?: Forja; choques?: ChoquesEncargo; cola?: IntegrationTurn }
 
 /**
  * What merging one ready (delivered) encargo's branch would do (internal/choques.Encargo, encargo 109): the files where
@@ -2288,6 +2307,7 @@ export interface Abiertas {
   dormantDays: number;
   ramas: Abierta[];
   partial?: boolean;
+  cola?: IntegrationTurn[]; // the app's integration queue, in order, then the ones that just failed (encargo 118)
 }
 
 // ---- caminos: an app's branches as roads (the Caminos tab) ----
@@ -2777,6 +2797,7 @@ export const api = {
   doEncargos: (ids: number[], notes?: Record<number, string>) => request<{ sent: number }>("POST", "/api/encargos/do", { ids, notes }),
   setAppAutoEncargo: (app: string, mode: AutoEncargo | "") => request<void>("PUT", `/api/apps/${app}/auto-encargo`, { mode }),
   setAppAutoMerge: (app: string, on: boolean, any: boolean) => request<void>("PUT", `/api/apps/${app}/auto-merge`, { on, any }),
+  setAppIntegrationQueue: (app: string, on: boolean) => request<void>("PUT", `/api/apps/${app}/integration-queue`, { on }),
   gitops: (app: string) => request<GitOpsVista>("GET", `/api/apps/${app}/gitops`),
   setGitOps: (
     app: string,

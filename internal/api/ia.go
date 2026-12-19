@@ -607,6 +607,33 @@ func (s *Server) putAppAutoMerge(w http.ResponseWriter, r *http.Request, login s
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// putAppIntegrationQueue is whether an app that merges by itself tests
+// each approved pull request on top of its default branch first, and merges
+// it only if that passes (encargo 118). Its forja must be able to make the
+// candidate.
+func (s *Server) putAppIntegrationQueue(w http.ResponseWriter, r *http.Request, login string) {
+	a := s.app(w, r)
+	if a == nil {
+		return
+	}
+	var in struct {
+		On bool `json:"on"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	if in.On && (s.Platform == nil || !s.Platform.PuedeColaIntegra(a)) {
+		httpError(w, http.StatusConflict, "this app's forja cannot test a pull request on top of the default branch yet")
+		return
+	}
+	if err := s.Store.SetAppIntegrationQueue(r.Context(), a.ID, in.On); err != nil {
+		httpError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	s.Log.Info("app integration queue set", "app", a.Name, "on", in.On, "by", login)
+	w.WriteHeader(http.StatusNoContent)
+}
+
 // putAppSoloLocal is whether the app's data does not leave: only agents
 // with a local model read it (encargo 120). Its rendimiento.yaml can say
 // so too (ai.soloLocal), and then this setting cannot undo it.

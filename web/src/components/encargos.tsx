@@ -12,6 +12,7 @@ import { t, tn } from "../i18n";
 import { TextoConFormato } from "./texto";
 import { Comentarios, porTrabajo } from "./comentarios";
 import { ChoquesFila, OrdenSugerido } from "./choques";
+import { ColaLinea } from "./cola-integra";
 import { EstimateBar } from "./boleta";
 import { EsqTarjetas } from "./esqueleto";
 import { useConexion } from "../conexion";
@@ -305,6 +306,7 @@ export function EncargoCard({ e, cola, onChange, chosen, onChoose, comentarios }
         {e.links.map((l) => <div key={l}><a className="small" href={l} target="_blank" rel="noreferrer">{l}</a></div>)}</div>}
       {e.status === "delivered" && e.delivery && <Entrega d={e.delivery} />}
       {e.status === "delivered" && e.delivery?.choques && <ChoquesFila c={e.delivery.choques} onChange={onChange} />}
+      {e.app && e.delivery?.cola && <ColaLinea app={e.app} branch="main" c={e.delivery.cola} />}
       {e.comment && pending && <p className="small"><strong>{t("Sent back:")}</strong> {e.comment}</p>}
       {e.question && <p className="small"><strong>{t("The coding agent asks:")}</strong> {e.question.question} <Link to="/ruta">{t("Answer it")}</Link></p>}
       <ErrorBox error={err} />

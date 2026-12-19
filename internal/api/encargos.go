@@ -46,6 +46,11 @@ type EncargoDelivery struct {
 	// and with which other ready encargos of its app it conflicts, and its
 	// turn among them (nil: not known, as when the forja did not answer).
 	Choques *choques.Encargo `json:"choques,omitempty"`
+	// Cola is where its pull request stands in the app's integration queue
+	// (encargo 118): waiting its turn, tested on top of the default branch,
+	// or taken out because that failed. Accepting the encargo is what puts
+	// it there, so a reviewed one shows it too.
+	Cola *store.IntegrationTurn `json:"cola,omitempty"`
 }
 
 // choquesWait is how long the list waits for merges not worked out yet; the
@@ -125,6 +130,46 @@ func (s *Server) entregas(r *http.Request, list []EncargoEnLista) {
 			if c, ok := mapa.Of(list[i].ID); ok {
 				list[i].Delivery.Choques = &c
 			}
+		}
+	}
+	s.colaDeEncargos(r, list)
+}
+
+// colaDeEncargos says, of each delivered or reviewed encargo whose branch is
+// in its app's integration queue (or just left it because its test on top
+// of the default branch failed), where it stands (encargo 118).
+func (s *Server) colaDeEncargos(r *http.Request, list []EncargoEnLista) {
+	porApp := map[string][]int{}
+	for i, e := range list {
+		if (e.Status == store.EncargoDelivered || e.Status == store.EncargoReviewed) && e.App != "" {
+			porApp[e.App] = append(porApp[e.App], i)
+		}
+	}
+	for name, is := range porApp {
+		a, err := s.Store.GetApp(r.Context(), name)
+		if err != nil || a.OrgID != orgOf(r) {
+			continue
+		}
+		cola, err := s.Store.IntegrationQueue(r.Context(), a.ID)
+		if err != nil || len(cola) == 0 {
+			continue
+		}
+		byBranch := map[string]store.IntegrationTurn{}
+		for _, t := range cola {
+			if _, seen := byBranch[t.Branch]; !seen { // the open one comes first
+				byBranch[t.Branch] = t
+			}
+		}
+		for _, i := range is {
+			branch, _ := ramaEntregada(list[i].Encargo)
+			t, ok := byBranch[branch]
+			if !ok {
+				continue
+			}
+			if list[i].Delivery == nil {
+				list[i].Delivery = &EncargoDelivery{Branch: branch, Pull: t.Pull, Repo: a.Repo, Forja: a.ForjaOf()}
+			}
+			list[i].Delivery.Cola = &t
 		}
 	}
 }

@@ -105,6 +105,10 @@ type App struct {
 	// or with MergeAny every open pull request.
 	AutoMerge bool `json:"autoMerge"`
 	MergeAny  bool `json:"mergeAny"`
+	// IntegrationQueue has an app that merges by itself test each approved
+	// pull request on top of its default branch first, one at a time, and
+	// merge it only if that passes (encargo 118).
+	IntegrationQueue bool `json:"integrationQueue"`
 	// Forja is where the app's code lives: "github" (ForjaGitHub),
 	// "gitlab", "bitbucket" or "forgejo". A GitLab or a Forgejo app's Repo
 	// starts with its forja's address (git.example.com/group/project), a
@@ -134,13 +138,13 @@ func (a *App) ForjaOf() string {
 	return a.Forja
 }
 
-const appCols = `id, name, repo, installation_id, default_branch, spec, created_at, org_id, auto_encargo, auto_merge, merge_any, forja, solo_local`
+const appCols = `id, name, repo, installation_id, default_branch, spec, created_at, org_id, auto_encargo, auto_merge, merge_any, forja, solo_local, integration_queue`
 
 // scanApp reads an app row (with its spec, stored as JSON).
 func scanApp(row pgx.Row) (*App, error) {
 	var a App
 	var raw []byte
-	if err := row.Scan(&a.ID, &a.Name, &a.Repo, &a.InstallationID, &a.DefaultBranch, &raw, &a.CreatedAt, &a.OrgID, &a.AutoEncargo, &a.AutoMerge, &a.MergeAny, &a.Forja, &a.SoloLocal); err != nil {
+	if err := row.Scan(&a.ID, &a.Name, &a.Repo, &a.InstallationID, &a.DefaultBranch, &raw, &a.CreatedAt, &a.OrgID, &a.AutoEncargo, &a.AutoMerge, &a.MergeAny, &a.Forja, &a.SoloLocal, &a.IntegrationQueue); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrNotFound
 		}
@@ -360,6 +364,12 @@ const (
 	// rendimiento merged the default branch into it (a new commit, tested).
 	MergeResolved = "resolved"
 	MergeBlocked  = "blocked" // GitHub refuses it: a review, a required check
+	// MergeQueued: it waits in the app's integration queue, to be tested
+	// on top of the default branch before it is merged (encargo 118).
+	MergeQueued = "queued"
+	// MergeBroke: on top of the default branch its tests failed, so it was
+	// not merged; the branch passed alone (encargo 118).
+	MergeBroke = "broke"
 )
 
 // Step is one test or build step of a run, with its result.
@@ -1142,6 +1152,13 @@ func (s *Store) AppsSoloLocal(ctx context.Context, orgID int64) ([]string, error
 // the runs a person approved.
 func (s *Store) SetAppAutoMerge(ctx context.Context, appID int64, on, anyPull bool) error {
 	_, err := s.pool.Exec(ctx, `UPDATE apps SET auto_merge = $2, merge_any = $3 WHERE id = $1`, appID, on, on && anyPull)
+	return err
+}
+
+// SetAppIntegrationQueue is whether the app, when it merges by itself,
+// tests each approved pull request on top of its default branch first.
+func (s *Store) SetAppIntegrationQueue(ctx context.Context, appID int64, on bool) error {
+	_, err := s.pool.Exec(ctx, `UPDATE apps SET integration_queue = $2 WHERE id = $1`, appID, on)
 	return err
 }
 
