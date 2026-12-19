@@ -2,7 +2,7 @@
 
 rendimiento anota cómo se usan sus propias páginas, para quitar clics donde más cuestan: qué páginas abre la gente, desde cuál, cuánto tardan en mostrar sus datos y qué botones principales se usan. Se guarda en la base de datos de rendimiento, en totales por día, y nunca dice quién. Los administradores de la plataforma lo ven en la página **Uso** (**Miembros → Uso de la interfaz**, o `/uso`), y ahí lo apagan.
 
-Elija 7, 14 o 30 días. En el teléfono, cada página medida tiene una tarjeta con su promedio, el porcentaje de cargas de dos segundos o más y la cantidad de mediciones. Arriba puede volver a **Números** o consultar **Señales de vida**.
+Elija 7, 14 o 30 días. El pueblo de arriba cuelga un banderín por cada página de **el recorrido común más largo**, y ninguno hasta que la gente recorra al menos tres páginas por el mismo camino. Debajo vienen las cuatro listas (páginas más abiertas, las más lentas en mostrar sus datos, los pasos más comunes y las acciones más usadas), cada renglón con una barra de su parte. En el teléfono, cada página medida tiene una tarjeta con su promedio, el porcentaje de cargas de dos segundos o más y la cantidad de mediciones. Las pestañas bajo el pueblo vuelven a **Números** o abren **Señales de vida**.
 
 ## Qué se anota {#what-is-noted}
 

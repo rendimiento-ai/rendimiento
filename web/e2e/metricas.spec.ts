@@ -48,12 +48,31 @@ test("a failed signal history can be retried without sending a signal", async ({
     return route.fulfill({ json: { encendidas: false, porque: "SENALES=off", enviadas: [], proxima: {} } });
   });
   await page.goto("/senales");
-  const retry = page.locator(".metricas-nav ~ button").first();
+  const retry = page.locator(".senales24 .n24-retry");
   await expect(retry).toBeVisible();
   unavailable = false;
   await retry.click();
   await expect(page.locator("#senales")).toContainText("SENALES=off");
-  await expect(page.locator(".met-luz")).toHaveCount(0);
+  // Off: the town hangs no flags, and the page says why.
+  await expect(page.locator(".pueblo24 .flag")).toHaveCount(0);
+  await expect(page.locator(".interruptor24 button")).toHaveCount(0);
+});
+
+test("the señales sent from here hang one flag each in the town", async ({ page }) => {
+  const senal = (n: number) => ({ semana: { apps: 2, ejecuciones: n, versiones: 1, agentes_con_llave: 0, llamadas_de_agentes: 0 } });
+  await page.route("**/api/senales/estado", route => route.fulfill({ json: {
+    encendidas: true, avisoVisto: true, ultimoEnvio: "2026-01-07T12:00:00Z", proxima: senal(4),
+    enviadas: [{ cuando: "2026-01-07T12:00:00Z", senal: senal(9) }, { cuando: "2025-12-31T12:00:00Z", senal: senal(3) }],
+  } }));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/senales");
+  await expect(page.locator(".pueblo24 .flag")).toHaveCount(2);
+  await expect(page.locator(".enviadas24 .caption24 .flag")).toHaveCount(2);
+  await expect(page.locator(".sub24 a[aria-current]")).toHaveAttribute("href", "/senales");
+  await page.locator(".secciones24 > button").click();
+  await expect(page.locator(".secciones24 a[aria-current]")).toHaveAttribute("href", "/numeros");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
 test("usage keeps measurement labels on a narrow phone", async ({ page }) => {
@@ -66,4 +85,26 @@ test("usage keeps measurement labels on a narrow phone", async ({ page }) => {
   await expect(page.locator(".met-tabla td[data-label]")).toHaveCount(4);
   await expect(page.locator(".met-tabla td").last()).toHaveText("10");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  // No common path yet: no flags, and the page says when they appear.
+  await expect(page.locator(".pueblo24 .flag")).toHaveCount(0);
+  await expect(page.locator(".camino24")).not.toContainText("›");
+});
+
+test("usage hangs one flag for each page of the longest common path and keeps its range", async ({ page }) => {
+  const pedidas: string[] = [];
+  await page.route(/\/api\/uso\?dias=/, route => {
+    pedidas.push(new URL(route.request().url()).searchParams.get("dias") ?? "");
+    return route.fulfill({ json: {
+      encendido: true, dias: 14, acciones: [], paginas: [],
+      pasos: [{ desde: "", hacia: "/", veces: 9 }, { desde: "/", hacia: "/ruta", veces: 6 }, { desde: "/ruta", hacia: "/universe", veces: 4 }],
+    } });
+  });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/uso");
+  await expect(page.locator(".camino24 .uso-camino li")).toHaveCount(3);
+  await expect(page.locator(".pueblo24 .flag")).toHaveCount(3);
+  await expect(page.locator(".sub24 a[aria-current]")).toHaveAttribute("href", "/uso");
+  await page.locator(".rango24 .choose24 button").first().click();
+  await expect(page.locator(".rango24 .choose24 button").first()).toHaveAttribute("aria-pressed", "true");
+  expect(pedidas).toContain("7");
 });

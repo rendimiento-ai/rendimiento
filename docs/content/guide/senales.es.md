@@ -2,7 +2,7 @@
 
 Una vez por semana, cada instalación de rendimiento le dice a rendimiento.ai que sigue viva, con unos cuantos conteos anónimos. Así el proyecto sabe cuántas instalaciones hay, sobre qué corren y si se usan: es el primer número que la gente le pide a un proyecto de código abierto. Esta página dice exactamente qué se manda, qué nunca, y cómo apagarlo.
 
-El farol se ilumina cuando los envíos están activos. Consulte el estado junto al interruptor. Abra un envío anterior para ver su contenido. En la instalación que recibe las señales, el teléfono muestra una tarjeta por instalación.
+El pueblo de arriba cuelga un banderín por cada señal mandada desde aquí (hasta 18), y ninguno mientras los envíos estén apagados. Consulte el estado junto al interruptor y, a su lado, la próxima señal tal como se mandaría. Abra un envío anterior en **Mandadas desde aquí** para ver su contenido; la barra de cada uno muestra las ejecuciones de su semana. En la instalación que recibe las señales, primero vienen las instalaciones vivas, y el teléfono muestra una tarjeta por instalación.
 
 ## Qué se manda {#what-goes}
 

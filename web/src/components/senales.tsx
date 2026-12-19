@@ -19,9 +19,27 @@ export function Senales() {
   return <SenalesPanel {...state} />;
 }
 
-export function SenalesPanel({ data, error, setData }: ReturnType<typeof usePoll<Awaited<ReturnType<typeof api.senales>>>>) {
+type EstadoSenales = ReturnType<typeof usePoll<Awaited<ReturnType<typeof api.senales>>>>;
+
+/** The switch and the "fine" to the bell's reminder, with what failed; shared by the panel and the Señales page. */
+export function useCambiarSenales(setData: EstadoSenales["setData"]) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>();
+  const enviar = async (cambio: { encendidas?: boolean; avisoVisto: boolean }) => {
+    setBusy(true);
+    setErr(undefined);
+    try { setData(await api.putSenales(cambio)); } catch (e) { setErr(e); } finally { setBusy(false); }
+  };
+  return {
+    busy,
+    err,
+    cambiar: (encendidas: boolean) => enviar({ encendidas, avisoVisto: true }),
+    visto: () => enviar({ avisoVisto: true }),
+  };
+}
+
+export function SenalesPanel({ data, error, setData }: EstadoSenales) {
+  const { busy, err, cambiar, visto } = useCambiarSenales(setData);
   // Failed: why. On its way: its title, the lines under it and the card with the next señal, in silhouette.
   if (!data) return error ? <ErrorBox error={error} /> : (
     <Esqueleto>
@@ -33,16 +51,6 @@ export function SenalesPanel({ data, error, setData }: ReturnType<typeof usePoll
       </div>
     </Esqueleto>
   );
-  const cambiar = async (encendidas: boolean) => {
-    setBusy(true);
-    setErr(undefined);
-    try { setData(await api.putSenales({ encendidas, avisoVisto: true })); } catch (e) { setErr(e); } finally { setBusy(false); }
-  };
-  const visto = async () => {
-    setBusy(true);
-    setErr(undefined);
-    try { setData(await api.putSenales({ avisoVisto: true })); } catch (e) { setErr(e); } finally { setBusy(false); }
-  };
   return (
     <section id="senales" style={{ marginTop: 28 }}>
       <h2>{t("What rendimiento sends")}</h2>

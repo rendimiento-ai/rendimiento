@@ -1,9 +1,9 @@
-import { CabeceraCotija } from "../components/cotija";
-import { EscenaMetricas, RutasMetricas } from "../components/metricas";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api, session, timeAgo, type PaginaUso, type UsoView } from "../api";
 import { lang, t, tn } from "../i18n";
+import { iconos } from "../cotija/Arte";
+import { colores24, Encabezado24, Flags } from "../cotija/Metricas24";
 import { ErrorBox, Switch, usePoll } from "../components/ui";
 import { Esqueleto, Hueso } from "../components/esqueleto";
 import { DESCONOCIDA, type Accion } from "../uso";
@@ -69,11 +69,12 @@ function camino(v: UsoView): { paginas: string[]; veces: number } | undefined {
   return paginas.length >= 3 ? { paginas, veces } : undefined;
 }
 
-/** One list with a bar for each row's share, like the visits' lists. */
-function Barras({ title, rows, empty, slow }: { title: string; rows: { key: string; label: string; n: number; value: string; title?: string }[]; empty: string; slow?: boolean }) {
+/** One list with a bar for each row's share, like Números' comparison by app. */
+function Barras({ title, caption, rows, empty, slow }: { title: string; caption: string; rows: { key: string; label: string; n: number; value: string; title?: string }[]; empty: string; slow?: boolean }) {
   const max = Math.max(...rows.map((r) => r.n), 1);
   return (
-    <section className={`card vis-top${slow ? " uso-lentas" : ""}`}>
+    <section className={`panel24 vis-top barras24${slow ? " uso-lentas" : ""}`}>
+      <small>{caption}</small>
       <h3>{title}</h3>
       {rows.length === 0 ? <p className="small muted">{empty}</p> : (
         <table>
@@ -81,8 +82,8 @@ function Barras({ title, rows, empty, slow }: { title: string; rows: { key: stri
             {rows.map((r, i) => (
               <tr key={r.key} title={r.title}>
                 <td>
-                  <span className="vis-bar" style={{ width: `${(r.n / max) * 100}%`, animationDelay: `${Math.min(i, 12) * 40}ms` }} aria-hidden="true" />
                   <span className="vis-label">{r.label}</span>
+                  <i aria-hidden="true"><em style={{ width: `${(r.n / max) * 100}%`, background: slow ? undefined : colores24[i % 6] }} /></i>
                 </td>
                 <td className="num uso-valor">{r.value}</td>
               </tr>
@@ -97,7 +98,7 @@ function Barras({ title, rows, empty, slow }: { title: string; rows: { key: stri
 /**
  * How rendimiento's own interface is used, for the platform's administrators: what is noted and the switch, and
  * over 7, 14 or 30 days the pages most opened, the slowest to show their data, the moves, the actions and the
- * longest common path.
+ * longest common path. In the town, one paper flag for each page of that path.
  */
 export function UsoPage() {
   const [dias, setDias] = useState(14);
@@ -116,27 +117,30 @@ export function UsoPage() {
   const fmt = (n: number) => n.toLocaleString(lang === "es" ? "es-MX" : "en-US");
   const vacio = t("Nothing yet: the numbers appear as people use the interface.");
   const medidas = (data?.paginas ?? []).filter((p) => p.medidas > 0).sort((a, b) => b.msTotal / b.medidas - a.msTotal / a.medidas).slice(0, 10);
-  const c = data ? camino(data) : undefined;
+  const c = data && !error ? camino(data) : undefined;
+  const periodo = tn(dias, "Last {n} days", "Last {n} days");
   return (
-    <>
-      <CabeceraCotija title={t("Use of the interface")} scene={<EscenaMetricas page="uso" active={!!data?.pasos.length && !error} />}>
-        <p className="sub">{t("How people move through rendimiento's own pages, so clicks can be taken away where they cost the most. Only totals per day, kept here for 90 days: never who.")}{" "}
-          <a href={LIBRO} target="_blank" rel="noreferrer">{t("More in the book")}</a></p>
-      </CabeceraCotija>
-      <RutasMetricas page="uso" />
+    <div className="uso24">
+      <Encabezado24 icon={iconos.users} trail={<>{t("Apps")} · {t("Numbers")} · {t("Usage")}</>} title={t("Use of the interface")} flags={c ? c.paginas.length : 0}>
+        <p>{t("See which pages people open, how they move between them and which ones keep them waiting.")}</p>
+      </Encabezado24>
       <ErrorBox error={err ?? error} />
-      {!!error && <button onClick={reload}>{t("Try again")}</button>}
+      {!!error && <button className="n24-retry" onClick={reload}>{t("Try again")}</button>}
       {!data && !error && <Esqueleto><Hueso h={232} r={14} /></Esqueleto>}
       {data && (
-        <section className="card stack uso-que" data-listo="">
-          <div className="row between" style={{ flexWrap: "wrap", gap: 8 }}>
-            <span>
-              <span className={`badge ${data.encendido ? "ok" : ""}`}>{data.encendido ? t("on") : t("off")}</span>{" "}
-              {data.encendido ? t("The interface notes how it is used.") : t("Turned off: the interface sends nothing.")}
-              {data.updatedBy && <span className="small muted"> {t("Changed by {who}, {when}.", { who: data.updatedBy, when: timeAgo(data.updatedAt ?? "") })}</span>}
-            </span>
+        <section className="panel24 uso-que" data-listo="">
+          <div className="tool24">
+            <div>
+              <small>
+                <span className={`badge ${data.encendido ? "ok" : ""}`}>{data.encendido ? t("on") : t("off")}</span>
+                {data.updatedBy && <> {t("Changed by {who}, {when}.", { who: data.updatedBy, when: timeAgo(data.updatedAt ?? "") })}</>}
+              </small>
+              <h2>{data.encendido ? t("The interface notes how it is used.") : t("Turned off: the interface sends nothing.")}</h2>
+            </div>
             <Switch checked={data.encendido} disabled={busy} onChange={cambiar} label={data.encendido ? t("Turn off") : t("Turn on")} />
           </div>
+          <p className="uso24-porque">{t("How people move through rendimiento's own pages, so clicks can be taken away where they cost the most. Only totals per day, kept here for 90 days: never who.")}{" "}
+            <a href={LIBRO} target="_blank" rel="noreferrer">{t("More in the book")}</a></p>
           <div className="uso-columnas">
             <div>
               <strong>{t("What is noted")}</strong>
@@ -158,50 +162,66 @@ export function UsoPage() {
           </div>
         </section>
       )}
-      <div className="rel-filters" role="group" aria-label={t("Time range")} style={{ marginTop: 20 }}>
-        {[7, 14, 30].map((d) => (
-          <button key={d} disabled={busy} aria-pressed={dias === d} onClick={() => setDias(d)}>{tn(d, "Last {n} days", "Last {n} days")}</button>
-        ))}
-      </div>
+      <section className="rango24 tool24">
+        <div>
+          <h2>{t("Which way do people walk through the plaza?")}</h2>
+          <small>{periodo} · {t("only totals per day")}</small>
+        </div>
+        <div className="choose24" role="group" aria-label={t("Time range")}>
+          {[7, 14, 30].map((d) => (
+            <button key={d} disabled={busy} aria-pressed={dias === d} onClick={() => setDias(d)}>{tn(d, "{n} day", "{n} days")}</button>
+          ))}
+        </div>
+      </section>
       {/* The stages: what each release that changed the interface did to the clicks (decision 197). */}
       <EtapasUso dias={dias} />
       {!data && !error && (
         <Esqueleto className="stack">
           <Hueso h={104} r={14} />
-          <div className="uso-columnas">{Array.from({ length: 4 }, (_, i) => <Hueso key={i} h={300} r={14} />)}</div>
+          <div className="split24">{Array.from({ length: 4 }, (_, i) => <Hueso key={i} h={300} r={14} />)}</div>
         </Esqueleto>
       )}
       {data && (
-        <div className="stack">
-          {c && (
-            <section className="card">
-              <h3 style={{ margin: "0 0 8px", fontSize: 14 }}>{t("The longest common path")} <span className="small muted">· {t("an estimate")}</span></h3>
-              <div className="uso-camino">
-                {c.paginas.map((p, i) => <span key={p}>{i > 0 && <em aria-hidden="true">›</em>}<b>{nombre(p)}</b></span>)}
-              </div>
-              <p className="small muted" style={{ margin: "8px 0 0" }}>
-                {tn(c.paginas.length - 1, "{n} click from the first page to the last", "{n} clicks from the first page to the last")} ·{" "}
-                {tn(c.veces, "its least common move was made {n} time", "its least common move was made {n} times")}.{" "}
-                {t("Made by following the most common next page from each one: the same people need not have walked all of it.")}
-              </p>
-            </section>
-          )}
-          <div className="vis-tops">
-            <Barras title={t("Most opened pages")} empty={vacio}
+        <>
+          <section className="panel24 camino24">
+            <small>{t("an estimate")}</small>
+            <h2>{t("The longest common path")}</h2>
+            {c ? (
+              <>
+                <ol className="uso-camino">
+                  {c.paginas.map((p, i) => <li key={p}><span aria-hidden="true">{i + 1}</span><b>{nombre(p)}</b></li>)}
+                </ol>
+                <div className="caption24">
+                  <b>{tn(c.paginas.length - 1, "{n} click from the first page to the last", "{n} clicks from the first page to the last")}</b>
+                  <Flags count={c.paginas.length} />
+                  <p>
+                    {t("One paper flag in the town for each page of this path.")}{" "}
+                    {tn(c.veces, "its least common move was made {n} time", "its least common move was made {n} times")}.{" "}
+                    {t("Made by following the most common next page from each one: the same people need not have walked all of it.")}
+                  </p>
+                </div>
+              </>
+            ) : (
+              <p className="small muted">{t("No common path yet: it appears once people walk at least three pages the same way. The town hangs no flags until then.")}</p>
+            )}
+          </section>
+          <div className="split24 barras24-todas">
+            <Barras title={t("Most opened pages")} caption={periodo} empty={vacio}
               rows={data.paginas.slice(0, 12).map((p) => ({ key: p.ruta, label: nombre(p.ruta), n: p.vistas, value: fmt(p.vistas), title: p.ruta }))} />
-            <Barras title={t("Slowest to show their data")} slow empty={t("No times yet: they appear as people open the pages that are measured.")}
+            <Barras title={t("Slowest to show their data")} caption={t("Average time to data")} slow empty={t("No times yet: they appear as people open the pages that are measured.")}
               rows={medidas.map((p) => ({
                 key: p.ruta, label: nombre(p.ruta), n: p.msTotal / p.medidas, value: segundos(p.msTotal / p.medidas),
                 title: t("{avg} on average · {slow}% took 2 s or more · {n} measured", { avg: segundos(p.msTotal / p.medidas), slow: Math.round(lentas(p) * 100), n: fmt(p.medidas) }),
               }))} />
-            <Barras title={t("Most common moves")} empty={vacio}
+            <Barras title={t("Most common moves")} caption={periodo} empty={vacio}
               rows={data.pasos.filter((p) => p.desde !== "").slice(0, 12).map((p) => ({ key: `${p.desde} ${p.hacia}`, label: `${nombre(p.desde)} › ${nombre(p.hacia)}`, n: p.veces, value: fmt(p.veces) }))} />
-            <Barras title={t("Actions used most")} empty={t("No actions yet.")}
+            <Barras title={t("Actions used most")} caption={periodo} empty={t("No actions yet.")}
               rows={data.acciones.slice(0, 12).map((a) => ({ key: `${a.ruta} ${a.accion}`, label: `${accion(a.accion)} · ${nombre(a.ruta)}`, n: a.veces, value: fmt(a.veces) }))} />
           </div>
           {medidas.length > 0 && (
-            <section className="card">
-              <h3 style={{ margin: "0 0 8px", fontSize: 14 }}>{t("Time to data, page by page")}</h3>
+            <section className="panel24 tiempos24">
+              <small>{periodo}</small>
+              <h2>{t("Time to data, page by page")}</h2>
               <div style={{ overflowX: "auto" }}>
                 <table className="met-tabla small">
                   <thead><tr><th>{t("Page")}</th><th>{t("Average")}</th><th>{t("2 s or more")}</th><th>{t("Measured")}</th></tr></thead>
@@ -212,12 +232,12 @@ export function UsoPage() {
                   </tbody>
                 </table>
               </div>
-              <p className="small muted" style={{ margin: "8px 0 0" }}>{t("From the moment the address changes until the page's data is on screen. Measured on Apps, an app, a run, the Universe, a request, Environment and this page; the others count their visits only.")}</p>
+              <p className="small muted">{t("From the moment the address changes until the page's data is on screen. Measured on Apps, an app, a run, the Universe, a request, Environment and this page; the others count their visits only.")}</p>
             </section>
           )}
-          <p className="small muted">{t("Also in")} <Link to="/members">{t("Members")}</Link>{" · "}<Link to="/senales">{t("Señales de vida")}</Link></p>
-        </div>
+          <p className="small muted tambien24">{t("Also in")} <Link to="/members">{t("Members")}</Link>{" · "}<Link to="/senales">{t("Señales de vida")}</Link></p>
+        </>
       )}
-    </>
+    </div>
   );
 }

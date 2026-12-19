@@ -1,23 +1,10 @@
-.metricas-nav { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 18px; }
-.metricas-nav a { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 12px; border: 1px solid var(--border); background: var(--card); border-radius: 12px; color: var(--text); font-weight: 600; font-size: 14px; }
-.metricas-nav a[aria-current] { box-shadow: inset 0 -3px var(--grana); border-color: var(--grana); }
-.metricas-nav svg { color: var(--grana); }
+/* The metrics tables (Uso, Señales de vida): on a phone, each row is a card with its labels. */
 .met-tabla { border-collapse: collapse; width: 100%; text-align: left; }
 .met-tabla :is(td,th) { padding: 8px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
 @media (max-width: 740px) {
-  .metricas-nav { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); }
-  .metricas-nav a { flex-direction: column; text-align: center; padding: 9px 3px; font-size: 13px; }
   .met-tabla, .met-tabla tbody { display: block; }
   .met-tabla thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
   .met-tabla tr { display: block; background: var(--card); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 10px; }
   .met-tabla td { display: grid; grid-template-columns: 44% minmax(0,1fr); gap: 6px; border: none; }
   .met-tabla td::before { content: attr(data-label); color: var(--muted); font: 600 12px/1.5 system-ui, sans-serif; }
 }
-@media (prefers-reduced-motion: no-preference) {
-  :root:not([data-motion="off"]) .met-papel { animation: met-subir 1.1s ease-out; }
-  :root:not([data-motion="off"]) .met-camino { animation: met-pasos 3s linear; }
-  :root:not([data-motion="off"]) .met-luz { animation: met-brillo 1.4s ease-in-out 2; }
-}
-@keyframes met-subir { from { opacity: 0; transform: translateY(32px); } }
-@keyframes met-pasos { from { stroke-dashoffset: 90; } }
-@keyframes met-brillo { 50% { opacity: .25; } }
