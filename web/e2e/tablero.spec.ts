@@ -2,11 +2,12 @@ import { test, expect } from "./vigia";
 
 // The top bar on a wide screen: one row with the brand, the search, the
 // bell, New app and the account's menu; every page in the row under it.
+// The pages of Apps wear the Cotija v24 frame instead: marco.spec.ts.
 // Files run in name order: by now nueva-app.spec.ts has made the apps.
 
 test("the account's menu opens, has Sign out, and Escape closes it", async ({ page, problemas }, info) => {
   const es = info.project.name === "es";
-  await page.goto("/");
+  await page.goto("/ruta");
   const boton = page.locator("header.topbar button.cuenta-boton");
   const menu = page.locator("#menu-cuenta");
   await expect(menu).toHaveCount(0);
@@ -39,7 +40,7 @@ test("the account's menu opens, has Sign out, and Escape closes it", async ({ pa
 
 test("at 1280 px the top bar's first row does not wrap", async ({ page, problemas }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/");
+  await page.goto("/ruta");
   const fila = page.locator("header.topbar .topbar-fila");
   await expect(fila.locator(".buscador")).toBeVisible();
   const centro = async (sel: string) => { const b = (await fila.locator(sel).first().boundingBox())!; return b.y + b.height / 2; };

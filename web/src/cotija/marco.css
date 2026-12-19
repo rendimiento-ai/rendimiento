@@ -361,6 +361,10 @@
     font-size: 14px;
   }
   .secciones24 button strong {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 12px;
     margin-left: auto;
     color: var(--red24);
   }
@@ -496,5 +500,32 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="day"]) .pagina24 {
     --soft24: var(--surface-2);
+  }
+}
+/* The counts the bar keeps in sight, and the search over the page. */
+.grupos24 .nav-count {
+  margin-left: 3px;
+}
+.grupo24 > div a:has(.nav-count) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+@media (min-width: 781px) {
+  .acciones24 .buscador.flotante {
+    top: 12px;
+    left: 50%;
+    right: auto;
+    width: min(640px, calc(100vw - 32px));
+    transform: translateX(-50%);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 10px;
+    background: var(--card);
+    box-shadow: 0 18px 40px -16px #30141266;
+  }
+  .acciones24 .buscador.flotante .buscador-panel {
+    left: 0;
+    right: 0;
   }
 }

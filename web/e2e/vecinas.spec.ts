@@ -49,7 +49,7 @@ test("two organizations: neither sees the other's", async ({ page, browser, base
     // Every page of her menu, and nothing of prueba's on any.
     await suya.goto("/");
     await expect(suya.locator("header.topbar")).toBeVisible();
-    const enlaces = await suya.locator("header.topbar a.nav-link, header.topbar a.btn").evaluateAll((as) =>
+    const enlaces = await suya.locator("header.topbar nav a, .secciones24 a").evaluateAll((as) =>
       [...new Set(as.map((a) => a.getAttribute("href") ?? ""))].filter((h) => h.startsWith("/")),
     );
     expect(enlaces.length).toBeGreaterThan(3);
@@ -107,7 +107,7 @@ test("an organization's administrator creates an app from her own GitHub", async
   const problemasSuyos = vigilar(suya);
   try {
     await suya.goto("/");
-    await expect(suya.locator("header.topbar a.btn.primary[href='/new']"), "an administrator sees New app").toBeVisible();
+    await expect(suya.locator(".secciones24 a[href='/new']"), "an administrator sees New app").toBeVisible();
     await suya.goto("/new");
     const conectar = suya.locator(".conectar-github button");
     const huerto = suya.locator("button.ld-item", { has: suya.locator(".ld-nombre", { hasText: /^huerto$/ }) });

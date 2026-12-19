@@ -9,7 +9,7 @@ test("the pages people open are counted on the Use page", async ({ page, problem
   await expect(page.locator("main h1").first()).toBeVisible();
   await page.locator('header.topbar a.nav-link[href="/universe"]').click();
   await expect(page.locator("main h1").first()).toHaveText(es ? "Universo" : "Universe");
-  await page.locator('header.topbar a.nav-link[href="/"]').click();
+  await page.locator('header.topbar a.marca24').click();
   await expect(page.locator("main [data-listo]").first()).toBeAttached();
 
   // Leaving the page sends what is queued (the batch also goes every 15 s).

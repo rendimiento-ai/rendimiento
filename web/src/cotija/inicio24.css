@@ -1,0 +1,958 @@
+/* The home page in the Cotija v24 frame (Inicio24.tsx, Dashboard), beside numeros.css, whose panels it shares. */
+
+.ico24 {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.pagina24 .seguir24 {
+  color: var(--red24);
+  font-size: 14px;
+  font-weight: 800;
+}
+.pagina24 .nota24,
+.ajustes24 .nota24 {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 0;
+}
+
+/* A colored mark with its drawing: an app's state, a run, a filter. */
+.ficha24 {
+  --tinta: var(--muted);
+  --fondo: var(--surface-2);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 30px;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 18px;
+  color: var(--tinta);
+  background: var(--fondo);
+}
+.ficha24[data-tono="ok"] {
+  --tinta: #2f6b2c;
+  --fondo: #e2f0dc;
+}
+.ficha24[data-tono="aviso"] {
+  --tinta: #8a5300;
+  --fondo: #fbebc7;
+}
+.ficha24[data-tono="mal"] {
+  --tinta: #b3261e;
+  --fondo: #fbe3df;
+}
+.ficha24[data-tono="va"] {
+  --tinta: #27529b;
+  --fondo: #edf2fc;
+}
+.ficha24 .ico24 {
+  width: 15px;
+  height: 15px;
+}
+
+/* The day's line: its title, yesterday's numbers and Customize. */
+.barra-hoy24 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px 16px;
+  margin: 22px 0 15px;
+}
+.pagina24 .barra-hoy24 h2 {
+  font-size: 23px;
+  font-weight: 700;
+  margin-right: auto;
+}
+.pagina24 .link {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  color: var(--red24);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pagina24 .link:hover {
+  text-decoration: underline;
+}
+.pagina24 .inicio-ayer {
+  min-height: 40px;
+}
+.pagina24 .personalizar24 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 40px;
+  padding: 8px 13px;
+  border: 1px solid var(--line24);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--text);
+  font: 750 14px "Nunito Sans", sans-serif;
+}
+.pagina24 .personalizar24:hover {
+  background: var(--sand24);
+}
+.aviso24 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 18px;
+  color: var(--text);
+  text-decoration: none;
+}
+#root .pagina24 .aviso24 {
+  padding: 12px 18px;
+}
+.aviso24[data-tono="mal"] {
+  border-color: var(--bad);
+}
+
+/* The blocks, each folding under its name. */
+.bloque24 {
+  margin: 0 0 18px;
+}
+.pagina24 .bloque24 > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  list-style: none;
+  padding: 3px 0 10px;
+  font: 800 14px "Nunito Sans", sans-serif;
+  color: var(--muted);
+  cursor: pointer;
+}
+.bloque24 > summary::-webkit-details-marker {
+  display: none;
+}
+.bloque24 > summary::before {
+  content: "+";
+  font-size: 18px;
+  line-height: 24px;
+  color: var(--red24);
+}
+.bloque24[open] > summary::before {
+  content: "−";
+}
+.pagina24 .bloque24 > summary:hover {
+  color: var(--red24);
+}
+
+/* The day's cards. */
+.hoy24 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.hoy24.de2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.hoy24.de1 {
+  grid-template-columns: minmax(0, 1fr);
+}
+#root .pagina24 .tarjeta24 {
+  padding: 18px 20px;
+}
+.tarjeta24 header {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.pagina24 .tarjeta24 h3 {
+  font: 700 17px/23px "Nunito Sans", sans-serif;
+  letter-spacing: 0;
+}
+.tarjeta24 .mark24 {
+  width: 31px;
+  height: 31px;
+  border-radius: 10px;
+  background: #edf2fc;
+  color: #27529b;
+}
+.tarjeta24 .mark24 svg {
+  width: 17px;
+  height: 17px;
+}
+.hoy-esperan .mark24 {
+  background: #fbebc7;
+  color: #8a5300;
+}
+.hoy-ayuda .mark24 {
+  background: #fbe3df;
+  color: #b3261e;
+}
+.tarjeta24 .hoy-cifra {
+  margin-left: auto;
+  font: 800 20px/1 Fraunces, Georgia, serif;
+  color: var(--red24);
+}
+.tarjeta24 a {
+  text-decoration: none;
+}
+.tarjeta24 .cosa24 {
+  display: block;
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.cosa24 > .que24,
+.cosa24 > .detalle24 {
+  display: block;
+  color: var(--muted);
+}
+.cosa24 > .seguir24 {
+  display: inline-block;
+  margin-top: 12px;
+  line-height: 19px;
+}
+.tarjeta24 a:hover :is(.seguir24, .que24) {
+  text-decoration: underline;
+}
+.tarjeta24 ul {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  border-top: 1px solid var(--line24);
+}
+.tarjeta24 li a {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 0 3px;
+  font-size: 13.5px;
+  color: var(--text);
+}
+.tarjeta24 li .que24 {
+  font-weight: 700;
+  min-width: 0;
+}
+.tarjeta24 li .detalle24 {
+  color: var(--muted);
+  text-align: right;
+  min-width: 0;
+}
+.tarjeta24 .hoy-mas {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.calma24 p {
+  margin: 6px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+/* The filters, the search and the apps. */
+.pagina24 .filtros24 {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 5px;
+  margin-bottom: 15px;
+}
+.pagina24 .filtros24 button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  min-height: 60px;
+  padding: 13px 18px;
+  border: 0;
+  border-radius: 12px;
+  box-shadow: none;
+  background: none;
+  color: var(--text);
+  font: 750 15px "Nunito Sans", sans-serif;
+  text-align: left;
+  white-space: normal;
+}
+.pagina24 .filtros24 button:is(:hover, [aria-pressed="true"]) {
+  background: var(--sand24);
+  color: var(--red24);
+}
+.filtros24 .ficha24 {
+  width: 31px;
+  height: 31px;
+  flex: none;
+  justify-content: center;
+  padding: 0;
+  border-radius: 50%;
+}
+.filtros24 .ficha24 svg {
+  width: 17px;
+  height: 17px;
+}
+.filtros24 b {
+  margin-left: auto;
+  font: 800 26px/1.3 Fraunces, Georgia, serif;
+}
+.buscar24 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 9px 16px;
+}
+.pagina24 .buscar24 h2 {
+  font-size: 25px;
+  font-weight: 700;
+}
+.buscar24 label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 315px;
+  height: 40px;
+  padding: 0 13px;
+  border: 1px solid var(--line24);
+  border-radius: 8px;
+  background: var(--card);
+}
+.buscar24 label:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.pagina24 .buscar24 input {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--text);
+  font: 500 14px "Nunito Sans", sans-serif;
+}
+.buscar24 input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.coinciden24 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 12px 0 0;
+  font-weight: 700;
+}
+.pagina24 .coinciden24 .link {
+  min-height: 40px;
+}
+.pagina24 .nada24 {
+  margin-top: 18px;
+  text-align: center;
+}
+.plaza24 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin: 18px 0 10px;
+}
+#root .pagina24 .app24 {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  cursor: pointer;
+}
+.app24 > header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 20px 12px;
+}
+.app24 > header > div {
+  flex: 1;
+  min-width: 0;
+}
+.pagina24 .app24 h3 {
+  font-size: 21px;
+  font-weight: 700;
+}
+.app24 h3 a {
+  color: var(--text);
+  text-decoration: none;
+}
+.app24 h3 a:hover {
+  text-decoration: underline;
+}
+.app24 small {
+  display: block;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--muted);
+}
+.app24 mark {
+  background: var(--maiz);
+  color: #2b1b12;
+  border-radius: 3px;
+}
+.app24 .abrir24 {
+  align-self: flex-start;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin: -6px -10px 0 0;
+  border-radius: 10px;
+  color: var(--muted);
+}
+.app24 .abrir24:hover {
+  background: var(--sand24);
+  color: var(--red24);
+}
+.app24 .cuerpo24 {
+  flex: 1;
+  padding: 6px 20px 17px;
+}
+.fichas24 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.fichas24 a {
+  position: relative;
+  text-decoration: none;
+}
+/* Room to tap without a taller card. */
+.fichas24 a::after {
+  content: "";
+  position: absolute;
+  inset: -6px 0;
+}
+.fichas24 a:hover {
+  box-shadow: 0 0 0 1.5px currentColor;
+}
+.cuerpo24 > p {
+  margin: 12px 0 0;
+  font-size: 14px;
+  line-height: 19px;
+  color: var(--muted);
+}
+.disponible24 {
+  margin-top: 19px;
+}
+.titulo-disponible24,
+.cuenta-disponible24 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.titulo-disponible24 b {
+  font-size: 14px;
+  line-height: 19px;
+  color: var(--text);
+}
+.horas24 {
+  display: flex;
+  gap: 3px;
+  margin: 9px 0 5px;
+}
+.horas24 i {
+  flex: 1;
+  min-width: 1px;
+  height: 16px;
+  border-radius: 3px;
+  background: #66a271;
+}
+.horas24 .regular {
+  background: #d78b2e;
+}
+.horas24 .mal {
+  background: #bd4435;
+}
+.horas24 .nada {
+  background: var(--line24);
+}
+.horas24.una {
+  gap: 0;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.horas24.una i {
+  min-width: 0;
+  border-radius: 0;
+}
+.cuenta-disponible24 {
+  min-height: 18px;
+  margin-top: 7px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.app24 > footer {
+  display: flex;
+  align-items: center;
+  gap: 4px 14px;
+  flex-wrap: wrap;
+  min-height: 49px;
+  padding: 4px 20px;
+  border-top: 1px solid var(--line24);
+  font-size: 13px;
+  font-weight: 700;
+}
+.app24 > footer > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin-right: auto;
+}
+.app24 > footer svg {
+  width: 16px;
+  height: 16px;
+}
+.pagina24 .app24 > footer a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  font-size: 13px;
+  text-decoration: none;
+}
+.pagina24 .app24 > footer a:hover {
+  text-decoration: underline;
+}
+.app24 > footer a:last-child {
+  margin-left: auto;
+}
+
+/* On a phone the town is as wide as the page: the first balloon comes in from the edge. */
+@media (max-width: 780px) {
+  .hero24:has(~ .barra-hoy24) .pueblo24 > g:has(> .flotante):not(g:has(> .flotante) ~ g) {
+    translate: 62px 0;
+  }
+}
+
+/* The flower in its pot. */
+.maceta24 {
+  width: 48px;
+  height: 59px;
+  flex: none;
+  overflow: visible;
+}
+.maceta24 .corola {
+  transform-box: view-box;
+  transform-origin: 26px 51px;
+  transition: transform 0.9s ease, filter 0.9s ease;
+}
+.maceta24.marchita .corola {
+  transform: rotate(26deg) translate(5px, 2px);
+  filter: saturate(0.62);
+}
+.maceta24.brote .corola {
+  transform: scale(0.53, 0.77) translateY(6px);
+}
+
+/* Visits and deliveries. */
+#root .pagina24 .numeros-inicio24 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+  padding: 18px 22px;
+}
+#root .pagina24 .numeros-inicio24.de1 {
+  grid-template-columns: minmax(0, 1fr);
+}
+.mitad24 {
+  min-width: 0;
+}
+.pagina24 .mitad24 > h3 {
+  font-size: 20px;
+  font-weight: 700;
+}
+.mitad24 > p {
+  margin: 6px 0 12px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.barras24 {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 57px;
+  margin: 12px 0 4px;
+}
+.barras24 i {
+  flex: 1;
+  min-width: 1px;
+  min-height: 3px;
+  border-radius: 4px 4px 0 0;
+  background: linear-gradient(#c64e40 var(--mal), #559565 var(--mal));
+}
+.barras24.visitas i {
+  background: #5478b7;
+}
+.barras24 i:hover {
+  filter: brightness(1.15);
+}
+.eje24,
+.pie-mitad24 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  font-size: 13px;
+  line-height: 19.5px;
+  color: var(--muted);
+}
+.pagina24 .pie-mitad24 .link {
+  font-size: 13px;
+  min-height: 28px;
+}
+.mitad24 .more24 > :is(.dlv, .vis-panel) {
+  margin-top: 12px;
+}
+
+/* No list to show. */
+#root .pagina24 .vacio24 {
+  margin-top: 18px;
+  padding: 30px;
+  text-align: center;
+}
+.vacio24 > svg {
+  width: 260px;
+  max-width: 100%;
+}
+.pagina24 .vacio24 h2 {
+  font-size: 36px;
+  font-weight: 700;
+  margin: 8px 0;
+}
+.vacio24 p {
+  margin: 14px auto;
+  max-width: 62ch;
+  color: var(--muted);
+}
+.pagina24 .vacio24 .nota24 {
+  margin-inline: auto;
+}
+.vacio24 code {
+  display: block;
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+.acciones-vacio24 {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 18px 0 0;
+}
+.pagina24 :is(.solido24, .hueco24) {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--line24);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--text);
+  font: 750 14px "Nunito Sans", sans-serif;
+  text-decoration: none;
+}
+.pagina24 .solido24 {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+/* The quiet line of links at the foot. */
+.pagina24 .inicio-pie {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 30px;
+  margin-top: 40px;
+  font-size: 14px;
+}
+#root .pagina24 .inicio-pie > * {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  font: 750 14px "Nunito Sans", sans-serif;
+  color: var(--red24);
+  text-decoration: none;
+}
+
+/* Yesterday's scoreboard, in the frame's panels. */
+#root .pagina24 .marcador {
+  border: 1px solid var(--line24);
+  border-radius: 18px;
+  box-shadow: 0 3px 0 #4d2f1410;
+  margin-bottom: 18px;
+}
+
+.pagina24 .marcador-horas svg {
+  max-height: 230px;
+}
+
+/* Customize: a dialog over the page, which changes behind it. */
+.ajustes24 {
+  width: min(480px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--card);
+  color: var(--text);
+  font: 15px/1.4 "Nunito Sans", sans-serif;
+}
+.ajustes24::backdrop {
+  background: #2c12219c;
+}
+.ajustes-dentro24 {
+  padding: 24px 22px 22px;
+}
+.pagina24 .ajustes24 h2 {
+  font-size: 25px;
+  font-weight: 700;
+}
+.ajustes24 header p {
+  margin: 12px 0 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.pagina24 .ajustes24 .inicio-ajustes-lista li {
+  background: none;
+}
+.pagina24 .ajustes24 .inicio-ajustes-lista li.sobre {
+  border-color: var(--red24);
+}
+.pagina24 .ajustes24 .inicio-mover {
+  width: 40px;
+  height: 36px;
+  justify-content: center;
+  border: 1px solid var(--line24);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--text);
+}
+.ajustes24 .nota24 {
+  margin: 10px 0 0;
+}
+.ajustes-botones24,
+.ajustes-admin24 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 16px;
+}
+.ajustes-botones24 .link {
+  margin-left: auto;
+}
+.ajustes-admin24 {
+  padding-top: 14px;
+  border-top: 1px solid var(--line24);
+}
+
+/* The shapes that stand in while the apps come (components/esqueleto). */
+.esq-filtros24 {
+  height: 72px;
+  border-radius: 18px;
+  margin-bottom: 15px;
+}
+.esq-plaza24 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+.esq-app24 {
+  height: 312px;
+  border-radius: 18px;
+}
+.pagina24 .esq-franja {
+  margin-top: 22px;
+}
+
+/* The pale colors of a mark are the day's; at night the theme's. */
+:root[data-theme="night"] .ficha24[data-tono="ok"] {
+  --tinta: var(--ok);
+  --fondo: var(--ok-bg);
+}
+:root[data-theme="night"] .ficha24[data-tono="aviso"] {
+  --tinta: var(--warn);
+  --fondo: var(--warn-bg);
+}
+:root[data-theme="night"] .ficha24[data-tono="mal"] {
+  --tinta: var(--bad);
+  --fondo: var(--bad-bg);
+}
+:root[data-theme="night"] .ficha24[data-tono="va"] {
+  --tinta: #a9c3f7;
+  --fondo: #22305a;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="day"]) .ficha24[data-tono="ok"] {
+    --tinta: var(--ok);
+    --fondo: var(--ok-bg);
+  }
+  :root:not([data-theme="day"]) .ficha24[data-tono="aviso"] {
+    --tinta: var(--warn);
+    --fondo: var(--warn-bg);
+  }
+  :root:not([data-theme="day"]) .ficha24[data-tono="mal"] {
+    --tinta: var(--bad);
+    --fondo: var(--bad-bg);
+  }
+  :root:not([data-theme="day"]) .ficha24[data-tono="va"] {
+    --tinta: #a9c3f7;
+    --fondo: #22305a;
+  }
+}
+
+@media (max-width: 1100px) {
+  .plaza24,
+  .esq-plaza24,
+  .pagina24 .hoy24.de3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hoy24.de3 > :first-child {
+    grid-column: 1 / -1;
+  }
+  .pagina24 .filtros24 button {
+    padding: 10px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 780px) {
+  .pagina24 .hoy24,
+  .pagina24 .hoy24.de3,
+  .pagina24 .numeros-inicio24 {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  #root .pagina24 .numeros-inicio24 {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding: 16px 18px;
+  }
+}
+@media (max-width: 650px) {
+  .pagina24 .barra-hoy24 h2 {
+    font-size: 21px;
+  }
+  .barra-hoy24 {
+    margin-block: 18px 12px;
+  }
+  .pagina24 .barra-hoy24 .inicio-ayer {
+    order: 3;
+    flex-basis: 100%;
+    min-height: 28px;
+    text-align: left;
+    justify-content: flex-start;
+  }
+  .pagina24 .filtros24 {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pagina24 .filtros24 button {
+    min-height: 44px;
+    padding: 9px 6px;
+    font-size: 13px;
+    gap: 4px;
+  }
+  .filtros24 .ficha24 {
+    display: none;
+  }
+  .filtros24 b {
+    font-size: 20px;
+  }
+  .plaza24,
+  .esq-plaza24 {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .plaza24 {
+    margin-top: 13px;
+  }
+  .pagina24 .buscar24 h2 {
+    font-size: 24px;
+  }
+  .buscar24 label {
+    width: 100%;
+  }
+  #root .pagina24 .tarjeta24 {
+    padding: 14px 15px;
+  }
+  .tarjeta24 .mark24 {
+    width: 25px;
+    height: 25px;
+  }
+  .tarjeta24 .mark24 svg {
+    width: 15px;
+    height: 15px;
+  }
+  .cosa24 > .seguir24 {
+    margin-top: 6px;
+    font-size: 13px;
+  }
+  .app24 > header {
+    padding: 16px 16px 10px;
+  }
+  .app24 .cuerpo24 {
+    padding: 6px 16px 14px;
+  }
+  .app24 > footer {
+    padding-inline: 16px;
+  }
+  #root .pagina24 .vacio24 {
+    padding: 20px 14px;
+  }
+  .pagina24 .vacio24 h2 {
+    font-size: 27px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="off"]) .app24 {
+    animation: app-entra24 0.32s ease-out backwards;
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+  :root:not([data-motion="off"]) .app24:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 6px 14px #48221614;
+  }
+  :root:not([data-motion="off"]) .ficha24 .gira {
+    animation: gira24 1.4s linear infinite;
+  }
+  :root:not([data-motion="off"]) .maceta24.viva .corola {
+    animation: mece24 4s ease-in-out infinite alternate;
+  }
+}
+@keyframes app-entra24 {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes gira24 {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes mece24 {
+  from {
+    transform: rotate(-2deg);
+  }
+  to {
+    transform: rotate(2deg);
+  }
+}
