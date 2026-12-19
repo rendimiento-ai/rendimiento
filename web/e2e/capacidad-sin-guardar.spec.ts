@@ -30,8 +30,7 @@ test("Capacity: what is not saved yet", async ({ page }, info) => {
     if (r.request().method() === "PUT") saved = r.request().postDataJSON();
     return r.fulfill({ json: vista(saved) });
   });
-  await page.goto("/environment");
-  await page.locator("summary", { hasText: es ? "Capacidad" : "Capacity" }).click();
+  await page.goto("/infraestructura?parte=capacidad");
 
   const barra = page.getByRole("status").filter({ hasText: es ? "Sin guardar todavía:" : "Not saved yet:" });
   await expect(barra).toHaveCount(0);

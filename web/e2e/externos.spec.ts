@@ -1,6 +1,6 @@
 import { test, expect } from "./vigia";
 
-// «What leaves here» (encargo 110) on the Environment page, on a phone: each dependency with where it goes and
+// «What leaves here» (encargo 110) on the Infrastructure page, on a phone: each dependency with where it goes and
 // whether it is local, external, off or not set up; «Test» shows what a pod like the builds' reached. The test server
 // has no cluster, so the page's answers are the browser's own.
 const hace = (s: number) => new Date(Date.now() - s * 1000).toISOString();
@@ -37,8 +37,7 @@ test("What leaves here: where each thing goes, and the test from a pod", async (
   await page.route("**/api/environment/externos", (r) => r.fulfill({ json: vista() }));
   await page.route("**/api/environment/externos/probar", (r) => { probada = true; return r.fulfill({ json: vista() }); });
 
-  await page.goto("/environment");
-  await page.locator("summary", { hasText: es ? "Lo que sale de aquí" : "What leaves here" }).click();
+  await page.goto("/infraestructura?parte=red");
   const sec = page.getByRole("region", { name: es ? "Lo que sale de aquí" : "What leaves here" });
   await expect(sec).toContainText(es ? "1 sale afuera" : "1 goes outside");
   const fila = (host: string) => sec.locator("tr", { hasText: host });
