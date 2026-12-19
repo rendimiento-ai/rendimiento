@@ -4697,6 +4697,12 @@ button.grande{min-height:48px;padding:0 20px;font-size:16px}
 /* Pasos a pedido (encargo 173): «Run now» beside each waiting step. */
 .escalera-pedir { display: inline-flex; flex-wrap: wrap; gap: 6px; vertical-align: middle; }
 
+/* The security agent's page (encargo 170): each vulnerability, the apps it affects and where each fix stands. */
+.seguridad-page .seg-aviso { margin: 12px 0; display: grid; gap: 6px; }
+.seguridad-page .seg-aviso.cerrada { opacity: .75; }
+.seguridad-page .seg-apps { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.seguridad-page .seg-app { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+.seguridad-page .seg-nota { flex-basis: 100%; }
 /* The log keeps a single reading order in its table and on a phone. */
 .registro-hoja { transform-origin: 170px 82px; }
 @media (prefers-reduced-motion: no-preference) {

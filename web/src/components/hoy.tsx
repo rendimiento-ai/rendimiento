@@ -8,6 +8,7 @@ import { api, duration, session, timeAgo, type App, type DayBoard, type RunNow, 
 import { t, tn } from "../i18n";
 import { usePoll } from "./ui";
 import { Hueso } from "./esqueleto";
+import { porMandar, textoMandar } from "./seguridad-agente";
 
 /** The steps in the order they run: by how deep each is in what it waits for, then by name. */
 export function enOrden(steps: Step[]): Step[] {
@@ -105,23 +106,32 @@ export function HoyCorriendo() {
   );
 }
 
-/** Waiting for you: what each app's work board has on your turn, each a door to that board. */
+/** Waiting for you: a vulnerability that affects apps first (encargo 170), with its single option and total cost; then
+ * what each app's work board has on your turn, each a door to that board. */
 export function HoyEsperan() {
   const { data } = usePoll(() => api.mesaCounts().catch(() => []), [], 60000);
+  const { data: avisos } = usePoll(() => (session.role !== "guest" ? api.avisosSeguridad().catch(() => []) : Promise.resolve([])), [], 5 * 60000);
+  const seg = porMandar(avisos).filter((a) => a.puede);
   const apps = (data ?? []).filter((c) => c.you > 0).sort((a, b) => b.you - a.you || a.app.localeCompare(b.app));
-  const total = apps.reduce((n, c) => n + c.you, 0);
+  const total = seg.length + apps.reduce((n, c) => n + c.you, 0);
+  const lineas = Math.max(0, LINEAS - seg.length);
   return (
     <Tarjeta id="esperan" titulo={t("Waiting for you")} cifra={data ? total : undefined} tono="mal">
       {!data ? <Huesos /> : total === 0 ? <p className="hoy-nada">{t("Nothing waits for you.")}</p> : (
         <>
           <ul className="hoy-lineas">
-            {apps.slice(0, LINEAS).map((c) => (
+            {seg.slice(0, LINEAS).map((a) => (
+              <li key={`seg-${a.id}`} className="hoy-seguridad">
+                <Link to={`/seguridad#aviso-${a.id}`} title={a.resumen ?? a.aviso}><i className="hoy-mal" aria-hidden="true" /><b>{a.paquete}</b><span className="hoy-paso">{textoMandar(a)}</span></Link>
+              </li>
+            ))}
+            {apps.slice(0, lineas).map((c) => (
               <li key={c.app}>
                 <Link to={`/apps/${c.app}/mesa`}><b>{c.app}</b><span className="hoy-cuenta">{c.you}</span></Link>
               </li>
             ))}
           </ul>
-          <Mas n={apps.length - LINEAS} />
+          <Mas n={Math.max(0, seg.length - LINEAS) + apps.length - lineas} />
         </>
       )}
     </Tarjeta>

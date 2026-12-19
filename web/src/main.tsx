@@ -41,6 +41,7 @@ const NewApp = perezosa(() => import("./pages/NewApp").then((m) => m.NewApp));
 const AppPage = perezosa(() => import("./pages/AppPage").then((m) => m.AppPage));
 const RunPage = perezosa(() => import("./pages/RunPage").then((m) => m.RunPage));
 const Bandeja = perezosa(() => import("./pages/Bandeja").then((m) => m.Bandeja));
+const SeguridadPage = perezosa(() => import("./pages/SeguridadPage").then((m) => m.SeguridadPage));
 const Environment = perezosa(() => import("./pages/Environment").then((m) => m.Environment));
 const Llaves = perezosa(() => import("./pages/Llaves").then((m) => m.Llaves));
 const Services = perezosa(() => import("./pages/Services").then((m) => m.Services));
@@ -227,6 +228,7 @@ function Shell() {
           <Route path="/registro" element={<Registro />} />
           <Route path="/ruta" element={<Ruta me={state.login ?? ""} />} />
           <Route path="/integrar" element={<Bandeja />} />
+          <Route path="/seguridad" element={<SeguridadPage />} />
           <Route path="/bitacora" element={<Bitacora />} />
           <Route path="/senales" element={<SenalesPage />} />
           <Route path="/uso" element={<UsoPage />} />

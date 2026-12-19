@@ -129,6 +129,7 @@ plugins:
             Environments and promotion: Ambientes y promoción
             Putting an app up to date (each dependency update, read): Poner una aplicación al día (cada actualización de dependencias, leída)
             The security review of each run: La revisión de seguridad de cada ejecución
+            The security agent: El agente de seguridad
             Developing it: Desarrollo
             Setting up and building: Preparación y construcción
             Go for this codebase: Go para este código
@@ -249,6 +250,7 @@ nav:
       - Environments and promotion: guide/ambientes.md
       - Putting an app up to date (each dependency update, read): guide/al-dia.md
       - The security review of each run: guide/seguridad.md
+      - The security agent: guide/agente-seguridad.md
   - Developing it:
       - develop/index.md
       - Go for this codebase: develop/go.md

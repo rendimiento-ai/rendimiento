@@ -2608,6 +2608,11 @@ export const api = {
   levantarPase: (app: string, id: number) => request<{ ok: boolean }>("POST", `/api/apps/${app}/seguridad/pases/${id}/levantar`),
   /** The apps whose default branch's newest review stops the deploy, for the bell. */
   seguridadDetenidas: () => request<{ detenidas: { app: string; runId: number; detienen: number }[] }>("GET", "/api/seguridad/detenidas"),
+  avisosSeguridad: (todos = false) => request<AvisoSeguridad[]>("GET", `/api/seguridad/avisos${todos ? "?todos=1" : ""}`),
+  mandarSeguridad: (id: number) => request<{ encargos: number[]; costoMicros: number }>("POST", `/api/seguridad/avisos/${id}/mandar`),
+  desplegarSeguridad: (id: number) => request<{ desplegadas: DesplegadaSeg[] }>("POST", `/api/seguridad/avisos/${id}/desplegar`),
+  descartarSeguridad: (id: number, razon: string) => request<void>("POST", `/api/seguridad/avisos/${id}/descartar`, { razon }),
+  vigilarSeguridad: () => request<{ nuevos: number }>("POST", "/api/seguridad/vigilar"),
   levantarRetencion: (app: string, id: number, razon: string) => request<RetencionHecha>("POST", `/api/apps/${app}/retenciones/${id}/levantar`, { razon }),
   alDiaAjustes: () => request<AlDiaAjustes>("GET", "/api/ia/al-dia"),
   putAlDiaAjustes: (a: AlDiaAjustes) => request<AlDiaAjustes>("PUT", "/api/ia/al-dia", a),
@@ -3959,6 +3964,59 @@ export interface HallazgoSeguridad {
   detiene?: boolean; pase?: PaseSeguridad;
 }
 export interface RevisionSeguridad { hallazgos?: HallazgoSeguridad[] | null; revisado?: string[] | null; noRevisado?: string[] | null; detenida: boolean; cuando: string }
+/** The state of an app an advisory affects (encargo 170): affected, an agent fixing it, its branch passed, being integrated, deployed, passed to another agent, or failed every time. */
+export type EstadoSegApp = "afectada" | "arreglando" | "lista" | "integrando" | "desplegada" | "con_otro" | "fallo";
+
+/** An app a security advisory affects, with the version it runs and where its fix stands. */
+export interface SegApp {
+  appId: number;
+  app: string;
+  version: string;
+  archivo?: string;
+  retencionId?: number;
+  estado: EstadoSegApp;
+  encargoId?: number;
+  intentos: number;
+  runId?: number;
+  nota?: string;
+  updatedAt: string;
+}
+
+/** A vulnerability the security agent saw (OSV or an agent's suggestion), crossed with what the apps run. */
+export interface AvisoSeguridad {
+  id: number;
+  aviso: string;
+  alias: string[] | null;
+  ecosistema: string;
+  paquete: string;
+  rango?: string;
+  gravedad: Gravedad;
+  resumen?: string;
+  arreglo?: string;
+  fuente: "osv" | "agente";
+  sugeridoPor?: string;
+  razon?: string;
+  urgencia?: string;
+  estado: "abierto" | "mandado" | "cerrado" | "descartado";
+  mandadoPor?: string;
+  mandadoAt?: string;
+  desplegadoPor?: string;
+  desplegadoAt?: string;
+  costoMicros: number;
+  createdAt: string;
+  updatedAt: string;
+  apps: SegApp[] | null;
+  /** The reader may merge every affected app: they send agents and deploy. */
+  puede: boolean;
+  /** How many apps' branches passed: what «Deploy to all now» integrates. */
+  listas: number;
+  /** How many affected apps hold the package back. */
+  retenidas: number;
+}
+
+/** What «Deploy to all now» did for each app. */
+export interface DesplegadaSeg { app: string; rama?: string; runId?: number; error?: string }
+
 export interface SeguridadVista { revision: RevisionSeguridad | null; runId?: number; pases: PaseSeguridad[]; costos: Partial<Record<ClaseHallazgo, number>> }
 export interface PaqueteCambio { paquete: string; ecosistema: string; antes?: string; despues?: string; archivo: string; directa?: boolean }
 /** A security advisory on a version an update changes: of the version kept (actual) or of the new one. */
