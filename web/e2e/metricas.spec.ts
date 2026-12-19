@@ -11,10 +11,32 @@ test("metrics distinguish unavailable visits from zero and keep a single summary
   });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/api/stats/visits?daily=1", route => route.fulfill({ json: {
+    dates: Array.from({ length: 7 }, (_, i) => "2026-01-0" + (i + 1)), timeZone: "UTC",
+    apps: [{ app: "example", visits: [0, 1, 0, 2, 0, 0, 57], pageviews: [7, 2, 5, 3, 0, 0, 83] }],
+  } }));
   await page.goto("/numeros");
-  await page.locator("#visitas button").click();
+  await page.locator("#visitas .n24-retry").click();
+  await expect(page.locator(".chart24 button")).toHaveCount(7);
+  await expect(page.locator(".pueblo24 .flag")).toHaveCount(3);
+  await expect(page.locator(".secciones24 > button")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.locator(".secciones24 > button").click();
+  await expect(page.locator(".secciones24 a[aria-current]")).toHaveAttribute("href", "/numeros");
+  await page.locator(".secciones24 > button").click();
+  await page.locator(".chart24 button").first().press("Enter");
+  await expect(page.locator(".pueblo24 .flag")).toHaveCount(0);
+  await page.locator(".choose24 button").last().click();
+  await expect(page.locator(".caption24 b")).toContainText("7");
+  await expect(page.locator(".pueblo24 .flag")).toHaveCount(1);
+  await page.locator(".more24 summary").click();
   await expect(page.locator(".vis-apps")).toContainText("123");
-  await expect(page.locator(".met-papel")).toHaveCSS("animation-name", "none");
+  await expect(page.locator(".pueblo24 .cloud").first()).toHaveCSS("animation-name", "none");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(page.locator(".secciones24 > button")).toBeHidden();
+  await expect(page.locator(".secciones24 a[aria-current]")).toBeVisible();
+  const panels = await page.locator(".split24 > section").evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().top));
+  expect(panels[0]).toBe(panels[1]);
   expect(requests).toBe(2);
 });
 

@@ -1,0 +1,500 @@
+.marco24,
+.pagina24 {
+  --sand24: var(--surface-2);
+  --ink24: var(--text);
+  --red24: var(--link);
+  --line24: var(--border);
+  --soft24: color-mix(in srgb, var(--card) 8%, #edf1fb);
+  font:
+    15px/1.4 "Nunito Sans",
+    sans-serif;
+  color: var(--text);
+}
+#root .marco24 {
+  background: var(--card);
+  padding: 0;
+  border-bottom: 1px solid var(--border);
+  position: relative;
+  z-index: 9;
+  display: block;
+}
+#root .pagina24,
+.barra24 {
+  width: min(90%, 1150px);
+  max-width: 1150px;
+  padding: 0;
+  margin: auto;
+}
+#root .pagina24 {
+  padding-bottom: 64px;
+  margin-block: 0;
+}
+.guirnalda24 {
+  height: 20px;
+  background: url("./papel.svg") left top / 94px 18px repeat-x;
+}
+.barra24,
+.marca24,
+.acciones24,
+.grupos24 > .grupo24 > button,
+.grupos24 > a,
+.guia24,
+.secciones24 a,
+.secciones24 button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.barra24 {
+  min-height: 66px;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-block: 6px;
+}
+.marca24 {
+  font:
+    800 25px/1 Fraunces,
+    Georgia,
+    serif;
+  letter-spacing: -1px;
+  color: var(--red24);
+  white-space: nowrap;
+}
+.marca24 svg {
+  width: 35px;
+}
+.marco24 a,
+.pagina24 .secciones24 a {
+  text-decoration: none;
+}
+.marco24 .grupos24 {
+  padding: 0;
+  border: 0;
+  gap: 2px;
+  flex: 1;
+  justify-content: flex-start;
+}
+.grupos24 > .grupo24 > button,
+.grupos24 > a,
+.acciones24 .guia24 {
+  color: var(--ink24);
+  border: 0;
+  box-shadow: none;
+  background: none;
+  padding: 9px 7px;
+  font:
+    800 14px/1.2 "Nunito Sans",
+    sans-serif;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+.grupos24 svg,
+.guia24 svg,
+.secciones24 svg,
+.hero24 .rastro24 svg,
+.sub24 svg {
+  width: 17px;
+  height: 17px;
+  stroke-width: 1.8;
+  flex: none;
+}
+.grupos24 > .grupo24 > button:is(.en24, :hover, [aria-expanded="true"]),
+.grupos24 > a:hover,
+.acciones24 .guia24 {
+  color: var(--red24);
+  background: var(--sand24);
+}
+.grupo24 {
+  position: relative;
+}
+.grupo24 > div {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  background: var(--card);
+  border: 1px solid var(--border);
+  padding: 6px;
+  border-radius: 14px;
+  min-width: 195px;
+  box-shadow: 0 8px 24px #30141222;
+  z-index: 8;
+}
+.grupo24:nth-last-child(-n + 2) > div {
+  left: auto;
+  right: 0;
+}
+.grupo24 > div a {
+  display: block;
+  padding: 10px;
+  border-radius: 9px;
+  color: var(--text);
+}
+.grupo24 > div a:is(:hover, .active) {
+  background: var(--sand24);
+  color: var(--red24);
+}
+.acciones24 {
+  margin-left: auto;
+  gap: 4px;
+}
+.acciones24 .cuenta-login,
+.acciones24 .cuenta-boton > svg {
+  display: none;
+}
+.acciones24 :is(.cuenta-boton, .campana-boton, .buscador-abrir),
+.acciones24 > .icon-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  display: inline-flex;
+  position: relative;
+  justify-content: center;
+  align-items: center;
+  width: 34px;
+  height: 36px;
+  color: var(--text);
+  box-shadow: none;
+}
+.acciones24 .campana-boton .nav-count {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+}
+.acciones24 .cuenta-inicial {
+  width: 34px;
+  height: 34px;
+}
+.acciones24 .guia24 {
+  border-radius: 20px;
+}
+.hero24 {
+  position: relative;
+  min-height: 191px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 28px 0 22px;
+}
+.hero24 > *:not(svg) {
+  max-width: 52%;
+}
+.hero24 .rastro24 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--red24);
+  font-size: 14px;
+  font-weight: 800;
+}
+.pagina24 :is(h1, h2, h3) {
+  font-family: Fraunces, Georgia, serif;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+  margin: 0;
+}
+.pagina24 .hero24 h1 {
+  font-size: clamp(34px, 3.7vw, 48px);
+  margin: 10px 0 12px;
+}
+.pagina24 .hero24 p {
+  font-size: 16px;
+  font-weight: 650;
+  margin: 0;
+}
+.pueblo24 {
+  width: 49%;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  max-height: 100%;
+}
+.pueblo24 .day6 {
+  display: var(--cede-display, inline);
+}
+.pueblo24 .dark6 {
+  display: var(--farol-display, none);
+}
+:root[data-theme="night"] .pueblo24 .window {
+  fill: #ffdb75;
+}
+.secciones24 {
+  border: 1px solid var(--border);
+  border-radius: 17px;
+  overflow: hidden;
+  background: var(--card);
+}
+.secciones24 > div {
+  display: flex;
+}
+.secciones24 a,
+.secciones24 button {
+  flex: 1;
+  min-width: 0;
+  color: var(--text);
+  padding: 14px 10px;
+  gap: 10px;
+  line-height: 1.2;
+  border-bottom: 3px solid transparent;
+}
+.secciones24 a:first-child {
+  padding-left: 16px;
+}
+.secciones24 a:is(:hover, [aria-current]) {
+  background: var(--sand24);
+  color: var(--red24);
+  border-color: currentColor;
+}
+.secciones24 b,
+.secciones24 small {
+  display: block;
+}
+.secciones24 small {
+  font-size: 12px;
+  color: var(--text);
+  margin-top: 4px;
+}
+.secciones24 button {
+  display: none;
+}
+.mark24 {
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  width: 34px;
+  height: 34px;
+  background: #e2f0dc;
+  color: #2f6b2c;
+  flex: none;
+}
+.mark24:is(.sprout, .network) {
+  background: #fbebc7;
+  color: #8a5300;
+}
+.mark24.bot {
+  background: #fbe4ee;
+  color: #b21956;
+}
+.mark24.orbit {
+  background: #edf1fb;
+  color: #23408e;
+}
+@media (max-width: 1240px) {
+  .marco24 .grupos24 {
+    order: 3;
+    flex-basis: 100%;
+    justify-content: space-evenly;
+  }
+  .barra24 {
+    gap: 4px;
+    padding-top: 6px;
+  }
+  .secciones24 > div {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+@media (max-width: 780px) {
+  #root .pagina24,
+  .barra24 {
+    width: 93%;
+  }
+  .barra24 {
+    padding-block: 6px;
+    gap: 4px;
+  }
+  .marca24 {
+    font-size: 21px;
+  }
+  .marco24 .grupos24 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1px;
+  }
+  .grupos24 > .grupo24 > button,
+  .grupos24 > a {
+    width: 100%;
+    font-size: 12px;
+    justify-content: center;
+    gap: 5px;
+    padding: 8px 1px;
+  }
+  .grupos24 svg {
+    width: 14px;
+    height: 14px;
+  }
+  .grupos24 {
+    position: relative;
+  }
+  .grupo24 {
+    position: static;
+  }
+  .grupo24 > div {
+    left: 0;
+    right: 0;
+  }
+  .acciones24 .guia24 span {
+    display: none;
+  }
+  .acciones24 {
+    gap: 1px;
+  }
+  .hero24 {
+    padding: 18px 0 0;
+    min-height: 0;
+  }
+  .hero24 > *:not(svg) {
+    max-width: none;
+  }
+  .pueblo24 {
+    position: static;
+    width: 100%;
+    max-height: 186px;
+  }
+  .secciones24 button {
+    display: flex;
+    text-align: left;
+    width: 100%;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    padding: 12px;
+    font-size: 14px;
+  }
+  .secciones24 button strong {
+    margin-left: auto;
+    color: var(--red24);
+  }
+  .secciones24 > div:not(.open) {
+    display: none;
+  }
+  .secciones24 > div.open {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .secciones24 a:first-child {
+    padding-left: 10px;
+  }
+}
+@media (max-width: 375px) {
+  .marca24 {
+    font-size: 18px;
+    gap: 4px;
+  }
+  .marca24 svg {
+    width: 26px;
+  }
+  .acciones24 .guia24 {
+    display: none;
+  }
+  .grupos24 > .grupo24 > button,
+  .grupos24 > a {
+    font-size: 11px;
+    gap: 3px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="off"]) .pagina24 .flag {
+    transform-box: fill-box;
+    transform-origin: top center;
+    animation: ondear24 3s ease-in-out infinite alternate;
+  }
+  :root:not([data-motion="off"]) .pueblo24 .cloud {
+    animation: nube24 13s ease-in-out infinite alternate;
+  }
+  :root:not([data-motion="off"]) .pueblo24 .swallow6 {
+    animation: nube24 19s ease-in-out infinite alternate;
+  }
+  :root:not([data-motion="off"]) .pueblo24 .firefly {
+    animation: luz24 5s ease-in-out infinite alternate;
+  }
+}
+@keyframes ondear24 {
+  from {
+    transform: skewX(-6deg) rotate(-3deg);
+  }
+  to {
+    transform: skewX(6deg) rotate(4deg);
+  }
+}
+@keyframes nube24 {
+  to {
+    transform: translateX(22px);
+  }
+}
+@keyframes luz24 {
+  to {
+    opacity: 0.2;
+    transform: translateY(-9px);
+  }
+}
+#root .marco24 {
+  backdrop-filter: none;
+}
+.acciones24 .ayudante-boton {
+  position: static;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 3px;
+  box-shadow: none;
+}
+.acciones24 .ayudante-boton svg {
+  width: 26px;
+  height: 26px;
+}
+.acciones24 .tema-selector button.tema-boton {
+  width: 34px;
+}
+.marco24 .acciones24 .icon-btn,
+.acciones24 .campana-boton {
+  width: 31px;
+}
+@media (min-width: 1241px) and (max-width: 1360px) {
+  .grupos24 > .grupo24 > button,
+  .grupos24 > a {
+    padding-inline: 5px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 640px) {
+  .acciones24 .guia24 {
+    display: none;
+  }
+  .marco24 .acciones24 {
+    gap: 4px;
+  }
+  .barra24 {
+    padding-block: 5px;
+  }
+  .marco24 .acciones24 .icon-btn,
+  .acciones24 .campana-boton {
+    width: 31px;
+  }
+}
+@media (max-width: 360px) {
+  .marco24 .acciones24 {
+    gap: 1px;
+  }
+  .grupos24 > a,
+  .grupos24 > .grupo24 > button {
+    gap: 2px;
+  }
+}
+.marco24 ~ .guardapolvo {
+  background: none;
+  box-shadow: none;
+  border: 0;
+  color: var(--muted);
+  padding: 32px 12px;
+}
+.marco24 ~ .guardapolvo :is(a, .que-corre) {
+  color: var(--link);
+}
+:root[data-theme="night"] .pagina24 {
+  --soft24: var(--surface-2);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="day"]) .pagina24 {
+    --soft24: var(--surface-2);
+  }
+}

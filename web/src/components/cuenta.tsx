@@ -40,7 +40,7 @@ const enfocables = (el: HTMLElement | null) =>
  * the team and Sign out. Escape or a click outside closes it, and the focus
  * goes back to the button; the arrow keys move between its rows, Tab too.
  */
-export function MenuCuenta({ login, role, org, demo, salir }: { login: string; role?: MemberRole; org?: Org; demo?: boolean; salir: () => void }) {
+export function MenuCuenta({ login, role, org, demo, salir, aspectoFuera }: { aspectoFuera?: boolean; login: string; role?: MemberRole; org?: Org; demo?: boolean; salir: () => void }) {
   const [abierto, setAbierto] = useState(false);
   const caja = useRef<HTMLDivElement>(null);
   const boton = useRef<HTMLButtonElement>(null);
@@ -93,7 +93,7 @@ export function MenuCuenta({ login, role, org, demo, salir }: { login: string; r
             ? <span className="badge demo-badge" title={t("You are seeing a demo: you can look at everything, and change nothing.")}>{t("Read-only demo")}</span>
             : <Link to="/members" className="menu-cuenta-fila menu-cuenta-quien"><b>{login}</b><small>{t(memberRoleLabel[role ?? "guest"])}</small></Link>}
           {org && <div className="menu-cuenta-fila"><span>{t("Organization")}</span><OrgSwitch current={org} sola /></div>}
-          <div className="menu-cuenta-fila"><span>{t("Theme")}</span><span className="menu-cuenta-ctl"><TemaSwitch /><MovimientoSwitch /></span></div>
+          {!aspectoFuera && <div className="menu-cuenta-fila"><span>{t("Theme")}</span><span className="menu-cuenta-ctl"><TemaSwitch /><MovimientoSwitch /></span></div>}
           <div className="menu-cuenta-fila"><span>{t("Language")}</span><span className="menu-cuenta-ctl"><LangSwitch /><BanderaSwitch /></span></div>
           <hr />
           {!demo && <Link to="/cuentas" className="menu-cuenta-fila">{t("Your accounts")}</Link>}

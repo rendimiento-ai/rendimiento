@@ -521,6 +521,11 @@ func (u *Umami) Activity(ctx context.Context, w Website, sessionID string, from,
 // the dashboard's summary, one call per site.
 func (u *Umami) Totals(ctx context.Context, w Website, from, to time.Time) (cur, prev Stats, err error) {
 	key := fmt.Sprintf("totals/%s/%d", w.ID, to.Sub(from)/time.Minute)
+	// The dashboard uses a rolling window. Equal-length calendar days on
+	// Numbers need distinct cache entries, including across DST changes.
+	if from.Hour() == 0 && from.Minute() == 0 && from.Second() == 0 && from.Nanosecond() == 0 {
+		key = fmt.Sprintf("calendar/%s/%d/%d", w.ID, from.UnixMilli(), to.UnixMilli())
+	}
 	pair, err := remember(ctx, u, key, func(ctx context.Context) ([2]Stats, error) {
 		var s struct {
 			rawStats

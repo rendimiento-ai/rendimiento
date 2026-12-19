@@ -1,0 +1,1 @@
+- **Numbers:** Explore seven full days of visits or page views by app. Pick a bar to see the daily count reflected in the town’s paper flags. Rolling totals and delivery history remain available below the chart.
