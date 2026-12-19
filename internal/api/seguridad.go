@@ -19,12 +19,12 @@ import (
 // administrator one that stops a deploy (the run is retried, and deploys).
 
 // seguridadRoutes adds the routes of the security review.
-func (s *Server) seguridadRoutes(auth func(role, pattern string, h func(http.ResponseWriter, *http.Request, string))) {
-	auth(store.MemberGuest, "GET /api/runs/{id}/seguridad", s.runSeguridad)
-	auth(store.MemberGuest, "GET /api/apps/{app}/seguridad", s.appSeguridad)
-	auth(store.MemberCollaborator, "POST /api/apps/{app}/seguridad/pases", s.dejarPasar)
-	auth(store.MemberCollaborator, "POST /api/apps/{app}/seguridad/pases/{id}/levantar", s.levantarPase)
-	auth(store.MemberGuest, "GET /api/seguridad/detenidas", s.seguridadDetenidas)
+func (s *Server) seguridadRoutes(r *rutas) {
+	r.auth(store.MemberGuest, "GET /api/runs/{id}/seguridad", s.runSeguridad)
+	r.auth(store.MemberGuest, "GET /api/apps/{app}/seguridad", s.appSeguridad)
+	r.auth(store.MemberCollaborator, "POST /api/apps/{app}/seguridad/pases", s.dejarPasar)
+	r.auth(store.MemberCollaborator, "POST /api/apps/{app}/seguridad/pases/{id}/levantar", s.levantarPase)
+	r.auth(store.MemberGuest, "GET /api/seguridad/detenidas", s.seguridadDetenidas)
 }
 
 // SeguridadView is a review as its pages show it: the passes beside it,

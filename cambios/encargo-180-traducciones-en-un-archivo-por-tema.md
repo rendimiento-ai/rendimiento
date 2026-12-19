@@ -1,0 +1,1 @@
+- **For who develops rendimiento:** translations, the interface's API client and the server's routes live in one file per area, and a new migration is named by its date and time. Nothing changes in use; a branch opened before this must move what it added to its area's file.

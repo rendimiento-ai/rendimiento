@@ -1,0 +1,16 @@
+# The routes of plaza (rutas_plaza.go); TestRutas says what each word means.
+GET /api/activity/stream org guest
+GET /api/al-equipo org guest
+POST /api/al-equipo org guest
+GET /api/al-equipo/sin-ver org guest
+GET /api/bandeja/pregonero org guest
+PUT /api/bandeja/pregonero org admin
+GET /api/opiniones platform admin
+GET /api/opiniones/cuenta platform admin
+GET /api/opiniones/{id} platform admin
+PUT /api/opiniones/{id} platform admin
+POST /api/opiniones/{id}/reclasificar platform admin
+POST /api/opiniones/{id}/respuesta platform admin
+POST /api/opiniones/{id}/ruta platform admin
+POST /api/senales/comentarios public
+GET /api/senales/comentarios/{id}/respuesta public

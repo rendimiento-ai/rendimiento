@@ -46,14 +46,14 @@ func (s *Server) recibirSenal(w http.ResponseWriter, r *http.Request) {
 // whether they go (and why not), when the last went, whether they saw the
 // notice, and the next one exactly as it would go.
 type SenalesView struct {
-	Encendidas  bool                  `json:"encendidas"`
-	Porque      string                `json:"porque,omitempty"`
-	AvisoVisto  bool                  `json:"avisoVisto"`
-	UltimoEnvio *string               `json:"ultimoEnvio,omitempty"`
-	Proxima     senales.Senal         `json:"proxima"`
+	Encendidas  bool          `json:"encendidas"`
+	Porque      string        `json:"porque,omitempty"`
+	AvisoVisto  bool          `json:"avisoVisto"`
+	UltimoEnvio *string       `json:"ultimoEnvio,omitempty"`
+	Proxima     senales.Senal `json:"proxima"`
 	// Enviadas are the last señales sent from here, as they went.
-	Enviadas []store.SenalEnviada `json:"enviadas"`
-	Resumen     *store.ResumenSenales `json:"resumen,omitempty"` // where señales are received
+	Enviadas []store.SenalEnviada  `json:"enviadas"`
+	Resumen  *store.ResumenSenales `json:"resumen,omitempty"` // where señales are received
 }
 
 // verSenales is the operators' view of the señales (and, where they are

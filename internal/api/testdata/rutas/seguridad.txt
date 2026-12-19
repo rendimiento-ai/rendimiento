@@ -1,0 +1,24 @@
+# The routes of seguridad (rutas_seguridad.go); TestRutas says what each word means.
+GET /api/apps/{app}/proteccion org guest
+POST /api/apps/{app}/proteccion org collaborator
+GET /api/apps/{app}/proteccion/regla org guest
+GET /api/apps/{app}/seguridad org guest
+POST /api/apps/{app}/seguridad/pases org collaborator
+POST /api/apps/{app}/seguridad/pases/{id}/levantar org collaborator
+GET /api/bitacora org collaborator
+GET /api/bitacora/verificar org collaborator
+GET /api/environment/trampas platform admin cluster
+POST /api/environment/trampas/probar platform admin cluster
+POST /api/environment/trampas/rotar platform admin cluster
+GET /api/firma/cosign.pub public
+GET /api/osv/volcados platform admin
+DELETE /api/osv/volcados/{eco} platform admin
+POST /api/osv/volcados/{eco}/cargar platform admin
+PUT /api/osv/volcados/{eco}/partes/{n} platform admin
+GET /api/runs/{id}/seguridad org guest
+GET /api/seguridad/avisos org guest
+POST /api/seguridad/avisos/{id}/descartar org admin
+POST /api/seguridad/avisos/{id}/desplegar org collaborator
+POST /api/seguridad/avisos/{id}/mandar org collaborator
+GET /api/seguridad/detenidas org guest
+POST /api/seguridad/vigilar org admin

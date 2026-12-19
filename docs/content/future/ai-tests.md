@@ -175,13 +175,13 @@ tests:
   blocking-after: 5                    # releases a test passes before it may roll back
 ```
 
-`spec.Validate` checks it (the rewrite targets must be services of the app; `writes` must name operations that exist), and, as AGENTS.md asks for a rule about what an app can be, the change adds an example to `internal/spec/ejemplos`, the CRD markers and `web/src/api.ts`.
+`spec.Validate` checks it (the rewrite targets must be services of the app; `writes` must name operations that exist), and, as AGENTS.md asks for a rule about what an app can be, the change adds an example to `internal/spec/ejemplos`, the CRD markers and `web/src/api/`.
 
 ## What is built where {#where}
 
 | Part | Where | New or reused |
 |---|---|---|
-| `tests:` in the spec, validation | `internal/spec`, CRD markers, `web/src/api.ts` | new |
+| `tests:` in the spec, validation | `internal/spec`, CRD markers, `web/src/api/` | new |
 | The plan adds the post-deploy test task | `internal/pipeline` (`Plan`), `internal/render` | reused task machinery |
 | Discovery (the walk, the OpenAPI search, the map) | a new package, `internal/descubre`, and a small Node script in the Playwright image | new |
 | Generation (skeleton, prompts, checks) | a new package, `internal/pruebas`, over `internal/ia` | new |

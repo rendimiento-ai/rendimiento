@@ -1,0 +1,4 @@
+# The routes of sitio (rutas_sitio.go); TestRutas says what each word means.
+GET /api/public/activity public
+GET /api/public/stats public not-with-StatsInternalOnly
+GET /llms.txt public

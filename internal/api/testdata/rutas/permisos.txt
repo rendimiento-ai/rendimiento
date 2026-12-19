@@ -1,0 +1,11 @@
+# The routes of permisos (rutas_permisos.go); TestRutas says what each word means.
+GET /api/aprobaciones org collaborator
+POST /api/aprobaciones/{id}/decidir org admin
+GET /api/permisos org guest
+DELETE /api/permisos/dados/{id} org admin
+POST /api/permisos/pedidos/{id} org collaborator
+POST /api/permisos/reglas org admin
+DELETE /api/permisos/reglas/{id} org admin
+PUT /api/permisos/reglas/{id} org admin
+GET /api/permisos/simular org guest
+PUT /api/permisos/{sujeto} org admin

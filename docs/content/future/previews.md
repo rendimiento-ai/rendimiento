@@ -76,7 +76,7 @@ The agent **comments; it never approves, merges or deploys**: the merge stays a 
 
 Each slice is merged on its own and useful alone:
 
-1. **The spec and the render:** `previews:` in `internal/spec` (validate, CRD markers, `web/src/api.ts`, an example in `internal/spec/ejemplos`) and the preview namespace in `internal/render`, with envtests.
+1. **The spec and the render:** `previews:` in `internal/spec` (validate, CRD markers, `web/src/api/`, an example in `internal/spec/ejemplos`) and the preview namespace in `internal/render`, with envtests.
 2. **The copy:** the `pull_request` webhook, deploying the passed run, the address, the check with its link, and deleting on close, idle and the cap.
 3. **The comment:** one edited comment with the link and the deadline.
 4. **The agent, with the app's tests**, then **with generated tests** (step 13).

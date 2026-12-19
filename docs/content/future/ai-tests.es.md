@@ -175,13 +175,13 @@ tests:
   blocking-after: 5                    # versiones que una prueba debe pasar antes de poder revertir
 ```
 
-`spec.Validate` lo revisa (los destinos de `rewrite` deben ser servicios de la aplicación; `writes` debe nombrar operaciones que existan) y, como AGENTS.md pide para una regla sobre lo que una aplicación puede ser, el cambio agrega un ejemplo a `internal/spec/ejemplos`, las marcas del CRD y `web/src/api.ts`.
+`spec.Validate` lo revisa (los destinos de `rewrite` deben ser servicios de la aplicación; `writes` debe nombrar operaciones que existan) y, como AGENTS.md pide para una regla sobre lo que una aplicación puede ser, el cambio agrega un ejemplo a `internal/spec/ejemplos`, las marcas del CRD y `web/src/api/`.
 
 ## Qué se construye dónde {#where}
 
 | Parte | Dónde | Nueva o reutilizada |
 |---|---|---|
-| `tests:` en la especificación, validación | `internal/spec`, marcas del CRD, `web/src/api.ts` | nueva |
+| `tests:` en la especificación, validación | `internal/spec`, marcas del CRD, `web/src/api/` | nueva |
 | El plan agrega la tarea de pruebas posterior al despliegue | `internal/pipeline` (`Plan`), `internal/render` | se reutiliza la maquinaria de tareas |
 | Descubrimiento (el recorrido, la búsqueda de OpenAPI, el mapa) | un paquete nuevo, `internal/descubre`, y un guion pequeño de Node en la imagen de Playwright | nueva |
 | Generación (esqueleto, prompts, revisiones) | un paquete nuevo, `internal/pruebas`, sobre `internal/ia` | nueva |

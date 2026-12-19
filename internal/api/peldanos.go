@@ -12,11 +12,11 @@ import (
 // the suggestions from the steps' history, the olfato and the simulator.
 
 // peldanosRoutes adds the routes of the rungs' Settings.
-func (s *Server) peldanosRoutes(auth func(role, pattern string, h func(http.ResponseWriter, *http.Request, string))) {
-	auth(store.MemberGuest, "GET /api/apps/{app}/peldanos", s.getPeldanos)
-	auth(store.MemberCollaborator, "PUT /api/apps/{app}/peldanos/olfato", s.putOlfato)
-	auth(store.MemberCollaborator, "PUT /api/apps/{app}/peldanos/ajustes/{step}", s.putAjustePeldano)
-	auth(store.MemberGuest, "POST /api/apps/{app}/peldanos/simular", s.simularPeldanos)
+func (s *Server) peldanosRoutes(r *rutas) {
+	r.auth(store.MemberGuest, "GET /api/apps/{app}/peldanos", s.getPeldanos)
+	r.auth(store.MemberCollaborator, "PUT /api/apps/{app}/peldanos/olfato", s.putOlfato)
+	r.auth(store.MemberCollaborator, "PUT /api/apps/{app}/peldanos/ajustes/{step}", s.putAjustePeldano)
+	r.auth(store.MemberGuest, "POST /api/apps/{app}/peldanos/simular", s.simularPeldanos)
 }
 
 // getPeldanos is the app's rung settings, the steps' history and its

@@ -27,7 +27,7 @@ Large files are not a problem in themselves. Go is often written in long, flat f
 
 ### Split `api/server.go` by area
 
-`addons.go`, `installed.go` and `credentials.go` already show the pattern. Move the handlers into `apps.go`, `runs.go`, `auth.go`, `setup.go` and `events.go`. Keep `server.go` for the `Server` struct, `Handler()` (all routes in one place is useful) and the shared helpers (`writeJSON`, `httpError`, `auth`). This is a pure move with no behaviour change, and it is a good first contribution.
+`addons.go`, `installed.go` and `credentials.go` already show the pattern. Move the handlers into `apps.go`, `runs.go`, `auth.go`, `setup.go` and `events.go`. The routes are already in one file per area (`rutas_<area>.go`). Keep `server.go` for the `Server` struct, `Handler()` and the shared helpers (`writeJSON`, `httpError`, `auth`). This is a pure move with no behaviour change, and it is a good first contribution.
 
 ### Split `spec.go` into types, defaults and validation
 
@@ -43,7 +43,7 @@ Queries are hand-written strings scanned by hand. [sqlc](https://sqlc.dev) gener
 
 ### Share types between Go and TypeScript
 
-`web/src/api.ts` repeats the JSON shapes that the Go handlers return, by hand. When a Go field changes, nothing fails until a page breaks. Options, from simplest to most complete:
+`web/src/api/` repeats the JSON shapes that the Go handlers return, by hand. When a Go field changes, nothing fails until a page breaks. Options, from simplest to most complete:
 
 - **[tygo](https://github.com/gzuidhof/tygo)**: generates TypeScript interfaces from Go structs. Add it to `make generate`, and let the UI typecheck catch drift.
 - **OpenAPI**: describe the API (hand-written or generated), then generate a typed client with `openapi-typescript`. This also gives outside users documentation for the API. It is worth doing before [open-sourcing](../future/open-source.md).

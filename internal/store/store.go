@@ -47,12 +47,18 @@ func Open(ctx context.Context, dsn string) (*Store, error) {
 // Close releases the connection pool.
 func (s *Store) Close() { s.pool.Close() }
 
-// Migrate applies embedded migrations in filename order, each once.
-func (s *Store) Migrate(ctx context.Context) error {
+// Migrate applies embedded migrations in filename order, each once. The
+// first ones are numbered (0001_ to 0117_); the new ones start with their
+// date and time, 20261219T0315_servers.sql, so two branches never take the
+// same name (encargo 182). What was applied is kept by name: a migration
+// merged after a newer one still runs, on its own.
+func (s *Store) Migrate(ctx context.Context) error { return s.migrar(ctx, migrations) }
+
+func (s *Store) migrar(ctx context.Context, files fs.FS) error {
 	if _, err := s.pool.Exec(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())`); err != nil {
 		return err
 	}
-	names, err := fs.Glob(migrations, "migrations/*.sql")
+	names, err := fs.Glob(files, "migrations/*.sql")
 	if err != nil {
 		return err
 	}
@@ -67,7 +73,7 @@ func (s *Store) Migrate(ctx context.Context) error {
 			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM schema_migrations WHERE name = $1)`, name).Scan(&done); err != nil || done {
 				return err
 			}
-			sql, err := migrations.ReadFile(name)
+			sql, err := fs.ReadFile(files, name)
 			if err != nil {
 				return err
 			}

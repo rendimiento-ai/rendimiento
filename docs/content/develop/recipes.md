@@ -19,7 +19,7 @@ Example: `terminationGracePeriod` (seconds a pod gets to shut down).
     go test ./internal/render -run Golden -update && git diff internal/render/testdata
     ```
 6. **Regenerate** the CRD, since the `App` resource embeds the spec: `make generate`. Commit `deploy/crds/`.
-7. **UI**, if people should set it in the wizard: the `Service` type in `web/src/api.ts`, a field in `ServiceForm` (`pages/NewApp.tsx`).
+7. **UI**, if people should set it in the wizard: the `Service` type in `web/src/api/aplicaciones.ts`, a field in `ServiceForm` (`pages/NewApp.tsx`).
 8. **Book**: a row in [the reference](../guide/spec.md).
 9. **Deploy**: `kubectl apply -f deploy/crds/rendimiento.ai_apps.yaml` **before** the new platform (otherwise the API server drops the new field), then `make image` and restart.
 
@@ -37,9 +37,9 @@ Example: `GET /api/apps/{app}/pods`.
     }
     ```
     Keep logic out of handlers: put it in the platform, store or controller package, and call it.
-2. **Route** in `Server.Handler`: `auth("GET /api/apps/{app}/pods", s.appPods)`. `auth` means a session is required; `login` is the user.
+2. **Route** in its area's file, `internal/api/rutas_<area>.go`: `r.auth(store.MemberGuest, "GET /api/apps/{app}/pods", s.appPods)`. `auth` means a session is required, with at least that role; `login` is the user. Add its line to `internal/api/testdata/rutas/<area>.txt`: `TestRutas` fails and says which one.
 3. **Test** in `internal/api/server_test.go` (a real store, a fake platform where needed).
-4. **Client**: the response type and a function in `web/src/api.ts`.
+4. **Client**: the response type and a function in its area's file in `web/src/api/`.
 5. **Page or component** in `web/src/pages/`; a route in `main.tsx` (and a `NavLink` for a top-level page). Use `usePoll` to load and refresh.
 6. **Book**: the [API reference](../reference/api.md), and the guide chapter the feature belongs to.
 
@@ -65,7 +65,8 @@ Example: `GET /api/apps/{app}/pods`.
 
 ## Change the database
 
-1. Add `internal/store/migrations/000N_what.sql`. Never edit a migration that has already run anywhere.
+1. Add `internal/store/migrations/<date>T<time>_what.sql`, with the moment you write it in UTC: `date -u +%Y%m%dT%H%M` gives `20261219T0315`. The numbered ones (`0001_` to `0117_`) are closed: two open branches took the same next number. Never edit or rename a migration that has already run anywhere.
+    Each one runs once, by name. One merged after a newer one still runs, so a database in use and an empty one may apply two branches' migrations in different order: each must stand on its own. If yours needs another's table, merge that one first and give yours a later date; the tests start from an empty database and fail when the order is wrong.
 2. Add store methods, each with a doc comment, plain SQL, and `ErrNotFound` for missing rows.
 3. Tests in `internal/store/store_test.go` (they run against the test Postgres).
 4. The migration runs automatically on the platform's next start.

@@ -1,0 +1,44 @@
+# The routes of acceso (rutas_acceso.go); TestRutas says what each word means.
+GET /api/agent-keys org admin
+POST /api/agent-keys org admin
+DELETE /api/agent-keys/{id} org admin
+PUT /api/agent-keys/{id}/modelo org admin
+GET /api/apps/{app}/members org admin
+PUT /api/apps/{app}/members org admin
+DELETE /api/apps/{app}/members/{login} org admin
+PUT /api/apps/{app}/members/{login} org admin
+GET /api/auth/callback public
+POST /api/auth/ldap/{id} public
+POST /api/auth/ldap/{id}/factor public
+GET /api/auth/login public
+POST /api/auth/logout public
+GET /api/auth/oidc/callback public
+GET /api/auth/oidc/{id} public
+GET /api/demo-links org admin
+POST /api/demo-links org admin
+DELETE /api/demo-links/{id} org admin
+GET /api/me org guest
+GET /api/me/factors org guest
+POST /api/me/factors/{id}/recovery org guest
+POST /api/me/factors/{id}/remove org guest
+DELETE /api/me/identities org guest
+GET /api/me/identities org guest
+POST /api/me/identities/bitbucket/{id} org guest
+POST /api/me/identities/forgejo/{id} org guest
+POST /api/me/identities/gitlab/{id} org guest
+POST /api/me/identities/ldap/{id} org guest
+POST /api/me/identities/oidc/{id} org guest
+GET /api/members org guest
+DELETE /api/members/{login} org admin
+PUT /api/members/{login} org admin
+GET /api/orgs org guest
+POST /api/orgs platform admin
+POST /api/orgs/{id}/switch org guest
+GET /api/sso org admin
+POST /api/sso org admin
+GET /api/sso/factors org admin
+DELETE /api/sso/{id} org admin
+PUT /api/sso/{id} org admin
+DELETE /api/sso/{id}/factors/{login} org admin
+POST /api/sso/{id}/probar org admin
+GET /demo/{code} public

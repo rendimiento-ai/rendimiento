@@ -76,7 +76,7 @@ El agente **comenta; nunca aprueba, integra ni despliega**: integrar sigue siend
 
 Cada tramo se integra por separado y sirve solo:
 
-1. **La especificación y el render:** `previews:` en `internal/spec` (validar, marcadores del CRD, `web/src/api.ts`, un ejemplo en `internal/spec/ejemplos`) y el espacio de nombres de vista previa en `internal/render`, con pruebas de envtest.
+1. **La especificación y el render:** `previews:` en `internal/spec` (validar, marcadores del CRD, `web/src/api/`, un ejemplo en `internal/spec/ejemplos`) y el espacio de nombres de vista previa en `internal/render`, con pruebas de envtest.
 2. **La copia:** el webhook `pull_request`, desplegar la ejecución que pasó, la dirección, la comprobación con su enlace, y el borrado al cerrar, por inactividad y por el tope.
 3. **El comentario:** un solo comentario editado con el enlace y la fecha límite.
 4. **El agente, con las pruebas de la aplicación**, y luego **con pruebas generadas** (paso 13).

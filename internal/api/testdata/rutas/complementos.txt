@@ -1,0 +1,16 @@
+# The routes of complementos (rutas_complementos.go); TestRutas says what each word means.
+GET /api/addon-catalog platform guest cluster
+GET /api/addons platform guest cluster
+GET /api/addons/{addon} platform guest cluster
+PUT /api/addons/{addon} platform admin cluster
+GET /api/addons/{addon}/runs platform guest cluster
+POST /api/addons/{addon}/runs platform collaborator cluster
+GET /api/addons/{addon}/runs/{id} platform guest cluster
+GET /api/apps/{app}/addons org guest
+PUT /api/apps/{app}/addons/{addon} org collaborator
+GET /api/installed platform guest cluster
+DELETE /api/installed/{name} platform admin cluster
+GET /api/installed/{name} platform guest cluster
+PATCH /api/installed/{name} platform admin cluster
+PUT /api/installed/{name} platform admin cluster
+POST /api/installed/{name}/sync platform admin cluster

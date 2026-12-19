@@ -1,5 +1,5 @@
 // Translation: every phrase in the UI is written in English and passed
-// through t(); in Spanish, t() looks it up in i18n/es.ts (falling back to
+// through t(); in Spanish, t() looks it up in i18n/es/<topic>.ts (falling back to
 // the English text). The language follows the browser until the user picks
 // one with the switch in the top bar; the choice is kept in this browser.
 // A browser with neither Spanish nor English starts in its country's (see initial()).
