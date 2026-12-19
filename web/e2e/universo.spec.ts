@@ -83,6 +83,31 @@ test("the Universe opens on the pueblo that needs attention, and goes in and bac
   expect(problemas).toEqual([]);
 });
 
+test("the address opens a pueblo with one of its houses, and follows what is picked", async ({ page }) => {
+  await ejemplo(page);
+  const titulo = page.locator(".u24-lado h2").first(), solicitudes = page.locator(".u24-solicitudes a").first();
+  await page.goto("/universe?barrio=ventas&pueblo=reservas&casa=api");
+  await expect(titulo).toHaveText("api");
+  await expect(solicitudes).toBeInViewport();
+  await page.keyboard.press("Escape");
+  await expect(titulo).toHaveText("reservas");
+  await expect(page).toHaveURL(/\?barrio=ventas&pueblo=reservas$/);
+  await page.locator(".u24-pliegue .u-tick", { hasText: "web" }).first().click();
+  await expect(page).toHaveURL(/\?barrio=ventas&pueblo=reservas&casa=web$/);
+  await expect(titulo).toHaveText("web");
+  // A road is picked instead of the house; going back opens the house again.
+  await page.locator(".u24-camino summary").first().click();
+  await page.locator(".u24-camino .u-tick").first().click();
+  await expect(page).not.toHaveURL(/casa=/);
+  await page.goBack();
+  await expect(page).toHaveURL(/casa=web$/);
+  await expect(titulo).toHaveText("web");
+  // A house that is not there leaves the pueblo.
+  await page.goto("/universe?pueblo=reservas&casa=ninguna");
+  await expect(titulo).toHaveText("reservas");
+  await expect(page.locator(".u24-cab h2")).toContainText("reservas");
+});
+
 test("the map is picked by tapping, zooms, and is still drawn with movement off", async ({ page }) => {
   await ejemplo(page);
   await page.addInitScript(() => localStorage.setItem("rendimiento.movimiento", "off"));

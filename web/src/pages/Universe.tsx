@@ -216,16 +216,19 @@ export function Universe() {
   const [showOther, setShowOther] = useState(true);
   const [showInfra, setShowInfra] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [sel, setSel] = useState<Pick>();
+  const [loose, setLoose] = useState<Pick>(); // what is picked, unless it is a house: that one is in the address
   const [search, setSearch] = useState("");
   const [percent, setPercent] = useState(100);
-  // Where the map is (?barrio=…&pueblo=…), so a view can be shared.
+  // Where the map is (?barrio=…&pueblo=…&casa=…), so a view can be shared.
   const [params, setParams] = useSearchParams();
   const barrio = params.get("barrio") ?? undefined, asked = params.get("pueblo") ?? undefined;
 
   const world = useMemo(() => (data ? build(data, showOther, showInfra) : undefined), [data, showOther, showInfra]);
   // A pueblo that is not here (its app was deleted, or is hidden) shows the whole valley.
   const pueblo = asked && (!world || world.systems.has(asked)) ? asked : undefined;
+  // A house by its name in the pueblo; one that is not there leaves the pueblo alone.
+  const casa = params.get("casa"), house = pueblo && casa ? world?.systems.get(pueblo)?.nodes.find((n) => n.name === casa || n.id === casa)?.id : undefined;
+  const sel = useMemo<Pick | undefined>(() => loose ?? (house ? { kind: "node", id: house } : undefined), [loose, house]);
   const level = pueblo ? "pueblo" : barrio ? "barrio" : "region";
   // From above one pueblo is always picked: the one that needs attention most.
   const first = useMemo(() => world && neediest(world), [world]);
@@ -237,14 +240,25 @@ export function Universe() {
       if (to[k]) next.set(k, to[k]!);
       else next.delete(k);
     }
+    const node = to.pueblo && to.sel?.kind === "node" ? world?.systems.get(to.pueblo)?.nodes.find((n) => n.id === to.sel!.id) : undefined;
+    if (node) next.set("casa", node.name);
+    else next.delete("casa");
     if (next.toString() !== params.toString()) setParams(next, { replace: false });
-    setSel(to.sel);
+    setLoose(node ? undefined : to.sel);
   };
+  const setSel = (p?: Pick) => go({ barrio, pueblo, sel: p });
+  // Going back or forward, the address says what is picked.
+  useEffect(() => {
+    const back = () => setLoose(undefined);
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+  }, []);
   const goApp = (id: string) => { if (world?.systems.has(id)) go({ barrio: level === "region" ? undefined : world.systems.get(id)!.barrio, sel: { kind: "pueblo", id } }); };
   const enter = (id: string, inside?: Pick) => go({ barrio, pueblo: id, sel: inside });
   const leave = () => go({ barrio, sel: pueblo ? { kind: "pueblo", id: pueblo } : undefined });
-  const leaveRef = useRef(leave);
-  leaveRef.current = leave;
+  // Esc goes up a level.
+  const up = useRef(() => {});
+  up.current = () => { if (sel) setSel(undefined); else if (pueblo) leave(); else if (barrio) go({}); };
 
   // The canvas: flat, or the 3D one (loaded only when chosen, with three.js).
   const [mode, setModeState] = useState<Mode>(savedMode);
@@ -293,17 +307,20 @@ export function Universe() {
     maqueta.current?.set(world.model, view);
   }, [world, view]);
 
-  // Esc goes up a level.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || (e.target as HTMLElement).matches?.("input, select, textarea")) return;
-      if (sel) return setSel(undefined);
-      if (pueblo) return leaveRef.current();
-      if (barrio) setParams({}, { replace: false });
+      if (e.key === "Escape" && !(e.target as HTMLElement).matches?.("input, select, textarea")) up.current();
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [sel, barrio, pueblo, setParams]);
+  }, []);
+  // An address that names a house comes for what happens in it: its requests come into view.
+  const arrived = useRef(!casa);
+  useEffect(() => {
+    if (arrived.current || !world) return;
+    arrived.current = true;
+    if (house) cardRef.current?.querySelector(".u24-solicitudes")?.scrollIntoView({ block: "center" });
+  }, [world, house]);
 
   // The cluster was slow to answer: what runs there, or parts of the wall, are still being read. Ask again shortly.
   const pending = !!data?.catalogPending || !!data?.barda?.outsidePending || !!data?.barda?.callersPending;
@@ -998,7 +1015,7 @@ function NodePanel({ n, world, setSel, goApp, traces, win }: { n: UniverseNode &
       {n.catalog && <Link className="u24-boton" to={`/services/${n.id}`}>{t("Open in Services")} →</Link>}
       {n.public?.map((u) => <a key={u} className="u24-liga" href={u} target="_blank" rel="noreferrer">{u} ↗</a>)}
       <Caminos list={roads} world={world} setSel={setSel} goApp={goApp} />
-      {observed && <details className="u24-pliegue" open><summary>{t("Recent requests")}</summary><Requests service={n.id} /></details>}
+      {observed && <details className="u24-pliegue u24-solicitudes" open><summary>{t("Recent requests")}</summary><Requests service={n.id} /></details>}
       {observed && <details className="u24-pliegue"><summary>{t("What it does")}</summary><div className="stack"><Spans service={n.id} win={win} /></div></details>}
       <details className="u24-pliegue">
         <summary>{t("Its calls in numbers")}</summary>
