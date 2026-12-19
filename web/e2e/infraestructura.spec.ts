@@ -149,22 +149,22 @@ for (const width of [1280, 1024, 768, 390, 320])
     expect(problemas).toEqual([]);
   });
 
-test("an anchor stays in sight when what is above it comes late, until the person moves the page", async ({ page, problemas }, info) => {
+test("an anchor stays in sight when the page grows after it, until the person moves the page", async ({ page, problemas }, info) => {
   await llenar(page, info.project.name === "es");
-  // The steps going are drawn above the limits: here they come once the page is already there.
+  // The page knows the capacity, but the limits' own answer and the steps
+  // going, above them, come later: until then it is too short to go down.
   let soltar = () => {};
   const espera = new Promise<void>((r) => { soltar = r; });
+  let veces = 0;
+  await page.route("**/api/environment/capacity", async (r) => { if (++veces > 1) await espera; await r.fallback(); });
   await page.route("**/api/corriendo", async (r) => { await espera; await r.fallback(); });
-  await page.setViewportSize({ width: 1280, height: 420 });
   await abrir(page, "/infraestructura#limites");
-  const limites = page.locator("#limites");
-  const arriba = async () => Math.round((await limites.boundingBox())?.y ?? -1);
-  await expect(limites).toBeInViewport();
-  const antes = await page.evaluate(() => document.body.scrollHeight);
+  const capacidad = page.locator("#limites .capacidad");
+  await expect(page.locator("#limites")).toBeAttached();
+  await expect(capacidad).toHaveCount(0);
   soltar();
-  await expect.poll(() => page.evaluate(() => document.body.scrollHeight)).toBeGreaterThan(antes);
-  await expect(limites).toBeInViewport();
-  await expect.poll(arriba).toBeLessThan(200);
+  await expect(capacidad).toBeInViewport();
+  await expect.poll(async () => Math.round((await capacidad.boundingBox())?.y ?? -1)).toBeLessThan(200);
   await page.mouse.move(600, 200);
   await page.mouse.wheel(0, -5000);
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
