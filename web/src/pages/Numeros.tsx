@@ -1,6 +1,5 @@
 import { CabeceraCotija } from "../components/cotija";
 import { EscenaMetricas, RutasMetricas } from "../components/metricas";
-import { Link } from "react-router-dom";
 import { api, session } from "../api";
 import { ErrorBox, usePoll } from "../components/ui";
 import { EsqBloques } from "../components/esqueleto";
@@ -42,11 +41,6 @@ export function Numeros() {
           <section id="entregas" aria-label={t("Delivery")}>
             <DeliveryPanel esqueleto />
           </section>
-        )}
-        {session.operator && (
-          <p className="small muted">
-            {t("How people use rendimiento's own pages, as totals without names:")} <Link to="/uso">{t("Use of the interface")} ▸</Link>
-          </p>
         )}
       </div>
     </>
