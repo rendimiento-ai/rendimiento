@@ -13,12 +13,22 @@ Cada espejo es un addon (**Addons**, categoría *mirrors*), instalado en el espa
 | **Espejo de imágenes (zot)** | imágenes de Docker Hub, ghcr.io, quay.io y mcr.microsoft.com, cada una traída la primera vez que se pide | `ESPEJO_IMAGENES`, y los archivos de BuildKit y de k3s ([imágenes](#images)) |
 | **Espejo de npm (Verdaccio)** | paquetes de npm, para npm, pnpm y yarn | `ESPEJO_NPM=http://espejo-npm-verdaccio.espejos.svc.cluster.local:4873/` |
 | **Espejo de módulos de Go (Athens)** | módulos de Go, y responde por `sum.golang.org` | `ESPEJO_GO=http://espejo-go-athens-proxy.espejos.svc.cluster.local` |
-| **Espejo de Maven (Reposilite)** | paquetes de Maven: en su panel, agregue antes `https://repo.maven.apache.org/maven2` como host de proxy de `releases` | `ESPEJO_MAVEN=http://espejo-maven-reposilite.espejos.svc.cluster.local:8080/releases` |
+| **Espejo de Maven (Reposilite)** | paquetes de Maven: viene ya apuntando a Maven Central ([abajo](#maven)) | `ESPEJO_MAVEN=http://espejo-maven-reposilite.espejos.svc.cluster.local:8080/releases` |
 | PyPI: un [devpi](https://devpi.net) propio (todavía no hay addon) | paquetes de Python | `ESPEJO_PIP=http://devpi.espejos.svc.cluster.local:3141/root/pypi/+simple/` |
 
 La **clase de almacenamiento** de cada espejo puede quedar vacía (la predeterminada del clúster), pero un espejo se vuelve a llenar desde internet: basta una clase que guarde una sola copia, y ahorra espacio.
 
 Los valores van en el ConfigMap de la plataforma (`rendimiento`), o en los valores `espejos:` del chart de Helm, y cuentan cuando la plataforma vuelve a arrancar. Use la dirección que muestra el Service del addon si le puso otro nombre.
+
+## Maven {#maven}
+
+El addon de Maven no necesita ningún paso en el panel de Reposilite: sus valores le dan a Reposilite sus ajustes de Maven desde el primer arranque (un contenedor de inicio los escribe en su volumen, y `REPOSILITE_OPTS=--shared-configuration=…` le dice a Reposilite dónde están). El repositorio `releases`:
+
+- hace de proxy de `https://repo.maven.apache.org/maven2/` y **guarda** lo que baja;
+- acepta toda clase de archivo (un `.exe` de protoc, el `.zip` de una distribución), no solo la lista que trae Reposilite;
+- contesta primero con lo que ya guarda (`storagePolicy: STRICT`), así que una construcción sin internet encuentra los metadatos (`maven-metadata.xml`) que ya bajó antes. La otra cara: una versión publicada después de que se bajaron por primera vez los metadatos de un grupo no se ve con un rango de versiones ni con `LATEST`; las versiones exactas, que son las que fijan las construcciones, siempre se bajan.
+
+Como los ajustes salen de un archivo, el panel los muestra sin dejar cambiarlos. Para cambiarlos (otro origen, las credenciales de un repositorio privado), edite los valores del addon y vuelva a aplicarlo.
 
 ## Lo que recibe cada paso {#what-steps-get}
 
@@ -76,3 +86,5 @@ Los pods de las construcciones pueden llegar al DNS, a BuildKit, a internet y, d
 ## Comprobarlo {#checking-it}
 
 Con los espejos llenos, cierre internet al espacio de las construcciones (quite la regla `ipBlock` de `isolate-builds`, o use [`deploy/nada-externo`](sin-nada-externo.md#checking-it)) y corra una aplicación: pasa desde casa. **Probar qué sale**, en la página Entorno, muestra internet cerrado, y Lo que sale de aquí muestra cada espejo como local.
+
+Los pasos de Go de rendimiento mismo (`hack/ci-test.sh`) miran primero su espejo: si no contesta lo dicen en una línea y bajan de `proxy.golang.org`, y si contesta el proxy público queda detrás de él ante cualquier error, así que un espejo que falla a la mitad no tumba una ejecución. Ponga `GO_SOLO_ESPEJO=1` en el `env` de un paso para dejar el espejo solo. También vuelven a bajar un módulo que una descarga cortada dejó a medias en su caché guardada (un `.zip` sin su `.ziphash`), en vez de fallar en cada ejecución con «module X found, but does not contain package X».

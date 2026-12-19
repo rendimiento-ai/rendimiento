@@ -1,0 +1,2 @@
+- **Maven mirror:** the Reposilite addon comes already pointing at Maven Central (it stores what it fetches and answers from it first), with no step in its dashboard. Reinstall it, or apply its new values, if you installed it before.
+- **Go steps:** rendimiento's own Go steps say in one line when their mirror does not answer and go to the public proxy, and download again a module a cut download left half in their cache.
