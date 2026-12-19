@@ -154,10 +154,20 @@ func (c *Conexion) PuertoLibre() (int, error) {
 	return 0, errors.New("the server did not say which port it opened")
 }
 
-// viva says whether the connection still answers.
+// viva says whether the connection still answers, within a few seconds.
 func (c *Conexion) viva() bool {
-	_, _, err := c.client.SendRequest("keepalive@rendimiento.ai", true, nil)
-	return err == nil
+	r := make(chan error, 1)
+	go func() {
+		_, _, err := c.client.SendRequest("keepalive@rendimiento.ai", true, nil)
+		r <- err
+	}()
+	select {
+	case err := <-r:
+		return err == nil
+	case <-time.After(5 * time.Second):
+		_ = c.client.Close()
+		return false
+	}
 }
 
 // Clientes keeps one connection per server, opened when first needed and

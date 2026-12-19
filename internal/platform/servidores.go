@@ -16,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"time"
 
 	"github.com/rendimiento-ai/rendimiento/internal/destino"
 	"github.com/rendimiento-ai/rendimiento/internal/gitops"
@@ -123,7 +124,11 @@ func (c conServidores) enServidores(ctx context.Context, app, ambiente, menos st
 		if err != nil {
 			continue
 		}
-		ambs, err := l.Ambientes(ctx, app)
+		// A server that does not answer soon is skipped: it must not hold
+		// up a deploy that has nothing to do with it.
+		sctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+		ambs, err := l.Ambientes(sctx, app)
+		cancel()
 		if err != nil {
 			c.p.Log.Debug("servers: listing environments", "servidor", s.Nombre, "err", err)
 			continue
