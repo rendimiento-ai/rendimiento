@@ -1915,6 +1915,12 @@ export interface Visits {
   reports: VisitReport[];
 }
 
+export interface DailyVisits {
+  timeZone: string;
+  dates: string[];
+  apps: { app: string; visits: number[]; pageviews: number[] }[];
+}
+
 export interface VisitsSummary {
   configured: boolean;
   days: number;
@@ -2635,6 +2641,7 @@ export const api = {
   releaseTaskLog: (app: string, release: number, task: string) => request<string>("GET", `/api/apps/${app}/releases/${release}/tasks/${encodeURIComponent(task)}/log`),
   releaseEvidence: (app: string, release: number) => request<ReleaseEvidence>("GET", `/api/apps/${app}/releases/${release}/evidence`),
   delivery: () => request<DeliveryReport>("GET", "/api/stats/delivery"),
+  dailyVisits: () => request<DailyVisits>("GET", "/api/stats/visits?daily=1"),
   visitsSummary: () => request<VisitsSummary>("GET", "/api/stats/visits"),
   visits: (app: string, range: VisitRange, day?: string) =>
     request<Visits>("GET", `/api/apps/${app}/visits?${range === "day" && day ? `day=${day}` : `range=${range}`}`),

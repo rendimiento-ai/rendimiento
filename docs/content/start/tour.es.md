@@ -51,7 +51,7 @@ Arriba de la franja solo queda lo urgente: el aviso del entorno, cuando el clús
 
 ## Números {#numbers}
 
-Lo que antes cerraba la página de inicio: los **visitantes** de las aplicaciones de los últimos días, según [Umami](../guide/visits.md) (o por qué no hay), y, para los operadores de la plataforma, los números de **entregas** y un enlace al [uso de la interfaz](../guide/uso.md).
+Explore los últimos siete días completos de [Umami](../guide/visits.md) por aplicación y por día. Abra **Visitantes** para comparar los totales móviles. Los operadores también pueden consultar las entregas de las últimas doce semanas y el [uso de la interfaz](../guide/uso.md).
 
 ## Nueva aplicación {#new-app}
 

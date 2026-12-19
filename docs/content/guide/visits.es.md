@@ -4,6 +4,8 @@ Si [Umami](https://umami.is) cuenta las visitas de sus aplicaciones (es analíti
 
 En **Números**, los operadores pueden pasar de visitas y entregas a **Uso de la interfaz** y **Señales de vida**. Si falla una consulta, pulse **Intentar de nuevo** en esa sección. Una consulta fallida no significa que hubo cero visitas.
 
+Elija **Visitas** o **Páginas vistas** y seleccione una aplicación o su barra de comparación. Pulse un día para ver la cifra exacta y el papel picado del pueblo. La leyenda indica cuánto representa cada banderín. La gráfica abarca los siete días completos anteriores a hoy en la zona indicada. Abra **Visitantes** para consultar los totales móviles hasta este momento y el periodo anterior. Los intervalos son distintos y sus totales pueden variar.
+
 ## Lo que se ve {#what-you-see}
 
 En la pestaña **Visitas** de una aplicación, para **hoy**, **ayer**, los últimos **7** o **30 días**, u **otro día** que usted elija (hasta 90 días atrás):

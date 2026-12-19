@@ -1,0 +1,770 @@
+// Original vector artwork from Cotija v24. The strings of flags follow the selected day.
+import { memo } from "react";
+const Paisaje = memo(function Paisaje() {
+  return <>
+<defs>
+<clipPath id="cotijaScene">
+<path d="M0 0H560V186H0Z" />
+</clipPath>
+</defs>
+<g clipPath="url(#cotijaScene)">
+<g className="day6">
+<g className="sun6" stroke="#efb341" strokeWidth="3" strokeLinecap="round">
+<path transform="rotate(0 383 86)" d="M383 34v-6" />
+<path transform="rotate(18 383 86)" d="M383 34v-6" />
+<path transform="rotate(36 383 86)" d="M383 34v-6" />
+<path transform="rotate(54 383 86)" d="M383 34v-6" />
+<path transform="rotate(72 383 86)" d="M383 34v-6" />
+<path transform="rotate(90 383 86)" d="M383 34v-6" />
+<path transform="rotate(108 383 86)" d="M383 34v-6" />
+<path transform="rotate(126 383 86)" d="M383 34v-6" />
+<path transform="rotate(144 383 86)" d="M383 34v-6" />
+<path transform="rotate(162 383 86)" d="M383 34v-6" />
+<path transform="rotate(180 383 86)" d="M383 34v-6" />
+<path transform="rotate(198 383 86)" d="M383 34v-6" />
+<path transform="rotate(216 383 86)" d="M383 34v-6" />
+<path transform="rotate(234 383 86)" d="M383 34v-6" />
+<path transform="rotate(252 383 86)" d="M383 34v-6" />
+<path transform="rotate(270 383 86)" d="M383 34v-6" />
+<path transform="rotate(288 383 86)" d="M383 34v-6" />
+<path transform="rotate(306 383 86)" d="M383 34v-6" />
+<path transform="rotate(324 383 86)" d="M383 34v-6" />
+<path transform="rotate(342 383 86)" d="M383 34v-6" />
+</g>
+<circle cx="383" cy="86" r="46" fill="#ffcc65" />
+</g>
+<g className="dark6">
+<path fill="#fff1bf" d="M310 9a20 20 0 1 0 17 28Q299 38 310 9Z" />
+<path transform="translate(10 6)" fill="#fff1ae" d="M0-4 1-1 4 0 1 1 0 4-1 1-4 0-1-1Z" className="glint" style={{animationDelay: "-0s"}} />
+<path transform="translate(33 43)" fill="#fff1ae" d="M0-4 1-1 4 0 1 1 0 4-1 1-4 0-1-1Z" className="glint" style={{animationDelay: "-0.73s"}} />
+<path transform="translate(56 80)" fill="#fff1ae" d="M0-4 1-1 4 0 1 1 0 4-1 1-4 0-1-1Z" className="glint" style={{animationDelay: "-1.46s"}} />
+<path transform="translate(79 34)" fill="#fff1ae" d="M0-4 1-1 4 0 1 1 0 4-1 1-4 0-1-1Z" className="glint" style={{animationDelay: "-2.19s"}} />
+<path transform="translate(102 71)" fill="#fff1ae" d="M0-4 1-1 4 0 1 1 0 4-1 1-4 0-1-1Z" className="glint" style={{animationDelay: "-2.92s"}} />
+<path transform="translate(125 25)" fill="#fff1ae" d="M0-4 1-1 4 0 1 1 0 4-1 1-4 0-1-1Z" className="glint" style={{animationDelay: "-3.65s"}} />
+<path transform="translate(148 62)" fill="#fff1ae" d="M0-4 1-1 4 0 1 1 0 4-1 1-4 0-1-1Z" className="glint" style={{animationDelay: "-4.38s"}} />
+<path transform="translate(171 16)" fill="#fff1ae" d="M0-4 1-1 4 0 1 1 0 4-1 1-4 0-1-1Z" className="glint" style={{animationDelay: "-5.109999999999999s"}} />
+<path transform="translate(194 53)" fill="#fff1ae" d="M0-4 1-1 4 0 1 1 0 4-1 1-4 0-1-1Z" className="glint" style={{animationDelay: "-5.84s"}} />
+<path transform="translate(217 7)" fill="#fff1ae" d="M0-4 1-1 4 0 1 1 0 4-1 1-4 0-1-1Z" className="glint" style={{animationDelay: "-6.57s"}} />
+<path transform="translate(240 44)" fill="#fff1ae" d="M0-4 1-1 4 0 1 1 0 4-1 1-4 0-1-1Z" className="glint" style={{animationDelay: "-7.3s"}} />
+<path transform="translate(263 81)" fill="#fff1ae" d="M0-4 1-1 4 0 1 1 0 4-1 1-4 0-1-1Z" className="glint" style={{animationDelay: "-8.03s"}} />
+<path transform="translate(286 35)" fill="#fff1ae" d="M0-4 1-1 4 0 1 1 0 4-1 1-4 0-1-1Z" className="glint" style={{animationDelay: "-8.76s"}} />
+<path transform="translate(309 72)" fill="#fff1ae" d="M0-4 1-1 4 0 1 1 0 4-1 1-4 0-1-1Z" className="glint" style={{animationDelay: "-9.49s"}} />
+<path transform="translate(332 26)" fill="#fff1ae" d="M0-4 1-1 4 0 1 1 0 4-1 1-4 0-1-1Z" className="glint" style={{animationDelay: "-10.219999999999999s"}} />
+<path transform="translate(355 63)" fill="#fff1ae" d="M0-4 1-1 4 0 1 1 0 4-1 1-4 0-1-1Z" className="glint" style={{animationDelay: "-10.95s"}} />
+<path transform="translate(378 17)" fill="#fff1ae" d="M0-4 1-1 4 0 1 1 0 4-1 1-4 0-1-1Z" className="glint" style={{animationDelay: "-11.68s"}} />
+<path transform="translate(401 54)" fill="#fff1ae" d="M0-4 1-1 4 0 1 1 0 4-1 1-4 0-1-1Z" className="glint" style={{animationDelay: "-12.41s"}} />
+<path transform="translate(424 8)" fill="#fff1ae" d="M0-4 1-1 4 0 1 1 0 4-1 1-4 0-1-1Z" className="glint" style={{animationDelay: "-13.14s"}} />
+<path transform="translate(447 45)" fill="#fff1ae" d="M0-4 1-1 4 0 1 1 0 4-1 1-4 0-1-1Z" className="glint" style={{animationDelay: "-13.87s"}} />
+<path transform="translate(470 82)" fill="#fff1ae" d="M0-4 1-1 4 0 1 1 0 4-1 1-4 0-1-1Z" className="glint" style={{animationDelay: "-14.6s"}} />
+<path transform="translate(493 36)" fill="#fff1ae" d="M0-4 1-1 4 0 1 1 0 4-1 1-4 0-1-1Z" className="glint" style={{animationDelay: "-15.33s"}} />
+<path transform="translate(516 73)" fill="#fff1ae" d="M0-4 1-1 4 0 1 1 0 4-1 1-4 0-1-1Z" className="glint" style={{animationDelay: "-16.06s"}} />
+<path transform="translate(539 27)" fill="#fff1ae" d="M0-4 1-1 4 0 1 1 0 4-1 1-4 0-1-1Z" className="glint" style={{animationDelay: "-16.79s"}} />
+</g>
+<g className="cloud" fill="#eedfc7">
+<path d="M69 89q4-10 18-9q12-23 31-5q14-5 20 9l19 5zM408 52q4-9 18-7q13-19 31 1q12-3 20 6z" />
+</g>
+<path fill="#b2c4a2" d="M0 186Q106 77 148 111T252 94T397 107Q463 61 505 91L560 128V186Z" />
+<path fill="#779d80" d="M0 186Q115 129 148 131T240 117T373 132Q471 88 560 144V186Z" />
+<g className="swallow6" stroke="#79503b" fill="none" strokeWidth="2" strokeLinecap="round">
+<path d="M157 62q7-2 10 5q1-7 10-8m8 16q6-1 9 4q2-6 8-7" />
+</g>
+<g transform="translate(68 144)">
+<path fill="#e79b51" d="M0 0h42v44H0z" />
+<path d="M-3 1l5-8h40l4 8z" fill="#b84c35" />
+<path stroke="#903e2e" strokeWidth="3" d="M-2 2h47" />
+<rect className="window" x="5" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect className="window" x="18" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect className="window" x="31" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect y="26" width="42" height="18" fill="#aa4533" />
+</g>
+<g transform="translate(112 138.49327898151552)">
+<path fill="#ffdca0" d="M0 0h47v44H0z" />
+<path d="M-3 1l5-8h45l4 8z" fill="#b84c35" />
+<path stroke="#903e2e" strokeWidth="3" d="M-2 2h52" />
+<rect className="window" x="5" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect className="window" x="18" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect className="window" x="31" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect y="26" width="47" height="18" fill="#aa4533" />
+</g>
+<g transform="translate(156 152.71127704828336)">
+<path fill="#e98e77" d="M0 0h52v44H0z" />
+<path d="M-3 1l5-8h50l4 8z" fill="#b84c35" />
+<path stroke="#903e2e" strokeWidth="3" d="M-2 2h57" />
+<rect className="window" x="5" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect className="window" x="18" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect className="window" x="31" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect className="window" x="44" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect y="26" width="52" height="18" fill="#aa4533" />
+</g>
+<g transform="translate(200 135.7260432690179)">
+<path fill="#deb487" d="M0 0h42v44H0z" />
+<path d="M-3 1l5-8h40l4 8z" fill="#b84c35" />
+<path stroke="#903e2e" strokeWidth="3" d="M-2 2h47" />
+<rect className="window" x="5" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect className="window" x="18" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect className="window" x="31" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect y="26" width="42" height="18" fill="#aa4533" />
+</g>
+<g transform="translate(244 148.3775881996842)">
+<path fill="#fff0c2" d="M0 0h47v44H0z" />
+<path d="M-3 1l5-8h45l4 8z" fill="#b84c35" />
+<path stroke="#903e2e" strokeWidth="3" d="M-2 2h52" />
+<rect className="window" x="5" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect className="window" x="18" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect className="window" x="31" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect y="26" width="47" height="18" fill="#aa4533" />
+</g>
+<g transform="translate(288 145.34889488696658)">
+<path fill="#dfb0a7" d="M0 0h52v44H0z" />
+<path d="M-3 1l5-8h50l4 8z" fill="#b84c35" />
+<path stroke="#903e2e" strokeWidth="3" d="M-2 2h57" />
+<rect className="window" x="5" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect className="window" x="18" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect className="window" x="31" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect className="window" x="44" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect y="26" width="52" height="18" fill="#aa4533" />
+</g>
+<g transform="translate(332 137.48854719560183)">
+<path fill="#91bfb0" d="M0 0h42v44H0z" />
+<path d="M-3 1l5-8h40l4 8z" fill="#b84c35" />
+<path stroke="#903e2e" strokeWidth="3" d="M-2 2h47" />
+<rect className="window" x="5" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect className="window" x="18" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect className="window" x="31" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect y="26" width="42" height="18" fill="#aa4533" />
+</g>
+<g transform="translate(376 152.95180296490054)">
+<path fill="#e79b51" d="M0 0h47v44H0z" />
+<path d="M-3 1l5-8h45l4 8z" fill="#b84c35" />
+<path stroke="#903e2e" strokeWidth="3" d="M-2 2h52" />
+<rect className="window" x="5" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect className="window" x="18" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect className="window" x="31" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect y="26" width="47" height="18" fill="#aa4533" />
+</g>
+<g transform="translate(420 136.35027858708605)">
+<path fill="#ffdca0" d="M0 0h52v44H0z" />
+<path d="M-3 1l5-8h50l4 8z" fill="#b84c35" />
+<path stroke="#903e2e" strokeWidth="3" d="M-2 2h57" />
+<rect className="window" x="5" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect className="window" x="18" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect className="window" x="31" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect className="window" x="44" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect y="26" width="52" height="18" fill="#aa4533" />
+</g>
+<g transform="translate(464 147.14956232061002)">
+<path fill="#e98e77" d="M0 0h42v44H0z" />
+<path d="M-3 1l5-8h40l4 8z" fill="#b84c35" />
+<path stroke="#903e2e" strokeWidth="3" d="M-2 2h47" />
+<rect className="window" x="5" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect className="window" x="18" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect className="window" x="31" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect y="26" width="42" height="18" fill="#aa4533" />
+</g>
+<g transform="translate(508 146.66731720838447)">
+<path fill="#deb487" d="M0 0h47v44H0z" />
+<path d="M-3 1l5-8h45l4 8z" fill="#b84c35" />
+<path stroke="#903e2e" strokeWidth="3" d="M-2 2h52" />
+<rect className="window" x="5" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect className="window" x="18" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect className="window" x="31" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect y="26" width="47" height="18" fill="#aa4533" />
+</g>
+<g transform="translate(31 166)">
+<path fill="#fff0c2" d="M0 0h47v44H0z" />
+<path d="M-3 1l5-8h45l4 8z" fill="#b84c35" />
+<path stroke="#903e2e" strokeWidth="3" d="M-2 2h52" />
+<rect className="window" x="5" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect className="window" x="18" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect className="window" x="31" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect y="26" width="47" height="18" fill="#aa4533" />
+</g>
+<g transform="translate(75 172.81693341614738)">
+<path fill="#dfb0a7" d="M0 0h47v44H0z" />
+<path d="M-3 1l5-8h45l4 8z" fill="#b84c35" />
+<path stroke="#903e2e" strokeWidth="3" d="M-2 2h52" />
+<rect className="window" x="5" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect className="window" x="18" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect className="window" x="31" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect y="26" width="47" height="18" fill="#aa4533" />
+</g>
+<g transform="translate(119 162.90235689693603)">
+<path fill="#91bfb0" d="M0 0h47v44H0z" />
+<path d="M-3 1l5-8h45l4 8z" fill="#b84c35" />
+<path stroke="#903e2e" strokeWidth="3" d="M-2 2h52" />
+<rect className="window" x="5" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect className="window" x="18" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect className="window" x="31" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect y="26" width="47" height="18" fill="#aa4533" />
+</g>
+<g transform="translate(163 160.5906485871081)">
+<path fill="#e79b51" d="M0 0h47v44H0z" />
+<path d="M-3 1l5-8h45l4 8z" fill="#b84c35" />
+<path stroke="#903e2e" strokeWidth="3" d="M-2 2h52" />
+<rect className="window" x="5" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect className="window" x="18" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect className="window" x="31" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect y="26" width="47" height="18" fill="#aa4533" />
+</g>
+<g transform="translate(207 171.55567504694406)">
+<path fill="#ffdca0" d="M0 0h47v44H0z" />
+<path d="M-3 1l5-8h45l4 8z" fill="#b84c35" />
+<path stroke="#903e2e" strokeWidth="3" d="M-2 2h52" />
+<rect className="window" x="5" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect className="window" x="18" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect className="window" x="31" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect y="26" width="47" height="18" fill="#aa4533" />
+</g>
+<g transform="translate(383 172.75960443584495)">
+<path fill="#dfb0a7" d="M0 0h47v44H0z" />
+<path d="M-3 1l5-8h45l4 8z" fill="#b84c35" />
+<path stroke="#903e2e" strokeWidth="3" d="M-2 2h52" />
+<rect className="window" x="5" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect className="window" x="18" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect className="window" x="31" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect y="26" width="47" height="18" fill="#aa4533" />
+</g>
+<g transform="translate(427 162.69304609521075)">
+<path fill="#91bfb0" d="M0 0h47v44H0z" />
+<path d="M-3 1l5-8h45l4 8z" fill="#b84c35" />
+<path stroke="#903e2e" strokeWidth="3" d="M-2 2h52" />
+<rect className="window" x="5" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect className="window" x="18" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect className="window" x="31" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect y="26" width="47" height="18" fill="#aa4533" />
+</g>
+<g transform="translate(471 160.74308927259827)">
+<path fill="#e79b51" d="M0 0h47v44H0z" />
+<path d="M-3 1l5-8h45l4 8z" fill="#b84c35" />
+<path stroke="#903e2e" strokeWidth="3" d="M-2 2h52" />
+<rect className="window" x="5" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect className="window" x="18" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect className="window" x="31" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect y="26" width="47" height="18" fill="#aa4533" />
+</g>
+<g transform="translate(515 171.69571616254973)">
+<path fill="#ffdca0" d="M0 0h47v44H0z" />
+<path d="M-3 1l5-8h45l4 8z" fill="#b84c35" />
+<path stroke="#903e2e" strokeWidth="3" d="M-2 2h52" />
+<rect className="window" x="5" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect className="window" x="18" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect className="window" x="31" y="9" width="6" height="12" rx="2" fill="#754332" />
+<rect y="26" width="47" height="18" fill="#aa4533" />
+</g>
+<g className="hall10">
+<path d="M248 176V110H350V176" fill="#db9359" />
+<g transform="translate(248 0)">
+ <path fill="#df9b63" d="M0 178V88H26V178Z" />
+<path fill="#f6cd8c" d="M2 176V88H23V176Z" />
+ <path d="M3 91V72Q3 66 13 60Q23 66 23 72V91Z" fill="#efbf75" />
+ <path d="M1 70Q3 59 13 54Q23 59 25 70Z" fill="#ac412c" />
+<path d="M4 68Q9 59 13 56L10 68Z" fill="#df7852" />
+ <path d="M1 71H25M-1 91H27M-1 95H27M-1 118H27M-1 138H27" stroke="#a95838" strokeWidth="2.6" />
+ <path className="window" d="M7 88V81a6 6 0 0 1 12 0v7Z" fill="#603e35" stroke="#ffde9e" strokeWidth="2" />
+<path className="window" d="M7 112V105a6 6 0 0 1 12 0v7Z" fill="#603e35" stroke="#ffde9e" strokeWidth="2" />
+<path className="window" d="M7 169V153a6 6 0 0 1 12 0v16Z" fill="#603e35" stroke="#ffde9e" strokeWidth="2" />
+ <circle cx="13" cy="128" r="7" fill="#fff5cf" stroke="#a1573e" strokeWidth="1.6" />
+<path d="M13 123v5l4 2" fill="none" stroke="#634434" strokeWidth="1.5" />
+</g>
+<g transform="translate(324 0)">
+ <path fill="#df9b63" d="M0 178V88H26V178Z" />
+<path fill="#f6cd8c" d="M2 176V88H23V176Z" />
+ <path d="M3 91V72Q3 66 13 60Q23 66 23 72V91Z" fill="#efbf75" />
+ <path d="M1 70Q3 59 13 54Q23 59 25 70Z" fill="#ac412c" />
+<path d="M4 68Q9 59 13 56L10 68Z" fill="#df7852" />
+ <path d="M1 71H25M-1 91H27M-1 95H27M-1 118H27M-1 138H27" stroke="#a95838" strokeWidth="2.6" />
+ <path className="window" d="M7 88V81a6 6 0 0 1 12 0v7Z" fill="#603e35" stroke="#ffde9e" strokeWidth="2" />
+<path className="window" d="M7 112V105a6 6 0 0 1 12 0v7Z" fill="#603e35" stroke="#ffde9e" strokeWidth="2" />
+<path className="window" d="M7 169V153a6 6 0 0 1 12 0v16Z" fill="#603e35" stroke="#ffde9e" strokeWidth="2" />
+ <circle cx="13" cy="128" r="7" fill="#fff5cf" stroke="#a1573e" strokeWidth="1.6" />
+<path d="M13 123v5l4 2" fill="none" stroke="#634434" strokeWidth="1.5" />
+</g>
+ <path fill="#ffe4ad" stroke="#b66642" strokeWidth="2" d="M273 176V107L299 83 325 107V176Z" />
+ <path d="M270 109L299 82 328 109" stroke="#a94730" strokeWidth="6" fill="none" strokeLinejoin="round" />
+ <path d="M274 119h50m-50 5h50" stroke="#c68249" strokeWidth="2.5" />
+ <circle cx="299" cy="106" r="8" fill="#b0613a" />
+<circle cx="299" cy="106" r="5" fill="#704033" />
+ <path d="M279 128v45m40-45v45" stroke="#d49657" strokeWidth="5" />
+ <path fill="#753b2a" stroke="#c77d40" strokeWidth="3" d="M287 176v-31a12 12 0 0 1 24 0v31Z" />
+<path d="M299 136v39" stroke="#432b29" strokeWidth="2" />
+ <path d="M246 173H352v5H246Z" fill="#c77e52" />
+<path d="M243 178h112" stroke="#f3ca91" strokeWidth="3" />
+</g>
+<g transform="translate(59 179)">
+<rect x="-2" y="-28" width="4" height="31" fill="#704633" />
+<ellipse className="grove6" style={{animationDelay: "-0s"}} cy="-27" rx="12" ry="18" fill="#52835c" />
+</g>
+<g transform="translate(111 179)">
+<rect x="-2" y="-28" width="4" height="31" fill="#704633" />
+<ellipse className="grove6" style={{animationDelay: "-0.64s"}} cy="-27" rx="9" ry="30" fill="#356b53" />
+</g>
+<g transform="translate(182 179)">
+<rect x="-2" y="-28" width="4" height="31" fill="#704633" />
+<ellipse className="grove6" style={{animationDelay: "-1.28s"}} cy="-27" rx="12" ry="18" fill="#52835c" />
+</g>
+<g transform="translate(221 179)">
+<rect x="-2" y="-28" width="4" height="31" fill="#704633" />
+<ellipse className="grove6" style={{animationDelay: "-1.92s"}} cy="-27" rx="9" ry="30" fill="#356b53" />
+</g>
+<g transform="translate(378 179)">
+<rect x="-2" y="-28" width="4" height="31" fill="#704633" />
+<ellipse className="grove6" style={{animationDelay: "-2.56s"}} cy="-27" rx="12" ry="18" fill="#52835c" />
+</g>
+<g transform="translate(402 179)">
+<rect x="-2" y="-28" width="4" height="31" fill="#704633" />
+<ellipse className="grove6" style={{animationDelay: "-3.2s"}} cy="-27" rx="9" ry="30" fill="#356b53" />
+</g>
+<g transform="translate(462 179)">
+<rect x="-2" y="-28" width="4" height="31" fill="#704633" />
+<ellipse className="grove6" style={{animationDelay: "-3.84s"}} cy="-27" rx="12" ry="18" fill="#52835c" />
+</g>
+<g transform="translate(514 179)">
+<rect x="-2" y="-28" width="4" height="31" fill="#704633" />
+<ellipse className="grove6" style={{animationDelay: "-4.48s"}} cy="-27" rx="9" ry="30" fill="#356b53" />
+</g>
+<path fill="#ca906a" d="M94 179h327v8H94z" />
+<path stroke="#efbd8b" d="M115 183h294" strokeDasharray="7 11" />
+<g transform="translate(116 137)">
+<path fill="#733f2b" d="M3 8h4v39H3zm45 0h4v39h-4Z" />
+<path fill="#bd5c38" d="M0 32h55v15H0z" />
+<path stroke="#ffd080" strokeWidth="2" fill="none" d="M1 34h52M1 44h52M1 39l6-4 7 7 7-7 7 7 7-7 7 7 7-7 5 4" />
+<g transform="translate(5 26)">
+<path d="M0 0v7" stroke="#246e53" />
+<circle r="4.1" fill="#ef4563" />
+<circle r="1.6" fill="#ffdf70" />
+</g>
+<g transform="translate(8.75 29.637189707302728)">
+<path d="M0 0v7" stroke="#246e53" />
+<circle r="4.1" fill="#ffa72e" />
+<circle r="1.6" fill="#ffdf70" />
+</g>
+<g transform="translate(12.5 22.972790018768286)">
+<path d="M0 0v7" stroke="#246e53" />
+<circle r="4.1" fill="#fff0a5" />
+<circle r="1.6" fill="#ffdf70" />
+</g>
+<g transform="translate(16.25 24.882338007204297)">
+<path d="M0 0v7" stroke="#246e53" />
+<circle r="4.1" fill="#f46539" />
+<circle r="1.6" fill="#ffdf70" />
+</g>
+<g transform="translate(20 29.957432986493526)">
+<path d="M0 0v7" stroke="#246e53" />
+<circle r="4.1" fill="#c62d55" />
+<circle r="1.6" fill="#ffdf70" />
+</g>
+<g transform="translate(23.75 23.823915556442522)">
+<path d="M0 0v7" stroke="#246e53" />
+<circle r="4.1" fill="#ef4563" />
+<circle r="1.6" fill="#ffdf70" />
+</g>
+<g transform="translate(27.5 23.85370832799826)">
+<path d="M0 0v7" stroke="#246e53" />
+<circle r="4.1" fill="#ffa72e" />
+<circle r="1.6" fill="#ffdf70" />
+</g>
+<g transform="translate(31.25 29.962429422779483)">
+<path d="M0 0v7" stroke="#246e53" />
+<circle r="4.1" fill="#fff0a5" />
+<circle r="1.6" fill="#ffdf70" />
+</g>
+<g transform="translate(35 24.848386733339737)">
+<path d="M0 0v7" stroke="#246e53" />
+<circle r="4.1" fill="#f46539" />
+<circle r="1.6" fill="#ffdf70" />
+</g>
+<g transform="translate(38.75 22.996051012913295)">
+<path d="M0 0v7" stroke="#246e53" />
+<circle r="4.1" fill="#c62d55" />
+<circle r="1.6" fill="#ffdf70" />
+</g>
+<g transform="translate(42.5 29.65178100291051)">
+<path d="M0 0v7" stroke="#246e53" />
+<circle r="4.1" fill="#ef4563" />
+<circle r="1.6" fill="#ffdf70" />
+</g>
+<g transform="translate(46.25 25.964594762838384)">
+<path d="M0 0v7" stroke="#246e53" />
+<circle r="4.1" fill="#ffa72e" />
+<circle r="1.6" fill="#ffdf70" />
+</g>
+<g transform="translate(50 22.377686551973504)">
+<path d="M0 0v7" stroke="#246e53" />
+<circle r="4.1" fill="#fff0a5" />
+<circle r="1.6" fill="#ffdf70" />
+</g>
+<path transform="translate(0 0)" fill="#178478" d="M6 0h6.5L8 12q-4 8-8 0Z" />
+<path transform="translate(8 0)" fill="#ffedbf" d="M4.5 0h6.5L8 12q-4 8-8 0Z" />
+<path transform="translate(16 0)" fill="#178478" d="M3 0h6.5L8 12q-4 8-8 0Z" />
+<path transform="translate(24 0)" fill="#ffedbf" d="M1.5 0h6.5L8 12q-4 8-8 0Z" />
+<path transform="translate(32 0)" fill="#178478" d="M0 0h6.5L8 12q-4 8-8 0Z" />
+<path transform="translate(40 0)" fill="#ffedbf" d="M-1.5 0h6.5L8 12q-4 8-8 0Z" />
+<path transform="translate(48 0)" fill="#178478" d="M-3 0h6.5L8 12q-4 8-8 0Z" />
+</g>
+<g transform="translate(207 152)">
+<ellipse cy="31" rx="14" ry="2" fill="#7e3b2e" opacity=".35" />
+<path stroke="#302d42" strokeWidth="4" d="M-3 21l-2 10m7-10 3 10" />
+<path fill="#fff5d2" d="M-8 22q-1-14 7-14t8 14Z" />
+<circle cy="5" r="6" fill="#aa5734" />
+<path fill="#5e3324" d="M-7 7q-2-13 11-8L1 3l-5 2v4Z" />
+<path fill="#f3ac39" stroke="#954524" d="M-12 1q4 5 23 0L6 0Q0-14-6 0Z" />
+<path stroke="#c73234" strokeWidth="3" d="m-5 10 9 3" />
+<path d="M-5 14l-9-7M5 14l6-10" fill="none" stroke="#a95932" strokeWidth="3" strokeLinecap="round" />
+</g>
+<g className="post10" transform="translate(237 143)">
+<path stroke="#393f39" d="M0 8V38m-5 0H5M-3 35h6" strokeWidth="3" />
+ <path fill="#393f39" d="M-8-2 0-9 8-2 5 10H-5Z" />
+<path d="M-5 0H5L3 8H-3Z" fill="#fff1a5" />
+<circle cy="-9" r="1.8" fill="#393f39" />
+<circle className="dark6" fill="#ffcd54" cy="4" r="13" opacity=".27" />
+</g>
+<g className="post10" transform="translate(361 143)">
+<path stroke="#393f39" d="M0 8V38m-5 0H5M-3 35h6" strokeWidth="3" />
+ <path fill="#393f39" d="M-8-2 0-9 8-2 5 10H-5Z" />
+<path d="M-5 0H5L3 8H-3Z" fill="#fff1a5" />
+<circle cy="-9" r="1.8" fill="#393f39" />
+<circle className="dark6" fill="#ffcd54" cy="4" r="13" opacity=".27" />
+</g>
+<g className="dark6">
+<g transform="translate(13 124)">
+<circle className="firefly" style={{animationDelay: "-0s"}} r="2.3" fill="#fff485" />
+</g>
+<g transform="translate(27 141)">
+<circle className="firefly" style={{animationDelay: "-1.37s"}} r="2.3" fill="#fff485" />
+</g>
+<g transform="translate(41 158)">
+<circle className="firefly" style={{animationDelay: "-2.74s"}} r="2.3" fill="#fff485" />
+</g>
+<g transform="translate(55 126)">
+<circle className="firefly" style={{animationDelay: "-4.11s"}} r="2.3" fill="#fff485" />
+</g>
+<g transform="translate(69 143)">
+<circle className="firefly" style={{animationDelay: "-5.48s"}} r="2.3" fill="#fff485" />
+</g>
+<g transform="translate(83 160)">
+<circle className="firefly" style={{animationDelay: "-6.8500000000000005s"}} r="2.3" fill="#fff485" />
+</g>
+<g transform="translate(97 128)">
+<circle className="firefly" style={{animationDelay: "-8.22s"}} r="2.3" fill="#fff485" />
+</g>
+<g transform="translate(111 145)">
+<circle className="firefly" style={{animationDelay: "-9.59s"}} r="2.3" fill="#fff485" />
+</g>
+<g transform="translate(403 162)">
+<circle className="firefly" style={{animationDelay: "-10.96s"}} r="2.3" fill="#fff485" />
+</g>
+<g transform="translate(423 130)">
+<circle className="firefly" style={{animationDelay: "-12.330000000000002s"}} r="2.3" fill="#fff485" />
+</g>
+<g transform="translate(443 147)">
+<circle className="firefly" style={{animationDelay: "-13.700000000000001s"}} r="2.3" fill="#fff485" />
+</g>
+<g transform="translate(463 164)">
+<circle className="firefly" style={{animationDelay: "-15.07s"}} r="2.3" fill="#fff485" />
+</g>
+<g transform="translate(483 132)">
+<circle className="firefly" style={{animationDelay: "-16.44s"}} r="2.3" fill="#fff485" />
+</g>
+<g transform="translate(503 149)">
+<circle className="firefly" style={{animationDelay: "-17.810000000000002s"}} r="2.3" fill="#fff485" />
+</g>
+<g transform="translate(523 166)">
+<circle className="firefly" style={{animationDelay: "-19.18s"}} r="2.3" fill="#fff485" />
+</g>
+<g transform="translate(543 134)">
+<circle className="firefly" style={{animationDelay: "-20.55s"}} r="2.3" fill="#fff485" />
+</g>
+</g>
+<path d="M0 186Q56 151 124 186M384 186Q468 155 560 175V186" fill="#356448" />
+<g transform="translate(18 182) scale(0.36)">
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(0)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(27.692307692307693)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(55.38461538461539)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(83.07692307692308)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(110.76923076923077)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(138.46153846153845)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(166.15384615384616)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(193.84615384615384)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(221.53846153846155)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(249.23076923076923)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(276.9230769230769)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(304.61538461538464)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(332.3076923076923)" fill="#f7ad25" />
+<circle r="8" fill="#c05213" />
+<circle r="5" fill="#863d1c" />
+</g>
+<g transform="translate(33 173.73178189568193) scale(0.48)">
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(0)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(27.692307692307693)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(55.38461538461539)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(83.07692307692308)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(110.76923076923077)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(138.46153846153845)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(166.15384615384616)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(193.84615384615384)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(221.53846153846155)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(249.23076923076923)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(276.9230769230769)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(304.61538461538464)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(332.3076923076923)" fill="#f7ad25" />
+<circle r="8" fill="#c05213" />
+<circle r="5" fill="#863d1c" />
+</g>
+<g transform="translate(48 176.27249983095695) scale(0.6)">
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(0)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(27.692307692307693)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(55.38461538461539)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(83.07692307692308)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(110.76923076923077)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(138.46153846153845)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(166.15384615384616)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(193.84615384615384)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(221.53846153846155)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(249.23076923076923)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(276.9230769230769)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(304.61538461538464)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(332.3076923076923)" fill="#f7ad25" />
+<circle r="8" fill="#c05213" />
+<circle r="5" fill="#863d1c" />
+</g>
+<g transform="translate(63 181.21926979366245) scale(0.36)">
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(0)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(27.692307692307693)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(55.38461538461539)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(83.07692307692308)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(110.76923076923077)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(138.46153846153845)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(166.15384615384616)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(193.84615384615384)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(221.53846153846155)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(249.23076923076923)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(276.9230769230769)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(304.61538461538464)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(332.3076923076923)" fill="#f7ad25" />
+<circle r="8" fill="#c05213" />
+<circle r="5" fill="#863d1c" />
+</g>
+<g transform="translate(78 172.21170259838308) scale(0.48)">
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(0)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(27.692307692307693)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(55.38461538461539)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(83.07692307692308)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(110.76923076923077)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(138.46153846153845)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(166.15384615384616)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(193.84615384615384)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(221.53846153846155)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(249.23076923076923)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(276.9230769230769)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(304.61538461538464)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(332.3076923076923)" fill="#f7ad25" />
+<circle r="8" fill="#c05213" />
+<circle r="5" fill="#863d1c" />
+</g>
+<g transform="translate(93 179.04041030906697) scale(0.6)">
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(0)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(27.692307692307693)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(55.38461538461539)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(83.07692307692308)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(110.76923076923077)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(138.46153846153845)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(166.15384615384616)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(193.84615384615384)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(221.53846153846155)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(249.23076923076923)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(276.9230769230769)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(304.61538461538464)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(332.3076923076923)" fill="#f7ad25" />
+<circle r="8" fill="#c05213" />
+<circle r="5" fill="#863d1c" />
+</g>
+<g transform="translate(409 179.120895036685) scale(0.36)">
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(0)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(27.692307692307693)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(55.38461538461539)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(83.07692307692308)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(110.76923076923077)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(138.46153846153845)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(166.15384615384616)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(193.84615384615384)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(221.53846153846155)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(249.23076923076923)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(276.9230769230769)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(304.61538461538464)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(332.3076923076923)" fill="#f7ad25" />
+<circle r="8" fill="#c05213" />
+<circle r="5" fill="#863d1c" />
+</g>
+<g transform="translate(425 172.18697066843217) scale(0.48)">
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(0)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(27.692307692307693)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(55.38461538461539)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(83.07692307692308)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(110.76923076923077)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(138.46153846153845)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(166.15384615384616)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(193.84615384615384)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(221.53846153846155)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(249.23076923076923)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(276.9230769230769)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(304.61538461538464)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(332.3076923076923)" fill="#f7ad25" />
+<circle r="8" fill="#c05213" />
+<circle r="5" fill="#863d1c" />
+</g>
+<g transform="translate(441 181.17111680253254) scale(0.6)">
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(0)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(27.692307692307693)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(55.38461538461539)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(83.07692307692308)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(110.76923076923077)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(138.46153846153845)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(166.15384615384616)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(193.84615384615384)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(221.53846153846155)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(249.23076923076923)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(276.9230769230769)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(304.61538461538464)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(332.3076923076923)" fill="#f7ad25" />
+<circle r="8" fill="#c05213" />
+<circle r="5" fill="#863d1c" />
+</g>
+<g transform="translate(457 176.36018155186298) scale(0.36)">
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(0)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(27.692307692307693)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(55.38461538461539)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(83.07692307692308)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(110.76923076923077)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(138.46153846153845)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(166.15384615384616)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(193.84615384615384)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(221.53846153846155)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(249.23076923076923)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(276.9230769230769)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(304.61538461538464)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(332.3076923076923)" fill="#f7ad25" />
+<circle r="8" fill="#c05213" />
+<circle r="5" fill="#863d1c" />
+</g>
+<g transform="translate(473 173.66530969173868) scale(0.48)">
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(0)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(27.692307692307693)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(55.38461538461539)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(83.07692307692308)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(110.76923076923077)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(138.46153846153845)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(166.15384615384616)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(193.84615384615384)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(221.53846153846155)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(249.23076923076923)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(276.9230769230769)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(304.61538461538464)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(332.3076923076923)" fill="#f7ad25" />
+<circle r="8" fill="#c05213" />
+<circle r="5" fill="#863d1c" />
+</g>
+<g transform="translate(489 181.99921654323845) scale(0.6)">
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(0)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(27.692307692307693)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(55.38461538461539)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(83.07692307692308)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(110.76923076923077)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(138.46153846153845)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(166.15384615384616)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(193.84615384615384)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(221.53846153846155)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(249.23076923076923)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(276.9230769230769)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(304.61538461538464)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(332.3076923076923)" fill="#f7ad25" />
+<circle r="8" fill="#c05213" />
+<circle r="5" fill="#863d1c" />
+</g>
+<g transform="translate(505 173.799278302654) scale(0.36)">
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(0)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(27.692307692307693)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(55.38461538461539)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(83.07692307692308)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(110.76923076923077)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(138.46153846153845)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(166.15384615384616)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(193.84615384615384)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(221.53846153846155)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(249.23076923076923)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(276.9230769230769)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(304.61538461538464)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(332.3076923076923)" fill="#f7ad25" />
+<circle r="8" fill="#c05213" />
+<circle r="5" fill="#863d1c" />
+</g>
+<g transform="translate(521 176.18504609602147) scale(0.48)">
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(0)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(27.692307692307693)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(55.38461538461539)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(83.07692307692308)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(110.76923076923077)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(138.46153846153845)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(166.15384615384616)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(193.84615384615384)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(221.53846153846155)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(249.23076923076923)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(276.9230769230769)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(304.61538461538464)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(332.3076923076923)" fill="#f7ad25" />
+<circle r="8" fill="#c05213" />
+<circle r="5" fill="#863d1c" />
+</g>
+<g transform="translate(537 181.26610053861293) scale(0.6)">
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(0)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(27.692307692307693)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(55.38461538461539)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(83.07692307692308)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(110.76923076923077)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(138.46153846153845)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(166.15384615384616)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(193.84615384615384)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(221.53846153846155)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(249.23076923076923)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(276.9230769230769)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(304.61538461538464)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(332.3076923076923)" fill="#f7ad25" />
+<circle r="8" fill="#c05213" />
+<circle r="5" fill="#863d1c" />
+</g>
+<g transform="translate(553 172.2379350979242) scale(0.36)">
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(0)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(27.692307692307693)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(55.38461538461539)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(83.07692307692308)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(110.76923076923077)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(138.46153846153845)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(166.15384615384616)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(193.84615384615384)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(221.53846153846155)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(249.23076923076923)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(276.9230769230769)" fill="#f7ad25" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(304.61538461538464)" fill="#ed860d" />
+<ellipse cy="-9" rx="4.5" ry="8" transform="rotate(332.3076923076923)" fill="#f7ad25" />
+<circle r="8" fill="#c05213" />
+<circle r="5" fill="#863d1c" />
+</g>
+</g></>;
+});
+
+export function Pueblo({ flags }: { flags: number }) {
+  return <svg className="pueblo24" aria-hidden="true" viewBox="0 0 560 186" preserveAspectRatio="xMidYMax meet">
+    <Paisaje />
+    <path d="M29 12Q155 92 243 22M354 16Q444 81 557 4" stroke="#8d573b" fill="none" strokeWidth="1.4" />
+    {Array.from({length:18},(_,i)=>{
+      if (2*(i%9)+Number(i>=9)>=flags) return null;
+      const t=(i%9+.45)/9, s=1-t;
+      const [a,b,c,u,v,w]=i<9?[29,155,243,12,92,22]:[354,444,557,16,81,4];
+      const x=s*s*a+2*s*t*b+t*t*c, y=s*s*u+2*s*t*v+t*t*w;
+      const angle=Math.atan2((v-u)*s+(w-v)*t,(b-a)*s+(c-b)*t)*180/Math.PI;
+      return <g key={i} transform={`translate(${x} ${y}) rotate(${angle})`}><g className="flag" style={{animationDelay: `-${i*.7}s`}}>
+        <path d="M-9 0h18v15q-2 5-5 2q-4 6-8 0q-3 3-5-2z" fill={["#bc3157","#efa91c","#388f85","#dc6038","#526ca6"][i%5]} />
+        <path fill="#fff0cc" d="M0 3l2 4 4 2-4 2-2 4-2-4-4-2 4-2zM-7 3h2v2h-2zM5 3h2v2H5z" />
+      </g></g>;
+    })}
+  </svg>;
+}

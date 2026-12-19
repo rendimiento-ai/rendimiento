@@ -87,3 +87,35 @@ func TestWarmVisits(t *testing.T) {
 	e.s.Analytics = nil
 	e.s.WarmVisits(ctx)
 }
+
+type calendarSource struct {
+	fakeAnalytics
+	mu    sync.Mutex
+	calls int
+}
+
+func (s *calendarSource) Totals(_ context.Context, w analytics.Website, from, to time.Time) (analytics.Stats, analytics.Stats, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.calls++
+	if from.Hour() != 0 || to.Hour() != 23 || from.Day() != to.Day() || to.Nanosecond() != 999000000 {
+		return analytics.Stats{}, analytics.Stats{}, fmt.Errorf("bad interval %v to %v", from, to)
+	}
+	return analytics.Stats{Visits: int64(from.Day()), Pageviews: 42, Visitors: 888}, analytics.Stats{}, nil
+}
+
+func TestDailyVisits(t *testing.T) {
+	tz, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := new(calendarSource)
+	a, b := analytics.Website{ID: "a"}, analytics.Website{ID: "b"}
+	view, err := dailyVisits(context.Background(), source, tz, time.Date(2026, 3, 10, 1, 0, 0, 0, time.UTC), []string{"shop", "demo"}, [][]analytics.Website{{a, b}, {a}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if source.calls != 14 || view.Dates[0] != "2026-03-02" || view.Dates[6] != "2026-03-08" || view.Apps[0].Visits[6] != 16 || view.Apps[1].Pageviews[0] != 42 {
+		t.Fatalf("calls %d, chart %+v", source.calls, view)
+	}
+}

@@ -51,7 +51,7 @@ Only what is urgent sits above the band: the environment's warning, when the clu
 
 ## Numbers {#numbers}
 
-What used to close the home page: the apps' **visitors** of the last days, from [Umami](../guide/visits.md) (or why there are none), and, for the platform's operators, the **delivery** numbers and a link to [the use of the interface](../guide/uso.md).
+Explore the last seven full days of [Umami](../guide/visits.md) by app and day. Expand **Visitors** to compare rolling totals. Operators can also review the last twelve weeks of deliveries and [interface usage](../guide/uso.md).
 
 ## New app
 

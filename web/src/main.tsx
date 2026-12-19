@@ -1,6 +1,6 @@
 import { StrictMode, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, Link, NavLink, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, useLocation, Link, NavLink, Navigate, Route, Routes } from "react-router-dom";
 import { api, ApiError, session, type SignInKind, type MemberRole, type Org } from "./api";
 import { MenuCuenta, OrgSwitch, memberRoleLabel } from "./components/cuenta";
 import { Buscador, type PaginaBuscable } from "./components/buscador";
@@ -29,6 +29,7 @@ import { Ayudante } from "./components/ayudante";
 import { olvidarGuardado, quienEs, registrarTrabajador } from "./trabajador/registro";
 import "./fuentes/fuentes.css";
 import "./styles.css";
+import { Marco } from "./cotija/Marco";
 
 registrarTrabajador(); // the page opens without a connection, from what this browser kept
 
@@ -68,6 +69,7 @@ const Members = perezosa(() => import("./pages/Members").then((m) => m.Members))
 function Shell() {
   const [state, setState] = useState<{ login?: string; role?: MemberRole; org?: Org; operator?: boolean; demo?: boolean; cluster?: boolean; buzon?: boolean; sistema?: Sistema; configured?: boolean; book?: BookLinks; activity?: boolean; signIn?: SignIn[]; github?: boolean; contact?: string; productSite?: boolean; loading: boolean; sinRespuesta?: boolean }>({ loading: true });
   const telefono = useTelefono();
+  const v24 = useLocation().pathname === "/numeros";
   const [altura, setAltura] = useState<Altura>(0);
   useUso(!!state.login);
 
@@ -183,6 +185,14 @@ function Shell() {
   return (
     <>
       <Cielo />
+      {v24 ? <Marco environment={muestra.entorno} inbox={!!state.buzon} actions={<>
+        <Buscador paginas={buscables} telefono />
+        {state.sistema?.modo === "local" && <BotonDormir operator={!!state.operator} telefono />}
+        <Campana role={state.role} operator={state.operator} buzon={state.buzon} />
+        {!telefono && <><TemaSwitch /><MovimientoSwitch /></>}
+        <Ayudante />
+        <MenuCuenta aspectoFuera={!telefono} login={state.login} role={state.role} org={state.org} demo={state.demo} salir={salir} />
+      </>} /> : <>
       <Techo />
       {/* On a wide screen two rows: the brand, the search in the middle of the bar, and the bell, New app and the
           account's menu at the end; under them every page, centered. On a phone one short row, and the pages and the
@@ -207,7 +217,8 @@ function Shell() {
         {!telefono && <nav className="topbar-secciones" aria-label={t("Pages")}>{paginas}</nav>}
       </header>
       {telefono && <Hoja altura={altura} poner={setAltura} paginas={paginas} cuenta={cuenta} />}
-      <main>
+      </>}
+      <main className={v24 ? "pagina24" : undefined}>
         <AvisoConexion />
         {state.sistema?.modo === "local" && <AvisoSueno operator={!!state.operator} />}
         <FallaFrontera version={state.sistema?.version} org={state.org?.name}>
@@ -252,10 +263,10 @@ function Shell() {
         </Suspense>
         </FallaFrontera>
       </main>
-      <Ayudante />
+      {!v24 && <Ayudante />}
       <Avisos />
       <Guardapolvo sistema={state.sistema} />
-      {telefono && <div className="menu-hoja-espacio" />}
+      {!v24 && telefono && <div className="menu-hoja-espacio" />}
     </>
   );
 }

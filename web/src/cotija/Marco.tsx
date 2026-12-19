@@ -1,0 +1,174 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Link, NavLink, useLocation } from "react-router-dom";
+import { session } from "../api";
+import { lang, t } from "../i18n";
+import { flor, iconos } from "./Arte";
+import "./marco.css";
+
+type Glyph = keyof typeof iconos;
+type Tab = [string, string, Glyph, string];
+
+function apps(): Tab[] {
+  const tabs: Tab[] = [["/", t("My apps"), "boxes", t("Status and activity")]];
+  if (session.role === "admin") tabs.push(["/new", t("New app"), "sprout", t("From code to app")]);
+  tabs.push(
+    ["/ia", t("AI agents"), "bot", t("Tasks, permissions and tests")],
+    ["/universe", t("Universe"), "orbit", t("Towns and connections")],
+  );
+  if (session.operator && session.cluster) tabs.push(["/services", t("Services"), "network", t("Connections and requests")]);
+  tabs.push(["/numeros", t("Numbers"), "activity", t("Visits and delivery")]);
+  return tabs;
+}
+
+export function SeccionesApps() {
+  const [open, setOpen] = useState(false);
+  const current = useLocation().pathname;
+  const tabs = apps();
+  const tile = ([, title, glyph, caption]: Tab) => (
+    <>
+      <i className={"mark24 " + glyph}>{iconos[glyph]}</i>
+      <span>
+        <b>{title}</b>
+        <small>{caption}</small>
+      </span>
+    </>
+  );
+  return (
+    <nav className="secciones24" aria-label={t("Apps")}>
+      <button aria-expanded={open} onClick={() => setOpen(!open)}>
+        {tile(tabs.find((x) => x[0] === current) ?? tabs[0])}
+        <strong>{t("Change")} ﹀</strong>
+      </button>
+      <div className={open ? "open" : ""}>
+        {tabs.map((tab) => (
+          <NavLink key={tab[0]} to={tab[0]} end onClick={() => setOpen(false)}>
+            {tile(tab)}
+          </NavLink>
+        ))}
+      </div>
+    </nav>
+  );
+}
+
+export function Marco({ actions, environment, inbox }: { actions: ReactNode; environment: boolean; inbox: boolean }) {
+  const [menu, setMenu] = useState("");
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!menu) return;
+    const outside = (event: PointerEvent) => {
+      if (!nav.current?.contains(event.target as Node)) setMenu("");
+    };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [menu]);
+  const group = (id: string, glyph: Glyph, name: string, children: ReactNode) => (
+    <div className="grupo24">
+      <button
+        className={id === "apps" ? "en24" : ""}
+        onClick={() => setMenu(menu === id ? "" : id)}
+        aria-expanded={menu === id}
+        aria-controls={"opciones-" + id}
+      >
+        {iconos[glyph]}
+        {name}
+      </button>
+      <div id={"opciones-" + id} hidden={menu !== id} onClick={() => setMenu("")}>
+        {children}
+      </div>
+    </div>
+  );
+  return (
+    <header className="topbar marco24">
+      <div className="guirnalda24" aria-hidden="true" />
+      <div className="barra24">
+        <Link className="marca24" to="/">
+          {flor}rendimiento
+        </Link>
+        <nav
+          className="topbar-secciones grupos24"
+          aria-label={t("Pages")}
+          ref={nav}
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget)) setMenu("");
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              nav.current?.querySelector<HTMLButtonElement>('[aria-expanded="true"]')?.focus();
+              setMenu("");
+            }
+          }}
+        >
+          {group(
+            "apps",
+            "boxes",
+            t("Apps"),
+            apps().map(([url, title]) => (
+              <NavLink key={url} end to={url}>
+                {title}
+              </NavLink>
+            )),
+          )}
+          {environment && (
+            <Link to="/environment">
+              {iconos.sun}
+              {t("Environment")}
+            </Link>
+          )}
+          {session.operator &&
+            session.cluster &&
+            group(
+              "infra",
+              "server",
+              t("Infrastructure"),
+              <>
+                <Link to="/services">{t("Services")}</Link>
+                <Link to="/addons">{t("Add-ons")}</Link>
+                <Link to="/environment/llaves">{t("Keys")}</Link>
+              </>,
+            )}
+          <Link to="/ruta">
+            {iconos["book-open"]}
+            {t("Ruta")}
+          </Link>
+          {group(
+            "plaza",
+            "bell-ring",
+            t("The plaza"),
+            <>
+              {session.operator && <Link to="/problems">{t("Problems")}</Link>}
+              <Link to="/integrar">{t("To merge")}</Link>
+              {session.role !== "guest" && <Link to="/bitacora">{t("Bitácora")}</Link>}
+              {session.operator && <Link to="/registro">{t("Log")}</Link>}
+              {session.mercado && <Link to="/mercado">{t("Market")}</Link>}
+              {inbox && <Link to="/buzon">{t("Comments")}</Link>}
+            </>,
+          )}
+          {group(
+            "access",
+            "shield-check",
+            t("Access and accounts"),
+            <>
+              <Link to="/members">{t("Members")}</Link>
+              {!session.demo && <Link to="/cuentas">{t("Your accounts")}</Link>}
+            </>,
+          )}
+        </nav>
+        <div className="acciones24">
+          <a
+            className="guia24"
+            href={
+              lang === "es"
+                ? "https://aprende.rendimiento.ai/start/tour/#numbers"
+                : "https://learn.rendimiento.ai/start/tour/#numbers"
+            }
+            aria-label={t("Guide")}
+          >
+            {iconos.compass}
+            <span>{t("Guide")}</span>
+          </a>
+          {actions}
+        </div>
+      </div>
+    </header>
+  );
+}

@@ -804,6 +804,11 @@ func TestVisitsAPI(t *testing.T) {
 	if r, body := e.do(t, "GET", "/api/stats/visits", "", e.session(t, "colabora-visitas"), nil); r.StatusCode != 200 || strings.Contains(body, `"platform"`) || !strings.Contains(body, `"apps":[{`) {
 		t.Fatalf("a collaborator sees the platform's visits: %d %s", r.StatusCode, body)
 	}
+	r, body = e.do(t, "GET", "/api/stats/visits?daily=1", "", e.session(t, "colabora-visitas"), nil)
+	var chart dailyChart
+	if r.StatusCode != 200 || json.Unmarshal([]byte(body), &chart) != nil || len(chart.Dates) != 7 || len(chart.Apps) != 1 || chart.Apps[0].App != "shop" || strings.Contains(body, `"platform"`) {
+		t.Fatalf("daily visits for a collaborator: %d %s", r.StatusCode, body)
+	}
 }
 
 // The welcome page's activity is off unless asked for, and names only the app.

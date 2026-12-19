@@ -325,6 +325,10 @@ func addStats(a *analytics.Stats, b analytics.Stats) {
 func (s *Server) visitsSummary(w http.ResponseWriter, r *http.Request, _ string) {
 	out := VisitsSummary{Configured: s.Analytics != nil, Days: visitDays, Apps: []AppVisits{}}
 	if s.Analytics == nil {
+		if r.URL.Query().Get("daily") == "1" {
+			writeJSON(w, dailyChart{TimeZone: s.visitTZ().String(), Dates: []string{}, Apps: []dailyApp{}})
+			return
+		}
 		writeJSON(w, out)
 		return
 	}
@@ -360,6 +364,15 @@ func (s *Server) visitsSummary(w http.ResponseWriter, r *http.Request, _ string)
 		for _, site := range matched {
 			totals[site.ID] = &pair{}
 		}
+	}
+	if r.URL.Query().Get("daily") == "1" {
+		chart, err := dailyVisits(ctx, s.Analytics, s.visitTZ(), to, names, lines)
+		if err != nil {
+			umamiError(w, err)
+			return
+		}
+		writeJSON(w, chart)
+		return
 	}
 	g, gctx := errgroup.WithContext(ctx)
 	g.SetLimit(umamiParallel)
@@ -407,4 +420,68 @@ func (s *Server) visitsSummary(w http.ResponseWriter, r *http.Request, _ string)
 		}
 	}
 	writeJSON(w, out)
+}
+
+// Numbers uses seven complete calendar days, not a rolling week or a
+// per-day estimate from visitor counts. Only sites matched above are read.
+type dailyChart struct {
+	TimeZone string     `json:"timeZone"`
+	Dates    []string   `json:"dates"`
+	Apps     []dailyApp `json:"apps"`
+}
+
+type dailyApp struct {
+	App       string           `json:"app"`
+	Visits    [visitDays]int64 `json:"visits"`
+	Pageviews [visitDays]int64 `json:"pageviews"`
+}
+
+func dailyVisits(ctx context.Context, source Analytics, tz *time.Location, now time.Time, names []string, lines [][]analytics.Website) (dailyChart, error) {
+	y, m, d := now.In(tz).Date()
+	start := time.Date(y, m, d-visitDays, 0, 0, 0, 0, tz)
+	out := dailyChart{TimeZone: tz.String(), Apps: make([]dailyApp, len(names))}
+	for i := range visitDays {
+		out.Dates = append(out.Dates, start.AddDate(0, 0, i).Format(time.DateOnly))
+	}
+	bySite := make(map[string]*[visitDays]analytics.Stats)
+	g, gctx := errgroup.WithContext(ctx)
+	g.SetLimit(umamiParallel)
+	for _, sites := range lines {
+		for _, site := range sites {
+			if bySite[site.ID] != nil {
+				continue
+			}
+			days := new([visitDays]analytics.Stats)
+			bySite[site.ID] = days
+			for i := range visitDays {
+				if gctx.Err() != nil {
+					break
+				}
+				g.Go(func() error {
+					from := start.AddDate(0, 0, i)
+					to := from.AddDate(0, 0, 1).Add(-time.Millisecond)
+					cur, _, err := source.Totals(gctx, site, from, to)
+					days[i] = cur
+					return err
+				})
+			}
+		}
+	}
+	if err := g.Wait(); err != nil {
+		return dailyChart{}, err
+	}
+	if err := ctx.Err(); err != nil {
+		return dailyChart{}, err
+	}
+	for j, sites := range lines {
+		row := &out.Apps[j]
+		row.App = names[j]
+		for _, site := range sites {
+			for i, day := range bySite[site.ID] {
+				row.Visits[i] += day.Visits
+				row.Pageviews[i] += day.Pageviews
+			}
+		}
+	}
+	return out, nil
 }

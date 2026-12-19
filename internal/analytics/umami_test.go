@@ -298,3 +298,19 @@ func TestUmamiSummary(t *testing.T) {
 		t.Errorf("kept answers are dropped after %v unused, want %v (as long as they may be shown)", u.cache.Keep, staleFor)
 	}
 }
+
+func TestTotalsKeepDifferentCalendarDays(t *testing.T) {
+	var calls atomic.Int32
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		json.NewEncoder(w).Encode(map[string]int32{"visits": calls.Add(1)})
+	}))
+	defer s.Close()
+	u := &Umami{URL: s.URL, token: "test"}
+	for _, day := range []int{1, 2, 1} {
+		from := time.Date(2026, 1, day, 0, 0, 0, 0, time.UTC)
+		got, _, err := u.Totals(context.Background(), Website{ID: "w"}, from, from.AddDate(0, 0, 1).Add(-time.Millisecond))
+		if err != nil || got.Visits != int64(day) {
+			t.Fatalf("day %d: %+v %v", day, got, err)
+		}
+	}
+}

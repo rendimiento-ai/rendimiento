@@ -110,6 +110,7 @@ test("Numbers: the visits, and delivery for the operators", async ({ page, brows
   await expect(page).toHaveURL(/\/numeros$/);
   await expect(page.locator("main h1")).toHaveText(es ? "Números" : "Numbers");
   await expect(page.locator("main #visitas")).toContainText(es ? "Visitantes" : "Visitors");
+  await expect(page.locator("main #entregas .delivery24 > h2")).toHaveText(es ? "Del cambio a producción" : "Delivery from change to production");
   await expect(page.locator("main #entregas .dlv h2")).toContainText(es ? "Entregas" : "Delivery");
   await expect(page.locator("main a[href='/uso']")).toBeVisible();
   // In the top bar's pages too.

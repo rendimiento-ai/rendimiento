@@ -66,7 +66,7 @@ function trend(cur: number | undefined, prev: number | undefined, higherIsBetter
 /**
  * The delivery numbers to show (deploys, lead time, change failure, recovery, ...), each with its trend against the previous period.
  */
-function tiles(r: DeliveryReport): Tile[] {
+export function tiles(r: DeliveryReport): Tile[] {
   const c = r.current, p = r.previous;
   const judged = (s: typeof c) => s.verified + s.failedVerify;
   const lead = (s: typeof c) => (s.deploys > 0 && s.medianLeadSec > 0 ? s.medianLeadSec : undefined);
@@ -204,6 +204,10 @@ export function DeliveryPanel({ esqueleto }: { esqueleto?: boolean }) {
   const { data, error, reload } = usePoll(api.delivery, [], 60000);
   if (error && esqueleto) return <><ErrorBox error={error} /><button onClick={reload}>{t("Try again")}</button></>;
   if (!data) return esqueleto ? <EsqBloques alturas={[380]} /> : null;
+  return <DeliveryDetails data={data} />;
+}
+
+export function DeliveryDetails({data}: {data: DeliveryReport}) {
   const ts = tiles(data);
   return (
     <section className="card dlv" aria-labelledby="dlv-h">

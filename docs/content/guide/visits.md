@@ -4,6 +4,8 @@ If your apps are counted by [Umami](https://umami.is) (open-source, cookie-free 
 
 On **Numbers**, operators can switch between visitor and delivery metrics, **Use of the interface** and **Señales de vida**. If a query fails, choose **Try again** in that section. A failed query does not mean zero visits.
 
+Choose **Visits** or **Page views**, then select an app or its comparison bar. Pick a day to see the exact count and the paper flags over the town. The key explains how much each flag represents. The chart covers the seven complete days before today in the time zone shown. Expand **Visitors** to compare the rolling totals through now with the previous period. The two windows can give different totals.
+
 ## What you see {#what-you-see}
 
 On an app's **Visits** tab, for **today**, **yesterday**, the last **7** or **30 days**, or **another day** you pick (up to 90 days back):
