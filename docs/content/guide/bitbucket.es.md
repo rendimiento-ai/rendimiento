@@ -30,7 +30,7 @@ Bitbucket pide los permisos del consumidor en cada autorización, también al in
 
 ## Conectarlo {#connecting-it}
 
-En **Entorno → Dónde vive su código**, la tarjeta de Bitbucket pide:
+En **Entorno → Conexiones → Código**, la tarjeta de Bitbucket pide:
 
 - **Espacio de trabajo**: su nombre, como en su dirección `bitbucket.org/mi-equipo` (también sirve la dirección completa).
 - **Clave** y **secreto** del consumidor de arriba.

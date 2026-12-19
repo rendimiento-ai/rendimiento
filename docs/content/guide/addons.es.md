@@ -18,7 +18,7 @@ Un complemento cuyos servicios tienen una dirección de MetalLB la muestra en su
 
 ## Instalar uno desde el catálogo {#install-one-from-the-catalog}
 
-**Complementos → Agregar desde el catálogo → Instalar**, llene el nombre, el espacio de nombres, la versión y los pocos ajustes que se muestran, pegue si quiere valores del paquete en YAML (se combinan sobre los ajustes), elija las opciones y presione **Instalar**. Eso confirma `addons/<nombre>.yaml` en `example/gitops`; en segundos el complemento aparece en *Instalados*, se muestra su vista previa y se aplica.
+En **Complementos**, abra una tarjeta que diga *Disponible* (**Disponibles** muestra solo esas), llene el nombre, el espacio de nombres, la versión y los pocos ajustes que se muestran, pegue si quiere valores del paquete en YAML (se combinan sobre los ajustes), elija las opciones y presione **Instalar**. Eso confirma `addons/<nombre>.yaml` en `example/gitops`; en segundos el complemento aparece entre las tarjetas, se muestra su vista previa y se aplica.
 
 Las opciones:
 

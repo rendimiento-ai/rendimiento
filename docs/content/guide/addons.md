@@ -18,7 +18,7 @@ An add-on whose services have a MetalLB address shows it on its card and its pag
 
 ## Install one from the catalog
 
-**Add-ons → Add from the catalog → Install**, fill in the name, namespace, version and the few settings shown, optionally paste chart values in YAML (merged over the settings), choose the options, and **Install**. That commits `addons/<name>.yaml` to `example/gitops`; within seconds the add-on appears under *Installed*, is previewed, and is applied.
+In **Add-ons**, open a card marked *Available* (**In the catalog** shows only those), fill in the name, namespace, version and the few settings shown, optionally paste chart values in YAML (merged over the settings), choose the options, and **Install**. That commits `addons/<name>.yaml` to `example/gitops`; within seconds the add-on appears among the cards, is previewed, and is applied.
 
 The options:
 

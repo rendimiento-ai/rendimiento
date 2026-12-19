@@ -25,7 +25,7 @@ OSV publica un zip por ecosistema, actualizado cada día. En una computadora con
 curl -O https://osv-vulnerabilities.storage.googleapis.com/npm/all.zip
 ```
 
-Luego, en la página **Entorno**, abra **Espejo de OSV**, elija el ecosistema, escoja el `all.zip` que descargó y oprima **Subir el volcado**. La página manda el archivo en partes de hasta 16 MB (el volcado de npm pasa de 200 MB), y la plataforma lo lee en segundo plano: la fila dice **esperando a leerse**, **leyéndose** y luego **en uso**, con la fecha del volcado y cuántos avisos tiene. Solo lo ven los administradores de la plataforma.
+Luego, en **Entorno → Ajustes**, abra **Espejo de OSV**, elija el ecosistema, escoja el `all.zip` que descargó y oprima **Subir el volcado**. La página manda el archivo en partes de hasta 16 MB (el volcado de npm pasa de 200 MB), y la plataforma lo lee en segundo plano: la fila dice **esperando a leerse**, **leyéndose** y luego **en uso**, con la fecha del volcado y cuántos avisos tiene. Solo lo ven los administradores de la plataforma.
 
 La fecha de un volcado es el cambio más reciente de cualquiera de sus avisos. Es lo que dice cada hallazgo: «revisado contra el espejo del 2026-12-01».
 
@@ -37,7 +37,7 @@ Vuelva a subir el `all.zip` del ecosistema: el volcado nuevo reemplaza al viejo 
 
 A un volcado de más de 7 días le faltan los avisos más nuevos, así que una revisión contra él puede verse más limpia de lo que está. La plataforma lo avisa en su registro, que sale en la página **Problemas** y en la campana, cada pocas horas hasta que se sube uno más nuevo; la página Entorno lo marca como **viejo**. `OSV_ESPEJO_DIAS` cambia los 7 días.
 
-Los volcados también llegan con las actualizaciones de la plataforma: cada versión publica `rendimiento-<versión>-osv.paquete`, con los volcados de npm, PyPI y Go de ese día, firmado como la versión misma. Impórtelo en la página Entorno, en **Importar versión** ([Actualizar sin internet](importar.md)), y cada volcado que trae reemplaza el de su ecosistema. Para otro ecosistema, o un volcado más nuevo, súbalo a mano como arriba.
+Los volcados también llegan con las actualizaciones de la plataforma: cada versión publica `rendimiento-<versión>-osv.paquete`, con los volcados de npm, PyPI y Go de ese día, firmado como la versión misma. Impórtelo en **Entorno → Actualizaciones → Importar versión** ([Actualizar sin internet](importar.md)), y cada volcado que trae reemplaza el de su ecosistema. Para otro ecosistema, o un volcado más nuevo, súbalo a mano como arriba.
 
 ## Dónde vive {#where}
 

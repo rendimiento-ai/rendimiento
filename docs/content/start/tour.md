@@ -112,13 +112,14 @@ A list on the left, with a search box across all of it, and the add-on chosen on
 
 ## Environment
 
-Everything rendimiento depends on, checked live, drawn as a town of Cotija:
+Everything rendimiento depends on, checked live. Its first sentence says how it goes, and it has six sections:
 
-- **The bando**: the version of rendimiento that runs and, when a newer one is ready, the **Update** stamp.
-- **The street**: each node is a house (the control plane is the presidencia municipal, with its clock tower and the flag each person chooses with the flag button in the top bar, next to the language; it starts as the browser's country). Lit windows are how busy its processor is, the red skirting rises with its memory, and a note on the door says something is wrong. Tap a house for its CPU, memory, conditions and roles.
-- **The signs**: the providers (cluster, DNS, source, registry) and a few requirements (email, storage, the database) hang over the square. A sign opens its *ventanilla*: the provider in use and the ones coming, and for DNS the public IP, when it last changed and an **Update now** button; for email, **Send test email**; and the details and **fix** when something is wrong.
-- **Notices in the square**: a cork board with every requirement that needs attention and every failing pod or certificate.
-- **What the town needs**: the grouped checks (cluster, networking, TLS, build, integrations), each OK, *Attention*, *Missing* or *Error* with details and a **fix** when something is wrong. For example: the ingress controller, cert-manager and its issuer, storage classes, the BuildKit pool (how many daemons are ready), the registry, the build namespace's isolation, the GitHub App.
+- **Status**: the nodes ready, the apps online, the platform's version and the open notices. Below, a strip for each thing that needs you, with its action; **the street of the nodes**, a house each (lit windows are how busy its processor is, the smoke says it is working hard, the clock is on the one in charge): press one for its processor, its memory and what ran on it today, and from there open its page in [Infrastructure](../environment/deploy.md#capacity). At the end, **Every check** (cluster, networking, TLS, build, integrations), each OK, *Attention*, *Missing* or *Error*, with its details and a **fix** when something is wrong.
+- **Updates**: the version that runs, the newest one, whether `make deploy` is needed, and the button to update. With no internet, [Import version](../environment/importar.md).
+- **[Add-ons](../guide/addons.md)**: what is installed in the cluster and what you can add.
+- **Connections**: the code, DNS, certificates, email, the builder, the images, the backups and the AI. Each one opens with its checks and what can be done there: the public IP and **Update now** for DNS, **Send test email** for email, the code hosts you connect.
+- **Backups**: the restore drills of each database, and where the copies are kept.
+- **Live settings** (administrators): keys and providers, isolation and quotas, the honeytokens and the mirror of OSV.
 
 ## Infrastructure {#infrastructure}
 

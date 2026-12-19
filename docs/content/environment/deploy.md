@@ -338,7 +338,7 @@ Once a day rendimiento asks GitHub which version is published. The platform's ad
 
 ### Updating from the Environment page {#updating-from-the-environment-page}
 
-With `SELF_APP` set to the app rendimiento's repository is onboarded as, the platform knows which of those releases it runs (by the digest of its pod's image). When the newest release holds another image, the **Environment** link shows *new* and the Environment page has an **Update to release #n** button in its header, the only one; its **Platform** figure says the release that runs, whether a newer one is ready, and links to the releases. When the platform's manifests changed, a notice under the figures says `make deploy` is needed and which files changed. It replaces the steps above for a version that passed its checks:
+With `SELF_APP` set to the app rendimiento's repository is onboarded as, the platform knows which of those releases it runs (by the digest of its pod's image). When the newest release holds another image, the **Environment** link shows *new* and the Environment page has an **Update to release #n** button under **Updates**, the only one; beside it, the release that runs, the newest one and a link to the releases. When the platform's manifests changed, a notice there says `make deploy` is needed and which files changed. It replaces the steps above for a version that passed its checks:
 
 1. the button points the platform's Deployments (`SERVICES`) at the release's image, pinned by digest (`<registry>/rendimiento-ai-platform@sha256:…`), and notes the release and who pressed it on the pod template;
 2. each Deployment rolls over as above (the old version works until the new one is ready), and the new processes apply their migrations;
@@ -387,14 +387,16 @@ A node kept for other work, such as one that serves a language model and needs i
 
 ### The Environment page {#the-environment-page}
 
-On a cluster, the Environment page says first how things go, then what needs you:
+On a cluster, the Environment page says first how things go (*Everything running*, *Running, with notices* or *Something is down*) and how many nodes answer. Its sections have their own address (`/environment?parte=…`):
 
-- **How it goes**: a sun that turns slowly, with *Everything running*, *Running, with notices* or *Something is down*, and how many things are down (a required check that fails, a node not ready) and how many notices there are (an optional check, an unhealthy workload or certificate). Beside it, the nodes ready, the apps online with their valid certificates, and the platform's release.
-- **What needs you**: a card for each check that is not well and each failing pod or certificate, with its action: **Change it** for the Cloudflare token, **See** to open its service below or to show how to fix it.
-- **The nodes**: each node is a small house. Its lit windows are the processor, the pink skirting rises with its memory, a note floats over it when it is not ready, under pressure, cordoned or nearly full, and the node in charge has a clock tower. Pressing one shows its details and **what ran on it**: its steps and images today; its steps, failures and work in the last 7 days; the same by app, each with a link to its runs; and every node's last 7 days beside it, with the minutes per step, marking a node three times slower or more.
-- **What it connects to**: where the code lives, DNS, certificates, email, the builder, the image registry, backups and AI, each with a dot that breathes green, amber or red. Pressing one opens its window: the dynamic DNS, the test email, the forjas, its checks, and **Change its key**.
+- **Status**: the nodes ready, the apps online, the platform's version, and how many things are down (a required check that fails, a node not ready) and how many notices there are (an optional check, an unhealthy workload or certificate, a node with its memory nearly full). Below, a strip for each one, with its action: **Change the token** for Cloudflare's, **See** to open its connection or to show how to fix it.
+- **The street of the nodes**, in Status: each node is a small house. Its lit windows are the processor, it smokes when it is busy, a lamp says whether it is ready, and the node in charge has a clock. Pressing one shows its processor, its memory and its steps and images today; **Inspect the node** opens its page in Infrastructure, with the rest of its history.
+- **Updates**: [update the platform](#updating-from-the-environment-page), or [import a version](importar.md).
+- **Connections**: where the code lives, DNS, certificates, email, the builder, the image registry, backups and AI, each with its state. Pressing one opens it: the dynamic DNS, the test email, the code hosts, its checks, and **Change its key**.
+- **Backups**: the [restore drills](../guide/reliability.md), and where the copies go.
+- **Live settings**, for administrators: the keys, the live settings, the [honeytokens](../architecture/security.md#honeytokens) and the [mirror of OSV](espejo-osv.md).
 
-Folded below: [Capacity](#capacity), every check by category, and, for administrators, the [honeytokens](../architecture/security.md#honeytokens), [what leaves here](#what-leaves-here) and the live settings. Animations stop when the device asks for reduced motion.
+The nodes one by one, [Capacity](#capacity), your own servers, the infrastructure agent and [what leaves here](#what-leaves-here) are on the Infrastructure page. Animations stop when the device asks for reduced motion.
 
 ### What leaves here {#what-leaves-here}
 

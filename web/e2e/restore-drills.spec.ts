@@ -40,10 +40,9 @@ test("Environment keeps the latest successful restore visible after a failure", 
     expect(route.request().postDataJSON()).toEqual({ app: "restore-fixture" });
     return route.fulfill({ status: 202, json: { id: 12 } });
   });
-  await page.goto("/environment");
-  await page.locator("#conexion-respaldos").click();
+  await page.goto("/environment?parte=respaldos");
   const panel = page.getByRole("region", { name: es ? "Ensayos de restauración" : "Restore drills" });
-  await expect(panel.getByText(es ? "Los datos restaurados no pasaron la verificación" : "Restored data did not pass verification")).toBeVisible();
+  await expect(panel.locator("dl").getByText(es ? "Los datos restaurados no pasaron la verificación" : "Restored data did not pass verification")).toBeVisible();
   await expect(panel.getByText(es ? "Restauración verificada" : "Restoration verified", { exact: true })).toBeVisible();
   await expect(panel.getByText("backup-second", { exact: true })).toBeVisible();
   await expect(panel.getByText("backup-first", { exact: true })).toBeVisible();
@@ -63,8 +62,7 @@ test("Environment queues a restore in Postgres and shows a duplicate request con
       startedAt: "2026-12-05T19:00:00Z", finishedAt: "2026-12-05T19:00:42Z",
     } }] });
   });
-  await page.goto("/environment");
-  await page.locator("#conexion-respaldos").click();
+  await page.goto("/environment?parte=respaldos");
   const panel = page.getByRole("region", { name: es ? "Ensayos de restauración" : "Restore drills" });
   const button = panel.getByRole("button", { name: es ? "Probar restauración" : "Test a restoration" });
   const clickAndReadResponse = () => Promise.all([

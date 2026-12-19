@@ -338,7 +338,7 @@ Una vez al día rendimiento pregunta a GitHub qué versión está publicada. Los
 
 ### Actualizar desde la página Entorno {#updating-from-the-environment-page}
 
-Con `SELF_APP` puesto en el nombre de la aplicación con la que está incorporado el repositorio de rendimiento, la plataforma sabe cuál de esas versiones ejecuta (por el resumen de la imagen de su pod). Cuando la versión más reciente tiene otra imagen, el enlace **Entorno** muestra *nueva* y la página Entorno tiene un botón **Actualizar a la n.º …** en su cabeza, el único; su cifra **Plataforma** dice la versión que corre, si hay una más nueva lista, y enlaza a las versiones. Cuando cambiaron los manifiestos de la plataforma, un aviso bajo las cifras dice que hace falta `make deploy` y qué archivos cambiaron. Sustituye los pasos de arriba para una versión que pasó sus comprobaciones:
+Con `SELF_APP` puesto en el nombre de la aplicación con la que está incorporado el repositorio de rendimiento, la plataforma sabe cuál de esas versiones ejecuta (por el resumen de la imagen de su pod). Cuando la versión más reciente tiene otra imagen, el enlace **Entorno** muestra *nueva* y la página Entorno tiene un botón **Actualizar a la n.º …** en **Actualizaciones**, el único; a su lado, la versión que corre, la más nueva y un enlace a las versiones. Cuando cambiaron los manifiestos de la plataforma, un aviso ahí dice que hace falta `make deploy` y qué archivos cambiaron. Sustituye los pasos de arriba para una versión que pasó sus comprobaciones:
 
 1. el botón apunta los Deployments de la plataforma (`SERVICES`) a la imagen de la versión, fijada por su resumen (`<registro>/rendimiento-ai-platform@sha256:…`), y anota en la plantilla del pod la versión y quién lo presionó;
 2. cada Deployment se renueva como arriba (la versión anterior trabaja hasta que la nueva está lista) y los procesos nuevos aplican sus migraciones;
@@ -387,14 +387,16 @@ Un nodo reservado para otro trabajo, como uno que sirve un modelo de lenguaje y 
 
 ### La página Entorno {#the-environment-page}
 
-En un clúster, la página Entorno dice primero cómo va todo y luego qué necesita de usted:
+En un clúster, la página Entorno dice primero cómo va todo (*Todo en marcha*, *En marcha, con avisos* o *Algo está caído*) y cuántos nodos responden. Sus secciones tienen su propia dirección (`/environment?parte=…`):
 
-- **Cómo va**: un sol que gira despacio, con *Todo en marcha*, *En marcha, con avisos* o *Algo está caído*, y cuántas cosas están caídas (una revisión obligatoria que falla, un nodo que no está listo) y cuántos avisos hay (una revisión opcional, una carga de trabajo o un certificado con fallas). Junto a él, los nodos listos, las aplicaciones en línea con sus certificados vigentes y la versión de la plataforma.
-- **Lo que necesita de usted**: una tarjeta por cada revisión que no está bien y por cada pod o certificado que falla, con su acción: **Cambiarla** para la ficha de Cloudflare, **Ver** para abrir su servicio abajo o mostrar cómo arreglarlo.
-- **Los nodos**: cada nodo es una casita. Sus ventanas encendidas son el procesador, el zócalo rosa sube con su memoria, una nota flota encima cuando no está listo, tiene presión, está acordonado o casi lleno, y el nodo que manda tiene torre con reloj. Al presionar uno se ven sus detalles y **lo que corrió en él**: sus pasos e imágenes de hoy; sus pasos, fallas y trabajo de los últimos 7 días; lo mismo por aplicación, cada una con un enlace a sus ejecuciones; y al lado los últimos 7 días de cada nodo, con los minutos por paso, marcando un nodo tres veces más lento o más.
-- **Con qué se conecta**: dónde vive el código, DNS, certificados, correo, la construcción, el registro de imágenes, los respaldos y la IA, cada uno con un punto que late en verde, ámbar o rojo. Al presionar uno se abre su ventanilla: el DNS dinámico, el correo de prueba, las forjas, sus revisiones y **Cambiar su llave**.
+- **Estado**: los nodos listos, las aplicaciones en línea, la versión de la plataforma, y cuántas cosas están caídas (una revisión obligatoria que falla, un nodo que no está listo) y cuántos avisos hay (una revisión opcional, una carga de trabajo o un certificado con fallas, un nodo con la memoria casi llena). Abajo, una franja por cada uno, con su acción: **Cambiarla** para la ficha de Cloudflare, **Ver** para abrir su conexión o mostrar cómo arreglarlo.
+- **La calle de los nodos**, en Estado: cada nodo es una casita. Sus ventanas encendidas son el procesador, echa humo cuando está ocupado, un farolito dice si está listo y el nodo que manda tiene reloj. Al presionar uno se ven su procesador, su memoria y sus pasos e imágenes de hoy; **Inspeccionar el nodo** abre su página en Infraestructura, con el resto de su historia.
+- **Actualizaciones**: [actualizar la plataforma](#updating-from-the-environment-page) o [importar una versión](importar.md).
+- **Conexiones**: dónde vive el código, DNS, certificados, correo, la construcción, el registro de imágenes, los respaldos y la IA, cada una con su estado. Al presionar una se abre: el DNS dinámico, el correo de prueba, las forjas, sus revisiones y **Cambiar su llave**.
+- **Respaldos**: los [ensayos de restauración](../guide/reliability.md) y a dónde van las copias.
+- **Ajustes**, para los administradores: las llaves, los ajustes en vivo, las [trampas](../architecture/security.md#honeytokens) y el [espejo de OSV](espejo-osv.md).
 
-Plegados abajo: la [Capacidad](#capacity), todas las revisiones por categoría y, para los administradores, las [trampas](../architecture/security.md#honeytokens), [lo que sale de aquí](#what-leaves-here) y los ajustes en vivo. Las animaciones se detienen cuando el dispositivo pide menos movimiento.
+Los nodos uno por uno, la [Capacidad](#capacity), sus servidores propios, el agente de la infraestructura y [lo que sale de aquí](#what-leaves-here) están en la página Infraestructura. Las animaciones se detienen cuando el dispositivo pide menos movimiento.
 
 ### Lo que sale de aquí {#what-leaves-here}
 
