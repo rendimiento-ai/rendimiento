@@ -17,7 +17,7 @@ Un paquete es un archivo tar. Sus dos primeras entradas son `SHA256SUMS`, la sum
 
 ## Importarlo {#importing}
 
-En la página **Entorno**, abra **Importar versión**, elija el archivo `.paquete` y presione **Subir el paquete**. Solo lo ven los administradores de la plataforma. La página envía el archivo en piezas de hasta 16 MB (una imagen para dos procesadores pesa unos cientos de MB), y el servicio de control lo lee en segundo plano: la fila dice **esperando a leerse**, **leyéndose** y luego **lista** con la versión, sus procesadores y su tamaño, o **falló** y por qué.
+En **Entorno → Actualizaciones**, abra **Importar versión**, elija el archivo `.paquete` y presione **Subir el paquete**. Solo lo ven los administradores de la plataforma. La página envía el archivo en piezas de hasta 16 MB (una imagen para dos procesadores pesa unos cientos de MB), y el servicio de control lo lee en segundo plano: la fila dice **esperando a leerse**, **leyéndose** y luego **lista** con la versión, sus procesadores y su tamaño, o **falló** y por qué.
 
 Mientras lo lee, la plataforma:
 
@@ -33,7 +33,7 @@ Un paquete también puede llegar sin el navegador: ponga `IMPORTAR_DIR` en el se
 
 ## Actualizar {#updating}
 
-Un paquete que está **lista** tiene un botón **Actualizar a <versión>** en su fila, y cuando es la versión más nueva también es el botón del encabezado de la página Entorno. Hace lo mismo que [Actualizar desde la página Entorno](deploy.md#updating-from-the-environment-page): los Deployments de la plataforma apuntan a la imagen importada, por su resumen en el registro del clúster (`<registro>/rendimiento@sha256:…`), cada uno se renueva sin interrupción, los procesos nuevos aplican sus migraciones y la página se recarga cuando responde la versión nueva. La cifra **Plataforma** dice entonces el nombre de la versión.
+Un paquete que está **lista** tiene un botón **Actualizar a <versión>** en su fila, y cuando es la versión más nueva también es el botón de **Entorno → Actualizaciones**. Hace lo mismo que [Actualizar desde la página Entorno](deploy.md#updating-from-the-environment-page): los Deployments de la plataforma apuntan a la imagen importada, por su resumen en el registro del clúster (`<registro>/rendimiento@sha256:…`), cada uno se renueva sin interrupción, los procesos nuevos aplican sus migraciones y la página se recarga cuando responde la versión nueva. La cifra **Plataforma** dice entonces el nombre de la versión.
 
 El botón solo cambia la imagen. Cuando los manifiestos de la versión cambiaron (un CRD, los permisos), tómelos del paquete y aplíquelos como lo hace `make deploy`:
 

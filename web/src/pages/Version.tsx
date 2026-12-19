@@ -101,7 +101,7 @@ function guardarEspera(e: Espera | undefined) {
   }
 }
 
-/** The update button of the Environment page's header: only when a newer release is ready and an administrator looks. */
+/** The update button of the Environment page's «Updates»: only when a newer release is ready and an administrator looks. */
 export function BotonActualizar() {
   const { data, target, failed, update } = useActualizar();
   const conexion = useConexion();
@@ -120,7 +120,7 @@ export function BotonActualizar() {
 
 /**
  * What the Update button cannot do: the platform's manifests changed, and `make deploy` applies them. The version and its
- * button are in the Environment page's header and its Platform figure, once; this says only what is left for the person.
+ * button are beside it, in the Environment page's «Updates»; this says only what is left for the person.
  */
 export function AvisoDeploy() {
   const { data } = useActualizar();
