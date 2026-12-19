@@ -51,8 +51,7 @@ test("Suggest: why each change, apply one, then the rest", async ({ page, proble
       ],
     },
   }));
-  await page.goto("/environment");
-  await page.locator("summary", { hasText: es ? "Capacidad" : "Capacity" }).click();
+  await page.goto("/infraestructura?parte=capacidad");
   const sugerir = page.getByRole("region", { name: es ? "Sugerir" : "Suggest" });
   await sugerir.getByRole("button", { name: es ? "Sugerir" : "Suggest", exact: true }).click();
 
