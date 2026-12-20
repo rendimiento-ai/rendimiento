@@ -16,6 +16,16 @@ git config --global --add safe.directory "$PWD" 2>/dev/null || true
 start=$(date +%s)
 section() { echo "== $1 ($(($(date +%s) - start))s)"; }
 
+# Each Playwright opens only its own browsers, the ones in the image of its
+# version: said here at once, and not by every test (run 3020).
+pw=$(sed -n 's/.*"@playwright\/test": "\([0-9.]*\)".*/\1/p' web/package.json)
+otras=$(grep -n 'mcr\.microsoft\.com/playwright:' rendimiento.yaml .github/workflows/forks.yml | grep -vF "playwright:v$pw-" || true)
+if [ -z "$pw" ] || [ -n "$otras" ]; then
+  echo "web/package.json has @playwright/test ${pw:-without an exact version}; the image must be playwright:v$pw-noble in:"
+  echo "$otras"
+  exit 1
+fi
+
 section go
 GOROOT_DIR=/cache/go-$GO_VERSION
 if [ ! -x "$GOROOT_DIR/bin/go" ]; then

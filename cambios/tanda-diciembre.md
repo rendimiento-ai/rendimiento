@@ -1,0 +1,1 @@
+- **For who develops rendimiento:** the browser tests use Playwright 1.66.1, and say at once when its version and its image differ; Renovate now updates both together.

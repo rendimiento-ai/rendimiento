@@ -15,7 +15,7 @@ tasks:
   # A browser test of every push, with its own throwaway database and a
   # cache kept between runs.
   - name: navegador
-    image: mcr.microsoft.com/playwright:v1.64.1-noble
+    image: mcr.microsoft.com/playwright:v1.66.1-noble
     command: npx playwright test
     when: always
     after: [api]
