@@ -32,7 +32,7 @@ const (
 // EstimatorStore is what the estimator reads and keeps.
 type EstimatorStore interface {
 	EncargosToEstimate(ctx context.Context, limit int) ([]store.Encargo, error)
-	SaveEstimate(ctx context.Context, id int64, difficulty int, micros int64, reason, route string) error
+	SaveEstimate(ctx context.Context, id int64, difficulty int, micros int64, reason, route, categoria string) error
 	AISettingsOf(ctx context.Context, orgID int64) (store.AISettings, error)
 	RunBranch(ctx context.Context, runID int64) (branch, defaultBranch string, err error)
 	Encargo(ctx context.Context, id int64) (store.Encargo, error)
@@ -92,6 +92,18 @@ func (e *Estimator) Cost(d int) int64 {
 
 var estimateJSON = regexp.MustCompile(`"difficulty"\s*:\s*(\d+)\s*,\s*"reason"\s*:\s*"((?:[^"\\]|\\.)*)"`)
 
+// categoryJSON is the category the model proposes (Ruta 277), anywhere in
+// its answer; one that is not in store.Categorias is left out.
+var categoryJSON = regexp.MustCompile(`"category"\s*:\s*"([a-z]+)"`)
+
+// categoriaDe is the category of the model's answer, or "".
+func categoriaDe(text string) string {
+	if m := categoryJSON.FindStringSubmatch(text); m != nil && store.CategoriaValida(m[1]) {
+		return m[1]
+	}
+	return ""
+}
+
 // Estimate rates one encargo and keeps the answer; when the model cannot
 // answer, it keeps why, so the encargo is not asked about again.
 func (e *Estimator) Estimate(ctx context.Context, enc store.Encargo) error {
@@ -120,7 +132,7 @@ func (e *Estimator) Estimate(ctx context.Context, enc store.Encargo) error {
 	res, err := e.Model.Complete(ctx, enc.OrgID, EstimateSource, ia.Request{System: e.system(), MaxTokens: 1000,
 		Messages: []ia.Message{{Role: "user", Content: text}}})
 	if err != nil {
-		return e.Store.SaveEstimate(context.WithoutCancel(ctx), enc.ID, 0, 0, err.Error(), "")
+		return e.Store.SaveEstimate(context.WithoutCancel(ctx), enc.ID, 0, 0, err.Error(), "", "")
 	}
 	m := estimateJSON.FindStringSubmatch(res.Text)
 	d := 0
@@ -128,7 +140,7 @@ func (e *Estimator) Estimate(ctx context.Context, enc store.Encargo) error {
 		d, _ = strconv.Atoi(m[1])
 	}
 	if d < 1 || d > 10 {
-		return e.Store.SaveEstimate(ctx, enc.ID, 0, 0, "the model gave no difficulty: "+truncate(strings.TrimSpace(res.Text), 200), "")
+		return e.Store.SaveEstimate(ctx, enc.ID, 0, 0, "the model gave no difficulty: "+truncate(strings.TrimSpace(res.Text), 200), "", categoriaDe(res.Text))
 	}
 	reason, _ := strconv.Unquote(`"` + m[2] + `"`)
 	reason = truncate(strings.TrimSpace(reason), 300)
@@ -144,7 +156,7 @@ func (e *Estimator) Estimate(ctx context.Context, enc store.Encargo) error {
 	if cost <= set.EncargoAutoMicros && e.platformMay(ctx, enc) {
 		route = store.RoutePlatform
 	}
-	return e.Store.SaveEstimate(ctx, enc.ID, d, cost, reason, route)
+	return e.Store.SaveEstimate(ctx, enc.ID, d, cost, reason, route, categoriaDe(res.Text))
 }
 
 // Learned is the factors learned from the organization's coding agent
@@ -203,8 +215,21 @@ func (e *Estimator) system() string {
 `+EscalaDificultad+`
 Rate the size of the fix, not the length of the detail: a failed run with its log, and its cause already explained (a wrong formula in one function), is a clear small fix, 2 or 3, however long the log.
 When what to do is too vague to know, rate it higher, not lower.
-Answer only with JSON: {"difficulty": <1-10>, "reason": "<one sentence in %s>"}`, lang)
+Say too its main theme, one category of these:
+`+EscalaCategorias+`
+Answer only with JSON: {"difficulty": <1-10>, "reason": "<one sentence in %s>", "category": "<one of the categories>"}`, lang)
 }
+
+// EscalaCategorias are the categories the estimator chooses an encargo's
+// main theme from (store.Categorias, Ruta 277).
+const EscalaCategorias = `seguridad: secrets, vulnerabilities, permissions, access, keys.
+interfaz: screens, design, wording, accessibility, the phone layout.
+confiabilidad: a failure, recovering from one, backups, wrong results.
+velocidad: how fast or how much: performance, capacity, disk, caches.
+infraestructura: the cluster and its nodes: k3s, DNS, certificates, images, mirrors.
+integracion: CI, tests, the merge queue, branches, GitOps, dependency updates.
+agentes: agents, AI models, MCP tools, encargos and the Ruta themselves.
+libro: the book, guides and other documentation.`
 
 // EscalaDificultad is how hard an encargo is, from 1 to 10, as the
 // estimator rates it (and the conversation's proposal of encargos too).

@@ -31,8 +31,8 @@ func TestTopeDeEntregas(t *testing.T) {
 	cg, _ := s.TakeCargo(ctx, key.ID, "tope")
 	listo, _ := s.CreateEncargo(ctx, Encargo{Title: "tope-entregado", App: "tope-app", CreatedBy: "p0dxD", OrgID: org.ID})
 	siguiente, _ := s.CreateEncargo(ctx, Encargo{Title: "tope-siguiente", App: "tope-app", CreatedBy: "p0dxD", OrgID: org.ID})
-	_ = s.SaveEstimate(ctx, listo.ID, 1, 110_000, "", RoutePlatform)
-	_ = s.SaveEstimate(ctx, siguiente.ID, 1, 110_000, "", RoutePlatform)
+	_ = s.SaveEstimate(ctx, listo.ID, 1, 110_000, "", RoutePlatform, "")
+	_ = s.SaveEstimate(ctx, siguiente.ID, 1, 110_000, "", RoutePlatform, "")
 	if _, err := s.TakeEncargo(ctx, listo.ID, key.ID, cg.ID, "agente de código"); err != nil {
 		t.Fatal(err)
 	}

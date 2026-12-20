@@ -72,7 +72,10 @@ type Encargo struct {
 	// GivenBack: pending, and the last thing that changed who has it is
 	// an agent letting it go (as the queue's «Given back to you»), so the
 	// person can tell it something when sending it again.
-	GivenBack bool         `json:"givenBack,omitempty"`
+	GivenBack bool `json:"givenBack,omitempty"`
+	// Categoria is its main theme, one of Categorias ("" for none yet): the
+	// estimator proposes it, a person changes it (SetEncargoCategoria).
+	Categoria string       `json:"categoria"`
 	OrgID     int64        `json:"orgId"`
 	CreatedAt time.Time    `json:"createdAt"`
 	UpdatedAt time.Time    `json:"updatedAt"`
@@ -100,7 +103,8 @@ const encargoCols = `e.id, e.title, e.body, e.app, e.run_id, e.status, e.created
 	COALESCE((SELECT r.branch FROM runs r JOIN apps a ON a.id = r.app_id WHERE r.id = e.run_id AND r.branch <> a.default_branch), ''),
 	` + openQuestionCol + `,
 	e.status = 'pending' AND COALESCE((SELECT gl.what FROM encargo_log gl WHERE gl.encargo_id = e.id
-		AND gl.what IN ('taken', 'released', 'returned', 'sent', 'routed', 'app') ORDER BY gl.id DESC LIMIT 1), '') = 'released'`
+		AND gl.what IN ('taken', 'released', 'returned', 'sent', 'routed', 'app') ORDER BY gl.id DESC LIMIT 1), '') = 'released',
+	e.categoria`
 
 const encargoFrom = ` FROM encargos e LEFT JOIN agent_keys k ON k.id = e.key_id`
 
@@ -109,7 +113,7 @@ const encargoFrom = ` FROM encargos e LEFT JOIN agent_keys k ON k.id = e.key_id`
 func encargoFields(e *Encargo, more ...any) []any {
 	return append([]any{&e.ID, &e.Title, &e.Body, &e.App, &e.RunID, &e.Status, &e.CreatedBy, &e.ByAgent, &e.KeyID, &e.KeyName,
 		&e.CargoID, &e.WaitingRun, &e.Result, &e.Links, &e.Comment, &e.CreatedAt, &e.UpdatedAt, &e.OrgID,
-		&e.Difficulty, &e.EstimateMicros, &e.EstimateReason, &e.Route, &e.DoNow, &e.SpentMicros, &e.QueuePos, &e.Doing, &e.StopAsked, &e.RouteChosen, &e.RunBranch, &e.Question, &e.GivenBack}, more...)
+		&e.Difficulty, &e.EstimateMicros, &e.EstimateReason, &e.Route, &e.DoNow, &e.SpentMicros, &e.QueuePos, &e.Doing, &e.StopAsked, &e.RouteChosen, &e.RunBranch, &e.Question, &e.GivenBack, &e.Categoria}, more...)
 }
 
 func scanEncargo(row pgx.Row) (Encargo, error) {
@@ -129,8 +133,8 @@ func (s *Store) CreateEncargo(ctx context.Context, e Encargo) (Encargo, error) {
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	var id int64
-	if err := tx.QueryRow(ctx, `INSERT INTO encargos (title, body, app, run_id, created_by, by_agent, org_id) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-		e.Title, e.Body, e.App, e.RunID, e.CreatedBy, e.ByAgent, orgOr(e.OrgID)).Scan(&id); err != nil {
+	if err := tx.QueryRow(ctx, `INSERT INTO encargos (title, body, app, run_id, created_by, by_agent, org_id, categoria) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+		e.Title, e.Body, e.App, e.RunID, e.CreatedBy, e.ByAgent, orgOr(e.OrgID), e.Categoria).Scan(&id); err != nil {
 		return e, err
 	}
 	if err := logEncargo(ctx, tx, id, e.CreatedBy, "created", ""); err != nil {
@@ -301,17 +305,31 @@ func (s *Store) EncargosToEstimate(ctx context.Context, limit int) ([]Encargo, e
 }
 
 // SaveEstimate keeps the estimator's answer (difficulty 0: it could not
-// estimate, and reason says why) and the route it implies, unless a person
-// chose one already.
-func (s *Store) SaveEstimate(ctx context.Context, id int64, difficulty int, micros int64, reason, route string) error {
+// estimate, and reason says why), the route it implies, unless a person
+// chose one already, and the category it proposes, unless the encargo has
+// one already (one it was created with, or a person's).
+func (s *Store) SaveEstimate(ctx context.Context, id int64, difficulty int, micros int64, reason, route, categoria string) error {
 	var d *int
 	var m *int64
 	if difficulty > 0 {
 		d, m = &difficulty, &micros
 	}
+	if !CategoriaValida(categoria) {
+		categoria = ""
+	}
 	_, err := s.pool.Exec(ctx, `UPDATE encargos SET difficulty = $2, estimate_micros = $3, estimate_reason = $4,
-		route = CASE WHEN route = '' THEN $5 ELSE route END, estimated_at = now() WHERE id = $1`, id, d, m, reason, route)
+		route = CASE WHEN route = '' THEN $5 ELSE route END, categoria = CASE WHEN categoria = '' THEN $6 ELSE categoria END,
+		estimated_at = now() WHERE id = $1`, id, d, m, reason, route, categoria)
 	return err
+}
+
+// SetEncargoCategoria is a person's (or an agent's) choice of an encargo's
+// category, in any state ("" leaves it without one); it is logged.
+func (s *Store) SetEncargoCategoria(ctx context.Context, id int64, who, categoria string) (Encargo, error) {
+	if !CategoriaValida(categoria) {
+		return Encargo{}, ErrCategoria
+	}
+	return s.change(ctx, id, who, "categoria", categoria, `UPDATE encargos SET categoria = $2, updated_at = now() WHERE id = $1`, id, categoria)
 }
 
 // RouteEncargo is a person's choice of who does a pending encargo: the

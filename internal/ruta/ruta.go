@@ -272,6 +272,7 @@ type Summary struct {
 	PorAgente  bool      `json:"por_agente"`
 	Hecho      bool      `json:"hecho,omitempty"`
 	Etiquetas  []string  `json:"etiquetas,omitempty"`
+	Categoria  string    `json:"categoria,omitempty"`  // its main theme (store.Categorias)
 	App        string    `json:"app,omitempty"`        // the app it is about
 	Descartado string    `json:"descartado,omitempty"` // why it was set aside
 	Cambio     time.Time `json:"actualizado"`
@@ -328,6 +329,8 @@ type buscarIn struct {
 	Texto  string `json:"texto,omitempty" jsonschema:"palabras a buscar en el título, el cuerpo o las etiquetas"`
 	Tipo   string `json:"tipo,omitempty" jsonschema:"decision, manual, pendiente, nota o vivido; vacío para todos"`
 	Limite int    `json:"limite,omitempty" jsonschema:"cuántas entradas, hasta 50 (20 si se omite)"`
+	// Categoria keeps only one category's (Ruta 277).
+	Categoria string `json:"categoria,omitempty" jsonschema:"solo las de una categoría: seguridad, interfaz, confiabilidad, velocidad, infraestructura, integracion, agentes o libro; ninguna para las que no tienen"`
 }
 
 type listaOut struct {
@@ -356,6 +359,7 @@ type anotarIn struct {
 	Titulo    string   `json:"titulo" jsonschema:"título corto"`
 	Cuerpo    string   `json:"cuerpo" jsonschema:"el contenido, en Markdown; en una decisión, incluya el porqué"`
 	Etiquetas []string `json:"etiquetas,omitempty" jsonschema:"palabras para encontrarla, p. ej. el nombre de una aplicación"`
+	Categoria string   `json:"categoria,omitempty" jsonschema:"su tema principal: seguridad, interfaz, confiabilidad, velocidad, infraestructura, integracion, agentes o libro; si se omite, sale de sus etiquetas"`
 	App       string   `json:"app,omitempty" jsonschema:"la aplicación de la que trata, si es de una: la entrada sale en su libreta"`
 	Rama      string   `json:"rama,omitempty" jsonschema:"la rama en que se trabaja, si ya hay una: su estado sale de sus ejecuciones, su integración y su versión"`
 }
@@ -365,6 +369,7 @@ type actualizarIn struct {
 	Titulo     *string   `json:"titulo,omitempty" jsonschema:"título nuevo"`
 	Cuerpo     *string   `json:"cuerpo,omitempty" jsonschema:"contenido nuevo (reemplaza al anterior, que se conserva en el historial)"`
 	Etiquetas  *[]string `json:"etiquetas,omitempty" jsonschema:"etiquetas nuevas"`
+	Categoria  *string   `json:"categoria,omitempty" jsonschema:"su tema principal: seguridad, interfaz, confiabilidad, velocidad, infraestructura, integracion, agentes o libro; vacío para ninguna"`
 	Hecho      *bool     `json:"hecho,omitempty" jsonschema:"en un pendiente: true cuando quedó hecho"`
 	App        *string   `json:"app,omitempty" jsonschema:"la aplicación de la que trata; vacío para ninguna"`
 	Rama       string    `json:"rama,omitempty" jsonschema:"una rama más en que se trabaja (las anteriores siguen ligadas)"`
@@ -385,7 +390,7 @@ func summary(e store.RutaEntry) Summary {
 		start = string(r[:200]) + "…"
 	}
 	return Summary{ID: e.ID, Tipo: e.Kind, Titulo: e.Title, Autor: e.Author, PorAgente: e.ByAgent, Hecho: e.Done,
-		Etiquetas: e.Tags, App: e.App, Descartado: e.Discarded, Cambio: e.UpdatedAt, Inicio: start}
+		Etiquetas: e.Tags, Categoria: e.Categoria, App: e.App, Descartado: e.Discarded, Cambio: e.UpdatedAt, Inicio: start}
 }
 
 // summaries is summary for each entry.
@@ -643,8 +648,45 @@ func (s *Server) buscar(ctx context.Context, k store.AgentKey, in buscarIn) (lis
 	if limit > 50 {
 		limit = 50
 	}
-	es, err := s.Store.SearchRuta(ctx, k.OrgID, in.Tipo, strings.TrimSpace(in.Texto), limit)
-	return listaOut{Entradas: summaries(es)}, err
+	cat, err := categoriaDe(in.Categoria, true)
+	if err != nil {
+		return listaOut{}, err
+	}
+	if cat == nil {
+		es, err := s.Store.SearchRuta(ctx, k.OrgID, in.Tipo, strings.TrimSpace(in.Texto), limit)
+		return listaOut{Entradas: summaries(es)}, err
+	}
+	// A category's: from more of them, the newest first, up to limit.
+	es, err := s.Store.SearchRuta(ctx, k.OrgID, in.Tipo, strings.TrimSpace(in.Texto), 500)
+	if err != nil {
+		return listaOut{}, err
+	}
+	keep := []store.RutaEntry{}
+	for _, e := range es {
+		if e.Categoria == *cat && len(keep) < limit {
+			keep = append(keep, e)
+		}
+	}
+	return listaOut{Entradas: summaries(keep)}, nil
+}
+
+// sinCategoria is how a search asks for the ones without a category.
+const sinCategoria = "ninguna"
+
+// categoriaDe reads a tool's categoria: nil when it says none ("" or,
+// in a search, all); else the category ("" for the ones without one,
+// "ninguna" in a search). An unknown one is an error that lists them.
+func categoriaDe(v string, busqueda bool) (*string, error) {
+	v = strings.ToLower(strings.TrimSpace(v))
+	switch {
+	case v == "" && busqueda:
+		return nil, nil
+	case v == sinCategoria && busqueda:
+		v = ""
+	case !store.CategoriaValida(v):
+		return nil, fmt.Errorf("categoría desconocida %q: use una de %s", v, strings.Join(store.Categorias, ", "))
+	}
+	return &v, nil
 }
 
 // leer (ruta_leer) reads one whole entry (not archived ones).
@@ -759,8 +801,12 @@ func (s *Server) anotar(ctx context.Context, k store.AgentKey, in anotarIn) (Ent
 	if err != nil {
 		return Entry{}, err
 	}
+	cat, err := categoriaDe(in.Categoria, false)
+	if err != nil {
+		return Entry{}, err
+	}
 	e, err := s.Store.AddRuta(ctx, store.RutaEntry{Kind: in.Tipo, Title: strings.TrimSpace(in.Titulo), Body: in.Cuerpo, Tags: tags,
-		Author: k.Name, ByAgent: true, CargoID: &c.ID, OrgID: k.OrgID, App: app})
+		Author: k.Name, ByAgent: true, CargoID: &c.ID, OrgID: k.OrgID, App: app, Categoria: *cat})
 	if err != nil {
 		return Entry{}, err
 	}
@@ -807,6 +853,13 @@ func (s *Server) actualizar(ctx context.Context, k store.AgentKey, in actualizar
 	}
 	if in.Etiquetas != nil {
 		e.Tags = cleanTags(*in.Etiquetas)
+	}
+	if in.Categoria != nil {
+		cat, err := categoriaDe(*in.Categoria, false)
+		if err != nil {
+			return Entry{}, err
+		}
+		e.Categoria = *cat
 	}
 	if in.Hecho != nil {
 		if e.Kind != store.KindPendiente {

@@ -57,6 +57,7 @@ var sucesos = map[string]string{
 	"created": "creado", "taken": "tomado", "waiting": "esperando", "resumed": "terminó la espera", "delivered": "entregado",
 	"reviewed": "revisado", "routed": "encaminado", "estimate": "pidió estimarlo otra vez", "sent": "lo mandó al agente de código", "returned": "devuelto", "released": "soltado", "cancelled": "cancelado",
 	"asked": "preguntó a la persona", "answered": "la persona contestó", "told": "la persona le dijo", "avance": "avance",
+	"categoria": "cambió su categoría",
 }
 
 // EncargoOut is an encargo as agents see it.
@@ -65,6 +66,7 @@ type EncargoOut struct {
 	Titulo     string   `json:"titulo"`
 	Cuerpo     string   `json:"cuerpo,omitempty"`
 	App        string   `json:"app,omitempty"`
+	Categoria  string   `json:"categoria,omitempty"` // its main theme (store.Categorias)
 	Ejecucion  *int64   `json:"ejecucion,omitempty"`
 	Estado     string   `json:"estado"`
 	CreadoPor  string   `json:"creado_por"`
@@ -112,7 +114,7 @@ type SucesoOut struct {
 }
 
 func encargoOut(e store.Encargo, full bool) EncargoOut {
-	o := EncargoOut{ID: e.ID, Titulo: e.Title, App: e.App, Ejecucion: e.RunID, Estado: estados[e.Status], CreadoPor: e.CreatedBy,
+	o := EncargoOut{ID: e.ID, Titulo: e.Title, App: e.App, Categoria: e.Categoria, Ejecucion: e.RunID, Estado: estados[e.Status], CreadoPor: e.CreatedBy,
 		Agente: e.KeyName, EsperaA: e.WaitingRun, Resultado: e.Result, Enlaces: e.Links, Comentario: e.Comment, Actualizado: e.UpdatedAt,
 		Dificultad: e.Difficulty, Razon: e.EstimateReason, Para: rutas[e.Route]}
 	if e.EstimateMicros != nil {
@@ -133,6 +135,8 @@ func encargoOut(e store.Encargo, full bool) EncargoOut {
 
 type encargosIn struct {
 	Todos bool `json:"todos,omitempty" jsonschema:"también los revisados y cancelados"`
+	// Categoria keeps only one category's (Ruta 277).
+	Categoria string `json:"categoria,omitempty" jsonschema:"solo los de una categoría: seguridad, interfaz, confiabilidad, velocidad, infraestructura, integracion, agentes o libro; ninguna para los que no tienen"`
 }
 
 type encargosOut struct {
@@ -147,6 +151,8 @@ type crearEncargoIn struct {
 	Titulo string `json:"titulo" jsonschema:"qué hay que hacer, corto"`
 	Cuerpo string `json:"cuerpo,omitempty" jsonschema:"el detalle: qué se sabe, dónde mirar, cómo saber que quedó"`
 	App    string `json:"app,omitempty" jsonschema:"la aplicación, si es de una"`
+	// Categoria is its main theme ("" leaves it to the estimator).
+	Categoria string `json:"categoria,omitempty" jsonschema:"su tema principal: seguridad, interfaz, confiabilidad, velocidad, infraestructura, integracion, agentes o libro; si se omite, la propone el estimador"`
 }
 
 type esperarIn struct {
@@ -232,12 +238,23 @@ func stateErr(e store.Encargo, k store.AgentKey, want string) error {
 
 // encargosListar (encargos_listar) lists encargos the key may see.
 func (s *Server) encargosListar(ctx context.Context, k store.AgentKey, in encargosIn) (encargosOut, error) {
-	list, err := s.Encargos.ListEncargos(ctx, k.OrgID, !in.Todos, 50)
+	cat, err := categoriaDe(in.Categoria, true)
+	if err != nil {
+		return encargosOut{}, err
+	}
+	n := 50
+	if cat != nil {
+		n = 200 // a category's: from more of them, up to 50
+	}
+	list, err := s.Encargos.ListEncargos(ctx, k.OrgID, !in.Todos, n)
 	if err != nil {
 		return encargosOut{}, err
 	}
 	out := encargosOut{Encargos: []EncargoOut{}}
 	for _, e := range list {
+		if cat != nil && (e.Categoria != *cat || len(out.Encargos) >= 50) {
+			continue
+		}
 		if e.App == "" || k.AllowsApp(e.App) {
 			out.Encargos = append(out.Encargos, encargoOut(e, false))
 		}
@@ -271,7 +288,11 @@ func (s *Server) encargoCrear(ctx context.Context, k store.AgentKey, in crearEnc
 	if err := checkText(in.Titulo, in.Cuerpo, nil); err != nil {
 		return EncargoOut{}, err
 	}
-	e, err := s.Encargos.CreateEncargo(ctx, store.Encargo{Title: strings.TrimSpace(in.Titulo), Body: in.Cuerpo, App: app, CreatedBy: askedBy(k), ByAgent: true, OrgID: k.OrgID})
+	cat, err := categoriaDe(in.Categoria, false)
+	if err != nil {
+		return EncargoOut{}, err
+	}
+	e, err := s.Encargos.CreateEncargo(ctx, store.Encargo{Title: strings.TrimSpace(in.Titulo), Body: in.Cuerpo, App: app, CreatedBy: askedBy(k), ByAgent: true, OrgID: k.OrgID, Categoria: *cat})
 	if err != nil {
 		return EncargoOut{}, err
 	}
