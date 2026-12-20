@@ -6,7 +6,7 @@ import { test, expect, vigilar } from "./vigia";
 // run in name order: by now nueva-app.spec.ts has made the apps. The test
 // server runs nothing, so what runs, what waits and yesterday's numbers are
 // the page's own.
-const estadoVecina = fileURLToPath(new URL(`${process.env.INTERFAZ_ESTADO ?? "."}/.estado-vecina.json`, import.meta.url));
+const estadoVecina = fileURLToPath(new URL(".estado-vecina.json", import.meta.url));
 const hace = (s: number) => new Date(Date.now() - s * 1000).toISOString();
 
 test("the day's cards: In progress, Waits for your review and Requires attention, each with its links", async ({ page, problemas }, info) => {

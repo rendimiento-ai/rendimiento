@@ -1,3 +1,2 @@
 - **Infrastructure:** the nodes, the capacity, the network, the servers of your own and the infrastructure agent have their own page, and each node has one too.
 - **Environment:** its state, connections, backups, updates, add-ons and settings each have their own address, in the Cotija design.
-- **For who develops rendimiento:** the browser tests of both languages are one step, `interfaz`, that runs them at the same time; it prepares everything once.
