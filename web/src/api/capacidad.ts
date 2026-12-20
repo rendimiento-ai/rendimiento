@@ -99,6 +99,30 @@ export interface SugerirCapacidad {
   sugerencias: SugerenciaCapacidad[];
 }
 
+/** What a step asks for, used and would ask for: CPU in milli-cores, memory in bytes (encargo 189). */
+export interface MedidaRecurso {
+  pide: number;
+  uso: number;
+  pediria: number;
+  porque: "aprendiendo" | "uso" | "esperando" | "bajando" | "tope" | "memoria" | "tiempo" | "turno" | "fijado";
+}
+export interface PasoMedido {
+  paso: string;
+  /** Empty before its first measure. */
+  arch?: string;
+  /** Good runs it needs before its use counts, and how many it has (20 at most). */
+  necesita: number;
+  buenas: number;
+  cpu: MedidaRecurso;
+  memoria: MedidaRecurso;
+}
+export interface MedidaDeApp {
+  /** Whether the platform has a metrics store: without it nothing is measured. */
+  metricas: boolean;
+  pasos: PasoMedido[];
+}
+
 export default {
   nodos: (app: string) => request<NodosDeApp>("GET", `/api/apps/${app}/nodos`),
+  medida: (app: string) => request<MedidaDeApp>("GET", `/api/apps/${app}/medida`),
 };

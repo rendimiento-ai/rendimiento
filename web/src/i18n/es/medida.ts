@@ -1,0 +1,21 @@
+// Spanish for what an app's steps use (see ../es.ts).
+export default {
+  "What its steps use": "Lo que usan sus pasos",
+  "What each test and task asks for, what it really used and what it would ask for. This only informs: each step still asks for what rendimiento.yaml says.": "Lo que pide cada prueba y cada tarea, lo que usó de verdad y lo que pediría. Esto solo informa: cada paso sigue pidiendo lo que dice rendimiento.yaml.",
+  "This platform has no metrics store (METRICS_URL), so nothing new is measured.": "Esta plataforma no tiene base de métricas (METRICS_URL), así que no se mide nada nuevo.",
+  "Nothing measured yet. Each step is measured about two minutes after it ends; those under a minute are too short to measure.": "Todavía no hay nada medido. Cada paso se mide unos dos minutos después de terminar; los de menos de un minuto son muy cortos para medirlos.",
+  "asks for {n}": "pide {n}",
+  "asks for nothing": "no pide nada",
+  "used {n} in its last good run": "usó {n} en su última ejecución buena",
+  "used {n} in its last {runs} good runs": "usó {n} en sus últimas {runs} ejecuciones buenas",
+  "would ask for {n}": "pediría {n}",
+  "It uses less. Coming down waits for 10 good runs.": "Usa menos. Para bajar espera 10 ejecuciones buenas.",
+  "It comes down slowly, 15% at a time at most.": "Baja despacio, a lo más 15 % por vez.",
+  "It reached its limit: it needs more than was measured.": "Topó con su límite: necesita más de lo que se midió.",
+  "It ran out of memory.": "Se quedó sin memoria.",
+  "It ran out of time with its processor busy.": "Se le acabó el tiempo con el procesador ocupado.",
+  "It takes longer on the same node, short of processor.": "Tarda más en el mismo nodo y le falta turno de procesador.",
+  "Set by hand.": "Fijado a mano.",
+  "Still learning: {n} of the {need} good runs it needs.": "Todavía aprende: lleva {n} de las {need} ejecuciones buenas que necesita.",
+  "Not measured yet.": "Todavía sin medir.",
+} satisfies Record<string, string>;
