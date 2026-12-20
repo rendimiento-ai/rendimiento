@@ -563,6 +563,9 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	executor.Disco = capacity.Disco
 	executor.ARatos = capacity.ARatos
 	executor.Caches = capacity.Caches
+	// The CI caches on the nodes' disks (Ruta 358): measured and cleaned by
+	// the process that runs the queue, which sets each step's cache aside.
+	cachesCI := &platform.CachesCI{Store: st, Cluster: executor, Disco: capacity.Disco, Log: log.With("component", "ci-caches")}
 	p.Runner = pipeline.NewRunner(executor, p, parallel)
 	p.Runner.Log = log.With("component", "runner")
 	// The cluster's package mirrors (ESPEJO_*, encargo 114): every step gets them.
@@ -595,7 +598,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 		BookURL: os.Getenv("BOOK_URL"), BookURLEs: os.Getenv("BOOK_URL_ES"),
 		Platform: p, Store: st, Kube: kube, GitHub: holder, GitLab: gitlabForja, Bitbucket: bitbucketForja, Forgejo: forgejoForja, Credentials: creds, DNS: dnsProvider, Log: log,
 		SSO:     api.NewSSOSignIn(ssoKeys),
-		BaseURL: baseURL, AllowedUsers: users, SetupToken: os.Getenv("SETUP_TOKEN"), Capacity: capacity, Settings: settings,
+		BaseURL: baseURL, AllowedUsers: users, SetupToken: os.Getenv("SETUP_TOKEN"), Capacity: capacity, Caches: executor, Settings: settings,
 		AppName: env("GITHUB_APP_NAME", "rendimiento"), UI: web.Dist(),
 		Catalog:  &catalog.Builder{Kube: kube},
 		Renovate: renovateRunner,
@@ -1226,6 +1229,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 					log.Info("removed build pods left by the previous process", "count", n)
 				}
 				log.Info("starting CI worker", "maxParallelSteps", parallel)
+				go cachesCI.Run(ctx)
 				p.Work(ctx)
 			})
 		}
