@@ -1,0 +1,1 @@
+- **Time zones:** the platform carries its own again: the deliveries in Numbers open, and the visits, the summary and the hours of a permission rule follow the chosen zone instead of UTC.
