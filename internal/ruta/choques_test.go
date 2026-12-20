@@ -45,6 +45,11 @@ func TestChoquesOut(t *testing.T) {
 	if !strings.Contains(o.Aviso, "Actualícela sin esperar") || !strings.Contains(o.Aviso, "carrito") || !strings.Contains(o.Aviso, "ya se lo pidió") {
 		t.Fatalf("aviso %q", o.Aviso)
 	}
+	// In the integration queue it is not told to bring main in.
+	uno.EnCola = true
+	if o := choquesOut(m, uno); o.Aviso != "" || !strings.Contains(o.Dice[0], "está en la cola de integración") {
+		t.Fatalf("in the queue: %q, aviso %q", o.Dice, o.Aviso)
+	}
 
 	dos, _ := m.Of(2)
 	o = choquesOut(m, dos)

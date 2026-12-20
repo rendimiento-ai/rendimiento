@@ -10,7 +10,7 @@
 //
 // Merge is git merge-tree's question, asked without git: the platform's
 // image has none, so the files come from the forja, as for the merges
-// rendimiento already makes by itself (platform.resolveAddOnly) and the
+// rendimiento already makes by itself (platform.resolveConflict) and the
 // coding agent's (internal/mezcla). Build is pure.
 package choques
 
@@ -232,6 +232,9 @@ type Encargo struct {
 	// Pedido: a person asked its agent to update its branch (the
 	// platform's, not Build's).
 	Pedido *Pedido `json:"pedido,omitempty"`
+	// EnCola: its pull request waits in the app's integration queue, which
+	// makes the merge itself (encargo 184).
+	EnCola bool `json:"enCola,omitempty"`
 }
 
 // Mapa is an app's ready encargos in the suggested order to merge them.

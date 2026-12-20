@@ -129,6 +129,7 @@ export interface ChoquesEncargo {
   of: number;
   despues?: number[];
   pedido?: { at: string; answered: boolean };
+  enCola?: boolean; // the integration queue has it and makes the merge itself (encargo 184)
 }
 
 /** An app's ready encargos in the order to merge them (internal/choques.Mapa): avances are the encargos merged since some ready ones conflicted with them, which now conflict with the default branch. */

@@ -479,6 +479,7 @@ The database, the secrets key, the mode and the role change only with Helm: with
 | BuildKit daemons | the `buildkit` add-on (`example/gitops/buildkit/`): a StatefulSet with one daemon per worker node, and one on a [node «a ratos»](#nodes-a-ratos) |
 | Railpack CLI image | `make railpack-image` from `deploy/railpack/Dockerfile`, checksum-pinned |
 | Railpack frontend | pulled by BuildKit from `ghcr.io/railwayapp/railpack-frontend` at the pinned version |
+| Mergiraf, in the platform's image | pinned by version and sha256 in `hack/mergiraf.sh`; a program of its own (GPL-3.0-only), about 80 MB (7.5 MB compressed) |
 | Clone and build client images | `alpine/git`, `moby/buildkit` (the client must match the daemon's version) |
 
 ### Nodes «a ratos» {#nodes-a-ratos}

@@ -306,6 +306,7 @@ export default {
   "update it after {list}": "actualizar después del {list}",
   "Its agent answered: it is updating the branch.": "Su agente respondió: está actualizando la rama.",
   "Its agent was asked to update it {ago}.": "Se le pidió a su agente que la actualice {ago}.",
+  "Conflicts with main in {files}: the integration queue sees to it": "Choca con main en {files}: la cola de integración lo atiende",
   "Ask it to update it": "Pedir que la actualice",
   "Suggested order to merge in {app}": "Orden sugerido para integrar en {app}",
   "Suggested order to merge": "Orden sugerido para integrar",

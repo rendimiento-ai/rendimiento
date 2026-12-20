@@ -35,12 +35,32 @@ Dos ramas pueden pasar solas y romper una prueba en cuanto entran las dos: una c
 Con la cola, lo que rendimiento integraría no entra de inmediato:
 
 - La solicitud entra a la cola de la app con la confirmación que se aprobó, en el orden de los síes. Varias aprobadas al mismo tiempo entran en el [orden sugerido](agents.md) de los encargos listos.
-- Para la primera de la cola, rendimiento mezcla la rama principal con ella en una rama temporal (`rendimiento-integracion/…`, que se borra después) y corre los pasos de la app sobre esa confirmación. De ella no se despliega nada.
+- Para la primera de la cola, rendimiento mezcla la rama principal con ella en una rama temporal (`rendimiento-integracion/…`, que se borra después) y corre los pasos de la app sobre esa confirmación. De ella no se despliega nada. Ninguna rama tiene que traer la rama principal para entrar: la cola arma la mezcla, y mientras una rama está en ella a nadie se le pide que la actualice.
 - Si pasan y la rama principal sigue en la confirmación sobre la que corrieron, la solicitud se integra en la confirmación aprobada, como arriba. Si la rama principal avanzó entretanto, el candidato se arma otra vez encima de ella y se vuelve a probar.
-- Si fallan, la solicitud sale de la cola y no se integra; la ejecución de la rama dice *pasó sola, pero sus pruebas fallaron encima de la rama principal*, con los pasos y la ejecución del candidato. El agente del encargo que entregó la rama recibe un comentario en él, como el que deja **Pedir que la actualice**: traer la rama principal, corregir lo que se rompe y volver a correr sus pruebas. Su nueva confirmación necesita otra vez el sí de una persona para entrar a la cola. Si la solicitud ya no entra limpia en la rama principal, que avanzó mientras esperaba, pasa lo mismo con el choque.
-- Se prueba una solicitud a la vez, así que cada integración espera una ejecución más. La página de la ejecución, la fila del encargo y **Entregas → Abiertas** dicen dónde está cada una: *En la cola, turno 2*, probándose ahora, o fuera de la cola y por qué.
+- Si fallan, la solicitud sale de la cola y no se integra; la ejecución de la rama dice *pasó sola, pero sus pruebas fallaron encima de la rama principal*, con los pasos y la ejecución del candidato. El agente del encargo que entregó la rama recibe un comentario en él, como el que deja **Pedir que la actualice**: traer la rama principal, corregir lo que se rompe y volver a correr sus pruebas. Su nueva confirmación necesita otra vez el sí de una persona para entrar a la cola.
+- Si la solicitud ya no entra limpia en la rama principal, que avanzó mientras esperaba, rendimiento intenta resolver el choque; vea [Cuando una choca](#queue-conflicts).
+- La página de la ejecución, la fila del encargo y **Entregas → Abiertas** dicen dónde está cada una: *En la cola, turno 2*, probándose ahora y con cuáles delante, ya aprobada y en espera de ellas, o fuera de la cola y por qué.
+
+**Varias a la vez.** **Cuántas se prueban a la vez** (3 si no se cambia, de 1 a 5) deja que la cola apueste a que las de adelante pasan: la segunda se prueba encima de la rama principal *y* de la primera; la tercera, encima de las dos. Entran de todos modos una por una, en orden, y la rama principal solo avanza a archivos que una ejecución aprobó:
+
+- Cuando la primera pasa y entra, la rama principal tiene exactamente los archivos con los que se probó la segunda (rendimiento compara los árboles de las confirmaciones), así que su prueba vale y también entra.
+- Cuando una falla con otras todavía delante, las de atrás se prueban otra vez sin ella y sus ejecuciones anteriores se detienen. La que falló se decide cuando las de adelante entran o salen: si entraron, deja la cola; si alguna salió, se prueba otra vez sin ella.
+- Una que choca con una solicitud de adelante, y no con la rama principal, la espera, y las de atrás siguen.
+- Si la rama principal avanza por otro camino, la cola se arma otra vez encima de ella. Si avanzó a los mismos archivos (alguien integró a mano la primera), nada se vuelve a probar.
+
+El número es un tope. La cola nunca prepara más candidatos de los que permite **Ejecuciones de una aplicación a la vez** ([Capacidad](../environment/deploy.md#capacity); 2 si no se cambia), así que súbalo para tener tres en pruebas. Mientras algún paso lleve más de un minuto en espera de un nodo, solo se prepara la primera; las que ya corren siguen. Un candidato cuesta una ejecución, y uno que se arma de nuevo cuesta otra: una aplicación cuyas ramas aprobadas suelen fallar juntas gasta menos con **Solo la primera**, de una en una.
 
 La rama principal solo recibe lo que pasó encima de ella. La revisión de que no se movió se hace justo antes de pedirle a GitHub que integre: un envío a la rama principal en el segundo que hay entre las dos no se prueba junto, y la propia ejecución de la rama principal lo prueba como siempre.
+
+#### Cuando una choca {#queue-conflicts}
+
+Cuando una solicitud ya no entra limpia en la rama principal, rendimiento prueba, en orden y archivo por archivo:
+
+1. **Líneas agregadas.** Si los dos lados solo agregaron líneas en los mismos lugares, conserva las dos, como en cualquier app que integra por sí sola (arriba).
+2. **Sintaxis.** Si no basta, junta el archivo leyendo su sintaxis con [Mergiraf](https://mergiraf.org): dos claves nuevas en el mismo mapa de Go, cuyos valores gofmt volvió a alinear; dos nombres agregados a una misma importación. Se intenta en Go, TypeScript, JavaScript, JSON, CSS, Markdown y YAML. El resultado solo se acepta si cada línea es de uno de los dos lados (sin contar espacios ni la coma final) y no falta ninguna que los dos tengan; un archivo de Go queda como lo deja gofmt. Una lista escrita en una sola línea se deja a una persona, porque ahí el orden puede importar.
+3. **Un agente.** Si algo sigue chocando, no se confirma nada: la solicitud sale de la cola y el choque pasa a un encargo con la rama y los archivos. Es el encargo abierto de la rama, si tiene uno, o uno nuevo que se trabaja en esa misma rama. Se calcula y se reparte como cualquier otro: el agente de código de la plataforma lo toma solo si la página de IA se lo permite. Las actualizaciones de dependencias se dejan a su herramienta, que rehace su rama.
+
+Lo que resuelve rendimiento queda en la rama como una confirmación de mezcla que dice qué método resolvió qué archivos. Se prueba completa en la rama, conserva el sí que ya tenía porque no trae nada nuevo, y cuando pasa vuelve a la cola, al final, para probarse encima de la rama principal. Lo que resuelve un agente necesita otra vez el sí de una persona. Las demás siguen mientras tanto. Una solicitud que choca con otra de adelante solo espera: todavía no hay nada que resolver, porque la de adelante puede no entrar.
 
 ### Solo abrir la solicitud {#just-opening-the-pull-request}
 

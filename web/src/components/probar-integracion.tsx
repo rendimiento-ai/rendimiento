@@ -30,6 +30,7 @@ export function ProbarIntegracion({ app, run }: { app: App; run: Run }) {
     queued: t("Waiting for an integration candidate"),
     testing: t("Integration candidate in CI"),
     passed: t("Integration candidate passed CI"),
+    unsure: t("Integration candidate did not pass CI"),
     failed: t("Integration candidate did not pass CI"),
     superseded: t("The pull request changed or closed."),
     merged: t("Merged"),

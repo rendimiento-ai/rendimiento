@@ -618,8 +618,15 @@ func (s *Server) putAppIntegrationQueue(w http.ResponseWriter, r *http.Request, 
 	}
 	var in struct {
 		On bool `json:"on"`
+		// Size is how many are tested at once, each on top of the ones
+		// ahead of it (encargo 184); 0 or left out keeps it.
+		Size int `json:"size"`
 	}
 	if !readJSON(w, r, &in) {
+		return
+	}
+	if in.Size < 0 || in.Size > store.MaxIntegrationQueue {
+		httpError(w, http.StatusBadRequest, "the integration queue tests from 1 to 5 at once")
 		return
 	}
 	if in.On && (s.Platform == nil || !s.Platform.PuedeColaIntegra(a)) {
@@ -630,7 +637,13 @@ func (s *Server) putAppIntegrationQueue(w http.ResponseWriter, r *http.Request, 
 		httpError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	s.Log.Info("app integration queue set", "app", a.Name, "on", in.On, "by", login)
+	if in.Size > 0 {
+		if err := s.Store.SetAppIntegrationQueueSize(r.Context(), a.ID, in.Size); err != nil {
+			httpError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+	}
+	s.Log.Info("app integration queue set", "app", a.Name, "on", in.On, "size", in.Size, "by", login)
 	w.WriteHeader(http.StatusNoContent)
 }
 

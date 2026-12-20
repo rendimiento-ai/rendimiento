@@ -31,10 +31,10 @@ import (
 // fix it, the way "Ask it to update it" does (encargo 109). The default
 // branch only ever gets what passed on top of it.
 //
-// One candidate is tested at a time, in the order they were approved; the
-// ones approved in the same minute go in the order the conflicts box
-// suggests (encargo 109). Testing several at once, each on top of the ones
-// ahead of it, is encargo 184's.
+// They go in the order they were approved; the ones approved in the same
+// minute, in the order the conflicts box suggests (encargo 109). How several
+// are tested at once, each on top of the ones ahead of it, is in
+// cola_especula.go (encargo 184).
 
 // colaIntegra says whether the app merges through its integration queue:
 // it merges by itself, it asked for the queue, and its forja can make a
@@ -113,9 +113,9 @@ type listoParaIntegrar struct {
 }
 
 // integrarCandidato merges a queued pull request whose candidate passed on
-// top of the default branch, which is still base: GitHub merges the head
-// that was approved, never a newer one.
-func (p *Platform) integrarCandidato(ctx context.Context, app *store.App, repo forja.Repos, item store.IntegrationRequest) error {
+// top of the default branch, which is at main and holds the files of its
+// base: GitHub merges the head that was approved, never a newer one.
+func (p *Platform) integrarCandidato(ctx context.Context, app *store.App, repo forja.Repos, item store.IntegrationRequest, main string) error {
 	if !mergesItself(app) {
 		// Nobody merges by itself any more: the pull request waits for a person.
 		return p.Store.RetireIntegrationCandidate(ctx, item, "superseded")
@@ -142,6 +142,7 @@ func (p *Platform) integrarCandidato(ctx context.Context, app *store.App, repo f
 		p.Log.Error("integration queue: record the merge", "app", app.Name, "pull", item.Pull, "err", err)
 	}
 	p.noteMerged(ctx, app, item.Branch, item.Head, now)
+	p.choqueResueltoEnLaRama(ctx, app, item.Pull, item.Branch, item.Head)
 	p.integradaConPolitica(ctx, app, source, now)
 	if err := repo.DeleteBranch(ctx, app.InstallationID, app.Repo, item.Branch); err != nil {
 		p.Log.Warn("merge: delete the branch", "app", app.Name, "branch", item.Branch, "err", err)
@@ -151,8 +152,8 @@ func (p *Platform) integrarCandidato(ctx context.Context, app *store.App, repo f
 	// The tested commit and the merged one have the same files only if
 	// nothing else went into the default branch in between.
 	if head, err := repo.BranchSHA(ctx, app.InstallationID, app.Repo, app.DefaultBranch); err == nil {
-		if parent, err := repo.FirstParent(ctx, app.InstallationID, app.Repo, head); err == nil && parent != "" && parent != item.Base && head != item.Head {
-			p.Log.Warn("integration queue: the default branch moved while merging", "app", app.Name, "pull", item.Pull, "tested_on", shortSHA(item.Base), "parent", shortSHA(parent))
+		if parent, err := repo.FirstParent(ctx, app.InstallationID, app.Repo, head); err == nil && parent != "" && parent != main && head != item.Head {
+			p.Log.Warn("integration queue: the default branch moved while merging", "app", app.Name, "pull", item.Pull, "tested_on", shortSHA(main), "parent", shortSHA(parent))
 		}
 	}
 	p.Log.Info("integration queue: merged", "app", app.Name, "branch", item.Branch, "pull", item.Pull, "candidate_run", item.RunID)
@@ -161,34 +162,74 @@ func (p *Platform) integrarCandidato(ctx context.Context, app *store.App, repo f
 
 // integracionFallida takes a pull request out of the queue because its
 // candidate failed on top of the default branch (candidate is its run), or
-// because it no longer merges with it (candidate nil): its run says so, and
-// the agent of its encargo is asked to update the branch.
+// because it no longer merges with it (candidate nil). A conflict is
+// resolved if rendimiento can (resolveConflict): the merge is committed on
+// the branch, tested as any of its commits, and comes back to the queue when
+// it passes, with what its app asks for to go in. Else the run says so, and
+// an agent is asked to update the branch; the queue goes on either way.
 func (p *Platform) integracionFallida(ctx context.Context, app *store.App, item store.IntegrationRequest, candidate *store.Run) error {
+	if candidate == nil && item.Publish {
+		return p.integracionChoca(ctx, app, item)
+	}
 	if err := p.Store.RetireIntegrationCandidate(ctx, item, "failed"); err != nil {
 		return err
 	}
-	if !item.Publish {
+	if !item.Publish || candidate == nil {
 		return nil // a test a person asked for: its page says how it went
 	}
 	source, err := p.Store.RunAt(ctx, app.ID, item.Branch, item.Head)
 	if err != nil {
 		return err
 	}
-	var failed []string
-	state, msg := store.MergeConflict, M("pull request #%d conflicts with %s, which moved while it waited in the integration queue: not merged", item.Pull, app.DefaultBranch)
-	if candidate == nil {
-		p.choqueVisto(ctx, app, item.Branch, item.Head)
-	} else {
-		failed, _ = p.Store.FailedSteps(ctx, candidate.ID)
-		steps := strings.Join(failed, ", ")
-		if steps == "" {
-			steps = string(candidate.Status)
-		}
-		state, msg = store.MergeBroke, M("pull request #%d passed alone, but its tests failed on top of %s in run #%d (%s): not merged", item.Pull, app.DefaultBranch, candidate.ID, steps)
+	failed, _ := p.Store.FailedSteps(ctx, candidate.ID)
+	steps := strings.Join(failed, ", ")
+	if steps == "" {
+		steps = string(candidate.Status)
 	}
+	state, msg := store.MergeBroke, M("pull request #%d passed alone, but its tests failed on top of %s in run #%d (%s): not merged", item.Pull, app.DefaultBranch, candidate.ID, steps)
 	p.anotarFusion(ctx, app, source, item.Pull, state, msg)
 	p.avisarAgente(ctx, app, item, candidate, failed)
 	p.Log.Info("integration queue: left the queue", "app", app.Name, "branch", item.Branch, "pull", item.Pull, "state", state)
+	return nil
+}
+
+// integracionChoca takes out of the queue a pull request that does not merge
+// with the default branch, resolved by rendimiento or handed to an agent.
+func (p *Platform) integracionChoca(ctx context.Context, app *store.App, item store.IntegrationRequest) error {
+	p.choqueVisto(ctx, app, item.Branch, item.Head) // for the app's trend (encargo 183)
+	source, err := p.Store.RunAt(ctx, app.ID, item.Branch, item.Head)
+	if err != nil {
+		return err
+	}
+	if !mergesItself(app) {
+		// Nobody merges by itself any more: its branch is not touched.
+		if err := p.Store.RetireIntegrationCandidate(ctx, item, "failed"); err != nil {
+			return err
+		}
+		p.anotarFusion(ctx, app, source, item.Pull, store.MergeConflict, M("pull request #%d conflicts with %s: not merged", item.Pull, app.DefaultBranch))
+		return nil
+	}
+	sha, joined, conflicts, err := p.resolveConflict(ctx, app, source, item.Branch)
+	if err == nil && sha != "" {
+		if err := p.Store.RetireIntegrationCandidate(ctx, item, "superseded"); err != nil {
+			return err
+		}
+		p.anotarFusion(ctx, app, source, item.Pull, store.MergeResolved, joined.mensaje(item.Pull, app.DefaultBranch, sha))
+		p.resuelto(ctx, app, source, item.Branch, sha, joined)
+		p.Log.Info("integration queue: conflict resolved", "app", app.Name, "branch", item.Branch, "pull", item.Pull, "sha", shortSHA(sha))
+		return nil
+	}
+	if errors.Is(err, forja.ErrConflict) {
+		return nil // the branch moved meanwhile: the next look takes it out
+	}
+	if err != nil {
+		p.Log.Info("integration queue: could not join the conflict", "app", app.Name, "pull", item.Pull, "err", err)
+	}
+	if err := p.Store.RetireIntegrationCandidate(ctx, item, "failed"); err != nil {
+		return err
+	}
+	p.anotarFusion(ctx, app, source, item.Pull, store.MergeConflict, p.choca(ctx, app, source, item.Pull, item.Branch, conflicts))
+	p.Log.Info("integration queue: left the queue", "app", app.Name, "branch", item.Branch, "pull", item.Pull, "state", store.MergeConflict, "files", conflicts)
 	return nil
 }
 
@@ -215,20 +256,13 @@ func (p *Platform) avisarAgente(ctx context.Context, app *store.App, item store.
 	if err != nil || e.App != app.Name || e.OrgID != app.OrgID {
 		return
 	}
-	var body string
-	if candidate != nil {
-		steps := strings.Join(failed, ", ")
-		if steps == "" {
-			steps = "sin paso marcado"
-		}
-		body = fmt.Sprintf("Su rama %s pasó sola, pero al probarla encima de %s falló en la ejecución %d (%s), así que salió de la cola de integración y no se integró. "+
-			"Traiga %s a su rama, corrija lo que se rompe al juntarlas y vuelva a correr sus pruebas. Cuando pase, una persona la aprueba otra vez y vuelve a la cola. Luego responda este comentario.",
-			item.Branch, app.DefaultBranch, candidate.ID, steps, app.DefaultBranch)
-	} else {
-		body = fmt.Sprintf("Su rama %s ya no entra limpia en %s: %s avanzó mientras esperaba en la cola de integración, y no se integró. "+
-			"Traiga %s a su rama, resuelva el choque y vuelva a correr sus pruebas. Cuando pase, una persona la aprueba otra vez y vuelve a la cola. Luego responda este comentario.",
-			item.Branch, app.DefaultBranch, app.DefaultBranch, app.DefaultBranch)
+	steps := strings.Join(failed, ", ")
+	if steps == "" {
+		steps = "sin paso marcado"
 	}
+	body := fmt.Sprintf("Su rama %s pasó sola, pero al probarla encima de %s falló en la ejecución %d (%s), así que salió de la cola de integración y no se integró. "+
+		"Traiga %s a su rama, corrija lo que se rompe al juntarlas y vuelva a correr sus pruebas. Cuando pase, una persona la aprueba otra vez y vuelve a la cola. Luego responda este comentario.",
+		item.Branch, app.DefaultBranch, candidate.ID, steps, app.DefaultBranch)
 	if _, err := p.Store.ComentarEncargo(ctx, app.OrgID, n, "rendimiento", body); err != nil {
 		p.Log.Warn("integration queue: could not tell the agent", "app", app.Name, "encargo", n, "err", err)
 	}

@@ -25,8 +25,17 @@ ARG TARGETOS TARGETARCH
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w -X main.version=${VERSION:-${GIT_SHA:-dev}}" -o /out/rendimiento ./cmd/rendimiento
 
+# The syntax merge of the integration queue (internal/platform/sintaxis.go),
+# for the image's architecture: a static program, pinned by its sha256.
+FROM --platform=$BUILDPLATFORM alpine/git:v2.56.1 AS mergiraf
+ARG TARGETARCH
+COPY hack/mergiraf.sh /mergiraf.sh
+RUN sh /mergiraf.sh "$TARGETARCH" /out
+
 # The internal publisher executes Git to update the approved refs atomically.
 FROM alpine/git:v2.56.1
+COPY --from=mergiraf /out/mergiraf /usr/local/bin/mergiraf
+COPY --from=mergiraf /out/mergiraf.NOTICE /usr/share/licenses/mergiraf/NOTICE
 COPY --from=build /out/rendimiento /rendimiento
 USER 65532:65532
 EXPOSE 8080 9090

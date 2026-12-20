@@ -79,7 +79,7 @@ tasks:
     image: golang:1.27
     command: CI_PARTE=plataforma hack/ci-test.sh
     when: always
-    watch: [internal, api, cmd, web/embed.go, hack/ci-test.sh, hack/modulos-go.sh, go.mod, go.sum]
+    watch: [internal, api, cmd, web/embed.go, hack/ci-test.sh, hack/mergiraf.sh, hack/modulos-go.sh, go.mod, go.sum]
     postgres: true
     cache: true
     resources: { cpu: "1", cpuLimit: "2", memory: 2Gi, memoryLimit: 4Gi }

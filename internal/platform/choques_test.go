@@ -11,7 +11,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/store"
 )
 
-func TestResolveAddOnly(t *testing.T) {
+func TestResolveConflict(t *testing.T) {
 	const base, ours, main = "base", "ours", "999999999999999999999999999999999999999" + "9"
 	menu := "nav:\n  - Roadmap: roadmap.md\n  - Open source: open-source.md\n"
 	f := &fakeGitHub{base: base, files: map[string]fstest.MapFS{
@@ -28,8 +28,8 @@ func TestResolveAddOnly(t *testing.T) {
 	app := &store.App{Name: "choques", Repo: "o/choques", DefaultBranch: "main"}
 	run := &store.Run{SHA: ours, Branch: "previews"}
 
-	sha, joined, conflicts, err := p.resolveAddOnly(context.Background(), app, run, "previews")
-	if err != nil || sha == "" || len(conflicts) != 0 || strings.Join(joined, ",") != "es.ts,mkdocs.yml" {
+	sha, joined, conflicts, err := p.resolveConflict(context.Background(), app, run, "previews")
+	if err != nil || sha == "" || len(conflicts) != 0 || strings.Join(joined.lineas, ",") != "es.ts,mkdocs.yml" || joined.sintaxis != nil {
 		t.Fatalf("resolve = %q %v %v %v", sha, joined, conflicts, err)
 	}
 	got := f.merges[0]
@@ -44,10 +44,19 @@ func TestResolveAddOnly(t *testing.T) {
 		t.Fatalf("main's own changes = %q %v", got["main.go"], f.removed[0])
 	}
 
+	if !strings.HasPrefix(joined.commit("main", "previews"), "Merge main into previews: both sides only added lines\n\nrendimiento joined both sides, main's lines first, in:\n- es.ts\n- mkdocs.yml\n") {
+		t.Fatalf("the commit says %q", joined.commit("main", "previews"))
+	}
+
 	// Both changed the same line: nothing is committed, and the file is named.
 	f.files[ours]["mkdocs.yml"] = &fstest.MapFile{Data: []byte(strings.Replace(menu, "Roadmap", "Roadmap (ours)", 1))}
 	f.files[main]["mkdocs.yml"] = &fstest.MapFile{Data: []byte(strings.Replace(menu, "Roadmap", "Roadmap (main)", 1))}
-	sha, _, conflicts, err = p.resolveAddOnly(context.Background(), app, run, "previews")
+	// An app without the integration queue is not merged by syntax.
+	p.Sintaxis = func(context.Context, string, []byte, []byte, []byte) ([]byte, bool) {
+		t.Error("merged by syntax without the queue")
+		return nil, false
+	}
+	sha, _, conflicts, err = p.resolveConflict(context.Background(), app, run, "previews")
 	if err != nil || sha != "" || strings.Join(conflicts, ",") != "mkdocs.yml" || len(f.merges) != 1 {
 		t.Fatalf("a real conflict = %q %v %v, %d merges", sha, conflicts, err, len(f.merges))
 	}

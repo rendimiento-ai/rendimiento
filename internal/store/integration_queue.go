@@ -40,9 +40,10 @@ func (s *Store) queueIntegration(ctx context.Context, appID, pull int64, branch,
 	return id, err
 }
 
-// BindIntegrationCandidate gives only the first open entry of an app a
-// candidate. Its CI run must belong to that app and be a non-deploy run
-// explicitly created for the candidate.
+// BindIntegrationCandidate gives a candidate to the first open entry of an
+// app, or to one whose candidate was made on top of the candidate of an
+// open entry ahead of it (encargo 184). Its CI run must belong to that app
+// and be a non-deploy run explicitly created for the candidate.
 func (s *Store) BindIntegrationCandidate(ctx context.Context, id int64, base, candidate string, runID int64) (bool, error) {
 	return bindIntegrationCandidate(ctx, s.pool, id, base, candidate, runID)
 }
@@ -58,10 +59,13 @@ func bindIntegrationCandidate(ctx context.Context, db interface {
 		  AND r.created_at >= q.queued_at
 		  AND NOT EXISTS (SELECT 1 FROM integration_queue other WHERE other.test_run_id = r.id)
 		  AND NOT EXISTS (SELECT 1 FROM integration_retired WHERE run_id = r.id)
-		  AND NOT EXISTS (
+		  AND (NOT EXISTS (
 			SELECT 1 FROM integration_queue older
 			WHERE older.app_id = q.app_id AND older.id < q.id AND older.closed_at IS NULL
-		  )`, id, base, candidate, runID, IntegrationCandidateEvent)
+		  ) OR EXISTS (
+			SELECT 1 FROM integration_queue ahead
+			WHERE ahead.app_id = q.app_id AND ahead.id < q.id AND ahead.closed_at IS NULL AND ahead.candidate_sha = $2
+		  ))`, id, base, candidate, runID, IntegrationCandidateEvent)
 	return tag.RowsAffected() != 0, err
 }
 
@@ -109,6 +113,8 @@ type IntegrationRequest struct {
 	Head   string
 	Base   string
 	RunID  int64
+	// Candidate is the commit RunID tests: Base merged with Head.
+	Candidate string
 	// Publish: rendimiento merges the pull request once the candidate
 	// passes (an app that merges by itself, encargo 118).
 	Publish bool
@@ -116,16 +122,31 @@ type IntegrationRequest struct {
 	By string
 }
 
+const openIntegrations = `
+		SELECT id, pull_number, branch, head_sha, coalesce(base_sha, ''), coalesce(test_run_id, 0), coalesce(candidate_sha, ''), publish, requested_by
+		FROM integration_queue WHERE app_id = $1 AND closed_at IS NULL ORDER BY id`
+
+// NextIntegrationCandidate is the first open entry of an app's queue.
 func (s *Store) NextIntegrationCandidate(ctx context.Context, appID int64) (IntegrationRequest, error) {
 	var r IntegrationRequest
-	err := s.pool.QueryRow(ctx, `
-		SELECT id, pull_number, branch, head_sha, coalesce(base_sha, ''), coalesce(test_run_id, 0), publish, requested_by
-		FROM integration_queue WHERE app_id = $1 AND closed_at IS NULL ORDER BY id LIMIT 1`,
-		appID).Scan(&r.ID, &r.Pull, &r.Branch, &r.Head, &r.Base, &r.RunID, &r.Publish, &r.By)
+	err := s.pool.QueryRow(ctx, openIntegrations+" LIMIT 1", appID).
+		Scan(&r.ID, &r.Pull, &r.Branch, &r.Head, &r.Base, &r.RunID, &r.Candidate, &r.Publish, &r.By)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return r, ErrNotFound
 	}
 	return r, err
+}
+
+// OpenIntegrations are the open entries of an app's queue, in order.
+func (s *Store) OpenIntegrations(ctx context.Context, appID int64) ([]IntegrationRequest, error) {
+	rows, err := s.pool.Query(ctx, openIntegrations, appID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (r IntegrationRequest, err error) {
+		err = row.Scan(&r.ID, &r.Pull, &r.Branch, &r.Head, &r.Base, &r.RunID, &r.Candidate, &r.Publish, &r.By)
+		return r, err
+	})
 }
 
 // RetireIntegrationCandidate compares the exact attempt read by the worker.
@@ -215,12 +236,16 @@ type IntegrationStatus struct {
 	Turn int `json:"turn,omitempty"`
 	// Merges: rendimiento merges it once it passes (encargo 118).
 	Merges bool `json:"merges,omitempty"`
+	// Ahead are the pull requests its candidate has under it, in order
+	// (encargo 184).
+	Ahead []int `json:"ahead,omitempty"`
 }
 
 func (s *Store) IntegrationStatusForRun(ctx context.Context, runID int64) (IntegrationStatus, error) {
 	var status IntegrationStatus
+	var appID int64
 	err := s.pool.QueryRow(ctx, `
-		SELECT q.id, coalesce(q.test_run_id, q.last_run_id, 0), q.publish, CASE
+		SELECT q.app_id, q.id, coalesce(q.test_run_id, q.last_run_id, 0), q.publish, CASE
 			WHEN q.closed_at IS NOT NULL THEN 0
 			ELSE (SELECT count(*) FROM integration_queue o WHERE o.app_id = q.app_id AND o.closed_at IS NULL AND o.id <= q.id)
 		END, CASE
@@ -228,7 +253,9 @@ func (s *Store) IntegrationStatusForRun(ctx context.Context, runID int64) (Integ
 			WHEN r.id IS NULL THEN 'queued'
 			WHEN r.status = 'succeeded' AND cardinality(r.untested) = 0 AND NOT r.dry_failed
 				AND EXISTS (SELECT 1 FROM steps WHERE run_id = r.id AND status = 'succeeded') THEN 'passed'
-			WHEN r.status IN ('succeeded', 'failed', 'cancelled') THEN 'failed'
+			WHEN r.status IN ('succeeded', 'failed', 'cancelled') THEN CASE
+				WHEN EXISTS (SELECT 1 FROM integration_queue o WHERE o.app_id = q.app_id AND o.closed_at IS NULL AND o.id < q.id) THEN 'unsure'
+				ELSE 'failed' END
 			ELSE 'testing'
 		END
 		FROM runs source
@@ -236,11 +263,36 @@ func (s *Store) IntegrationStatusForRun(ctx context.Context, runID int64) (Integ
 		LEFT JOIN runs r ON r.id = q.test_run_id
 		WHERE source.id = $1
 		ORDER BY (q.closed_at IS NULL) DESC, q.id DESC LIMIT 1`, runID).
-		Scan(&status.ID, &status.CandidateID, &status.Merges, &status.Turn, &status.State)
+		Scan(&appID, &status.ID, &status.CandidateID, &status.Merges, &status.Turn, &status.State)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return status, nil
 	}
+	if err == nil && status.Turn > 1 && status.CandidateID != 0 {
+		var open []IntegrationRequest
+		if open, err = s.OpenIntegrations(ctx, appID); err == nil {
+			status.Ahead = delante(open)[status.ID]
+		}
+	}
 	return status, err
+}
+
+// delante says, for each open entry with a candidate, the pull requests it
+// was made on top of, in order: its base is the candidate of one ahead,
+// whose base is another's, down to the default branch. One ahead that is
+// not under it (it failed, or does not merge with the others) is not there.
+func delante(open []IntegrationRequest) map[int64][]int {
+	out := map[int64][]int{}
+	de := map[string]IntegrationRequest{} // candidate → its entry
+	for _, r := range open {
+		if r.Candidate == "" {
+			continue
+		}
+		if a, ok := de[r.Base]; ok {
+			out[r.ID] = append(append([]int(nil), out[a.ID]...), a.Pull)
+		}
+		de[r.Candidate] = r
+	}
+	return out
 }
 
 // IntegrationTurn is where a pull request stands in its app's integration
@@ -252,11 +304,15 @@ type IntegrationTurn struct {
 	Branch string `json:"branch"`
 	Head   string `json:"head"`
 	// State: queued (waiting its turn), testing (its candidate is in CI),
-	// or failed (its candidate did not pass: it left the queue).
+	// failed (its candidate did not pass: it left the queue), and, for one
+	// tested on top of others still open (encargo 184), passed (it waits for
+	// them to go in) or unsure (it did not pass with them under it: what
+	// happens to them decides).
 	State string `json:"state"`
-	// Turn is its place in the queue, 1 for the one tested now (0 when it
-	// failed).
+	// Turn is its place in the queue, 1 for the first (0 when it failed).
 	Turn int `json:"turn,omitempty"`
+	// Ahead are the pull requests its candidate has under it, in order.
+	Ahead []int `json:"ahead,omitempty"`
 	// Run is its candidate's run: the one in CI, or the one that failed.
 	Run    int64     `json:"run,omitempty"`
 	Failed []string  `json:"failed,omitempty"` // the candidate's failed steps
@@ -284,9 +340,13 @@ func (s *Store) IntegrationQueue(ctx context.Context, appID int64) ([]Integratio
 			ORDER BY q.pull_number, q.id DESC
 		)
 		SELECT id, pull_number, branch, head_sha,
-			CASE WHEN test_run_id IS NULL THEN 'queued' ELSE 'testing' END, turn::int,
+			CASE WHEN test_run_id IS NULL THEN 'queued'
+				WHEN turn = 1 THEN 'testing'
+				WHEN r.status = 'succeeded' AND cardinality(r.untested) = 0 AND NOT r.dry_failed THEN 'passed'
+				WHEN r.status IN ('succeeded', 'failed', 'cancelled') THEN 'unsure'
+				ELSE 'testing' END, turn::int,
 			coalesce(test_run_id, 0), '{}'::text[], queued_at, turn
-		FROM open
+		FROM (SELECT open.*, r.status, r.untested, r.dry_failed FROM open LEFT JOIN runs r ON r.id = open.test_run_id) r
 		UNION ALL
 		SELECT f.id, f.pull_number, f.branch, f.head_sha, 'failed', 0, coalesce(f.last_run_id, 0),
 			COALESCE((SELECT array_agg(st.step_id ORDER BY st.step_id) FROM steps st WHERE st.run_id = f.last_run_id AND st.status = 'failed'), '{}'),
@@ -306,7 +366,20 @@ func (s *Store) IntegrationQueue(ctx context.Context, appID int64) ([]Integratio
 		}
 		out = append(out, t)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	open, err := s.OpenIntegrations(ctx, appID)
+	if err != nil {
+		return nil, err
+	}
+	ahead := delante(open)
+	for i := range out {
+		if out[i].State != "failed" {
+			out[i].Ahead = ahead[out[i].ID]
+		}
+	}
+	return out, nil
 }
 
 // FailedSteps are the steps of a run that failed, by name.

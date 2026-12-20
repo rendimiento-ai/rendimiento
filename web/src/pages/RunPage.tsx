@@ -553,6 +553,8 @@ function Approve({ run, app, onApproved }: { run: Run; app: App; onApproved: (r:
 function Conflict({ run, app }: { run: Run; app: string }) {
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
+  // The integration queue hands it over by itself (encargo 185): the message says to which encargo.
+  const handed = run.message?.match(/encargo (?:#|n\.º )(\d+)/)?.[1];
   const body = [
     t("Pull request #{pull} of {app} ({branch}, {sha}) passed run #{n}, but it conflicts with the default branch, so rendimiento did not merge it.", { pull: run.pull ?? 0, app, branch: run.branch, sha: run.sha.slice(0, 7), n: run.id }),
     run.message,
@@ -562,7 +564,8 @@ function Conflict({ run, app }: { run: Run; app: string }) {
     <div className="card why-failed">
       <h2 style={{ margin: 0 }}>{t("It passed, but it was not merged")}</h2>
       <p className="small" style={{ margin: 0 }}>{t("Pull request #{pull} conflicts with the default branch: both changed the same lines. Resolve it on {branch} and push; the new commit is tested and merged by itself.", { pull: run.pull ?? 0, branch: run.branch })}</p>
-      {session.role !== "guest" && (
+      {handed && <p className="small" style={{ margin: 0 }}><Link to={`/ruta?tab=encargos#encargo-${handed}`}>{t("Encargo #{id} asks an agent to resolve it", { id: handed })}</Link></p>}
+      {!handed && session.role !== "guest" && (
         <div className="row">
           <button disabled={busy} title={t("Creates an encargo for an agent to take")} onClick={() => {
             setBusy(true);

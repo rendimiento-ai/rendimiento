@@ -620,3 +620,16 @@ func TestTaquillaDosEjecuciones(t *testing.T) {
 		t.Fatal("cancelled turn still protected")
 	}
 }
+
+// EsperanNodo counts the steps that have been in line a while: not one that
+// just asked, which the taquilla places at once when there is room.
+func TestEsperanNodo(t *testing.T) {
+	k := &KubeExecutor{}
+	if n := k.EsperanNodo(time.Minute); n != 0 {
+		t.Fatalf("%d steps wait with nobody in line", n)
+	}
+	k.taq().fila = []*turno{{pod: "viejo", desde: time.Now().Add(-2 * time.Minute)}, {pod: "nuevo", desde: time.Now()}}
+	if n := k.EsperanNodo(time.Minute); n != 1 {
+		t.Fatalf("%d steps wait, want only the old one", n)
+	}
+}

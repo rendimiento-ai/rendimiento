@@ -1084,12 +1084,13 @@ function AutoMergeSetting({ app }: { app: App }) {
 }
 
 /**
- * The integration queue (encargo 118): what rendimiento would merge is first tested on top of the default branch, one
- * pull request at a time, and merged only if that passes. Two branches that pass alone but break a test together then
+ * The integration queue (encargo 118): what rendimiento would merge is first tested on top of the default branch, up to
+ * N pull requests at once (encargo 184), and merged only if that passes. Two branches that pass alone but break a test together then
  * never both reach the default branch. Only GitHub can make the candidate today.
  */
 function ColaIntegraSetting({ app, admin }: { app: App; admin: boolean }) {
   const [on, setOn] = useState(!!app.integrationQueue);
+  const [size, setSize] = useState(app.integrationQueueSize ?? 3);
   const [busy, setBusy] = useState(false);
   const github = forjaOf(app) === "github";
   return (
@@ -1098,15 +1099,27 @@ function ColaIntegraSetting({ app, admin }: { app: App; admin: boolean }) {
         <input id="integration-queue" type="checkbox" checked={on} disabled={!admin || busy || (!github && !on)} onChange={(e) => {
           const v = e.target.checked;
           setBusy(true);
-          api.setAppIntegrationQueue(app.name, v).then(() => { setBusy(false); setOn(v); }, (err: Error) => { setBusy(false); alert(err.message); });
+          api.setAppIntegrationQueue(app.name, v, size).then(() => { setBusy(false); setOn(v); }, (err: Error) => { setBusy(false); alert(err.message); });
         }} />
         <span>{t("Test each one on top of {branch} before merging it", { branch: app.defaultBranch })}</span>
       </label>
       <span className="small muted">
         {github
-          ? t("rendimiento merges {branch} with the pull request on a temporary branch, runs this app's steps on that commit, and merges only if they pass: two branches that pass alone but break a test together never both reach {branch}. One is tested at a time, in the order they were approved, so each merge waits for one more run. If the test fails, it leaves the queue, its run says why, and the agent of its encargo is asked to update the branch.", { branch: app.defaultBranch })
+          ? t("rendimiento merges {branch} with the pull request on a temporary branch, runs this app's steps on that commit, and merges only if they pass: two branches that pass alone but break a test together never both reach {branch}. They go in the order they were approved. If the test fails, it leaves the queue, its run says why, and the agent of its encargo is asked to update the branch.", { branch: app.defaultBranch })
           : t("Only an app on GitHub can test a pull request on top of {branch} for now.", { branch: app.defaultBranch })}
       </span>
+      {on && <>
+        <label className="field" style={{ maxWidth: 420 }}><span>{t("How many are tested at once")}</span>
+          <select id="integration-queue-size" value={size} disabled={!admin || busy} onChange={(e) => {
+            const n = Number(e.target.value);
+            setBusy(true);
+            api.setAppIntegrationQueue(app.name, true, n).then(() => { setBusy(false); setSize(n); }, (err: Error) => { setBusy(false); alert(err.message); });
+          }}>
+            {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n === 1 ? t("Only the first") : t("Up to {n}", { n })}</option>)}
+          </select>
+        </label>
+        <span className="small muted">{t("Each one is tested on top of {branch} and the ones ahead of it, so a test still holds when they go in. If one fails, the ones behind it are tested again without it. Never more than the runs one app may have at once (Infrastructure → Capacity), and only the first while steps wait for a node.", { branch: app.defaultBranch })}</span>
+      </>}
     </div>
   );
 }
