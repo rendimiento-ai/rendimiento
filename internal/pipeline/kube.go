@@ -123,6 +123,10 @@ type KubeExecutor struct {
 	cacheMu       sync.Mutex
 	cachesTomadas map[string]string
 
+	// Medir, when set, is told of each test or task whose command ended, to
+	// look up what it used (medir.go). It must return at once.
+	Medir func(PasoTerminado)
+
 	// cargaMu guards carga: the builds each pool daemon has now
 	// (buildkitFor). In memory is enough: one worker runs the steps.
 	cargaMu sync.Mutex
@@ -448,6 +452,8 @@ func (k *KubeExecutor) ejecutar(ctx context.Context, runID string, src Source, s
 		}
 	}
 
+	mide := &medicion{k: k, runID: runID, stepID: step.ID, kind: step.Kind, pod: pod, limite: timeout}
+	defer func() { mide.avisar(ctx, &res) }()
 	var containers []string
 	for _, c := range append(pod.Spec.InitContainers, pod.Spec.Containers...) {
 		if c.RestartPolicy != nil {
@@ -467,6 +473,7 @@ func (k *KubeExecutor) ejecutar(ctx context.Context, runID string, src Source, s
 			return fail("%s: %v", container, err)
 		}
 		if i == len(containers)-1 {
+			mide.empezo = time.Now()
 			if waited := time.Since(created); waited >= time.Minute {
 				fmt.Fprintf(w, "rendimiento: the step started after waiting %s for a node with room and its images; its %s count from now\n", waited.Round(time.Second), timeout)
 			}
@@ -494,6 +501,7 @@ func (k *KubeExecutor) ejecutar(ctx context.Context, runID string, src Source, s
 		}
 		return fail("%v", err)
 	}
+	mide.final = final
 	res.Finished = time.Now()
 	if step.Kind == KindBuild {
 		if n := k.nodoDe(ctx, buildkit); n != "" {

@@ -1,4 +1,5 @@
 # The routes of capacidad (rutas_capacidad.go); TestRutas says what each word means.
+GET /api/apps/{app}/medida org guest
 GET /api/apps/{app}/nodos org guest
 PUT /api/environment/a-ratos/{node} platform admin cluster
 GET /api/environment/capacity platform guest cluster
