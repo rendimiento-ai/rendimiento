@@ -1,16 +1,18 @@
-// The coding agent's queue (la Ruta nueva, A2): what it does now (what it reads, what it spent against
-// the estimate, to see or stop it), what it does next in order (reordered by dragging on a computer or
-// with the arrows on a phone, with when each was asked and the old ones marked), what it finished for
-// the person to review, and what it gave back to them. Also the live strip of it that the front page
-// and the Encargos view show.
+// La Ruta's Agentes (Cotija v24): who has an encargo now; the coding agent's queue: what it does now (what it reads,
+// what it spent against the estimate, to see or stop it), what it does next in order (reordered by dragging on a
+// computer or with the arrows on a phone, with when each was asked and the old ones marked), what it finished for the
+// person to review, and what it gave back to them; what the other agents do; and, folded, what agents may do, their
+// last cargos and how the cost is estimated.
 import { useEffect, useState, type DragEvent } from "react";
 import { Link } from "react-router-dom";
 import { api, dollars, timeAgo, type Cola, type Encargo } from "../api";
 import { ErrorBox, usePoll } from "./ui";
-import { locale, t, tn } from "../i18n";
+import { locale, t } from "../i18n";
 import { EstimateBar } from "./boleta";
-import { Confirmar, DevolverForm, Dificultad, eventLabel, Reenviar } from "./encargos";
-import { EsqCola } from "./esqueleto";
+import { Ficha24, Ir24, Pliegue24 } from "../cotija/Entorno24";
+import { G24, Renglon24 } from "../cotija/Piezas24";
+import { Confirmar, DevolverForm, Dificultad, eventLabel, fichaDe, Reenviar } from "./encargos";
+import { EsqCola, EsqRenglones } from "./esqueleto";
 import { OtrosAgentes } from "./fuera";
 import { TextoConFormato } from "./texto";
 import { useConexion } from "../conexion";
@@ -53,36 +55,6 @@ export function doingText(e: Encargo): string {
   return t("Getting its branch ready");
 }
 
-/** How far an encargo's spending is: what it spent over what was estimated (the brake is at twice that). */
-const avance = (e: Encargo) => (e.estimateMicros ? Math.min(100, Math.round(((e.spentMicros ?? 0) / e.estimateMicros) * 100)) : 0);
-
-/** The coding agent at a glance, as a link to its queue: what it does, how many wait, and how far it is. */
-export function AgenteTira({ cola, className = "" }: { cola?: Cola; className?: string }) {
-  if (!cola) return <span className={`agente-tira esperando ${className}`} aria-hidden="true" />;
-  const now = cola.now[0];
-  const fila = cola.next.length;
-  return (
-    <Link to="/ruta?tab=agente" className={`agente-tira ${className}`}>
-      <span className="agente-tira-linea">
-        {now ? <i className="girando" aria-hidden="true" /> : <i className="quieto" aria-hidden="true" />}
-        <span className="agente-tira-texto">
-          {cola.mode === "off" ? <strong>{t("The coding agent is off")}</strong>
-            : now ? <><strong>{t("The agent does #{n}", { n: now.id })}</strong>{cola.now.length > 1 && <> {tn(cola.now.length - 1, "and {n} more", "and {n} more")}</>}</>
-            : <strong>{t("The agent is resting")}</strong>}
-          {cola.mode !== "off" && <> · {tn(fila, "{n} in line", "{n} in line")}</>}
-          {now && <span className="agente-tira-que"> · {doingText(now)}</span>}
-        </span>
-        <span aria-hidden="true" className="agente-tira-flecha">›</span>
-      </span>
-      {now && (
-        <span className="agente-avance" role="progressbar" aria-label={t("Spent of the estimate")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={avance(now)}>
-          <span style={{ width: `${Math.max(4, avance(now))}%` }} />
-        </span>
-      )}
-    </Link>
-  );
-}
-
 /** When an encargo was asked, as a date and an age. */
 function Pedido({ e }: { e: Encargo }) {
   const dias = (Date.now() - new Date(e.createdAt).getTime()) / 86400000;
@@ -109,7 +81,7 @@ function Ahora({ e, onChange }: { e: Encargo; onChange: () => void }) {
         {e.app && <Link className="et-insignia app" to={`/apps/${e.app}`}>{e.app}</Link>}
         {e.stopAsked && <span className="badge warn live">{t("Stopping…")}</span>}
       </div>
-      <strong className="et-nombre"><Link to={`/ruta?tab=encargos#encargo-${e.id}`}><span className="muted">#{e.id}</span> {e.title}</Link></strong>
+      <strong className="et-nombre"><Link to={fichaDe(e.id)}><span className="muted">#{e.id}</span> {e.title}</Link></strong>
       <span className="cola-que"><i className="girando" aria-hidden="true" /> {doingText(e)}</span>
       <EstimateBar estimate={e.estimateMicros ?? 0} spent={e.spentMicros ?? 0} />
       {(tomado || e.waitingRun) && (
@@ -179,7 +151,7 @@ function Siguen({ next, onChange }: { next: Encargo[]; onChange: () => void }) {
             className={arrastra === e.id ? "arrastrando" : undefined}>
             <span className="cola-lugar" aria-hidden="true">{i + 1}</span>
             <span className="cola-cosa">
-              <strong><Link to={`/ruta?tab=encargos#encargo-${e.id}`}><span className="muted">#{e.id}</span> {e.title}</Link></strong>
+              <strong><Link to={fichaDe(e.id)}><span className="muted">#{e.id}</span> {e.title}</Link></strong>
               <span className="small muted cola-meta">
                 {e.app}{e.difficulty ? <> · <Dificultad d={e.difficulty} small /> · ~{dollars(e.estimateMicros ?? 0)}</> : null}
               </span>
@@ -213,7 +185,7 @@ function Terminado({ e, onChange }: { e: Encargo; onChange: () => void }) {
   const conexion = useConexion();
   return (
     <article className="cola-fin">
-      <strong className="et-nombre"><Link to={`/ruta?tab=encargos#encargo-${e.id}`}><span className="muted">#{e.id}</span> {e.title}</Link></strong>
+      <strong className="et-nombre"><Link to={fichaDe(e.id)}><span className="muted">#{e.id}</span> {e.title}</Link></strong>
       <span className="small muted">{e.app} · {t("spent {spent} of about {estimate}", { spent: dollars(e.spentMicros ?? 0), estimate: dollars(e.estimateMicros ?? 0) })} · {timeAgo(e.updatedAt)}</span>
       {e.links.map((l) => <a key={l} className="small" href={l} target="_blank" rel="noreferrer">{l}</a>)}
       <ErrorBox error={err} />
@@ -235,7 +207,7 @@ function Devuelto({ e, onChange }: { e: Encargo; onChange: () => void }) {
   const porque = full?.log?.filter((l) => l.what === "released").pop()?.note;
   return (
     <article className="cola-fin devuelto">
-      <strong className="et-nombre"><Link to={`/ruta?tab=encargos#encargo-${e.id}`}><span className="muted">#{e.id}</span> {e.title}</Link></strong>
+      <strong className="et-nombre"><Link to={fichaDe(e.id)}><span className="muted">#{e.id}</span> {e.title}</Link></strong>
       {porque ? <TextoConFormato text={porque} className="small" /> : null}
       <span className="small muted">{e.app} · {t("spent {spent}", { spent: dollars(e.spentMicros ?? 0) })} · {timeAgo(e.updatedAt)}</span>
       <ErrorBox error={err} />
@@ -246,45 +218,92 @@ function Devuelto({ e, onChange }: { e: Encargo; onChange: () => void }) {
 
 /** «El agente»: the coding agent's queue. */
 export function Agente({ cola, error, onChange }: { cola?: Cola; error: unknown; onChange: () => void }) {
+  const fuera = cola?.fuera ?? [];
   return (
     <div className="vista-agente">
-      <div className="vista-cabeza"><h1>{t("The coding agent")}</h1></div>
-      {cola && (
-        <p className="sub">
-          {cola.concurrency > 1 ? t("It does up to {n} at once, in order, never two of the same app.", { n: cola.concurrency }) : t("It does one at a time, in order.")}{" "}
-          {t("Today it has spent {spent}; the monthly cap is {cap}.", { spent: dollars(cola.spentTodayMicros), cap: dollars(cola.capMicros) })}
-        </p>
-      )}
       <ErrorBox error={error} />
       {!cola && !error && <EsqCola />}
-      {cola?.mode === "off" && (
-        <div className="alert info">{t("The coding agent is off: encargos are for your own agent.")} <Link to="/ia">{t("Turn it on on the AI page")}</Link></div>
-      )}
       {cola && (
         <>
-          <section className="cola-seccion" aria-labelledby="cola-ahora">
-            <h2 id="cola-ahora">{t("Doing now")}</h2>
-            {cola.now.length ? cola.now.map((e) => <Ahora key={e.id} e={e} onChange={onChange} />) : <p className="muted">{t("Nothing right now.")}</p>}
+          <section className="panel-entorno24" aria-labelledby="agentes-activos">
+            <div className="cabeza-entorno24"><h2 id="agentes-activos">{t("Active agents")}</h2></div>
+            {cola.now.map((e) => <Renglon24 key={e.id} a={fichaDe(e.id)} de="bot" titulo={t("The coding agent")} sub={`#${e.id} · ${e.title}`}
+              lado={<Ficha24 tono="run">{e.status === "waiting" ? t("Waiting") : t("In progress")}</Ficha24>} />)}
+            {fuera.map((w) => <Renglon24 key={w.id} a={`/ruta?tab=agente#fuera-${w.id}`} de="bot" titulo={w.keyName} sub={`#${w.id} · ${w.title}`}
+              lado={w.sinNoticias ? <Ficha24 tono="warn">{t("No news")}</Ficha24> : <Ficha24 tono="run">{t("In progress")}</Ficha24>} />)}
+            {!cola.now.length && !fuera.length && <p className="nada-ruta24">{t("No agent has an encargo now.")}</p>}
           </section>
-          <OtrosAgentes fuera={cola.fuera ?? []} onChange={onChange} />
-          <section className="cola-seccion" aria-labelledby="cola-siguen">
-            <h2 id="cola-siguen">{t("Next in line")} <span className="muted">{cola.next.length}</span></h2>
-            <Siguen next={cola.next} onChange={onChange} />
-          </section>
+          <div className="cabeza-agente24">
+            <h2>{t("The coding agent")}</h2>
+            <p className="sub">
+              {cola.concurrency > 1 ? t("It does up to {n} at once, in order, never two of the same app.", { n: cola.concurrency }) : t("It does one at a time, in order.")}{" "}
+              {t("Today it has spent {spent}; the monthly cap is {cap}.", { spent: dollars(cola.spentTodayMicros), cap: dollars(cola.capMicros) })}
+            </p>
+            {cola.mode === "off" && (
+              <div className="aviso-entorno24"><G24 de="alert" /><div>{t("The coding agent is off: encargos are for your own agent.")} <Link to="/ia">{t("Turn it on on the AI page")}</Link></div></div>
+            )}
+          </div>
+          <div className="pares-entorno24 iguales-entorno24">
+            <section className="panel-entorno24 cola-seccion" aria-labelledby="cola-ahora">
+              <h3 id="cola-ahora">{t("Doing now")}</h3>
+              {cola.now.length ? cola.now.map((e) => <Ahora key={e.id} e={e} onChange={onChange} />) : <p className="muted">{t("Nothing right now.")}</p>}
+            </section>
+            <section className="panel-entorno24 cola-seccion" aria-labelledby="cola-siguen">
+              <h3 id="cola-siguen">{t("Next in line")} <span className="muted">{cola.next.length}</span></h3>
+              <Siguen next={cola.next} onChange={onChange} />
+            </section>
+          </div>
+          <OtrosAgentes fuera={fuera} onChange={onChange} />
           {cola.delivered.length > 0 && (
-            <section className="cola-seccion" aria-labelledby="cola-fin">
-              <h2 id="cola-fin">{t("Finished, waiting for your review")}</h2>
+            <section className="panel-entorno24 cola-seccion" aria-labelledby="cola-fin">
+              <h3 id="cola-fin">{t("Finished, waiting for your review")}</h3>
               {cola.delivered.map((e) => <Terminado key={e.id} e={e} onChange={onChange} />)}
             </section>
           )}
           {cola.returned.length > 0 && (
-            <section className="cola-seccion" aria-labelledby="cola-devuelto">
-              <h2 id="cola-devuelto">{t("Given back to you")}</h2>
+            <section className="panel-entorno24 cola-seccion" aria-labelledby="cola-devuelto">
+              <h3 id="cola-devuelto">{t("Given back to you")}</h3>
               {cola.returned.map((e) => <Devuelto key={e.id} e={e} onChange={onChange} />)}
             </section>
           )}
+          <AccesoYActividad cola={cola} />
         </>
       )}
     </div>
+  );
+}
+
+/** What agents may do, their last cargos and how the cost is estimated, each a fold; asked for once it opens. */
+function AccesoYActividad({ cola }: { cola: Cola }) {
+  const espera = cola.next.reduce((n, e) => n + (e.estimateMicros ?? 0), 0);
+  return (
+    <section className="panel-entorno24" aria-labelledby="agentes-acceso">
+      <div className="cabeza-entorno24"><h2 id="agentes-acceso">{t("Access and activity")}</h2></div>
+      <Pliegue24 titulo={t("Permissions by agent")}>
+        <p>{t("Each agent reads, runs tests or asks first, as its permissions say. Publishing is always a person's.")}</p>
+        <Ir24 a="/accesos/permisos">{t("See the permissions")}</Ir24>
+      </Pliegue24>
+      <Pliegue24 titulo={t("Latest cargos")}><UltimosCargos /></Pliegue24>
+      <Pliegue24 titulo={t("How the cost is estimated")}>
+        <p>{t("Each encargo gets a difficulty from 1 to 10 and what the platform's AI would spend on it, with the reason. The agent stops at twice the estimate.")}</p>
+        <p>{t("What waits in line would cost about {cost}.", { cost: dollars(espera) })}</p>
+        <Ir24 a="/ruta?tab=encargos">{t("See every encargo")}</Ir24>
+      </Pliegue24>
+    </section>
+  );
+}
+
+function UltimosCargos() {
+  const { data, error } = usePoll(api.rutaActivity, [], 0);
+  return (
+    <>
+      <ErrorBox error={error} />
+      {!data && !error && <EsqRenglones n={3} />}
+      {data && !data.cargos.length && <p className="muted">{t("No agent has taken a cargo yet.")}</p>}
+      <ul className="cargos-agente24">{data?.cargos.slice(0, 5).map((c) => (
+        <li key={c.id}><strong>#{c.id} · {c.keyName}</strong> {c.purpose} <span className="small muted">{timeAgo(c.startedAt)}</span></li>
+      ))}</ul>
+      <Ir24 a="/ruta?tab=cargos">{t("See every cargo")}</Ir24>
+    </>
   );
 }

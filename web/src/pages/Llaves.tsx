@@ -6,7 +6,11 @@ import { locale, t, tn } from "../i18n";
 import { useConexion } from "../conexion";
 import { apagado } from "../components/conexion-aviso";
 import { EsqCosa } from "../components/esqueleto";
-import { EncabezadoEntorno } from "../cotija/Entorno24";
+import { Accesos24, useTraer } from "../cotija/Accesos24";
+import { Teja24 } from "../cotija/Entorno24";
+import { G24, Renglon24 } from "../cotija/Piezas24";
+import { Hoja24 } from "../cotija/Plaza24";
+import { MarcoAzulejo } from "../cotija/Servicios24";
 
 /** What the page says of each key: its drawing, its name and what it is for. */
 const QUE: Record<Llave["id"], { dibujo: Dibujo; color: string; nombre: () => string; para: () => string }> = {
@@ -108,73 +112,70 @@ export function Llaves() {
   const [params, setParams] = useSearchParams();
   const sel = params.get("llave") ?? undefined;
   const selAjuste = params.get("ajuste") ?? undefined;
-  const pick = (id?: string) => setParams(id ? { llave: id } : {}, { replace: true });
-  const pickAjuste = (id?: string) => setParams(id ? { ajuste: id } : {}, { replace: true });
+  const [panel, traer] = useTraer();
+  const pick = (id: string) => { setParams({ llave: id }, { replace: true }); traer(); };
+  const pickAjuste = (id: string) => { setParams({ ajuste: id }, { replace: true }); traer(); };
 
   if (!session.operator) {
     return (
-      <EncabezadoEntorno rastro={t("Environment")} titulo={t("Keys and settings")}>
-        <p data-listo="">{t("Only the platform's administrators see its keys.")}</p>
-      </EncabezadoEntorno>
+      <Accesos24 parte="llaves" titulo={t("Keys and settings")} linea={<p data-listo="">{t("Only the platform's administrators see its keys.")}</p>} />
     );
   }
-  const cabeza = (
-    <EncabezadoEntorno parte="ajustes" titulo={t("Keys and settings")} rastro={<Link to="/environment?parte=ajustes">{t("Environment")}</Link>}>
-      <p data-listo={data ? "" : undefined}>{t("Everything rendimiento uses to talk to other services. Nothing changes without passing its connection test first; if it does not pass, what was there stays.")}</p>
-    </EncabezadoEntorno>
+  const marco = (dentro: ReactNode) => (
+    <Accesos24 parte="llaves" titulo={t("Keys and settings")}
+      linea={<p data-listo={data ? "" : undefined}>{t("Everything rendimiento uses to talk to other services. Nothing changes without passing its connection test first; if it does not pass, what was there stays.")}</p>}>{dentro}</Accesos24>
   );
-  if (error) return <>{cabeza}<ErrorBox error={error} /></>;
-  if (!data) return <>{cabeza}<EsqCosa /></>;
-  const elegida = data.llaves.find((l) => l.id === sel);
+  if (error) return marco(<ErrorBox error={error} />);
+  if (!data) return marco(<EsqCosa />);
   const ajuste = data.ajustes.find((a) => a.id === selAjuste);
+  const elegida = ajuste ? undefined : data.llaves.find((l) => l.id === sel) ?? data.llaves[0];
   const recargar = () => envApi.llaves().then(setData, () => undefined);
 
-  return (
+  return marco(
     <>
-      {cabeza}
-      <div className="llaves-pagina llaves-entorno24">
-        <div className="stack-sm">
-          <section className="stack-sm" aria-labelledby="llaves-lista">
-            <h2 id="llaves-lista" className="entorno-h2">{t("Keys")}</h2>
-            <ul className="llaves-lista">
+      <MarcoAzulejo />
+      <div className="equipo-accesos24 llaves-entorno24">
+        <div>
+          <Hoja24 sobre={t("Only the platform's administrators see them")} titulo={t("Providers")} id="llaves-lista">
+            <p>{t("Choose a key to change it. Its value is never shown: only whether it is set, when it expires and when it was changed.")}</p>
+            <div className="personas-accesos24">
               {data.llaves.map((l) => {
                 const q = QUE[l.id];
                 const e = estadoDe(l);
                 return (
-                  <li key={l.id} className={`llave-fila${sel === l.id ? " on" : ""}`}>
+                  <button key={l.id} type="button" className="persona-accesos24" aria-current={l.id === elegida?.id} onClick={() => pick(l.id)}>
                     <Icono d={q.dibujo} color={q.color} size={40} />
-                    <span className="llave-texto"><strong>{q.nombre()}</strong><span className="small muted">{q.para()}</span></span>
-                    <span className={`llave-estado small${e.aviso ? " aviso" : ""}`}>{e.aviso && <i className="punto" />}{e.texto}</span>
-                    <button className={`pildora${sel === l.id ? " primary" : ""}`} aria-pressed={sel === l.id} onClick={() => pick(sel === l.id ? undefined : l.id)}>
-                      {l.externa ? t("See") : sel === l.id ? t("Changing") : t("Change")}
-                    </button>
-                  </li>
+                    <span><strong>{q.nombre()}</strong><small>{q.para()}</small><small className={e.aviso ? "avisa-accesos24" : undefined}>{e.texto}</small></span>
+                    <G24 de={e.aviso ? "alert" : "entra"} />
+                  </button>
                 );
               })}
-            </ul>
-          </section>
-          <section className="stack-sm" aria-labelledby="llaves-ajustes">
-            <h2 id="llaves-ajustes" className="entorno-h2">{t("Settings tested before they change")}</h2>
-            <div className="ajustes-probados">
+            </div>
+          </Hoja24>
+          <Hoja24 sobre={t("Settings tested before they change")} titulo={t("The platform's settings")}>
+            <div className="personas-accesos24">
               {data.ajustes.map((a) => (
-                <button key={a.id} type="button" className={`ajuste-probado${selAjuste === a.id ? " on" : ""}`} aria-pressed={selAjuste === a.id}
-                  onClick={() => pickAjuste(selAjuste === a.id ? undefined : a.id)}>
-                  <span><strong>{AJUSTES[a.id].nombre()}</strong>{a.guardado && <> <span className="badge">{t("Changed here")}</span></>}</span>
-                  <span className="small mono">{a.valores.map((v) => v.value || "—").join(" → ")}</span>
+                <button key={a.id} type="button" className="persona-accesos24" aria-current={a.id === ajuste?.id} onClick={() => pickAjuste(a.id)}>
+                  <span><strong>{AJUSTES[a.id].nombre()}</strong><small className="mono">{a.valores.map((v) => v.value || "—").join(" → ")}</small></span>
+                  {a.guardado && <span className="badge">{t("Changed here")}</span>}
+                  <G24 de="entra" />
                 </button>
               ))}
             </div>
-            <p className="small muted" style={{ margin: 0 }}>
+            <p className="callado-plaza24">
               {t("Only with Helm, because without them the platform does not start: the database, the encryption key and the mode.")}{" "}
               <span className="mono">{data.helm.join(", ")}</span>
             </p>
+          </Hoja24>
+        </div>
+        <div ref={panel} className="abre-accesos24">
+          {ajuste ? <CambiarAjuste key={ajuste.id} a={ajuste} onDone={recargar} /> : elegida && <Cambiar key={elegida.id} l={elegida} onDone={recargar} />}
+          <section className="hoja-plaza24 plegada-plaza24">
+            <Renglon24 a="/accesos/permisos" icono={<Teja24 color="#0b7060" de="shield" />} titulo={t("Does an agent need to look into something?")} sub={t("Give it a permission for a while, without sharing a key.")} />
           </section>
         </div>
-        {ajuste ? <CambiarAjuste key={ajuste.id} a={ajuste} onDone={recargar} />
-          : elegida ? <Cambiar key={elegida.id} l={elegida} onDone={recargar} />
-          : <section className="cambiar-panel vacio"><p className="small muted" style={{ margin: 0 }}>{t("Choose a key to change it. Its value is never shown: only whether it is set, when it expires and when it was changed.")}</p></section>}
       </div>
-    </>
+    </>,
   );
 }
 

@@ -1,0 +1,319 @@
+/* Accesos in Cotija v24: members, permissions, the platform's keys and the person's accounts. Sheets and fields are plaza24.css's. */
+.equipo-accesos24 {
+  display: grid;
+  grid-template-columns: minmax(0, 0.72fr) minmax(0, 1fr);
+  gap: 0 20px;
+  align-items: start;
+}
+.equipo-accesos24 > * {
+  min-width: 0;
+}
+.personas-accesos24 {
+  margin-top: 10px;
+}
+.pagina24 .persona-accesos24 {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 70px;
+  padding: 13px 12px 13px 10px;
+  border: 0;
+  border-top: 1px solid var(--line24);
+  border-left: 3px solid transparent;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+}
+.pagina24 .persona-accesos24:hover {
+  background: color-mix(in srgb, var(--sand24) 55%, transparent);
+}
+.pagina24 .persona-accesos24[aria-current="true"] {
+  border-left-color: var(--red24);
+  border-radius: 12px;
+  background: var(--sand24);
+}
+.persona-accesos24[aria-current="true"] strong {
+  color: var(--red24);
+}
+.persona-accesos24 > span:not([aria-hidden]) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.persona-accesos24 :is(strong, small) {
+  display: block;
+}
+.cara-accesos24 {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--soft24);
+  color: var(--seco);
+}
+.cara-accesos24 svg {
+  width: 24px;
+  height: 24px;
+}
+.rol-accesos24 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.rol-accesos24 > span {
+  min-width: 0;
+}
+.rol-accesos24 :is(strong, small) {
+  display: block;
+}
+.accesos24 h2 small {
+  font-family: "Nunito Sans", sans-serif;
+  letter-spacing: 0;
+}
+.elegir-accesos24 > div {
+  display: flex;
+}
+.pagina24 .elegir-accesos24 button[aria-pressed="true"] {
+  background: #8f1a2d;
+  color: #fff;
+}
+.pagina24 .accesos24 section > h3 {
+  margin: 18px 0 8px;
+  font-size: 18px;
+  font-weight: 700;
+}
+.puede-accesos24 {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.puede-accesos24 > li {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 11px 0;
+  border-top: 1px solid var(--line24);
+  font-size: 14px;
+}
+.puede-accesos24 b {
+  flex: none;
+  color: var(--muted);
+}
+.puede-accesos24 .si b {
+  color: var(--ok);
+}
+.roles-accesos24 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 0;
+}
+.pagina24 .roles-accesos24 .rol-opcion24 {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 13px;
+  border: 1px solid var(--line24);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  white-space: normal;
+}
+.pagina24 .roles-accesos24 .rol-opcion24[aria-checked="true"] {
+  border-color: var(--red24);
+  background: var(--sand24);
+}
+.accesos24 .field {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+.accesos24 .demo-ligas li {
+  flex-wrap: wrap;
+}
+.accesos24 .demo-ligas button,
+.pagina24 .mas-accesos24 button:not(.primary, .switch, [role]) {
+  min-height: 40px;
+  border: 1px solid var(--line24);
+  border-radius: 10px;
+  background: var(--card);
+  font-size: 14px;
+  font-weight: 750;
+}
+
+/* The rest of the members' page: sign-in without a forja, organizations, señales and use. */
+.mas-accesos24 > section {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 22px;
+  margin: 0 0 20px !important;
+  border: 1px solid var(--line24);
+  border-radius: 18px;
+  background: var(--card);
+  box-shadow: 0 3px 0 #663a1810;
+  overflow-wrap: anywhere;
+  scroll-margin-top: 90px;
+}
+.pagina24 .mas-accesos24 h2 {
+  font-size: 24px;
+  font-weight: 700;
+}
+.mas-accesos24 .card {
+  padding: 16px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line24);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+/* Permissions. */
+.piden-accesos24 {
+  padding-bottom: 8px;
+}
+.piden-accesos24 .pu-grupo {
+  margin: 0 -22px;
+}
+.accesos24 .permisos-agentes {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.accesos24 .permisos-agentes .ia-savebar {
+  border-radius: 12px;
+}
+
+.accesos24 .permisos-fila:not(.cabeza) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.accesos24 .permisos-fila.cabeza {
+  display: none;
+}
+.accesos24 .permisos-fila:not(.cabeza) > :first-child {
+  grid-column: 1 / -1;
+}
+.abre-accesos24 {
+  scroll-margin-top: 84px;
+}
+.avisa-accesos24 {
+  color: var(--warn);
+  font-weight: 750;
+}
+
+/* The platform's keys: the panel that changes one, as a sheet. */
+.accesos24 .cambiar-panel {
+  box-sizing: border-box;
+  padding: 22px;
+  margin-bottom: 20px;
+  border: 1px solid var(--line24);
+  border-radius: 18px;
+  background: var(--card);
+  box-shadow: 0 3px 0 #663a1810;
+}
+.accesos24 .cambiar-sello {
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--sand24);
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
+  transform: none;
+}
+.pagina24 .cuentas-accesos24 h2 + *,
+.pagina24 .mas-accesos24 h2 + * {
+  margin-top: 8px !important;
+}
+
+/* The person's accounts. */
+.cuentas-accesos24 {
+  scroll-margin-top: 90px;
+}
+.cuentas-accesos24 :is(.cuentas-ligadas, .cuentas-factores) {
+  margin: 14px 0;
+  padding: 0;
+  list-style: none;
+}
+.cuentas-accesos24 .cuentas-ligadas > li {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 14px 0;
+  border: 0;
+  border-top: 1px solid var(--line24);
+  border-radius: 0;
+  background: none;
+}
+.de-accesos24 {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.de-accesos24 :is(b, small) {
+  display: block;
+}
+.cuentas-accesos24 .row {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.cuentas-accesos24 .pildora {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.codigos-accesos24 {
+  height: 8px;
+  border-radius: 8px;
+  background: var(--line24);
+  overflow: hidden;
+}
+.codigos-accesos24 i {
+  display: block;
+  height: 100%;
+  border-radius: 8px;
+  background: #2f6b2c;
+}
+.dentro-accesos24 {
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--sand24);
+}
+@media (max-width: 860px) {
+  .equipo-accesos24 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 780px) {
+  .piden-accesos24 .pu-grupo {
+    margin: 0 -16px;
+  }
+  .mas-accesos24 > section {
+    padding: 18px 16px;
+  }
+}
+@media (max-width: 520px) {
+  .pagina24 .elegir-accesos24 button {
+    padding-inline: 4px;
+    font-size: 12.5px;
+    letter-spacing: -0.01em;
+  }
+  .roles-accesos24 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

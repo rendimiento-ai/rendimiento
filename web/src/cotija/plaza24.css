@@ -1,0 +1,1139 @@
+/* La Plaza in Cotija v24: Problems, To merge, the Bitácora, the Mercado, the mail and the technical log. */
+.ropa-plaza24 p {
+  line-height: 1.55;
+}
+.ropa-plaza24 small {
+  font-size: 13px;
+  color: var(--muted);
+}
+.pagina24 .ropa-plaza24 .pildora {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 8px 14px;
+  border: 1px solid var(--line24);
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow: none;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 750;
+}
+.pagina24 .ropa-plaza24 .pildora:hover:not(:disabled) {
+  background: var(--sand24);
+}
+.pagina24 .ropa-plaza24 .primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 9px 18px;
+  border: 1px solid #8f1a2d;
+  border-radius: 10px;
+  background: #8f1a2d;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 800;
+  text-decoration: none;
+}
+.pagina24 .ropa-plaza24 .primary:hover:not(:disabled) {
+  background: #741324;
+}
+.ropa-plaza24 .primary:disabled {
+  opacity: 0.55;
+}
+.pagina24 .ropa-plaza24 .ancho-plaza24 {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 4px 0;
+}
+.pagina24 .enlace-plaza24 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--red24);
+  font-size: 14px;
+  font-weight: 800;
+  text-decoration: none;
+  cursor: pointer;
+}
+.pagina24 .enlace-plaza24:hover {
+  text-decoration: underline;
+}
+.enlaces-plaza24 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+}
+.callado-plaza24 {
+  font-size: 13px;
+  color: var(--muted);
+}
+.pagina24 .ropa-plaza24 :is(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea) {
+  min-width: 0;
+  min-height: 42px;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  border: 1px solid var(--line24);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--text);
+  font: 500 14px/1.45 "Nunito Sans", sans-serif;
+}
+.ropa-plaza24 textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+/* The sheets. */
+.hoja-plaza24 {
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 22px;
+  margin: 0 0 20px;
+  border: 1px solid var(--line24);
+  border-radius: 18px;
+  background: var(--card);
+  box-shadow: 0 3px 0 #663a1810;
+  overflow-wrap: anywhere;
+}
+.pagina24 .hoja-plaza24 h2,
+.pagina24 .alto-plaza24 h2 {
+  margin: 5px 0 0;
+  font-size: 26px;
+  font-weight: 700;
+}
+.hoja-plaza24 > p {
+  margin: 12px 0;
+}
+.hoja-plaza24 > .ir-plaza24 {
+  margin-top: 6px;
+}
+.alto-plaza24 {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.alto-plaza24 > div:first-child {
+  min-width: 0;
+}
+.hoja-plaza24 > .alto-plaza24 {
+  margin-bottom: 14px;
+}
+.alto-plaza24.suelto {
+  align-items: center;
+  margin: 26px 0 18px;
+}
+.hoja-plaza24.plegada-plaza24 {
+  padding: 0;
+  overflow: hidden;
+}
+.plegada-plaza24 > *:first-child {
+  border-top: 0;
+}
+.hoja-plaza24 details {
+  margin: 0;
+}
+.hoja-plaza24:not(.plegada-plaza24) details {
+  border-bottom: 1px solid var(--line24);
+  margin: 14px 0;
+}
+.pagina24 .hoja-plaza24:not(.plegada-plaza24) details > summary {
+  padding-inline: 0;
+  color: var(--red24);
+}
+.hoja-plaza24:not(.plegada-plaza24) details > div {
+  padding-inline: 0;
+}
+.crudo-plaza24 {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--sand24);
+  font-size: 12.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.hechos-plaza24 {
+  margin: 14px 0;
+}
+.hechos-plaza24 > div {
+  display: grid;
+  grid-template-columns: 34% minmax(0, 1fr);
+  gap: 10px;
+  padding: 11px 0;
+  border-top: 1px solid var(--line24);
+  font-size: 14px;
+}
+.hechos-plaza24 dt {
+  color: var(--muted);
+}
+.hechos-plaza24 dd {
+  margin: 0;
+  min-width: 0;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.hechos-plaza24 dd code {
+  font-weight: 500;
+}
+.vacio-plaza24 {
+  margin: 0 0 20px;
+  padding: 34px 20px;
+  border: 1px dashed var(--line24);
+  border-radius: 18px;
+  text-align: center;
+  color: var(--muted);
+}
+.nada-plaza24 {
+  color: var(--muted);
+}
+.botones-plaza24,
+.fila-plaza24 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.botones-plaza24 {
+  margin-top: 16px;
+}
+.dos-plaza24 {
+  display: grid;
+  grid-template-columns: minmax(0, 1.95fr) minmax(0, 1fr);
+  gap: 0 20px;
+  align-items: start;
+}
+.cartas-plaza24 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 18px;
+  align-items: start;
+}
+.lista-plaza24,
+.lado-plaza24 {
+  min-width: 0;
+}
+.pagina24 .renglon-suelto24 {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 16px 20px;
+  margin-bottom: 20px;
+  border: 1px solid var(--line24);
+  border-radius: 18px;
+  background: var(--card);
+  box-shadow: 0 3px 0 #663a1810;
+  color: var(--text);
+  text-decoration: none;
+}
+.renglon-suelto24 > span {
+  flex: 1;
+  min-width: 0;
+}
+.renglon-suelto24 :is(strong, small) {
+  display: block;
+}
+
+/* Chips that filter. */
+.barra-plaza24 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  margin-bottom: 18px;
+}
+.fichas-plaza24 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pagina24 .fichas-plaza24 button {
+  display: inline-block;
+  flex: none;
+  min-height: 38px;
+  padding: 8px 16px;
+  border: 1px solid var(--line24);
+  border-radius: 30px;
+  background: var(--card);
+  box-shadow: none;
+  color: var(--text);
+  font: 800 14px/1.3 "Nunito Sans", sans-serif;
+  transform: none;
+}
+.pagina24 .fichas-plaza24 button b {
+  font: inherit;
+  color: inherit;
+}
+.pagina24 .fichas-plaza24 button:hover {
+  background: var(--sand24);
+}
+.pagina24 .fichas-plaza24 button[aria-pressed="true"] {
+  border-color: #8f1a2d;
+  background: #8f1a2d;
+  color: #fff;
+}
+.fichas-plaza24.cuadradas {
+  margin: 6px 0 18px;
+}
+.pagina24 .fichas-plaza24.cuadradas button {
+  border-radius: 8px;
+}
+.pagina24 .fichas-plaza24.cuadradas button[aria-pressed="true"] {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--bg);
+}
+.filtros-plaza24 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  font-size: 14px;
+}
+.filtros-plaza24 label {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* A problem. */
+.pagina24 .grupo-plaza24 {
+  margin: 8px 0 12px;
+  font-size: 20px;
+  font-weight: 700;
+}
+.grupo-plaza24 small {
+  font-family: "Nunito Sans", sans-serif;
+  letter-spacing: 0;
+}
+.asunto-plaza24 {
+  padding: 0;
+  scroll-margin-top: 90px;
+}
+.asunto-plaza24:not(.elegido) {
+  margin-bottom: 12px;
+}
+.pagina24 .asunto-plaza24 .problema-fila {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 20px 22px;
+  border: 0;
+  border-radius: 18px;
+  background: none;
+  box-shadow: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+}
+.pagina24 .asunto-plaza24:not(.elegido) .problema-fila:hover {
+  background: color-mix(in srgb, var(--sand24) 55%, transparent);
+}
+.pagina24 .asunto-plaza24 h3 {
+  margin: 6px 0 10px;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.pagina24 .asunto-plaza24.elegido h3 {
+  font-size: 26px;
+}
+.estado-plaza24 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.dentro-plaza24 {
+  padding: 0 22px 22px;
+}
+.dentro-plaza24 > p:first-child {
+  margin-top: 0;
+}
+.datos-plaza24 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 18px 0;
+}
+.dato-plaza24 {
+  padding-left: 12px;
+  border-left: 3px solid var(--line24);
+  min-width: 0;
+}
+.dato-plaza24.bad {
+  border-color: var(--bad);
+}
+.dato-plaza24.warn {
+  border-color: #d88d24;
+}
+.dato-plaza24.ok {
+  border-color: var(--ok);
+}
+.dato-plaza24 small {
+  display: block;
+}
+.dato-plaza24 strong {
+  display: block;
+  margin: 2px 0;
+  font: 700 21px/1.2 Fraunces, Georgia, serif;
+}
+.dentro-plaza24 .dias {
+  align-items: end;
+  height: 62px;
+  padding: 10px 10px 0;
+  border-radius: 12px;
+  background: var(--sand24);
+  gap: 4px;
+}
+.dentro-plaza24 .dias span {
+  height: 16%;
+  border-radius: 4px 4px 0 0;
+  background: color-mix(in srgb, var(--muted) 24%, transparent);
+  animation: none;
+}
+.dentro-plaza24 .dias span.si {
+  height: 88%;
+  background: var(--c);
+}
+.hacer-plaza24 {
+  margin: 18px 0 0;
+  padding: 14px 18px;
+  border-left: 3px solid var(--ok);
+  border-radius: 4px 12px 12px 4px;
+  background: var(--soft24);
+}
+.hacer-plaza24 p {
+  margin: 4px 0 0;
+}
+.pasos-plaza24 {
+  list-style: none;
+  counter-reset: paso;
+  margin: 18px 0 4px;
+  padding: 0;
+}
+.pasos-plaza24 > li {
+  position: relative;
+  counter-increment: paso;
+  min-height: 34px;
+  padding: 0 0 18px 46px;
+}
+.pasos-plaza24 > li::before {
+  content: counter(paso);
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--sand24);
+  font-weight: 800;
+}
+.pasos-plaza24 > li:first-child::before {
+  background: #2f6b2c;
+  color: #fff;
+}
+.pasos-plaza24 > li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: 14px;
+  top: 34px;
+  bottom: 4px;
+  width: 2px;
+  background: var(--line24);
+}
+.pasos-plaza24 :is(strong, small) {
+  display: block;
+}
+.ropa-plaza24 .se-reparan {
+  display: block;
+  margin: 8px 0 20px;
+  padding: 22px;
+}
+.ropa-plaza24 .se-reparan > p {
+  margin: 8px 0 14px;
+}
+.ropa-plaza24 .se-reparan-tabla th {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 700;
+  font-size: 13px;
+}
+.ropa-plaza24 .se-reparan-tabla td {
+  padding: 11px 8px;
+}
+
+/* To merge. */
+.ropa-plaza24 .bandeja {
+  gap: 18px;
+}
+.pagina24 .bandeja-cabeza {
+  align-items: center;
+  margin: 0;
+  color: var(--muted);
+}
+.ropa-plaza24 .bandeja-vacia {
+  padding: 34px 20px;
+  border: 1px dashed var(--line24);
+  border-radius: 18px;
+  color: var(--muted);
+}
+.ropa-plaza24 :is(.pregonero, .bandeja-pregon, .bandeja-tarjeta, .bandeja-lado > section) {
+  box-sizing: border-box;
+  border: 1px solid var(--line24);
+  border-radius: 18px;
+  background: var(--card);
+  box-shadow: 0 3px 0 #663a1810;
+}
+.ropa-plaza24 .pregonero {
+  align-items: center;
+  padding: 18px 22px;
+}
+.ropa-plaza24 .pregonero-carta {
+  border-radius: 12px;
+}
+.ropa-plaza24 .pregonero-titular,
+.ropa-plaza24 .bandeja-pregon > p:first-child {
+  font: 700 22px/1.25 Fraunces, Georgia, serif;
+  letter-spacing: -0.025em;
+}
+.ropa-plaza24 .bandeja-pregon {
+  padding: 18px 22px;
+}
+.ropa-plaza24 .bandeja-columnas {
+  display: grid;
+  grid-template-columns: minmax(0, 1.95fr) minmax(0, 1fr);
+  gap: 20px;
+}
+.ropa-plaza24 .bandeja-lista {
+  gap: 18px;
+}
+.ropa-plaza24 .bandeja-tarjeta {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 14px 16px;
+  padding: 22px;
+  border-left: 5px solid var(--c, var(--line24));
+}
+.ropa-plaza24 .bandeja-tarjeta.grupo {
+  border-style: solid;
+}
+.ropa-plaza24 .bandeja-app {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: none;
+  letter-spacing: 0;
+}
+.pagina24 .ropa-plaza24 .bandeja-cuerpo h3 {
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.ropa-plaza24 .bandeja-estado {
+  width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 6px 12px;
+  border-radius: 18px;
+  font-size: 13px;
+  font-weight: 800;
+}
+.ropa-plaza24 .bandeja-estado.bien {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+.ropa-plaza24 .bandeja-estado.ojo {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+.ropa-plaza24 .bandeja-estado.mal {
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+.ropa-plaza24 .bandeja-botones {
+  grid-column: 2;
+}
+.pagina24 .ropa-plaza24 .bandeja :is(button, .btn):not(.primary) {
+  border: 1px solid var(--line24);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 750;
+}
+.ropa-plaza24 .bandeja-lado {
+  gap: 20px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.ropa-plaza24 .bandeja-lado > section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 22px;
+}
+.pagina24 .ropa-plaza24 .bandeja-lado h2 {
+  margin-top: -6px;
+  font-size: 24px;
+  font-weight: 700;
+}
+.ropa-plaza24 .bandeja-lado .field {
+  display: grid;
+  gap: 6px;
+}
+
+/* The Bitácora. */
+.plaza-filtros-audit {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 8px;
+  padding-bottom: 14px;
+}
+.plaza-filtros-audit > .pildora:nth-last-child(2) {
+  grid-column: 1 / 3;
+  justify-self: start;
+}
+.pagina24 .dia-plaza24 {
+  padding: 12px 0 8px;
+  border-top: 1px solid var(--line24);
+  color: var(--muted);
+  font: 800 13px/1.4 "Nunito Sans", sans-serif;
+  letter-spacing: 0;
+}
+.dia-plaza24::first-letter {
+  text-transform: uppercase;
+}
+.historia-plaza24 {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.historia-plaza24 > li {
+  display: grid;
+  grid-template-columns: 50px minmax(0, 1fr) auto;
+  gap: 6px 14px;
+  padding: 16px 0;
+  border-top: 1px solid var(--line24);
+}
+.historia-plaza24 time {
+  font-weight: 800;
+  font-size: 14px;
+}
+.historia-plaza24 > li > span {
+  min-width: 0;
+  max-width: 100%;
+}
+.pagina24 .historia-plaza24 h3 {
+  margin: 4px 0;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.historia-plaza24 p {
+  margin: 4px 0;
+  font-size: 14px;
+}
+.historia-plaza24 code {
+  font-size: 12px;
+  color: var(--muted);
+  background: none;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+.cadena-plaza24 {
+  display: grid;
+  gap: 8px;
+}
+.cadena-plaza24 .sello {
+  width: fit-content;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  transform: none;
+  animation: none;
+  font: 800 15px/1.3 "Nunito Sans", sans-serif;
+}
+.cadena-plaza24 p {
+  margin: 0;
+}
+.cadena-plaza24.rota {
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--bad-bg);
+}
+.pedido-plaza24 {
+  display: grid;
+  gap: 10px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line24);
+}
+.ropa-plaza24 .aprobaciones h2 {
+  margin-bottom: 14px;
+}
+
+/* The technical log. */
+.ropa-plaza24 .registro-filtros {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px 12px;
+}
+.ropa-plaza24 .registro-filtros > label {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.ropa-plaza24 .registro-filtros .registro-buscar {
+  grid-column: 1 / -1;
+  max-width: 520px;
+}
+.ropa-plaza24 .registro-filtros :is(input, select) {
+  width: 100%;
+  font-weight: 500;
+}
+.marco-plaza24 {
+  margin: 0 0 14px;
+  border: 1px solid var(--line24);
+  border-radius: 18px;
+  background: var(--card);
+  box-shadow: 0 3px 0 #663a1810;
+  overflow: auto;
+}
+.ropa-plaza24 .registro-tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.ropa-plaza24 .registro-tabla th {
+  position: sticky;
+  top: 0;
+  padding: 12px 16px;
+  background: var(--card);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-align: left;
+  text-transform: none;
+}
+.ropa-plaza24 .registro-tabla td {
+  padding: 13px 16px;
+  border-top: 1px solid var(--line24);
+  vertical-align: middle;
+}
+.ropa-plaza24 .registro-fila td {
+  background: none;
+}
+.ropa-plaza24 .registro-fila td:nth-child(3) {
+  font-weight: 800;
+  font-family: inherit;
+}
+.ropa-plaza24 .registro-fila td.registro-mensaje {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+}
+.ropa-plaza24 .registro-detalle td {
+  background: var(--sand24);
+}
+.pagina24 .pie-plaza24 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 14px 0 20px;
+}
+.ropa-plaza24 .vigia {
+  scroll-margin-top: 90px;
+  padding: 22px;
+  border: 1px solid var(--line24);
+  border-radius: 18px;
+  box-shadow: 0 3px 0 #663a1810;
+}
+.pagina24 .ropa-plaza24 .vigia h2 {
+  scroll-margin-top: 110px;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+/* The Mercado. */
+.puestos-plaza24 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin: 0 0 24px;
+  padding: 0;
+  list-style: none;
+}
+.puestos-plaza24 > li {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--line24);
+  border-radius: 18px;
+  background: var(--card);
+  box-shadow: 0 3px 0 #663a1810;
+  overflow: hidden;
+}
+.puestos-plaza24 > li.caida {
+  border-color: var(--bad);
+}
+.puesto-plaza24 {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-bottom: 1px solid var(--line24);
+}
+.caida > .puesto-plaza24 {
+  filter: grayscale(0.75);
+}
+.puestos-plaza24 > li > div {
+  flex: 1;
+  padding: 16px 18px 12px;
+}
+.pagina24 .puestos-plaza24 h3 {
+  margin: 8px 0;
+  font-size: 23px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.puestos-plaza24 p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+.puestos-plaza24 footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 18px;
+  border-top: 1px solid var(--line24);
+}
+.pagina24 .puestos-plaza24 footer a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  color: #23613c;
+  font-size: 14px;
+  font-weight: 800;
+  text-decoration: none;
+}
+.pagina24 .puestos-plaza24 footer a:hover {
+  text-decoration: underline;
+}
+:root[data-theme="night"] .pagina24 .puestos-plaza24 footer a {
+  color: #8fcb8a;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="day"]) .pagina24 .puestos-plaza24 footer a {
+    color: #8fcb8a;
+  }
+}
+.vista-plaza24 {
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 16px;
+  margin: 12px 0 20px;
+  border: 1px solid var(--line24);
+  border-radius: 18px;
+  background: var(--soft24);
+}
+.vista-plaza24 > .alto-plaza24 {
+  align-items: center;
+  margin-bottom: 16px;
+}
+.vista-plaza24 iframe,
+.vista-plaza24 > .esq-pagina {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 620px;
+  border: 0;
+  border-radius: 16px;
+  background: #fbf5ea;
+}
+.vista-plaza24.en-telefono iframe,
+.vista-plaza24.en-telefono > .esq-pagina {
+  max-width: 340px;
+  margin: 0 auto;
+}
+.vista-plaza24 > small {
+  display: block;
+  margin-top: 12px;
+}
+.ropa-plaza24 .volver-plaza24 {
+  margin: 0 0 12px;
+}
+.cartas-plaza24 > .hoja-plaza24 {
+  margin-top: 12px;
+}
+.editor-plaza24 > .vista-plaza24 {
+  position: sticky;
+  top: 12px;
+}
+.editor-plaza24 fieldset {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 18px 0;
+  border: 0;
+  border-top: 1px solid var(--line24);
+}
+.editor-plaza24 legend {
+  float: left;
+  padding: 0;
+  font: 800 15px/1.3 "Nunito Sans", sans-serif;
+}
+.editor-plaza24 .campo {
+  font-size: 14px;
+  font-weight: 700;
+}
+.editor-plaza24 .tipos-pagina {
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+}
+.editor-plaza24 .tipo-pagina,
+.editor-plaza24 .paleta {
+  border-width: 1.5px;
+  border-color: var(--line24);
+  border-radius: 12px;
+}
+.editor-plaza24 :is(.tipo-pagina, .paleta).elegido {
+  border-color: var(--red24);
+  box-shadow: none;
+  background: var(--sand24);
+}
+.pagina24 .editor-plaza24 .btn:not(.primary) {
+  border: 1px solid var(--line24);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 750;
+}
+
+/* The mail. */
+.cajas-plaza24 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.pagina24 .cajas-plaza24 > a {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 13px 18px;
+  border: 1.5px solid var(--line24);
+  border-radius: 18px;
+  background: var(--card);
+  color: var(--text);
+  text-decoration: none;
+}
+.pagina24 .cajas-plaza24 > a[aria-current] {
+  border-color: var(--red24);
+  background: var(--soft24);
+}
+.cajas-plaza24 span {
+  min-width: 0;
+}
+.cajas-plaza24 :is(strong, small) {
+  display: block;
+}
+.sobre-plaza24 {
+  position: relative;
+  padding-top: 30px;
+  overflow: hidden;
+}
+.sobre-plaza24::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 7px;
+  background: repeating-linear-gradient(120deg, #a51f3b 0 14px, var(--card) 14px 26px, #236f86 26px 40px, var(--card) 40px 52px);
+}
+.timbre-plaza24 {
+  flex: none;
+  width: 130px;
+  height: 76px;
+  margin: -6px 0 -14px;
+}
+.campo-plaza24 {
+  display: grid;
+  gap: 7px;
+  margin: 14px 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+.campo-plaza24 > :is(textarea, select) {
+  font-weight: 500;
+}
+.correo-plaza24,
+.buzon-plaza24,
+.coincide-plaza24 {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.correo-plaza24 > li {
+  padding: 18px 0;
+  border-top: 1px solid var(--line24);
+}
+.correo-plaza24 p,
+.hoja-plaza24 blockquote p {
+  margin: 8px 0;
+  white-space: pre-wrap;
+}
+.hoja-plaza24 blockquote {
+  margin: 14px 0;
+  padding: 12px 16px;
+  border-left: 3px solid #2f6b2c;
+  border-radius: 4px 12px 12px 4px;
+  background: var(--soft24);
+}
+.pagina24 .cartas-plaza24 .hoja-plaza24 h3 {
+  margin-top: 18px;
+  font-size: 18px;
+  font-weight: 700;
+}
+.coincide-plaza24 {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+}
+.buzon-plaza24 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin-bottom: 20px;
+}
+.buzon-plaza24 > li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 18px;
+}
+.buzon-plaza24 > li > .alto-plaza24 {
+  width: 100%;
+  align-items: center;
+  margin: 0;
+}
+.buzon-plaza24 > li > p {
+  flex: 1;
+  margin: 0;
+}
+@media (max-width: 1000px) {
+  .dos-plaza24,
+  .ropa-plaza24 .bandeja-columnas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .puestos-plaza24,
+  .buzon-plaza24 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ropa-plaza24 .registro-filtros {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 780px) {
+  .cartas-plaza24 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .editor-plaza24 > .vista-plaza24 {
+    position: static;
+  }
+  .hoja-plaza24,
+  .ropa-plaza24 .se-reparan {
+    padding: 18px 16px;
+  }
+  .sobre-plaza24 {
+    padding-top: 26px;
+  }
+  .asunto-plaza24 {
+    padding: 0;
+  }
+  .pagina24 .asunto-plaza24 .problema-fila {
+    padding: 16px;
+  }
+  .dentro-plaza24 {
+    padding: 0 16px 18px;
+  }
+  .pagina24 .asunto-plaza24.elegido h3 {
+    font-size: 23px;
+  }
+  .ropa-plaza24 .registro-filtros {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ropa-plaza24 .registro-filtros > label:nth-child(5) {
+    grid-column: 1 / -1;
+  }
+  .ropa-plaza24 .registro-tabla .registro-fila {
+    margin: 0;
+    border: 0;
+    border-top: 1px solid var(--line24);
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .ropa-plaza24 .registro-tabla .registro-fila td {
+    padding: 8px 14px;
+    border: 0;
+  }
+}
+@media (max-width: 560px) {
+  .puestos-plaza24,
+  .buzon-plaza24,
+  .plaza-filtros-audit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .plaza-filtros-audit > .pildora:nth-last-child(2) {
+    grid-column: auto;
+    justify-self: stretch;
+  }
+  .datos-plaza24 {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .ropa-plaza24 .bandeja-tarjeta {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 18px 16px;
+  }
+  .ropa-plaza24 .bandeja-botones {
+    grid-column: 1;
+  }
+  .historia-plaza24 > li {
+    grid-template-columns: 46px minmax(0, 1fr);
+  }
+  .historia-plaza24 > li > span {
+    grid-column: 2;
+  }
+  .pagina24 .cajas-plaza24 > a {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 12px;
+  }
+}

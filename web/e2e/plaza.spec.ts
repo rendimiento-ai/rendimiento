@@ -19,7 +19,7 @@ test("an older audit query cannot replace the current rows", async ({ page }) =>
   });
   await page.setViewportSize({ width: 320, height: 820 });
   await page.goto("/bitacora");
-  const rows = page.locator(".bitacora tbody");
+  const rows = page.locator(".historia-plaza24");
   await expect(rows).toContainText("ana");
   const actor = page.locator(".plaza-filtros-audit input").first();
   const slow = page.waitForRequest(/bitacora\?quien=slow/);

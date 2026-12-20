@@ -15,7 +15,7 @@ export const RUTAS = [
   "/", "/new", "/mercado", "/mercado/nuevo", "/mercado/:app",
   "/environment", "/environment/llaves", "/infraestructura", "/infraestructura/nodos/:nombre", "/universe", "/universe/requests/:id", "/services",
   "/addons", "/problems", "/integrar", "/seguridad", "/ruta", "/bitacora", "/senales", "/registro",
-  "/ia", "/buzon", "/escribir", "/cuentas", "/members", "/instalacion", "/addons/:name",
+  "/ia", "/buzon", "/escribir", "/cuentas", "/members", "/accesos/permisos", "/instalacion", "/addons/:name",
   "/services/:ns/:name", "/apps/:name", "/apps/:name/:tab",
   "/apps/:name/runs/:id", "/uso", "/numeros",
 ] as const;

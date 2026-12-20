@@ -2,11 +2,14 @@
 // exactly what leaves before it leaves, and the answers a person on the
 // team sent come back here and to the bell.
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import { api, ApiError, timeAgo, type AlEquipo as Vista } from "../api";
 import { t } from "../i18n";
-import { usePoll } from "../components/ui";
-import { EsqCosa } from "../components/esqueleto";
+import { ErrorBox, usePoll } from "../components/ui";
+import { EsqRenglones } from "../components/esqueleto";
+import { Cajas24, Timbre24 } from "../cotija/Correo24";
+import { Ficha24, Pliegue24 } from "../cotija/Entorno24";
+import { G24 } from "../cotija/Piezas24";
+import { Hoja24, Plaza24 } from "../cotija/Plaza24";
 import { useConexion } from "../conexion";
 import { apagado, PorQueApagado } from "../components/conexion-aviso";
 import { BorradorGuardado, useBorrador } from "../components/borrador";
@@ -43,57 +46,57 @@ export function AlEquipo() {
     }
   }
 
-  if (error) return <p className="error">{error instanceof Error ? error.message : String(error)}</p>;
-  if (!data) return <EsqCosa />;
-  const sale = { ...data.vista, texto: texto.trim() };
-
   return (
-    <div className="buzon al-equipo">
-      <h1>{t("Write to the team")}</h1>
-      <p className="bienv-entrada">{t("An idea, something that did not work, a question: a person on the team reads it and answers it, in their own words. The answer comes back here and to your bell; it may take a few days.")}</p>
-      {!data.encendidos ? (
-        <div className="buzon-carta">
-          <p>{t("Nothing leaves this installation: its señales are off ({why}), and comments go the same way.", { why: data.porque ?? "" })}</p>
-          <p className="small muted">{t("You can still write without an account at")} <a href="https://rendimiento.ai/comentarios">rendimiento.ai/comentarios</a>.</p>
+    <Plaza24 lugar="correo" titulo={t("Write to the team")} linea={t("Share an idea, a question or something that failed. The answer comes back here.")}>
+      <Cajas24 en="mias" />
+      {!data && <Hoja24 titulo={t("For the team")}><ErrorBox error={error} />{!error && <EsqRenglones n={4} />}</Hoja24>}
+      {data && (
+        <div className="cartas-plaza24">
+          <Hoja24 clase="sobre-plaza24" sobre={t("From your installation")} titulo={t("For the team")} lado={<Timbre24 />}>
+            {!data.encendidos ? (
+              <>
+                <Ficha24 tono="wait">{t("Señales off")}</Ficha24>
+                <p>{t("Nothing leaves this installation: its señales are off ({why}), and comments go the same way.", { why: data.porque ?? "" })}</p>
+                <p className="callado-plaza24">{t("You can still write without an account at")} <a href="https://rendimiento.ai/comentarios">rendimiento.ai/comentarios</a>.</p>
+              </>
+            ) : (
+              <form onSubmit={enviar}>
+                <label className="campo-plaza24">{t("Your comment")}
+                  <textarea value={texto} onChange={(e) => { borrador.poner(e.target.value); setListo(false); }} maxLength={MAX} rows={6} required
+                    placeholder={t("What would you like rendimiento to do, or what got in your way?")} />
+                </label>
+                <p className="callado-plaza24">{texto.length.toLocaleString()} / {MAX.toLocaleString()} <BorradorGuardado si={borrador.guardado} /></p>
+                <Pliegue24 titulo={t("Exactly what will be sent")}>
+                  <pre className="crudo-plaza24">{JSON.stringify({ ...data.vista, texto: texto.trim() }, null, 2)}</pre>
+                  <p className="callado-plaza24">{t("Never your name, your apps or this installation's identity. The token whose hash goes stays here: only with it can this installation fetch the answer.")}</p>
+                </Pliegue24>
+                {fallo && <p className="alert" role="alert">{fallo}</p>}
+                {listo && <p role="status"><Ficha24 tono="ok">{t("Sent. The answer will come back here and to your bell.")}</Ficha24></p>}
+                <button className="btn primary ancho-plaza24" {...apagado(conexion, enviando || !texto.trim())}>{enviando ? t("Sending…") : t("Send")} <G24 de="arrow" /></button>
+                <PorQueApagado />
+              </form>
+            )}
+            <p className="callado-plaza24">{t("A person on the team reads it and answers in their own words; it may take a few days.")}</p>
+          </Hoja24>
+          <Hoja24 sobre={t("Your correspondence")} titulo={t("My letters")}>
+            {data.mios.length === 0 && <p className="nada-plaza24">{t("You have not written to the team yet.")}</p>}
+            <ul className="correo-plaza24">
+              {data.mios.map((c) => (
+                <li key={c.id}>
+                  <div className="alto-plaza24"><small>{timeAgo(c.createdAt)}</small>{c.respuesta ? <Ficha24 tono="ok">{t("Letter answered")}</Ficha24> : <Ficha24 tono="run">{t("Waiting for an answer.")}</Ficha24>}</div>
+                  <p>{c.texto}</p>
+                  {c.respuesta && (
+                    <blockquote>
+                      <strong>{t("{who} answered, {when}", { who: c.respondidoPor ?? "", when: c.respondidoAt ? timeAgo(c.respondidoAt) : "" })}</strong>
+                      <p>{c.respuesta}</p>
+                    </blockquote>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </Hoja24>
         </div>
-      ) : (
-        <form className="buzon-carta" onSubmit={enviar}>
-          <label>
-            <span>{t("Your comment")}</span>
-            <textarea value={texto} onChange={(e) => { borrador.poner(e.target.value); setListo(false); }} maxLength={MAX} rows={6} required
-              placeholder={t("What would you like rendimiento to do, or what got in your way?")} />
-            <span className="small muted buzon-cuenta">{texto.length.toLocaleString()} / {MAX.toLocaleString()}</span>
-            <BorradorGuardado si={borrador.guardado} />
-          </label>
-          <details>
-            <summary className="small">{t("Exactly what will be sent")}</summary>
-            <pre className="small">{JSON.stringify(sale, null, 2)}</pre>
-            <p className="small muted">{t("Never your name, your apps or this installation's identity. The token whose hash goes stays here: only with it can this installation fetch the answer.")}</p>
-          </details>
-          {fallo && <p className="error" role="alert">{fallo}</p>}
-          {listo && <p className="small" role="status">{t("Sent. The answer will come back here and to your bell.")}</p>}
-          <button className="btn primary" {...apagado(conexion, enviando || !texto.trim())}>{enviando ? t("Sending…") : t("Send")}</button>
-          <PorQueApagado />
-        </form>
       )}
-
-      <h2>{t("Your comments")}</h2>
-      {data.mios.length === 0 && <p className="muted small">{t("You have not written to the team yet.")}</p>}
-      <ul className="buzon-lista">
-        {data.mios.map((c) => (
-          <li key={c.id} className="buzon-carta-leida">
-            <div className="small muted">{timeAgo(c.createdAt)}</div>
-            <p className="buzon-texto">{c.texto}</p>
-            {c.respuesta ? (
-              <div className="buzon-respuesta">
-                <div className="small muted">{t("{who} answered, {when}", { who: c.respondidoPor ?? "", when: c.respondidoAt ? timeAgo(c.respondidoAt) : "" })}</div>
-                <p className="buzon-texto">{c.respuesta}</p>
-              </div>
-            ) : <div className="small muted">{t("Waiting for an answer.")}</div>}
-          </li>
-        ))}
-      </ul>
-      <p className="small muted"><Link to="/">{t("Back to rendimiento")}</Link></p>
-    </div>
+    </Plaza24>
   );
 }

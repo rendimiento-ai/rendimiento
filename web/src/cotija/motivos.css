@@ -36,6 +36,9 @@
   :root:not([data-motion="off"]) .pueblo24 .flotante {
     animation: flotante24 6s ease-in-out infinite;
   }
+  :root:not([data-motion="off"]) .pueblo24 .lampara {
+    animation: farol24-luz 4s ease-in-out infinite;
+  }
   :root:not([data-motion="off"]) .pueblo24 .monarca {
     animation: monarca24-vuelo 7s ease-in-out infinite;
   }

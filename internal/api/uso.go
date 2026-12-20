@@ -23,7 +23,7 @@ var rutasUso = map[string]bool{
 	"/environment": true, "/environment/llaves": true, "/universe": true, "/universe/requests/:id": true, "/services": true,
 	"/infraestructura": true, "/infraestructura/nodos/:nombre": true,
 	"/addons": true, "/problems": true, "/integrar": true, "/seguridad": true, "/ruta": true, "/bitacora": true, "/senales": true, "/registro": true,
-	"/ia": true, "/buzon": true, "/escribir": true, "/cuentas": true, "/members": true, "/instalacion": true, "/addons/:name": true,
+	"/ia": true, "/buzon": true, "/escribir": true, "/cuentas": true, "/members": true, "/accesos/permisos": true, "/instalacion": true, "/addons/:name": true,
 	"/services/:ns/:name": true, "/apps/:name": true, "/apps/:name/:tab": true,
 	"/apps/:name/runs/:id": true, "/uso": true, "/numeros": true,
 	rutaDesconocida: true,

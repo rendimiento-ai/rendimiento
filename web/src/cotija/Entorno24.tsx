@@ -75,7 +75,7 @@ export function Pliegue24({ id, titulo, lado, abierto = false, children }: { id?
   const [open, setOpen] = useState(abierto);
   return (
     <details className="pliegue-entorno24" id={id} open={open} onToggle={(e) => { if (e.target === e.currentTarget) setOpen(e.currentTarget.open); }}>
-      <summary>{titulo}{lado}</summary>
+      <summary>{typeof titulo === "string" ? <span>{titulo}</span> : titulo}{lado}</summary>
       {open && <div className="dentro-entorno24">{children}</div>}
     </details>
   );

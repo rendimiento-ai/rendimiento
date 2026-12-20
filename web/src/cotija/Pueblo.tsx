@@ -752,9 +752,12 @@ const Paisaje = memo(function Paisaje() {
 </g></>;
 });
 
-/** What each page's town tells its story with: paper flags (Números), monarchs (Uso), hanging lanterns (Señales de vida),
- *  balloons (Mis apps), sunflowers (Nueva aplicación), weavings (Agentes de IA), stars (Universo) or stalls (Servicios). */
-export type Motivo = "banderines" | "monarcas" | "faroles" | "globos" | "girasoles" | "telares" | "estrellas" | "puestos";
+/** What each page's town tells its story with: paper flags (Números), monarchs (Uso, la Ruta), hanging lanterns (Señales
+ *  de vida), balloons (Mis apps), sunflowers (Nueva aplicación), weavings (Agentes de IA), stars (Universo) or stalls
+ *  (Servicios, Mercado). In La Plaza: its two street lamps lit (Problemas), envelopes (Para integrar, Buzón), scrolls
+ *  (Bitácora, Registro) and a letter with wings (Escribir). In Accesos: people, shields, keys and padlocks. */
+export type Motivo = "banderines" | "monarcas" | "faroles" | "globos" | "girasoles" | "telares" | "estrellas" | "puestos"
+  | "lamparas" | "cartas" | "rollos" | "correo" | "gente" | "escudos" | "llaves" | "candados";
 
 /** Where each monarch flies (x, y, size): the first, big one beside the town, the rest over it. */
 const vuelos = [[10,100,.96],[345,134,.5],[465,106,.5],[176,74,.5],[420,62,.46],[92,72,.44],[522,74,.44],[262,40,.44]];
@@ -846,13 +849,68 @@ const flotantes: Partial<Record<Motivo, { en: number[][]; dibujo: (i: number) =>
   },
 };
 
+flotantes.lamparas = {
+  en: [[237,151,0,1],[361,151,0,1]],
+  dibujo: () => <><circle r="17" fill="#ffbd4a" opacity=".35" /><path d="M-6-8H6L4 7H-4Z" fill="#f08a24" stroke="#5b3424" strokeWidth="1.6" /></>,
+};
+flotantes.cartas = {
+  en: [[281,51,-10,.95],[400,73,18,.84],[161,128,-28,.5]],
+  dibujo: (i) => <g stroke="#844234" strokeWidth="1.7" strokeLinejoin="round" opacity={i === 2 ? .6 : 1}>
+    <rect x="-23" y="-14" width="46" height="30" rx="3" fill="#ffdf98" /><path fill="#fff0c4" d="m-23-13 23 18 23-18Z" />
+    <path d="m-22 14 14-13m30 13L8 1" fill="none" /><circle r="5" cy="3" fill={tonos[i]} />
+  </g>,
+};
+flotantes.rollos = {
+  en: [[52,94,-20,.92],[105,75,-2,.86],[163,81,17,.9]],
+  dibujo: (i) => <g stroke="#7c432d" strokeLinejoin="round" strokeWidth="1.8">
+    <path fill="#ffedbd" d="M-16-22H16V22H-16Z" /><path fill={tonos[i]} d="M-20-23h39v6H-20ZM-20 17h39v6H-20Z" />
+    <path d="M-10-10H9M-10-4H5M-10 2H9" fill="none" /><circle cx="7" cy="10" r="5" fill="#c43742" />
+  </g>,
+};
+flotantes.correo = {
+  en: [[289,68,1,.88],[484,146,8,.42]],
+  dibujo: (i) => <g stroke="#744336" strokeWidth="1.8" strokeLinejoin="round" opacity={i ? .5 : 1}>
+    <path d="M-8-7Q-30-25-38-18Q-38 1-15 2M8-7Q30-25 38-18Q38 1 15 2" fill="#fff7df" />
+    <rect x="-21" y="-11" width="42" height="27" rx="3" fill="#fee1a4" /><path fill="#fff5d8" d="M-21-10 0 7 21-10Z" /><circle cy="5" r="4.3" fill="#d83c58" />
+  </g>,
+};
+flotantes.gente = {
+  en: [[60,86,-2,.94],[145,80,3,.68],[450,80,-3,.68]],
+  dibujo: (i) => <>
+    <path d="M-16 23Q-15 3 0 3T16 23Z" fill={["#14796b","#ef8037","#00897e"][i]} stroke="#633320" strokeWidth="2" /><path d="M-13 17H13" stroke="#ffe6a2" strokeWidth="4" />
+    <circle cy="-7" r="12" fill="#c78250" stroke="#6c3727" strokeWidth="2" />
+    <path d="M-23-14Q-10-15-9-25H9Q10-15 23-14Q1-6-23-14Z" fill="#ffcf69" stroke="#7d412c" strokeWidth="2" /><path d="M-5-3Q0 2 5-3" stroke="#663625" strokeWidth="2" fill="none" />
+  </>,
+};
+flotantes.escudos = {
+  en: [[60,86,-2,.95],[449,81,3,.68]],
+  dibujo: (i) => <>
+    <path d="M0-30Q13-20 25-21L22 3Q19 18 0 30Q-19 18-22 3L-25-21Q-13-20 0-30Z" fill={i ? "#00897e" : "#14796b"} stroke="#663927" strokeWidth="2.5" />
+    <path d="M-12 0l9 10L14-10" stroke="#fff1c3" fill="none" strokeLinecap="round" strokeWidth="6" />
+  </>,
+};
+flotantes.llaves = {
+  en: [[62,86,0,.98],[451,82,0,.72]],
+  dibujo: () => <g transform="rotate(32)" stroke="#7d412c" strokeWidth="2.5" strokeLinejoin="round">
+    <path fill="#ffbe3f" d="M-5-5v34H5v-5h10v-7H5v-5h8V6H5V-5Z" /><circle cy="-14" r="14" fill="#ffc955" /><circle cy="-14" r="6" fill="#ffefcd" />
+  </g>,
+};
+flotantes.candados = {
+  en: [[63,84,-7,.95],[450,82,-3,.68]],
+  dibujo: () => <>
+    <path d="M-16-3v-9a16 16 0 0 1 32 0V0" stroke="#765742" strokeWidth="6" fill="none" />
+    <rect x="-22" y="-6" width="44" height="33" rx="7" fill="#ffca57" stroke="#774532" strokeWidth="3" />
+    <circle cy="6" r="5" fill="#6b3c28" /><path d="M0 6v11" stroke="#6b3c28" strokeWidth="5" />
+  </>,
+};
+
 /** One for each thing the page counts, up to the places it has. */
 function Flotantes({ motivo, count }: { motivo: Motivo; count: number }) {
   const f = flotantes[motivo];
   if (!f) return null;
   return <>{f.en.slice(0, Math.max(0, count)).map(([x,y,a,s],i) => (
     <g key={i} transform={`translate(${x} ${y}) rotate(${a}) scale(${s})`}>
-      <g className="flotante" style={{animationDelay: `-${i*1.7}s`}}>{f.dibujo(i)}</g>
+      <g className={motivo === "lamparas" ? "lampara" : "flotante"} style={{animationDelay: `-${i*1.7}s`}}>{f.dibujo(i)}</g>
     </g>
   ))}</>;
 }

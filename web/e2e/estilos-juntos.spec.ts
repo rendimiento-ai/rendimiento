@@ -12,12 +12,17 @@ const destino = {
   "/numeros": "#visitas[data-listo]",
   "/uso": ".uso24",
   "/senales": ".senales24 #senales",
+  "/ruta": ".ruta24 .portada",
+  "/problems": ".ropa-plaza24",
+  "/mercado": ".ropa-plaza24",
+  "/members": ".accesos24 .persona-accesos24",
+  "/accesos/permisos": ".accesos24 .permisos-tarjeta",
 };
 type Pagina = keyof typeof destino;
 const paginas = Object.keys(destino) as Pagina[];
 
 for (const width of [1280, 390])
-  test(`the Apps pages keep their layout after visiting the others, at ${width} px`, async ({ page }) => {
+  test(`the pages keep their layout after visiting the others, at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     const abrir = async (a: Pagina) => {
       await expect(page.locator("main " + destino[a]).first(), a).toBeVisible();

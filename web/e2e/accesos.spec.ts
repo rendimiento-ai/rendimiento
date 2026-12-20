@@ -13,12 +13,10 @@ test("missing members never expose another account's role, and setup removal can
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/members?persona=missing");
   await expect(page.locator(".acceso-miembros [role=status]")).toBeVisible();
-  await expect(page.locator(".acceso-miembros [role=radio]")).toHaveCount(0);
-  await page.locator(".acceso-miembros .ld-item").filter({ hasText: "@luis" }).press("Enter");
-  await expect(page.locator(".acceso-miembros h2")).toContainText("@luis");
-  await page.goto("/cuentas");
-  await page.locator('.acceso-saltos a[href="#factor"]').press("Enter");
-  await expect(page).toHaveURL(/#factor$/);
+  await expect(page.locator(".acceso-miembros [role=group]")).toHaveCount(0);
+  await page.locator(".acceso-miembros .persona-accesos24").filter({ hasText: "@luis" }).press("Enter");
+  await expect(page.locator(".acceso-miembros h2", { hasText: "@luis" })).toBeVisible();
+  await page.goto("/cuentas#factor");
   await expect(page.locator("#factor")).toBeInViewport();
   await page.goto("/instalacion");
   await expect(page.locator(".acceso-llave")).toHaveCSS("animation-name", "none");

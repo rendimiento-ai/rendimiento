@@ -73,7 +73,7 @@ test("each ready encargo says what it conflicts with, and the order to merge the
     await r.fulfill({ status: 201, json: { id: 1, encargoId: ENVIO, author: "p0dxD", body: "x", createdAt: new Date().toISOString() } });
   });
 
-  await page.goto("/ruta?tab=encargos");
+  await page.goto("/ruta?tab=encargos&ver=lista");
   const fila = (id: number) => page.locator(`#encargo-${id} .choques-fila`);
   await expect(fila(FOTOS)).toContainText(es ? "Entra limpio en main y con los otros 2 listos" : "Goes into main cleanly, and with the other 2 ready ones");
   await expect(fila(CUPONES).locator(".con-otro")).toHaveText(es ? `Choca con el encargo ${ENVIO} en cart.go` : `Conflicts with encargo ${ENVIO} in cart.go`);

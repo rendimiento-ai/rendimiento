@@ -20,7 +20,7 @@ test("Now: who works on what, and their last call", async ({ page, problemas }, 
     ],
   }));
   await page.goto("/ruta");
-  const ahora = page.getByRole("region", { name: es ? "Ahora" : "Now", exact: true });
+  const ahora = page.getByRole("region", { name: es ? "Actividad del equipo" : "The team's activity", exact: true });
   const main = ahora.locator("li", { hasText: "Claude main" });
   await expect(main).toContainText(es ? "Trabajando" : "Working");
   await expect(main).toContainText("La vista «Ahora» y los esqueletos");

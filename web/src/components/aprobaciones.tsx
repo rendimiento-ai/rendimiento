@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api, session, timeAgo, type Aprobacion } from "../api";
 import { lang, t } from "../i18n";
+import { Pliegue24 } from "../cotija/Entorno24";
 import { ErrorBox, usePoll } from "./ui";
 
 /**
@@ -12,8 +13,8 @@ export function Aprobaciones() {
   const { data, error, reload } = usePoll(() => api.aprobaciones(true, lang), [], 15000);
   if (!data || data.length === 0) return <ErrorBox error={error} />;
   return (
-    <section className="card stack aprobaciones" aria-label={t("Waiting for your approval")}>
-      <h2 style={{ margin: 0 }}>{t("Waiting for your approval")}</h2>
+    <section className="hoja-plaza24 aprobaciones" aria-label={t("Waiting for your approval")}>
+      <h2>{t("Waiting for your approval")}</h2>
       <ErrorBox error={error} />
       {data.map((a) => <Pedido key={a.id} a={a} onDone={reload} />)}
     </section>
@@ -38,7 +39,7 @@ function Pedido({ a, onDone }: { a: Aprobacion; onDone: () => void }) {
     }
   };
   return (
-    <div className="stack" style={{ borderTop: "1px solid var(--border)", paddingTop: 10 }}>
+    <div className="pedido-plaza24">
       <div>
         <strong>{t("{agent} asks to roll {app} back to release #{n}", { agent: a.pedidaPor, app: a.app, n: a.version })}</strong>
         <span className="small muted"> · {timeAgo(a.creada)}</span>
@@ -84,13 +85,12 @@ export function Decididas() {
   const decididas = (data ?? []).filter((a) => a.estado !== "pendiente");
   if (decididas.length === 0) return null;
   return (
-    <details className="card" style={{ marginTop: 12 }}>
-      <summary><strong>{t("Agents' requests already decided")}</strong> <span className="small muted">({decididas.length})</span></summary>
-      <div className="stack" style={{ marginTop: 8 }}>
+    <section className="hoja-plaza24 plegada-plaza24">
+      <Pliegue24 titulo={t("Agents' requests already decided")} lado={<small>{decididas.length}</small>}>
         {decididas.map((a) => {
           const e = estados[a.estado];
           return (
-            <div key={a.id} className="stack" style={{ borderTop: "1px solid var(--border)", paddingTop: 8 }}>
+            <div key={a.id} className="pedido-plaza24">
               <div>
                 <span className={`badge ${e.cls}`}>{t(e.label)}</span>{" "}
                 <strong>{t("{agent} asked to roll {app} back to release #{n}", { agent: a.pedidaPor, app: a.app, n: a.version })}</strong>
@@ -106,7 +106,7 @@ export function Decididas() {
             </div>
           );
         })}
-      </div>
-    </details>
+      </Pliegue24>
+    </section>
   );
 }

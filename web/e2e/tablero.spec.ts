@@ -7,7 +7,7 @@ import { test, expect } from "./vigia";
 
 test("the account's menu opens, has Sign out, and Escape closes it", async ({ page, problemas }, info) => {
   const es = info.project.name === "es";
-  await page.goto("/ruta");
+  await page.goto("/seguridad");
   const boton = page.locator("header.topbar button.cuenta-boton");
   const menu = page.locator("#menu-cuenta");
   await expect(menu).toHaveCount(0);
@@ -40,7 +40,7 @@ test("the account's menu opens, has Sign out, and Escape closes it", async ({ pa
 
 test("at 1280 px the top bar's first row does not wrap", async ({ page, problemas }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/ruta");
+  await page.goto("/seguridad");
   const fila = page.locator("header.topbar .topbar-fila");
   await expect(fila.locator(".buscador")).toBeVisible();
   const centro = async (sel: string) => { const b = (await fila.locator(sel).first().boundingBox())!; return b.y + b.height / 2; };
@@ -70,7 +70,7 @@ test("the search finds an app, a page and a run; / opens it", async ({ page, pro
   await page.route("**/api/corriendo", (r) => r.fulfill({ json: { ahora: [], recientes: [
     { id: 880001, appId: 1, app, sha: "0123456789abcdef", branch: "rama-buscada", event: "push", deploy: false, status: "failed", message: "", createdAt: new Date().toISOString() },
   ] } }));
-  await page.goto("/ruta");
+  await page.goto("/seguridad");
   await expect(page.locator("main h1").first()).toBeVisible();
   const caja = page.locator("header.topbar .buscador input");
 
@@ -135,7 +135,7 @@ test("the search finds an app, a page and a run; / opens it", async ({ page, pro
 test("on a phone the search opens over the top bar", async ({ page, problemas }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const apps = (await (await page.request.get("/api/apps")).json()) as { name: string }[];
-  await page.goto("/ruta");
+  await page.goto("/seguridad");
   await page.locator("header.topbar button.buscador-abrir").click();
   const caja = page.locator(".buscador.flotante input");
   await expect(caja).toBeFocused();

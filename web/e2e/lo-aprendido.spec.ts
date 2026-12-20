@@ -7,7 +7,7 @@ test("what was learned: teach a lesson, find it by its part, pause it, and confi
   const es = info.project.name === "es";
   const hace = `darle 5 minutos a la sonda ${info.project.name} ${Date.now()}`;
   await page.goto("/ruta?tab=aprendido");
-  await expect(page.getByRole("heading", { name: es ? "Lo aprendido" : "What was learned", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: es ? "Lecciones del equipo" : "The team's lessons", level: 2 })).toBeVisible();
 
   // Teach it something.
   const forma = page.locator(".lec-ensenar");
@@ -28,7 +28,8 @@ test("what was learned: teach a lesson, find it by its part, pause it, and confi
   await page.locator(".lec-filtros").getByRole("button", { name: es ? /^Pruebas/ : /^Tests/ }).click();
   await expect(tarjeta).toBeVisible();
 
-  // Paused it stops applying and keeps its history; taken up again it holds.
+  // Its fold has when it applies and what can be done with it. Paused it stops applying and keeps its history; taken up again it holds.
+  await tarjeta.locator("summary").click();
   await tarjeta.getByRole("button", { name: es ? "Pausar" : "Pause" }).click();
   await expect(tarjeta.locator(".lec-sello")).toHaveText(es ? "pausada" : "paused");
   await tarjeta.getByRole("button", { name: es ? "Retomar" : "Take it up again" }).click();

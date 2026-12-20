@@ -65,7 +65,7 @@ test("a given-back encargo goes again with what it should know", async ({ page, 
   expect(enviado.do).toEqual({ ids: [990201], notes: { "990201": "Sí, haga lo de lock_timeout." } });
 
   // On its card in Encargos: to my own agent, with the note.
-  await page.goto("/ruta?tab=encargos");
+  await page.goto("/ruta?tab=encargos&ver=lista");
   const card = page.locator("#encargo-990203");
   await card.getByLabel(label).fill("Mire el índice en vez de la migración");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);

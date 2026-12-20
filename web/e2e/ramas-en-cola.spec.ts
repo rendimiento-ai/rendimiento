@@ -50,7 +50,7 @@ test("a merged-by-itself pull request says where it stands in the integration qu
     fila(ESPERA, "delivered", cola[1]), fila(ROTA, "reviewed", cola[2]), ...(real as unknown[]),
   ]));
 
-  await page.goto("/ruta?tab=encargos");
+  await page.goto("/ruta?tab=encargos&ver=lista");
   const espera = page.locator(`#encargo-${ESPERA} .cola-integra`);
   await expect(espera).toContainText(es ? "En la cola, turno 2" : "In the queue, turn 2");
   await expect(espera).toContainText(es ? "Espera a las de adelante y luego se prueba encima de main" : "Waits for the ones ahead of it, then it is tested on top of main");

@@ -306,7 +306,7 @@ export function PrimerosAdmins({ me }: { me: string }) {
   const mia = forjaDeLogin(me, fjHosts);
   return (
     <main className="setup acceso-admins">
-      <CabeceraAcceso lugar="admins" title={t("The first administrators")}>
+      <CabeceraAcceso title={t("The first administrators")}>
         <p>{t("You come in first, with the account you just authorized. Add the other administrators now or later, in Members.")}</p>
       </CabeceraAcceso>
       <div className="lista-detalle">

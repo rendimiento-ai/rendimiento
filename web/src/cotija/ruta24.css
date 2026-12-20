@@ -1,0 +1,735 @@
+/* La Ruta in Cotija v24: what waits for the person, the encargos (board, list and each one's page), the agents, what was learned and the notebook. */
+.pagina24 .ruta24 h2 {
+  font-size: 24px;
+  font-weight: 700;
+  margin: 0;
+}
+.pagina24 .ruta24 h3 {
+  margin: 0;
+}
+.ruta24 .vista-encargos,
+.ruta24 .vista-agente,
+.ruta24 .vista-cuaderno {
+  display: block;
+}
+.nada-ruta24 {
+  margin: 0;
+  padding: 4px 22px 20px;
+  color: var(--muted);
+}
+.vacio-ruta24 {
+  padding: 34px 20px;
+  border: 1px dashed var(--line24);
+  border-radius: 18px;
+  text-align: center;
+  color: var(--muted);
+}
+.dicho-ruta24 {
+  margin: 0 0 14px;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: var(--ok-bg);
+  color: var(--ok);
+  font-weight: 700;
+}
+.ruta24 .pu-principal .dicho-ruta24 {
+  margin: 0 22px 14px;
+}
+
+/* Para usted. */
+.ruta24 .pu-principal {
+  display: block;
+}
+.alto-ruta24 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.decide-ruta24 {
+  padding: 4px 22px 22px;
+}
+.decide-ruta24 + .decide-ruta24,
+.ruta24 .pu-fila + .decide-ruta24,
+.ruta24 .pu-grupo + .decide-ruta24 {
+  padding-top: 18px;
+  border-top: 1px solid var(--line24);
+}
+.pagina24 .decide-ruta24 h3 {
+  margin: 12px 0 8px;
+  font-size: 21px;
+  line-height: 1.25;
+}
+.decide-ruta24 > p {
+  margin: 0 0 16px;
+  color: var(--muted);
+}
+.ruta24 .pu-fila {
+  gap: 13px;
+  padding: 14px 22px;
+  border: 0;
+  border-top: 1px solid var(--line24);
+  border-radius: 0;
+  background: none;
+}
+.ruta24 .pu-fila .et-boton {
+  flex: none;
+}
+.ruta24 .pu-nada {
+  margin: 0 22px 22px;
+  border-radius: 12px;
+}
+.ruta24 .pu-lista li {
+  border-radius: 12px;
+  background: var(--sand24);
+}
+.ruta24 .pu-ver-todos {
+  color: var(--red24);
+  font-size: 14px;
+}
+.ruta24 .ahora-lista {
+  padding: 0 22px 14px;
+}
+.ruta24 .ahora-llave {
+  position: relative;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 0 0 22px;
+  border: 0;
+}
+.ruta24 .ahora-llave:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: 14px;
+  top: 34px;
+  bottom: 4px;
+  width: 2px;
+  background: var(--line24);
+}
+.ruta24 .ahora-inicial {
+  width: 30px;
+  height: 30px;
+  border: 0;
+  background: var(--sand24);
+  color: var(--muted);
+}
+.ruta24 .ahora-llave.trabaja .ahora-inicial {
+  background: var(--soft24);
+  color: var(--seco);
+}
+.ruta24 .ahora-llave.callado .ahora-inicial {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+.ruta24 .ahora-estado i {
+  display: none;
+}
+.ruta24 .ahora-entradas a {
+  background: var(--sand24);
+  color: var(--text);
+}
+
+/* The encargos: the bar, the search and the board. */
+.barra-ruta24 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.barra-ruta24 > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.explica-ruta24 {
+  margin-bottom: 12px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.explica-ruta24 > summary {
+  width: fit-content;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.explica-ruta24 > p {
+  max-width: 820px;
+  margin: 8px 0 0;
+}
+.filtros-ruta24 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-bottom: 16px;
+}
+.pagina24 .filtros-ruta24 select {
+  flex: 0 1 180px;
+  width: auto;
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid var(--line24);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+}
+.ruta24 .et-lotes {
+  margin-bottom: 14px;
+}
+.tablero-ruta24 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+  margin-bottom: 18px;
+}
+.tablero-ruta24 > section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 14px 12px 12px;
+  border-radius: 16px;
+  background: var(--sand24);
+}
+.pagina24 .tablero-ruta24 > section > h3 {
+  margin: 0 3px 2px;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 800;
+}
+.tablero-ruta24 > section > p {
+  margin: 4px 3px;
+}
+.tarjeta-ruta24 {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line24);
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: 0 3px 0 #663a1810;
+  overflow-wrap: anywhere;
+}
+.tarjeta-ruta24.escogida {
+  outline: 2px solid var(--red24);
+}
+.alto-ruta24 small {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.pagina24 .tarjeta-ruta24 h3 {
+  margin: 11px 0 8px;
+  font-size: 19px;
+  line-height: 1.22;
+}
+.pagina24 .tarjeta-ruta24 h3 a {
+  color: inherit;
+}
+.tarjeta-ruta24 p {
+  margin: 0 0 11px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.tarjeta-ruta24 .choca-ruta24 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--warn);
+  font-weight: 700;
+}
+.quien-ruta24 {
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.quien-ruta24 b {
+  display: block;
+  font-weight: 800;
+}
+.pie-ruta24 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 13px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line24);
+}
+.pie-ruta24 small {
+  flex: 1;
+  font-size: 13px;
+  color: var(--muted);
+}
+.pie-ruta24 .et-escoger {
+  width: 30px;
+  height: 30px;
+  margin-left: -6px;
+}
+.pie-ruta24 .et-escoger input,
+.escoge-ruta24 .et-escoger input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--red24);
+}
+.pagina24 .abre-ruta24 {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--red24);
+}
+.ruta24 .choques-orden {
+  margin: 0;
+  border: 1px solid var(--line24);
+  border-radius: 14px;
+  box-shadow: none;
+}
+.ruta24 .et-grupo {
+  margin-bottom: 18px;
+}
+.ruta24 .encargo-tarjeta {
+  padding: 18px;
+  border: 1px solid var(--line24);
+  border-radius: 18px;
+  background: var(--card);
+  box-shadow: 0 3px 0 #663a1810;
+}
+.ruta24 .encargo-tarjeta.escogido {
+  border-color: var(--red24);
+  outline: 1px solid var(--red24);
+}
+.pagina24 .cerrados-ruta24 > summary {
+  display: flex;
+  justify-content: space-between;
+  padding: 14px 20px;
+  color: var(--text);
+  font-weight: 800;
+  list-style: none;
+  cursor: pointer;
+}
+.cerrados-ruta24 > summary::-webkit-details-marker {
+  display: none;
+}
+.cerrados-ruta24 > summary::after {
+  content: "+";
+  font-size: 20px;
+  line-height: 1;
+  color: var(--red24);
+}
+.cerrados-ruta24[open] > summary::after {
+  content: "−";
+}
+.cerrados-ruta24 > .et-grupo {
+  padding: 0 14px 14px;
+  margin: 0;
+}
+.ruta24 .nuevo-encargo {
+  padding: 18px 22px;
+}
+.ruta24 .barra-mandar {
+  border-radius: 16px;
+}
+.ruta24 :is(.barra-enviar, .barra-quitar) {
+  border-radius: 10px;
+}
+
+/* An encargo's page. */
+.ficha-ruta24 > :first-child {
+  margin-bottom: 14px;
+}
+.ficha-ruta24 section {
+  overflow: visible;
+}
+.resumen-ruta24 {
+  padding: 20px 22px;
+}
+.resumen-ruta24 > small {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.pagina24 .resumen-ruta24 > h2 {
+  margin: 7px 0 9px;
+}
+.resumen-ruta24 > p,
+.resumen-ruta24 > .texto-formato {
+  margin: 0 0 12px;
+  color: var(--muted);
+}
+.datos-ruta24 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 12px 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+.pedido-ruta24 {
+  margin-top: 8px;
+  font-size: 14px;
+}
+.pedido-ruta24 > summary {
+  min-height: 32px;
+  font-weight: 700;
+  color: var(--link);
+  cursor: pointer;
+}
+.caja-ruta24 {
+  padding: 14px 22px;
+  border-top: 1px solid var(--line24);
+}
+.caja-ruta24:nth-child(2) {
+  padding-top: 0;
+  border-top: 0;
+}
+.paso-ruta24 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.escoge-ruta24 {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.pagina24 .mas-ruta24 {
+  margin: 0 22px 18px;
+  border: 0;
+  padding: 4px 0;
+  background: none;
+  box-shadow: none;
+  color: var(--red24);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+/* The agents. */
+.cabeza-agente24 {
+  margin: 4px 0 14px;
+}
+.ruta24 .cabeza-agente24 .sub {
+  margin: 6px 0 12px;
+}
+.ruta24 .cola-seccion {
+  gap: 12px;
+  padding: 18px 20px;
+}
+.pagina24 .ruta24 .cola-seccion > h3 {
+  font-size: 20px;
+}
+.ruta24 .cola-seccion > p {
+  margin: 0;
+}
+.ruta24 :is(.cola-ahora, .cola-fin, .cola-siguen li, .fuera-tarjeta) {
+  padding: 14px;
+  border: 1px solid var(--line24);
+  border-radius: 14px;
+  background: var(--card);
+}
+.ruta24 .cola-ahora {
+  background: var(--soft24);
+}
+.ruta24 .cola-lugar {
+  border-radius: 10px;
+  background: var(--sand24);
+  color: var(--text);
+}
+.ruta24 .fuera-tarjeta.sin-noticias {
+  border-color: #d88d24;
+}
+.ruta24 .fuera-aviso {
+  background: var(--warn-bg);
+}
+.cargos-agente24 {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.cargos-agente24 li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line24);
+}
+
+/* What was learned. */
+.ruta24 .lec-cuerpo {
+  grid-template-columns: 210px minmax(0, 1fr) 320px;
+  gap: 18px;
+}
+.ruta24 .lec-filtro {
+  border: 1px solid var(--line24);
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow: none;
+}
+.ruta24 .lec-filtro.on {
+  border-color: var(--red24);
+  background: var(--sand24);
+  color: var(--red24);
+}
+.ruta24 .lec-lista {
+  gap: 0;
+}
+.ruta24 .lec-tarjeta {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.ruta24 .lec-tarjeta > .lec-forma {
+  padding: 18px 20px;
+  border-top: 1px solid var(--line24);
+}
+.ruta24 .lec-tarjeta details > :not(summary) {
+  margin: 0 20px 14px;
+}
+.ruta24 .lec-ensenar {
+  border: 1px solid var(--line24);
+  border-radius: 18px;
+}
+.ruta24 .lec-ensenar-cabeza {
+  background: none;
+  color: var(--text);
+  padding-bottom: 0;
+}
+.pagina24 .ruta24 .lec-ensenar-cabeza h2 {
+  font-size: 22px;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--text);
+}
+.ruta24 .lec-mano {
+  border-radius: 12px;
+  background: var(--rosa);
+}
+.ruta24 .lec-opciones label {
+  border-width: 1px;
+  border-radius: 10px;
+}
+
+/* The notebook. */
+.busca-ruta24 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.busca-ruta24 > :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+}
+.cuaderno-ruta24 {
+  display: grid;
+  grid-template-columns: minmax(0, 1.95fr) minmax(0, 1fr);
+  gap: 0 26px;
+  align-items: start;
+}
+.pagina24 .cuaderno-ruta24 h2 {
+  margin: 4px 0 12px;
+}
+.cuaderno-ruta24 > div > a:first-child {
+  margin-bottom: 8px;
+}
+.secciones-ruta24 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 14px;
+  margin-bottom: 4px;
+}
+.seccion-ruta24 {
+  display: flex;
+  flex-direction: column;
+  padding: 17px 18px 12px;
+  margin-bottom: 14px;
+}
+.pagina24 .abre-seccion24 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  color: var(--text);
+  text-decoration: none;
+}
+.abre-seccion24:hover h3 {
+  color: var(--red24);
+}
+.pagina24 .abre-seccion24 h3 {
+  flex: 1;
+  min-width: 0;
+  font-size: 20px;
+}
+.abre-seccion24 b {
+  color: var(--muted);
+}
+.seccion-ruta24 > strong {
+  font-weight: 800;
+}
+.seccion-ruta24 > p {
+  flex: 1;
+  margin: 2px 0 14px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.pagina24 .ultimo-ruta24 {
+  padding: 11px 0 4px;
+  border-top: 1px dashed var(--line24);
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--red24);
+}
+.pagina24 .cuaderno-ruta24 aside :is(section, nav) > a {
+  padding: 15px 16px;
+}
+.cuaderno-ruta24 aside :is(section, nav) > a:first-child {
+  border-top: 0;
+}
+.cabeza-ruta24 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 22px;
+}
+.cabeza-ruta24.suelta {
+  padding: 4px 0 10px;
+}
+.cabeza-ruta24 > div {
+  min-width: 0;
+}
+.pagina24 .cabeza-ruta24 h2 {
+  margin: 0;
+}
+.cabeza-ruta24 p {
+  margin: 3px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+.grupo-ruta24 .indice-fila {
+  gap: 0;
+  border-top: 1px solid var(--line24);
+}
+.grupo-ruta24 .indice-fila .check {
+  margin: 0 0 0 20px;
+}
+.pagina24 .grupo-ruta24 .renglon {
+  height: auto;
+  min-height: 62px;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px;
+  border: 0;
+  box-shadow: none;
+  background: none;
+  white-space: normal;
+}
+.grupo-ruta24 .renglon strong {
+  white-space: normal;
+}
+.hoja-ruta24 {
+  padding: 18px 22px;
+}
+.hoja-ruta24 .hoja-cabeza {
+  min-height: 44px;
+}
+.hoja-ruta24 .pagina-titulo {
+  line-height: 1.25;
+}
+.hoja-ruta24 .renglon-texto {
+  line-height: 1.6;
+  margin-bottom: 12px;
+}
+.hoja-ruta24 .indice-grupo {
+  height: auto;
+}
+.hoja-ruta24 .pl-pestanas {
+  margin: 12px 0;
+}
+.pagina24 .volver-ruta24 {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  padding: 4px 0;
+  color: var(--red24);
+  font-size: 14px;
+  font-weight: 800;
+}
+.ruta24 .vivido {
+  border-color: var(--line24);
+  border-left: 5px solid #e8890c;
+  border-radius: 16px;
+}
+.tabla-ruta24 {
+  max-width: 100%;
+  overflow-x: auto;
+}
+@media (max-width: 1100px) {
+  .ruta24 .lec-cuerpo {
+    grid-template-columns: 190px minmax(0, 1fr);
+  }
+}
+@media (max-width: 960px) {
+  .tablero-ruta24,
+  .cuaderno-ruta24 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 700px) {
+  .ruta24 .lec-cuerpo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ruta24 .lec-titulo {
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 640px) {
+  .ruta24 .barra-mandar {
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+  .ruta24 .pu-fila {
+    flex-wrap: wrap;
+    padding: 14px 16px;
+  }
+  .ruta24 .pu-fila .et-boton,
+  .decide-ruta24 .et-boton {
+    flex: 1 0 100%;
+  }
+  .decide-ruta24,
+  .caja-ruta24,
+  .nada-ruta24 {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .barra-ruta24 > div {
+    width: 100%;
+  }
+  .barra-ruta24 > div > button {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+  .pagina24 .filtros-ruta24 select {
+    flex: 1 1 130px;
+  }
+  .secciones-ruta24 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .busca-ruta24 > :is(a, button) {
+    width: 100%;
+  }
+  .ruta24 .cola-seccion,
+  .resumen-ruta24,
+  .hoja-ruta24 {
+    padding: 16px;
+  }
+}

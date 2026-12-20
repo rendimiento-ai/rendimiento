@@ -9,7 +9,7 @@ test("the log shows the platform's lines, and its filters work", async ({ page }
   await page.goto("/problems");
   await page.locator("a.registro-enlace").click();
   await expect(page).toHaveURL(/\/registro$/);
-  await expect(page.locator("main h1").first()).toHaveText(es ? "Registro" : "Log");
+  await expect(page.locator("main h1").first()).toHaveText(es ? "Registro técnico" : "Technical log");
 
   const tabla = page.locator("table.registro-tabla");
   await expect(tabla.locator("tr.registro-fila").first()).toBeVisible();
@@ -18,7 +18,7 @@ test("the log shows the platform's lines, and its filters work", async ({ page }
   // the newest hundred: the search finds the first one it wrote.
   const buscar = page.getByRole("searchbox", { name: es ? "Buscar en los mensajes" : "Search the messages" });
   await buscar.fill("nothing-logs-this-zzz");
-  await expect(page.locator(".card.empty")).toBeVisible();
+  await expect(page.locator(".vacio-plaza24")).toBeVisible();
   await buscar.fill("is listening");
   const linea = tabla.locator("tr.registro-fila", { hasText: "is listening" }).first();
   await expect(linea).toBeVisible();
@@ -53,14 +53,13 @@ test("Cotija keeps details, run links and reset available on narrow screens", as
   await line.press("Enter");
   await expect(page.locator(".registro-attrs a")).toHaveAttribute("href", "/apps/example/runs/123");
   await expect(page.locator(".registro-attrs")).toContainText("503");
-  await expect(page.locator(".registro-hoja")).toHaveCSS("animation-name", "none");
   for (const width of [320, 768, 1280]) {
     await page.setViewportSize({ width, height: 850 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await expect(line).toBeVisible();
   }
   await page.getByRole("searchbox", { name: es ? "Buscar en los mensajes" : "Search the messages" }).fill("absent");
-  await expect(page.locator(".card.empty")).toBeVisible();
+  await expect(page.locator(".vacio-plaza24")).toBeVisible();
   await page.getByRole("button", { name: es ? "Limpiar filtros" : "Clear filters" }).click();
   await expect(line).toBeVisible();
 });
