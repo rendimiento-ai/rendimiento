@@ -168,6 +168,7 @@ type carga struct {
 	cpu, mem, allocCPU, allocMem int64
 	usedCPU, usedMem             int64
 	ciCPU                        int64 // of cpu, what CI's own pods reserve
+	arch                         string
 }
 
 // load is the node's NodeLoad with extra CPU and memory set aside on it.
@@ -275,7 +276,7 @@ func (h *CapacityHolder) measure(ctx context.Context) {
 		if alloc <= 0 {
 			continue
 		}
-		cg := carga{cpu: reserved[n.Name], mem: memReserved[n.Name], allocCPU: alloc, allocMem: n.Status.Allocatable.Memory().Value(), usedCPU: -1, usedMem: -1, ciCPU: ciReserved[n.Name]}
+		cg := carga{cpu: reserved[n.Name], mem: memReserved[n.Name], allocCPU: alloc, allocMem: n.Status.Allocatable.Memory().Value(), usedCPU: -1, usedMem: -1, ciCPU: ciReserved[n.Name], arch: n.Labels[corev1.LabelArchStable]}
 		if u, ok := used[n.Name]; ok {
 			cg.usedCPU = u
 		}
@@ -307,6 +308,19 @@ func (h *CapacityHolder) Libres() map[string]int64 {
 		out[n] = max(c.allocCPU*pct/100-(c.cpu-c.ciCPU), 0)
 	}
 	return out
+}
+
+// Mayor is the most CPU (milli) and memory a node of arch that takes runs
+// can give: no step can ask for more (encargo 189). Zero when none is known.
+func (h *CapacityHolder) Mayor(arch string) (cpu, mem int64) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, c := range h.medida {
+		if c.arch == arch {
+			cpu, mem = max(cpu, c.allocCPU), max(mem, c.allocMem)
+		}
+	}
+	return cpu, mem
 }
 
 // Disco is the share of the node's root disk free (0 to 1) at the last

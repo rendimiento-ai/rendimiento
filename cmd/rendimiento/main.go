@@ -63,6 +63,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/infra"
 	"github.com/rendimiento-ai/rendimiento/internal/libreta"
 	"github.com/rendimiento-ai/rendimiento/internal/logarchive"
+	"github.com/rendimiento-ai/rendimiento/internal/medida"
 	"github.com/rendimiento-ai/rendimiento/internal/mercado"
 	"github.com/rendimiento-ai/rendimiento/internal/mesa"
 	"github.com/rendimiento-ai/rendimiento/internal/notify"
@@ -564,6 +565,13 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	executor.Disco = capacity.Disco
 	executor.ARatos = capacity.ARatos
 	executor.Caches = capacity.Caches
+	// What each test and task used, read once it ended from the metrics
+	// store (encargo 189): without one nothing is measured.
+	if u := os.Getenv("METRICS_URL"); u != "" {
+		medidor := medida.NuevoMedidor(&universe.Metrics{URL: u}, st, clientset, log.With("component", "medidor"))
+		go medidor.Run(ctx)
+		executor.Medir = medidor.Anotar
+	}
 	p.Runner = pipeline.NewRunner(executor, p, parallel)
 	p.Runner.Log = log.With("component", "runner")
 	// The cluster's package mirrors (ESPEJO_*, encargo 114): every step gets them.

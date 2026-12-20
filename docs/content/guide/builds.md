@@ -165,6 +165,20 @@ Open a run and select a waiting step. Above its log, compare its request with CP
 
 After three minutes, each older step protects room on one compatible node. Other steps can use the remaining space. The scheduler considers where current builds will free enough room, then checks actual reservations again before starting anything.
 
+### What each step uses {#what-each-step-uses}
+
+Under an app's runs, **What its steps use** compares, for each test and task and each architecture, what it asks for, what it used and what it would ask for: *asks for 1; used 0.9 in its last 20 good runs; would ask for 1.1*. **It only informs**: every step still asks for what `rendimiento.yaml` says (up to the [capacity's](../environment/deploy.md#capacity) cap). Use it to correct `resources` yourself.
+
+About two minutes after a test or task ends, the platform reads its processor and memory from the metrics store (`METRICS_URL`), keeps its median and 95th percentile of processor, its most memory, how long it took, its node, and whether it reached its limit. The step never waits for that. Nothing is kept without metrics, or for a step under a minute; builds are not measured, because their work happens in BuildKit. The last 200 of each step are kept.
+
+How it reckons:
+
+- **From its last 20 good runs**, the newest weighing more, plus a margin: 20% of processor, 40% of memory (short of memory, a step dies). It needs 6 good runs; until then it stays with what the step asks for. One odd run moves nothing.
+- **It goes up at once** when a step runs out of memory, reaches its limit, or runs out of time with its processor busy.
+- **It comes down slowly**: 15% at a time at most, after 10 good runs, and never while one of the last 10 reached its limit, since that run really needed more than was measured.
+- **Time is compared only on the same kind of node** (the cloud's `node.kubernetes.io/instance-type`; without one, the same node). Two slower runs in a row count only if the step was also short of processor time; slower alone is not for lack of processor.
+- It never goes past the largest node that may take the step.
+
 ## Reading a failed build
 
 When you open a different run, its step selection, logs and security review start fresh. If the review cannot be loaded, choose **Try again** to read it again without starting a build. A run without a recorded review has no verdict. Only a completed review can report that nothing was found.

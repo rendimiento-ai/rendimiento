@@ -12,4 +12,5 @@ func (s *Server) rutasCapacidad(r *rutas) {
 	r.plat(store.MemberGuest, "GET /api/environment/nodes/{node}/cifras", s.cifrasNodo)
 	r.plat(store.MemberAdmin, "PUT /api/environment/a-ratos/{node}", s.putARatos)
 	r.auth(store.MemberGuest, "GET /api/apps/{app}/nodos", s.appNodos)
+	r.auth(store.MemberGuest, "GET /api/apps/{app}/medida", s.appMedida)
 }

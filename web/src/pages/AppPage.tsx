@@ -29,6 +29,7 @@ import { useConexion } from "../conexion";
 import { apagado, PorQueApagado } from "../components/conexion-aviso";
 import { BuildNow, puedeConstruir } from "../components/construir";
 import { EvidenciaFallo } from "../components/evidencia";
+import { MedidaDeLaApp } from "../components/medida";
 import { NodosDeLaApp } from "../components/nodos";
 import { matchesRun, PorRama } from "../components/por-rama";
 import { AvisoProteccion, RepositorioProteccion } from "../components/proteccion";
@@ -574,6 +575,7 @@ function Runs({ app }: { app: App }) {
         </div>
       )}
       {runs && runs.length > 0 && <NodosDeLaApp name={name} />}
+      {runs && runs.length > 0 && <MedidaDeLaApp name={name} />}
     </>
   );
 }

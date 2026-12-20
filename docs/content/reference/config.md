@@ -187,7 +187,7 @@ Days and hours are counted in `PUBLIC_STATS_TZ`.
 | `TRACE_SAMPLE` | `0.1` | | share of normal requests the traces service keeps for the [waterfall](../guide/universe.md#following-one-request); failed and slow ones are always kept |
 | `TRACE_SLOW` | `1s` | | a request this long or longer is always kept (`0`: off) |
 | `TRACE_RETENTION_DAYS` | `7` | | days of kept requests; older days are dropped whole |
-| `METRICS_URL` | *(empty: no latency on the map)* | `http://vmsingle.monitoring.svc.cluster.local:8428` | a Prometheus-compatible store (VictoriaMetrics) where the collector writes the service graph; the [Universe](../guide/universe.md) reads calls, errors and latency from it |
+| `METRICS_URL` | *(empty: no latency on the map)* | `http://vmsingle.monitoring.svc.cluster.local:8428` | a Prometheus-compatible store (VictoriaMetrics) where the collector writes the service graph; the [Universe](../guide/universe.md) reads calls, errors and latency from it, and an app's runs [what each step used](../guide/builds.md#what-each-step-uses) |
 
 ## AI {#ai}
 

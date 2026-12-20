@@ -175,6 +175,7 @@ Each area registers its routes in `internal/api/rutas_<area>.go`, and `Server.Ha
 | GET | `/api/apps/{app}/impact` | what a delete would remove (shown before confirming) |
 | POST | `/api/apps/{app}/disconnect` | stop managing the app but leave its workloads running |
 | GET | `/api/apps/{app}/runs` | CI runs |
+| GET | `/api/apps/{app}/medida` | what each test and task asks for, used in its last runs and would ask for ([only shown](../guide/builds.md#what-each-step-uses)); CPU in milli-cores, memory in bytes |
 | GET | `/api/apps/{app}/branch-kinds` | the kind of each branch of the last 50 runs (main, fix, feature, release, deps, other) and its pull request ([Kinds of branch](../guide/builds.md#kinds-of-branch)) |
 | GET | `/api/apps/{app}/abiertas` | every branch not yet in the default branch and every open pull request, however old: each with its last run, whether the default branch moved since it left, whether it conflicts, its encargo, when it last moved and whether it is dormant ([Open](../guide/caminos.md#open)) |
 | GET | `/api/apps/{app}/vueltas` | conflicts with the default branch, runs per branch before merging, the wait from ready to merged and machine minutes a day, over 30 days and twelve weeks; `null` is not known, not zero ([Merging](../guide/caminos.md#merging)) |
