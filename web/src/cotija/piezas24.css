@@ -20,6 +20,10 @@
   background: #e2f0dc;
   color: #2f6b2c;
 }
+.secciones-pz24 .mark24.maiz-pz24 {
+  background: #fbebc7;
+  color: #8a5300;
+}
 @media (min-width: 1241px) {
   .secciones-pz24 .secciones24 a {
     min-height: 70px;
@@ -276,10 +280,11 @@
 .volver-pz24:hover {
   text-decoration: underline;
 }
-:root[data-theme="night"] .secciones-pz24 .nopal-pz24,
+:root[data-theme="night"] .secciones-pz24 :is(.nopal-pz24, .maiz-pz24),
 :root[data-theme="night"] .loza-pz24 {
   background: var(--surface-2);
 }
+:root[data-theme="night"] .secciones-pz24 .maiz-pz24,
 :root[data-theme="night"] .loza-pz24.maiz {
   color: #f2c14e;
 }
@@ -297,10 +302,11 @@
   color: #f0a07c;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="day"]) .secciones-pz24 .nopal-pz24,
+  :root:not([data-theme="day"]) .secciones-pz24 :is(.nopal-pz24, .maiz-pz24),
   :root:not([data-theme="day"]) .loza-pz24 {
     background: var(--surface-2);
   }
+  :root:not([data-theme="day"]) .secciones-pz24 .maiz-pz24,
   :root:not([data-theme="day"]) .loza-pz24.maiz {
     color: #f2c14e;
   }
@@ -401,6 +407,9 @@
   border-radius: 12px;
   background: var(--soft24);
   color: var(--seco);
+}
+.ropa-pz24 .pu-signo-dibujo svg {
+  color: inherit;
 }
 .ropa-pz24 .pu-texto strong {
   font-size: 16px;

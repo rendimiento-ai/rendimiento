@@ -87,10 +87,11 @@ function Tarjeta({ l, puede, onCambio }: { l: Leccion; puede: boolean; onCambio:
   const origen = deDonde(l);
   return (
     <article className={`lec-tarjeta estado-${l.estado}`} style={{ ["--c" as string]: p.color }} aria-label={l.hace}>
+      <details className="pliegue-entorno24" open={l.estado === "por-confirmar" || undefined}>
+      <summary><span className="texto-pz24"><strong>{l.hace}</strong><small>{parteNombre(l.parte)}{l.app ? ` · ${l.app}` : ""}</small></span><Sello l={l} /></summary>
       <div className="lec-cabeza">
         <span className="lec-parte"><Dibujo color={p.color} size={15}>{p.dibujo}</Dibujo>{parteNombre(l.parte)}{l.app ? ` · ${l.app}` : ""}</span>
         {origen && <span className="small muted">{origen}</span>}
-        <Sello l={l} />
         <span className="lec-usos"><Usos l={l} /></span>
       </div>
       <dl className="lec-regla">
@@ -107,6 +108,7 @@ function Tarjeta({ l, puede, onCambio }: { l: Leccion; puede: boolean; onCambio:
         </div>
       )}
       <ErrorBox error={err} />
+      </details>
     </article>
   );
 }
@@ -187,17 +189,6 @@ export function LoAprendido() {
   const libro = <path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5M8 7h7" />;
   return (
     <div className="lo-aprendido">
-      <div className="lec-encabezado">
-        <span className="lec-foco"><Dibujo size={30} color="var(--tinta, #2B1B12)">{foco}</Dibujo></span>
-        <div>
-          <h1>{t("What was learned")}</h1>
-          <p className="sub">{t("What each part of rendimiento learned from what happened, and what you teach it. Each part reads it before acting; the agents too.")}</p>
-        </div>
-        <div className="lec-cifras">
-          <div className="lec-cifra"><strong>{todas.filter((l) => l.estado !== "descartada").length}</strong><span>{t("Lessons")}</span></div>
-          <div className="lec-cifra"><strong>{data.usosMes}</strong><span>{t("Times they avoided it this month")}</span></div>
-        </div>
-      </div>
       <div className="lec-cuerpo">
         <nav className="lec-filtros" aria-label={t("Filter the lessons")}>
           <span className="lec-titulo">{t("Which part")}</span>
@@ -208,15 +199,17 @@ export function LoAprendido() {
           {boton({ estado: "ensenadas" }, t("Taught by people"), todas.filter((l) => cumple(l, { estado: "ensenadas" })).length, "var(--rosa)", foco)}
           {boton({ estado: "pausada" }, t("Paused"), todas.filter((l) => cumple(l, { estado: "pausada" })).length, "var(--suave, #7A6A5C)", <path d="M9 5v14M15 5v14" />)}
         </nav>
-        <div className="lec-lista">
+        <section className="panel-entorno24 lec-lista" aria-labelledby="lec-lista">
+          <div className="cabeza-entorno24"><h2 id="lec-lista">{t("The team's lessons")}</h2>
+            <span className="small muted">{tn(data.usosMes, "they avoided it {n} time this month", "they avoided it {n} times this month")}</span></div>
           {vistas.length === 0 && (
-            <p className="muted">{todas.length === 0 ? t("Nothing learned yet. When something goes wrong and a part learns from it, the lesson shows here; you can also teach one.") : t("No lesson here.")}</p>
+            <p className="nada-ruta24">{todas.length === 0 ? t("Nothing learned yet. When something goes wrong and a part learns from it, the lesson shows here; you can also teach one.") : t("No lesson here.")}</p>
           )}
           {vistas.map((l) => <Tarjeta key={l.id} l={l} puede={puede} onCambio={cambio} />)}
-          {todas.some((l) => l.estado === "pausada") && <p className="small muted">{t("A paused lesson does not apply, but it keeps its history.")}</p>}
-        </div>
+          {todas.some((l) => l.estado === "pausada") && <p className="nada-ruta24">{t("A paused lesson does not apply, but it keeps its history.")}</p>}
+        </section>
         {puede && (
-          <section className="lec-ensenar" aria-labelledby="lec-ensenar">
+          <section className="panel-entorno24 lec-ensenar" aria-labelledby="lec-ensenar">
             <div className="lec-ensenar-cabeza">
               <span className="lec-mano"><Dibujo color="#FFFDF8" size={20}>{foco}</Dibujo></span>
               <h2 id="lec-ensenar">{t("Teach it something")}</h2>

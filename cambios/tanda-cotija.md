@@ -1,0 +1,3 @@
+- **La Ruta:** its pages wear Cotija v24. For you starts with the figures and one list of what waits for your word; an encargo has its own page (`?tab=encargos&encargo=N`), and the notebook's search finds an entry by its number. Old links keep working.
+- **La Plaza:** Problems, To merge, the Bitácora, the log, the Mercado, writing to the team and the mailbox wear Cotija v24. A problem opens in its place in the list, and the stalls show how they look on a phone and on a computer.
+- **Access:** Members, the platform's keys and Your accounts wear Cotija v24, with a new page, Permissions (`/accesos/permisos`): what agents ask for, and what each one may do. A member's role is compared first and changes only with its button.

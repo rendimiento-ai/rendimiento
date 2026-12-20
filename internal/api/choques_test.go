@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"slices"
 	"sort"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -191,6 +192,16 @@ func TestChoquesEnLaPagina(t *testing.T) {
 		if slices.Contains(ids, x.ID) && (x.Delivery == nil || x.Delivery.Choques == nil || len(x.Delivery.Choques.Con) != 1) {
 			t.Fatalf("row %d: %+v", x.ID, x.Delivery)
 		}
+	}
+
+	// And so does an encargo's own page; without asking, it does not carry it.
+	var una EncargoEnLista
+	if r, body = e.do(t, "GET", fmt.Sprintf("/api/encargos/%d?entregas=1", ids[0]), "", guest, nil); r.StatusCode != http.StatusOK || json.Unmarshal([]byte(body), &una) != nil ||
+		una.ID != ids[0] || len(una.Log) == 0 || una.Delivery == nil || una.Delivery.Choques == nil || len(una.Delivery.Choques.Con) != 1 {
+		t.Fatalf("its page: %d %s", r.StatusCode, body)
+	}
+	if r, body = e.do(t, "GET", fmt.Sprintf("/api/encargos/%d", ids[0]), "", guest, nil); r.StatusCode != http.StatusOK || strings.Contains(body, `"delivery"`) {
+		t.Fatalf("without its delivery: %d %s", r.StatusCode, body)
 	}
 
 	// Goes into main cleanly: nothing to ask; a guest may not ask.

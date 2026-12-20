@@ -59,7 +59,7 @@ test("home: its box filters the apps, and each card has its shortcuts", async ({
 // with its book page beside it; Enter opens it. The book's sections come too, each opening the book in another tab.
 test("the search finds settings by any word for them, with their book page, and the book's sections", async ({ page, problemas }, info) => {
   const es = info.project.name === "es";
-  await page.goto("/ruta");
+  await page.goto("/seguridad");
   await expect(page.locator("main h1").first()).toBeVisible();
   const caja = page.locator("header.topbar .buscador input");
   for (const palabra of ["keys", "llaves", "cloudflare"]) {

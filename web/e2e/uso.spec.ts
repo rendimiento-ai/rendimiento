@@ -7,7 +7,8 @@ test("the pages people open are counted on the Use page", async ({ page, problem
   const es = info.project.name === "es";
   await page.goto("/ruta");
   await expect(page.locator("main h1").first()).toBeVisible();
-  await page.locator('header.topbar a.nav-link[href="/universe"]').click();
+  await page.locator('header.topbar button[aria-controls="opciones-apps"]').click();
+  await page.locator('#opciones-apps a[href="/universe"]').click();
   await expect(page.locator("main h1").first()).toHaveText(es ? "Universo" : "Universe");
   await page.locator('.secciones24 a[href="/"]').click();
   await expect(page.locator(".universo24")).toHaveCount(0); // the Universe's own data-listo is gone
