@@ -51,6 +51,23 @@ Caminos dibuja dos semanas, así que una rama que espera más que eso sale del m
 
 Los filtros muestran todas, las **listas para integrar** (su última ejecución pasó, no choca y no está dormida), las **que tienen solicitud** y las **dormidas**. Las actualizaciones de dependencias (Renovate) se esconden si no las pide. Primero van las que llevan más tiempo quietas; puede invertir el orden. Una rama cuyas confirmaciones ya están todas en la principal no sale: solo espera que la borren.
 
+## Integración {#merging}
+
+**Entregas → Integración** mide lo que pasan las ramas de una aplicación antes de entrar a la principal: los últimos 30 días en cinco cifras, y doce semanas de siete días.
+
+| Cifra | Qué cuenta |
+|---|---|
+| **Ramas que chocaron** | las ramas con un choque con la principal, cada una una vez por periodo. rendimiento ve uno cuando la forja se niega a integrar una solicitud, o cuando prueba la mezcla de un [encargo entregado](agents.md). Abajo, los archivos en los que chocaron más ramas |
+| **Ramas integradas** | por una persona o por rendimiento, y cuántas entraron a menos de 35 minutos de la anterior: esas difícilmente se pudieron probar encima de ella |
+| **Ejecuciones por rama integrada** | las ejecuciones de una rama que empezaron, hasta su integración; un reintento es la misma ejecución |
+| **Ejecuciones por traer la principal** | de esas, las que tienen una confirmación de la principal más nueva que la ejecución anterior, por una mezcla o por un *rebase* |
+| **De lista a la principal** | la mediana del tiempo entre la ejecución que pasó y la integración. Una ejecución solo por traer la principal no la reinicia |
+| **Minutos de máquina por día** | el tiempo de cada paso, en ramas (con las pruebas de la cola de integración) y en la principal |
+
+Los choques, las integraciones y lo que cada ejecución tiene de la principal se guardan desde la versión que trajo esta sección. Lo que no se anotaba antes no se puede reconstruir, y la página dice desde cuándo: **—** quiere decir que no hay datos, nunca que sea cero, y **≥**, que son al menos esos, en un periodo guardado solo en parte. Las ejecuciones y los minutos siempre se guardaron, así que llegan más atrás, aunque las ejecuciones de una rama solo se cuentan cuando se sabe cuándo se integró.
+
+Los agentes leen las mismas cifras en `app_estado`, campo `integracion`, con los últimos siete días y los primeros cinco archivos y ramas; un `null` es una cifra que no se sabe.
+
 ## De dónde salen los datos {#where-the-data-comes-from}
 
 - **Las ejecuciones** salen de la base de datos de rendimiento: todas las de los últimos 14 días, con los pasos que fallaron y la versión que crearon.
@@ -68,6 +85,7 @@ Los filtros muestran todas, las **listas para integrar** (su última ejecución 
 | La API | `GET /api/apps/{app}/caminos` |
 | El lienzo y el panel | `web/src/components/caminos.ts`, `caminos-tab.tsx` |
 | Las ramas y solicitudes abiertas, sin importar su edad | `internal/abiertas` (`Build`), `platform/abiertas.go` (`Platform.Abiertas`), `store.LastRunByBranch`, `GET /api/apps/{app}/abiertas`, `web/src/components/abiertas-tab.tsx` |
+| Choques y vueltas antes de integrar | `internal/vueltas` (`Medir`), `platform/vueltas.go`, `store/vueltas.go` (tablas `ramas_integradas`, `choques_vistos`, `choques_resueltos`, columna `runs.base_main`), `GET /api/apps/{app}/vueltas`, `web/src/components/integracion-tab.tsx` |
 | Las copias vivas: qué tiene cada una, su memoria, las borradas y por qué | `platform/copias_vista.go` (`CopiasOf`, `RemakeCopy`, `ExtendCopy`, `DeleteCopy`), `store.Copias` (tabla `copias`) |
 | Su API | `GET /api/apps/{app}/copias`; `POST …/copias/{n}/rehacer`, `POST …/copias/{n}/extender`, `DELETE …/copias/{n}` |
 | Su sección | `web/src/components/copias.tsx` |

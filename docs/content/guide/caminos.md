@@ -51,6 +51,23 @@ Roads draws two weeks, so a branch that waits longer than that leaves the map wh
 
 The filters show all, those **ready to merge** (last run passed, no conflicts, not dormant), those **with a pull request** and the **dormant** ones. Dependency updates (Renovate) are hidden unless you ask for them. The longest still come first; you can turn the order around. A branch whose commits are all in the default branch already is not listed: it only waits to be deleted.
 
+## Merging {#merging}
+
+**Deliveries → Merging** measures what an app's branches go through before they are in the default branch: the last 30 days in five numbers, and twelve weeks of seven days.
+
+| Number | What it counts |
+|---|---|
+| **Branches that conflicted** | branches with a conflict with the default branch, each once a period. rendimiento sees one when the forja refuses to merge a pull request, or when it tries the merge of a [delivered encargo](agents.md). Below, the files where most branches conflicted |
+| **Branches merged** | by a person or by rendimiento, and how many came less than 35 minutes after the one before: those could hardly be tested on top of it |
+| **Runs per branch merged** | the runs of a branch that started, up to its merge; a retry is the same run |
+| **Runs for bringing the default branch in** | of those, the ones whose commit holds a newer commit of the default branch than the run before it, by a merge or by a rebase |
+| **From ready to the default branch** | the median time from the run that passed to the merge. A run only for bringing the default branch in does not start it over |
+| **Machine minutes a day** | the time of every step, on branches (with the integration queue's tests) and on the default branch |
+
+Conflicts, merges and what each run holds of the default branch are kept since the release that brought this section. What was not written down before cannot be rebuilt, and the page says since when: **—** means there is no data, never zero, and **≥** means at least, for a period only partly kept. Runs and minutes were always kept, so those go further back, though a branch's runs are only counted once its merge is known.
+
+Agents read the same numbers in `app_estado`, field `integracion`, with the last seven days and the first five files and branches; a `null` is a number not known.
+
 ## Where the data comes from {#where-the-data-comes-from}
 
 - **Runs** come from rendimiento's own database: every run of the last 14 days, with the steps that failed and the release it made.
@@ -68,6 +85,7 @@ The filters show all, those **ready to merge** (last run passed, no conflicts, n
 | The API | `GET /api/apps/{app}/caminos` |
 | The canvas and the panel | `web/src/components/caminos.ts`, `caminos-tab.tsx` |
 | Open branches and pull requests, however old | `internal/abiertas` (`Build`), `platform/abiertas.go` (`Platform.Abiertas`), `store.LastRunByBranch`, `GET /api/apps/{app}/abiertas`, `web/src/components/abiertas-tab.tsx` |
+| Conflicts and rounds before a merge | `internal/vueltas` (`Medir`), `platform/vueltas.go`, `store/vueltas.go` (tables `ramas_integradas`, `choques_vistos`, `choques_resueltos`, column `runs.base_main`), `GET /api/apps/{app}/vueltas`, `web/src/components/integracion-tab.tsx` |
 | The live copies: what each runs, its memory, those deleted and why | `platform/copias_vista.go` (`CopiasOf`, `RemakeCopy`, `ExtendCopy`, `DeleteCopy`), `store.Copias` (table `copias`) |
 | Their API | `GET /api/apps/{app}/copias`; `POST …/copias/{n}/rehacer`, `POST …/copias/{n}/extender`, `DELETE …/copias/{n}` |
 | Their section | `web/src/components/copias.tsx` |
