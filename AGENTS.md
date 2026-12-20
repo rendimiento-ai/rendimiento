@@ -27,6 +27,14 @@ The person you work with merges and deploys; you prepare.
 - **What changed, for whoever runs rendimiento**, goes in a file of the change's own: `cambios/<branch>.md`, with one or more lines like `- **Capacity:** what is different now.` Never add lines to `CHANGELOG.md`: every branch would write the same line and each merge would make the others conflict. A release gathers the files there (`hack/registro-cambios.sh`).
 - **Commits** end with the attribution line your tool adds, without links to your session.
 
+## What the person gets from it (Ruta 319)
+
+Decision 319 of the Ruta, «Un pueblo vivo», is how every change and its merge are decided, internal ones included. Read it with `ruta_leer` (`id: 319`) or at `/ruta?entrada=319` on your rendimiento; it lives there and is not copied here. When the Ruta cannot be read, these questions hold:
+
+- **When you start:** what does the person need to understand or do? Say it in your plan (the encargo's first `encargo_avance`).
+- **When you hand it over** (the encargo's `resultado`, the pull request, your report): *Before, the person had to guess ___. Now they know ___ because ___. If it fails, they can ___.* Say whether it passed tests on a branch, was merged or was deployed: they are different facts.
+- **An internal change** answers with the guarantee it keeps or improves and the test that shows it. Nobody owes a screenshot or an animation for a fix to a backup, and an urgent recovery never waits on this.
+
 ## Cotija, one screen at a time (Ruta 319)
 
 - Start with the task, the evidence a person needs and their next action. Preserve URLs, permissions, real API data, filters, deep links and operator details. Keep prototype fixtures out of the application.

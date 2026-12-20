@@ -1,0 +1,2 @@
+- **Encargos:** asking for one shows the question *What does the person need to understand or do?*, and a delivered one, like the top of **To merge**, asks what changed for the person, how it was checked and what they can do if it fails, with a link to decision 319 of the Ruta. Agents get the same in `encargo_tomar` and `encargo_leer` (`pueblo_vivo`) and in the tools' descriptions; nothing waits on it.
+- **Contributing:** `AGENTS.md`, `CONTRIBUTING.md` and the pull request template ask the same short question and point to the decision instead of copying it.

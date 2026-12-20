@@ -174,6 +174,11 @@ func TestEncargoTools(t *testing.T) {
 	if msg != "" || out["estado"] != "tomado" || out["agente"] != "uno" {
 		t.Fatalf("taken = %v %q", out, msg)
 	}
+	// Taking it brings decision 319's two questions (Ruta 320).
+	if pv, _ := out["pueblo_vivo"].(map[string]any); pv == nil || pv["decision"] != float64(DecisionPuebloVivo) ||
+		!strings.Contains(pv["al_empezar"].(string), "la persona") || !strings.Contains(pv["al_entregar"].(string), "si falla") {
+		t.Fatalf("taken, pueblo_vivo = %v", out["pueblo_vivo"])
+	}
 
 	dos, _ := connect(t, srv.URL, tokens["dos"])
 	defer dos.Close()
@@ -250,6 +255,9 @@ func TestEncargoTools(t *testing.T) {
 	out, _ = call(t, uno, "encargo_leer", map[string]any{"id": 1})
 	if ch, _ := out["choques"].(map[string]any); ch == nil || !reflect.DeepEqual(ch["orden_sugerido"], []any{float64(2), float64(1)}) {
 		t.Fatalf("read, its conflicts = %v", out["choques"])
+	}
+	if out["pueblo_vivo"] != nil {
+		t.Fatalf("delivered, it still asks: %v", out["pueblo_vivo"])
 	}
 	var steps []string
 	for _, h := range out["historia"].([]any) {

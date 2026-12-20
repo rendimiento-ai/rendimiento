@@ -7,7 +7,7 @@ Thanks for helping. The short version:
 3. **Test.** Run `make test-remote` (or `make test` on a machine that isn't a cluster control plane). New behaviour needs a test. Review any golden-file change before committing it.
 4. **Document.** Every exported name gets a doc comment (`go run ./hack/undoc` must print nothing). Update the book in the same pull request, regenerate the code map with `make docs-codemap`, and run `make docs-check` if you changed a diagram.
 5. **Format.** Run `gofmt -w .`, `go vet ./...`, and `npm run typecheck` in `web/`.
-6. **Describe** what changed, why, and how you tested it.
+6. **Describe** what changed, why, and how you tested it, and what the person using rendimiento gets from it: *before they had to guess ___; now they know ___ because ___; if it fails, they can ___*. For an internal change, the guarantee it keeps and the test that shows it are enough. The pull request template asks it. Maintainers decide this with decision 319 of the Ruta, *A living town* (see [AGENTS.md](AGENTS.md#what-the-person-gets-from-it-ruta-319)).
 
 Good first changes are listed in [Refactoring](docs/content/develop/refactoring.md) and [Roadmap](docs/content/future/roadmap.md).
 
