@@ -168,7 +168,7 @@ func (p *Platform) integrarCandidato(ctx context.Context, app *store.App, repo f
 // it passes, with what its app asks for to go in. Else the run says so, and
 // an agent is asked to update the branch; the queue goes on either way.
 func (p *Platform) integracionFallida(ctx context.Context, app *store.App, item store.IntegrationRequest, candidate *store.Run) error {
-	if candidate == nil && item.Publish && mergesItself(app) {
+	if candidate == nil && item.Publish {
 		return p.integracionChoca(ctx, app, item)
 	}
 	if err := p.Store.RetireIntegrationCandidate(ctx, item, "failed"); err != nil {
@@ -199,6 +199,14 @@ func (p *Platform) integracionChoca(ctx context.Context, app *store.App, item st
 	source, err := p.Store.RunAt(ctx, app.ID, item.Branch, item.Head)
 	if err != nil {
 		return err
+	}
+	if !mergesItself(app) {
+		// Nobody merges by itself any more: its branch is not touched.
+		if err := p.Store.RetireIntegrationCandidate(ctx, item, "failed"); err != nil {
+			return err
+		}
+		p.anotarFusion(ctx, app, source, item.Pull, store.MergeConflict, M("pull request #%d conflicts with %s: not merged", item.Pull, app.DefaultBranch))
+		return nil
 	}
 	sha, joined, conflicts, err := p.resolveConflict(ctx, app, source, item.Branch)
 	if err == nil && sha != "" {

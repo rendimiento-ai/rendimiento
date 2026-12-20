@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/rendimiento-ai/rendimiento/internal/forja"
 	. "github.com/rendimiento-ai/rendimiento/internal/i18n" //nolint:revive // M marks messages for people
@@ -27,6 +28,9 @@ func (p *Platform) resolveConflict(ctx context.Context, app *store.App, run *sto
 	if p.colaIntegra(app) {
 		sintaxis = p.Sintaxis // an app without the queue merges as it did
 	}
+	// The queue waits for it: past this, what is left is a conflict.
+	plazo, cancel := context.WithTimeout(ctx, 3*time.Minute)
+	defer cancel()
 	inst, repo, fj := app.InstallationID, app.Repo, p.repos(app)
 	main, err := fj.BranchSHA(ctx, inst, repo, app.DefaultBranch)
 	if err != nil {
@@ -93,7 +97,7 @@ func (p *Platform) resolveConflict(ctx context.Context, app *store.App, run *sto
 		merged, ok := mergeAddOnly(b, o, t)
 		if !ok {
 			if sintaxis != nil {
-				merged, ok = sintaxis(ctx, f, b, o, t)
+				merged, ok = sintaxis(plazo, f, b, o, t)
 			}
 			if !ok {
 				conflicts = append(conflicts, f)
