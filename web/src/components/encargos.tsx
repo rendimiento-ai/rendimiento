@@ -14,11 +14,11 @@ import { Comentarios, porTrabajo } from "./comentarios";
 import { ChoquesFila, OrdenSugerido } from "./choques";
 import { ColaLinea } from "./cola-integra";
 import { EstimateBar } from "./boleta";
+import { ElegirCategoria, FiltroCategorias, InsigniaCategoria, pasaCategoria, type FiltroCategoria } from "./categorias";
 import { EsqTarjetas } from "./esqueleto";
 import { useConexion } from "../conexion";
 import { apagado } from "./conexion-aviso";
 import { UsoLinea } from "./permisos";
-import { ElegirCategoria, FiltroCategorias, InsigniaCategoria, pasaCategoria, type FiltroCategoria } from "./categorias";
 
 export const statusLabel: Record<EncargoStatus, string> = {
   pending: "Pending", taken: "Taken", waiting: "Waiting", asking: "Asks you", delivered: "Delivered", reviewed: "Reviewed", cancelled: "Dropped",
@@ -419,13 +419,13 @@ function NuevoEncargo({ onCreated, onClose }: { onCreated: () => void; onClose: 
         </select>
         {later && <span className="small muted">{t("Without its app, the coding agent cannot take it; choose it later on its card.")}</span>}
       </label>
-      <label className="field"><span>{t("Detail")}</span>
-        <textarea rows={3} value={body} onChange={(e) => setBody(e.target.value)} placeholder={t("What you know, where to look, and how to tell it is done.")} />
-      </label>
       <div className="field"><span>{t("Category (optional)")}</span>
         <ElegirCategoria value={categoria} onChange={setCategoria} label={t("Category (optional)")} />
         <span className="small muted">{t("Left empty, the AI proposes one when it estimates the encargo; you can change it on its card.")}</span>
       </div>
+      <label className="field"><span>{t("Detail")}</span>
+        <textarea rows={3} value={body} onChange={(e) => setBody(e.target.value)} placeholder={t("What you know, where to look, and how to tell it is done.")} />
+      </label>
       <ErrorBox error={err} />
       <div className="et-acciones">
         <button type="submit" className="et-boton principal" {...apagado(conexion, busy || !title.trim() || !app)}>{t("Ask agents")}</button>
