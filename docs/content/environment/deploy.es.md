@@ -327,7 +327,7 @@ El repositorio de rendimiento está incorporado como cualquier aplicación. Su `
 
 - `platform:test`: `hack/ci-test.sh` con `CI_PARTE=resto` (generar, vet y las pruebas de Go salvo las de la API y la plataforma, con un Postgres desechable; luego el envtest de `internal/controller`, solo, y el módulo de la aplicación de Windows, `escritorio/`) en `golang`, con una caché que se conserva;
 - `pruebas-api:task` y `pruebas-plataforma:task`: el mismo script con `CI_PARTE=api` y `CI_PARTE=plataforma`, los dos paquetes más largos, cada uno con su Postgres, al mismo tiempo en otros nodos;
-- `interfaz:task`: las pruebas en el navegador en inglés y en español, al mismo tiempo, cada idioma con su servidor de prueba y su base de datos;
+- `interfaz-en:task` e `interfaz-es:task`: las pruebas en el navegador en inglés y en español, al mismo tiempo, cada una con su servidor de prueba y su base de datos;
 - `platform:build`: el Dockerfile, que además revisa los tipos y las traducciones de la interfaz, publicado como `<registro>/rendimiento-ai-platform:<confirmación>`.
 
 Las solicitudes de incorporación reciben la misma comprobación, sin versión. En la rama principal, el resumen (digest) de la imagen se guarda con la versión, junto al del libro.
