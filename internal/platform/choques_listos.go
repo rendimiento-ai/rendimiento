@@ -127,11 +127,11 @@ func (p *Platform) Choques(ctx context.Context, a *store.App, wait time.Duration
 		}
 	}
 	if len(missing) > 0 {
-		quien := map[string]int64{main: 0}
+		quien, ramaDe := map[string]int64{main: 0}, map[string]string{}
 		for _, r := range ramas {
-			quien[r.SHA] = r.Encargo
+			quien[r.SHA], ramaDe[r.SHA] = r.Encargo, r.Branch
 		}
-		done := p.choquesRound(a, missing, quien)
+		done := p.choquesRound(a, missing, quien, ramaDe)
 		if wait > 0 {
 			t := time.NewTimer(wait)
 			select {
@@ -292,8 +292,9 @@ func (p *Platform) choquesFailed(pares [][2]string) map[[2]string]string {
 // one round at a time per app: a round already going takes the call, and
 // what it leaves is asked again by the next read. The channel closes when
 // the round ends.
-// quien says on whose branch each commit is (0: the default branch).
-func (p *Platform) choquesRound(a *store.App, missing [][2]string, quien map[string]int64) <-chan struct{} {
+// quien says on whose branch each commit is (0: the default branch), and
+// ramaDe which branch that is (none: the default one).
+func (p *Platform) choquesRound(a *store.App, missing [][2]string, quien map[string]int64, ramaDe map[string]string) <-chan struct{} {
 	c := &p.choques
 	c.mu.Lock()
 	if done, ok := c.running[a.ID]; ok {
@@ -339,6 +340,15 @@ func (p *Platform) choquesRound(a *store.App, missing [][2]string, quien map[str
 				res, err := choques.Merge(ctx, repo, k[0], k[1])
 				if err == nil {
 					err = p.Store.GuardarChoque(ctx, app.ID, k[0], k[1], quien[k[0]], quien[k[1]], res)
+				}
+				// One side is the default branch: the conflict counts for the
+				// app's trend (encargo 183).
+				if a, b := ramaDe[k[0]], ramaDe[k[1]]; err == nil && len(res.Files) > 0 && (a == "") != (b == "") {
+					if a != "" {
+						p.guardarChoqueVisto(ctx, &app, a, k[0], res.Files)
+					} else {
+						p.guardarChoqueVisto(ctx, &app, b, k[1], res.Files)
+					}
 				}
 				c.mu.Lock()
 				defer c.mu.Unlock()

@@ -1,0 +1,2 @@
+- **Deliveries → Merging:** a new section of each app's page measures what its branches go through before they are merged: branches that conflicted and in which files, runs per branch and how many were for bringing the default branch in, the wait from ready to merged, and machine minutes a day, with the trend by week. What was not kept before shows as «—», never as zero.
+- **Agents:** `app_estado` brings the same numbers in `integracion`.

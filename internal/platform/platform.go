@@ -1042,6 +1042,7 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 	if err := p.Store.MarcarPeldano(ctx, run.ID, run.Peldano, steps); err != nil {
 		log.Warn("record the run's rung", "err", err)
 	}
+	p.anotarBase(ctx, app, run)
 	files, prev := p.changes(ctx, app, run)
 	reuse, reuseNote := reusable(sp, files, prev)
 	skip := skippedTasks(sp, run.Deploy, files, prev)

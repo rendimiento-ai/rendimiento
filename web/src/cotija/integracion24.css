@@ -1,0 +1,137 @@
+/* The Merging section of an app's page (components/integracion-tab.tsx, encargo 183). */
+.integ24 {
+  --integ-ramas: #3f62c4;
+  --integ-principal: #c96f00;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+:root[data-theme="night"] .integ24 {
+  --integ-ramas: #6d8ce8;
+  --integ-principal: #cf7a14;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="day"]) .integ24 {
+    --integ-ramas: #6d8ce8;
+    --integ-principal: #cf7a14;
+  }
+}
+.integ24 p {
+  margin: 0;
+  max-width: 75ch;
+}
+.integ24 h3 {
+  margin: 0 0 8px;
+}
+.integ24-cifras {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.integ24-cifras > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.integ24-cifras dt,
+.integ24-cifras small {
+  font-size: 13px;
+  color: var(--muted);
+}
+.integ24-cifras dd {
+  margin: 0;
+  font: 800 24px/1.2 var(--display);
+}
+.integ24-dos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.integ24-tabla {
+  width: 100%;
+}
+.integ24-tabla th {
+  text-align: left;
+  font-size: 13px;
+  color: var(--muted);
+}
+.integ24-tabla th,
+.integ24-tabla td {
+  padding: 7px 10px;
+  border-top: 1px solid var(--border);
+  vertical-align: top;
+}
+.integ24-tabla .integ24-n {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.integ24-tabla code {
+  overflow-wrap: anywhere;
+}
+.integ24-leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.integ24-leyenda i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 3px;
+}
+.integ24-ramas {
+  background: var(--integ-ramas);
+}
+.integ24-principal {
+  background: var(--integ-principal);
+}
+.integ24-dias {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 140px;
+  margin-top: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.integ24-dia {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 2px;
+  height: 100%;
+  min-width: 0;
+}
+.integ24-dia:hover {
+  background: var(--surface-2);
+}
+.integ24-dia i {
+  display: block;
+  flex: none;
+  width: 100%;
+  max-width: 22px;
+  margin: 0 auto;
+}
+.integ24-dia i:first-child {
+  border-radius: 4px 4px 0 0;
+}
+.integ24-eje {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.integ24-tabla th[scope="row"] {
+  white-space: nowrap;
+}

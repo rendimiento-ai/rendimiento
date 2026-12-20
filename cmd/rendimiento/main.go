@@ -89,6 +89,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/trampas"
 	"github.com/rendimiento-ai/rendimiento/internal/universe"
 	"github.com/rendimiento-ai/rendimiento/internal/uptime"
+	"github.com/rendimiento-ai/rendimiento/internal/vueltas"
 	"github.com/rendimiento-ai/rendimiento/web"
 )
 
@@ -1364,6 +1365,12 @@ func (m plataformaMCP) Libreta(ctx context.Context, a *store.App) (libreta.Libre
 // that reads again later gets the rest.
 func (m plataformaMCP) Choques(ctx context.Context, a *store.App) (choques.Mapa, error) {
 	return m.p.Choques(ctx, a, 10*time.Second)
+}
+
+// Vueltas are the numbers of the app's Merging section (ruta.Medidor,
+// encargo 183).
+func (m plataformaMCP) Vueltas(ctx context.Context, a *store.App) (vueltas.Medida, error) {
+	return m.srv.VueltasDe(ctx, a)
 }
 
 func (m plataformaMCP) RetryRun(ctx context.Context, id int64) (*store.Run, error) {

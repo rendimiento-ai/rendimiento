@@ -165,6 +165,7 @@ func (p *Platform) mergePull(ctx context.Context, app *store.App, run *store.Run
 	case pr.Mergeable != nil && !*pr.Mergeable:
 		// Where both sides only added lines, rendimiento joins them itself
 		// and tests the merge; anything else is a person's (or their agent's).
+		p.choqueVisto(ctx, app, pr.Head.Ref, run.SHA)
 		sha, joined, conflicts, err := p.resolveAddOnly(ctx, app, run, pr.Head.Ref)
 		switch {
 		case err == nil && sha != "":

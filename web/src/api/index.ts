@@ -16,6 +16,7 @@ import forjas from "./forjas";
 import general from "./general";
 import gitops from "./gitops";
 import instalacion from "./instalacion";
+import integracion from "./integracion";
 import mercado from "./mercado";
 import numeros from "./numeros";
 import permisos from "./permisos";
@@ -42,6 +43,7 @@ export * from "./forjas";
 export * from "./general";
 export * from "./gitops";
 export * from "./instalacion";
+export * from "./integracion";
 export * from "./mercado";
 export * from "./numeros";
 export * from "./permisos";
@@ -69,6 +71,7 @@ export const api = {
   ...general,
   ...gitops,
   ...instalacion,
+  ...integracion,
   ...mercado,
   ...numeros,
   ...permisos,
