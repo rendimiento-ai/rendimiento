@@ -3,7 +3,7 @@ import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
 import { api, envApi, infraApi, session, timeAgo, type EnvCheck, type EnvNode, type EnvProblem, type EnvReport } from "../api";
 import { useAncla } from "../components/ancla";
 import { Ajustes } from "../components/ajustes-plataforma";
-import { CheckRow, conexionDe, Conexiones, conexionesDe, rank, tono24 } from "../components/conexiones";
+import { CheckRow, conexionDe, Conexiones, conexionesDe, libroDe, rank, tono24 } from "../components/conexiones";
 import { EsqCosa } from "../components/esqueleto";
 import { EspejoOSV } from "../components/espejo-osv";
 import { Forjas } from "../components/forjas";
@@ -321,10 +321,11 @@ function AvisoCheck({ c }: { c: EnvCheck }) {
   const accion = c.id === "dns" && session.operator ? <Ir24 a="/environment/llaves?llave=cloudflare">{t("Change the token")}</Ir24>
     : conexion ? <Ir24 a={`/environment?parte=conexiones#conexion-${conexion}`}>{t("See")}</Ir24> : undefined;
   return (
-    <Aviso grave={esGrave(c)} titulo={c.name} accion={accion} mas={!accion && (c.details?.length || c.fix) ? (
+    <Aviso grave={esGrave(c)} titulo={c.name} accion={accion} mas={!accion && (c.details?.length || c.fix || c.guide) ? (
       <>
         {c.details?.map((x) => <div key={x}>{x}</div>)}
         {c.fix && <pre className="file">{c.fix}</pre>}
+        {c.guide && <a href={libroDe(c.guide)} target="_blank" rel="noreferrer">{t("In the book")}</a>}
       </>
     ) : undefined}>{c.summary}</Aviso>
   );

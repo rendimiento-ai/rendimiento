@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { llenar } from "./entorno-lleno";
+import { informe, llenar } from "./entorno-lleno";
 import { test, expect } from "./vigia";
 
 const ancho = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth);
@@ -36,6 +36,35 @@ test("status: what needs the person, the street of the nodes and where each thin
   const todas = page.locator("summary", { hasText: es ? "Todas las revisiones" : "Every check" });
   await todas.click();
   await expect(page.locator(".pliegue-entorno24[open]")).toContainText("3 ");
+  expect(problemas).toEqual([]);
+});
+
+test("the cluster's certificates: when they expire, and the steps and the book when they are close", async ({ page, problemas }, info) => {
+  const es = info.project.name === "es";
+  const libro = (es ? "https://aprende.rendimiento.ai/" : "https://learn.rendimiento.ai/") + "environment/deploy/#cluster-certificates";
+  await llenar(page, es);
+  await page.goto("/environment");
+  await page.locator("summary", { hasText: es ? "Todas las revisiones" : "Every check" }).click();
+  const fila = page.locator(".env-check", { hasText: es ? "Certificados del clúster" : "Cluster certificates" });
+  await expect(fila).toContainText("2027-07-18");
+  await fila.getByRole("button", { name: es ? "Detalles de Certificados del clúster" : "Details of Cluster certificates" }).click();
+  await expect(fila).toContainText(es ? "k3s los renueva" : "k3s renews them");
+  await expect(fila.getByRole("link", { name: es ? "En el libro" : "In the book" })).toHaveAttribute("href", libro);
+
+  // Close to the date it is a notice of what needs you, with k3s's steps.
+  const cerca = informe(es);
+  cerca.checks = cerca.checks.map((c) => c.id !== "cluster-certificates" ? c : {
+    ...c, status: "warning", summary: es ? "vencen el 2027-03-01, en 70 días" : "they expire on 2027-03-01, in 70 days", details: [],
+    fix: "sudo systemctl restart k3s\nsudo cat /etc/rancher/k3s/k3s.yaml > ~/.kube/config",
+  });
+  await page.route(/\/api\/environment(\?|$)/, (r) => r.fulfill({ json: cerca }));
+  await page.reload();
+  const avisos = page.getByRole("region", { name: es ? "Lo que necesita de usted" : "What needs you" });
+  const aviso = avisos.locator(".aviso-entorno24", { hasText: es ? "Certificados del clúster" : "Cluster certificates" });
+  await expect(aviso).toContainText("2027-03-01");
+  await aviso.getByRole("button", { name: es ? "Ver" : "See", exact: true }).click();
+  await expect(aviso).toContainText("sudo systemctl restart k3s");
+  await expect(aviso.getByRole("link", { name: es ? "En el libro" : "In the book" })).toHaveAttribute("href", libro);
   expect(problemas).toEqual([]);
 });
 

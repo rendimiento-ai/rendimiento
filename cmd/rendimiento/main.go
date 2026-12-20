@@ -607,6 +607,8 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 				IngressClass: renderOpts.IngressClass, ClusterIssuer: renderOpts.ClusterIssuer, StorageClass: renderOpts.StorageClass,
 				BuildkitAddr: executor.BuildkitAddr, BuildkitPool: executor.BuildkitPool, Registry: p.Config.Registry, RegistryInsecure: executor.InsecureRegistry,
 				BuildNamespace: executor.Namespace, PlatformURL: baseURL, ExcludeNodes: executor.ExcludeNodes,
+				// When the cluster's own certificates expire (Ruta 299).
+				CertificadoAPI: environment.CertificadoAPI(cfg),
 			},
 		},
 	}

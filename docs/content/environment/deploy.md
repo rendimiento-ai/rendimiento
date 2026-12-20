@@ -398,6 +398,19 @@ On a cluster, the Environment page says first how things go (*Everything running
 
 The nodes one by one, [Capacity](#capacity), your own servers, the infrastructure agent and [what leaves here](#what-leaves-here) are on the Infrastructure page. Animations stop when the device asks for reduced motion.
 
+### The cluster's certificates {#cluster-certificates}
+
+k3s issues its own certificates for 365 days: the API server's, and the administrator's client certificate that goes in the kubeconfig. When they expire, `kubectl` answers *You must be logged in to the server (the server has asked for the client to provide credentials)*. **Cluster certificates**, in Environment → **Every check** (under Cluster), says when they expire: the platform reads the date from the API server's certificate with a TLS greeting that trusts the cluster's CA. The kubeconfig's certificate cannot be seen from inside the cluster, but k3s issues and renews them together, so that date stands for both. It also shows the warnings k3s leaves on a node (`CertificateExpirationWarning`) when any of its certificates, the kubeconfig's included, is close to expiring, while Kubernetes still keeps them.
+
+On k3s the check asks for attention 120 days before the date, when a restart of k3s already renews them, and it is urgent from 30 days on or once they have expired. Other distributions get their notice at 90 days and only the date, without k3s's steps. Its **See** (or the **+** of its row) shows the steps:
+
+1. On the control-plane node, see the dates: `sudo k3s certificate check --output table`.
+2. Renew them. k3s renews the certificates with less than 120 days left (90 before its May 2025 releases) every time it starts: `sudo systemctl restart k3s`. To renew them all now: `sudo systemctl stop k3s && sudo k3s certificate rotate && sudo systemctl start k3s`.
+3. Copy the kubeconfig again: `sudo cat /etc/rancher/k3s/k3s.yaml > ~/.kube/config && chmod 600 ~/.kube/config`.
+4. On another computer, copy that file and change `127.0.0.1` to the control-plane node's address.
+
+Once the API server's certificate itself has expired, the platform's own pods may not reach the cluster either, and the page may not load to say so: renew them before the date.
+
 ### What leaves here {#what-leaves-here}
 
 «Self-hosted» is only true if nothing leaves without you knowing. In **Infrastructure → Network and services**, for administrators, **What leaves here** lists everything the platform talks to, one row each: the forja and signing in, the AI (a local model, Anthropic), email (Resend), DNS and certificates (Cloudflare), the [signs of life](../guide/senales.md), the check for new versions, the web's fonts, the log archive, telemetry and visitor numbers. Each row says where it goes, the setting that changes it, a link to its page here, and its state:

@@ -18,6 +18,8 @@ export interface EnvCheck {
   fix?: string;
   /** An optional integration that is not set up (and need not be). */
   off?: boolean;
+  /** The book's page on it, from the book's root ("environment/deploy/#cluster-certificates"). */
+  guide?: string;
 }
 
 export interface EnvProvider {
