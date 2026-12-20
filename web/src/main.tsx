@@ -61,6 +61,7 @@ const Buzon = perezosa(() => import("./pages/Buzon").then((m) => m.Buzon));
 const AlEquipo = perezosa(() => import("./pages/AlEquipo").then((m) => m.AlEquipo));
 type SignIn = { forja: SignInKind; id: number; host: string };
 const Cuentas = perezosa(() => import("./pages/Cuentas").then((m) => m.Cuentas));
+const Permisos = perezosa(() => import("./pages/Permisos").then((m) => m.Permisos));
 const Members = perezosa(() => import("./pages/Members").then((m) => m.Members));
 
 /**
@@ -87,6 +88,7 @@ function Shell() {
         session.role = me.role;
         session.cluster = !!me.cluster;
         session.mercado = !!me.mercado;
+        session.buzon = !!me.buzon;
         session.appPrefix = me.appPrefix ?? "";
         session.demo = !!me.demo;
         setState({ login: me.login, role: me.role, org: me.org, operator: me.operator, demo: me.demo, cluster: me.cluster, buzon: me.buzon,
@@ -182,6 +184,7 @@ function Shell() {
     ...(state.buzon ? [{ to: "/buzon", nombre: t("Comments") }] : []),
     ...(state.role === "admin" ? [{ to: "/new", nombre: t("New app") }] : []),
     { to: "/members", nombre: t("Members") },
+    { to: "/accesos/permisos", nombre: t("Permissions") },
     { to: "/escribir", nombre: t("My comments") },
   ];
 
@@ -253,6 +256,7 @@ function Shell() {
           <Route path="/buzon" element={<Buzon />} />
           <Route path="/escribir" element={<AlEquipo />} />
           <Route path="/cuentas" element={<Cuentas />} />
+          <Route path="/accesos/permisos" element={<Permisos />} />
           <Route path="/members" element={<Members me={state.login ?? ""} role={state.role ?? "guest"} org={state.org} />} />
           <Route path="/addons/:name" element={<Addons />} />
           <Route path="/services/:ns/:name" element={<Services />} />
