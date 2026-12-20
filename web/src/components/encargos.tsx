@@ -5,7 +5,7 @@
 // the bottom. Every target is at least 44 px.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { api, dollars, timeAgo, type Cola, type Comentario, type Encargo, type EncargoDelivery, type EncargoStatus } from "../api";
+import { api, dollars, timeAgo, type Categoria, type Cola, type Comentario, type Encargo, type EncargoDelivery, type EncargoStatus } from "../api";
 import { branchURL, forjaOf, newPullURL, pullURL } from "../forja";
 import { ErrorBox, usePoll } from "./ui";
 import { t, tn } from "../i18n";
@@ -18,6 +18,7 @@ import { EsqTarjetas } from "./esqueleto";
 import { useConexion } from "../conexion";
 import { apagado } from "./conexion-aviso";
 import { UsoLinea } from "./permisos";
+import { ElegirCategoria, FiltroCategorias, InsigniaCategoria, pasaCategoria, type FiltroCategoria } from "./categorias";
 
 export const statusLabel: Record<EncargoStatus, string> = {
   pending: "Pending", taken: "Taken", waiting: "Waiting", asking: "Asks you", delivered: "Delivered", reviewed: "Reviewed", cancelled: "Dropped",
@@ -30,6 +31,7 @@ export const eventLabel: Record<string, string> = {
   reviewed: "reviewed", routed: "routed", estimate: "asked to estimate it again", sent: "sent it to the coding agent", returned: "sent back", released: "let go", cancelled: "dropped",
   noted: "added to it", fixed: "ran a fix", ran: "ran a command", app: "chose its app", stop: "asked the coding agent to stop",
   asked: "asked a question", answered: "answered the question", told: "told it", avance: "said how it goes",
+  categoria: "changed its category",
 };
 
 export const routeLabel = { platform: "For the platform's AI", local: "For your own agent" };
@@ -271,6 +273,8 @@ export function EncargoCard({ e, cola, onChange, chosen, onChoose, comentarios }
         <div className="et-titulo">
           <div className="et-insignias">
             {e.app ? <Link className="et-insignia app" to={`/apps/${e.app}`}>{e.app}</Link> : <span className="et-insignia sin-app">{t("No app")}</span>}
+            {open ? <ElegirCategoria compacto value={e.categoria} label={t("Category of encargo {n}", { n: e.id })} disabled={conexion.sin}
+              onChange={(c) => act(api.setEncargoCategoria(e.id, c))} /> : <InsigniaCategoria c={e.categoria} />}
             {pending && e.route && <span className={`et-insignia ruta-${e.route}`}>{t(routeLabel[e.route])}</span>}
             {!pending && <span className={`badge ${statusClass[e.status]}`}>{t(statusLabel[e.status])}</span>}
             {fila && <span className="et-insignia fila">{t("in the queue")}</span>}
@@ -390,6 +394,7 @@ function NuevoEncargo({ onCreated, onClose }: { onCreated: () => void; onClose: 
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [app, setApp] = useState("");
+  const [categoria, setCategoria] = useState<Categoria | "">("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>();
   const apps = useApps();
@@ -399,8 +404,8 @@ function NuevoEncargo({ onCreated, onClose }: { onCreated: () => void; onClose: 
     <form className="card stack nuevo-encargo" onSubmit={(ev) => {
       ev.preventDefault();
       setBusy(true); setErr(undefined);
-      api.createEncargo({ title: title.trim(), body, app: later ? undefined : app }).then(() => {
-        setBusy(false); setTitle(""); setBody(""); setApp(""); onCreated();
+      api.createEncargo({ title: title.trim(), body, app: later ? undefined : app, categoria }).then(() => {
+        setBusy(false); setTitle(""); setBody(""); setApp(""); setCategoria(""); onCreated();
       }, (e) => { setBusy(false); setErr(e); });
     }}>
       <label className="field"><span>{t("What to do")}</span>
@@ -417,6 +422,10 @@ function NuevoEncargo({ onCreated, onClose }: { onCreated: () => void; onClose: 
       <label className="field"><span>{t("Detail")}</span>
         <textarea rows={3} value={body} onChange={(e) => setBody(e.target.value)} placeholder={t("What you know, where to look, and how to tell it is done.")} />
       </label>
+      <div className="field"><span>{t("Category (optional)")}</span>
+        <ElegirCategoria value={categoria} onChange={setCategoria} label={t("Category (optional)")} />
+        <span className="small muted">{t("Left empty, the AI proposes one when it estimates the encargo; you can change it on its card.")}</span>
+      </div>
       <ErrorBox error={err} />
       <div className="et-acciones">
         <button type="submit" className="et-boton principal" {...apagado(conexion, busy || !title.trim() || !app)}>{t("Ask agents")}</button>
@@ -503,8 +512,11 @@ export function Encargos({ cola, onCola }: { cola?: Cola; onCola: () => void }) 
     else if (mas && limite < MAS_PAGINAS) setLimite(limite + PAGINA);
   }, [data, all, mas, limite]);
   const list = (data ?? []).slice(0, limite);
+  // By category (Ruta 277): the chips count the whole page; the groups and the batches show the category chosen.
+  const [categoria, setCategoria] = useState<FiltroCategoria>("");
+  const shown = list.filter((e) => pasaCategoria(categoria, e.categoria));
   const chosenList = list.filter((e) => chosen.includes(e.id));
-  const choosable = list.filter((e) => e.status === "pending" && !porQueNo(e, cola));
+  const choosable = shown.filter((e) => e.status === "pending" && !porQueNo(e, cola));
   const easy = choosable.filter((e) => e.route === "platform");
   const hard = choosable.filter((e) => e.route !== "platform");
   const escoger = (l: Encargo[]) => setChosen([...new Set([...chosen, ...l.map((e) => e.id)])]);
@@ -529,8 +541,10 @@ export function Encargos({ cola, onCola }: { cola?: Cola; onCola: () => void }) 
       <ErrorBox error={error} />
       {!data && !error && <EsqTarjetas />}
       {data && !list.length && <p className="muted">{t("No encargos. Ask agents for something above, or from a failed run.")}</p>}
+      <FiltroCategorias items={list} value={categoria} onChange={setCategoria} />
+      {data && list.length > 0 && !shown.length && <p className="muted">{t("No encargos of this category here.")}</p>}
       {grupos.map((g) => {
-        const items = list.filter(g.de);
+        const items = shown.filter(g.de);
         if (!items.length) return null;
         return (
           <section key={g.id} className="et-grupo" aria-label={t(g.label)}>

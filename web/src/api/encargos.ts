@@ -4,7 +4,7 @@ import type { IntegrationTurn, Run } from "./ejecuciones";
 import type { Forja } from "./forjas";
 import type { PermisoId } from "./permisos";
 import type { Pregon } from "./plaza";
-import type { RutaEntry } from "./ruta";
+import type { Categoria, RutaEntry } from "./ruta";
 
 /** A branch ready to merge, in the inbox «Para integrar» (Ruta 272). */
 export interface BandejaItem {
@@ -96,6 +96,8 @@ export interface Encargo {
   question?: EncargoPregunta;
   /** Pending, and the last thing that changed who has it is an agent giving it back. */
   givenBack?: boolean;
+  /** Its main theme (Ruta 277): the estimator proposes it, a person changes it; "" for none yet. */
+  categoria: Categoria | "";
   /** Delivered, in the list: the branch of its work and its pull request (api.EncargoDelivery). */
   delivery?: EncargoDelivery;
   createdAt: string;
@@ -253,13 +255,15 @@ export default {
     return request<Encargo[]>("GET", `/api/encargos${qs ? `?${qs}` : ""}`);
   },
   encargo: (id: number) => request<Encargo>("GET", `/api/encargos/${id}`),
-  createEncargo: (e: { title: string; body: string; app?: string; runId?: number }) => request<Encargo>("POST", "/api/encargos", e),
+  createEncargo: (e: { title: string; body: string; app?: string; runId?: number; categoria?: Categoria | "" }) => request<Encargo>("POST", "/api/encargos", e),
   reviewEncargo: (id: number, accept: boolean, comment = "") => request<Encargo>("POST", `/api/encargos/${id}/review`, { accept, comment }),
   pedirActualizar: (id: number) => request<Comentario>("POST", `/api/encargos/${id}/actualizar`),
   cancelEncargo: (id: number, reason?: string) => request<Encargo>("POST", `/api/encargos/${id}/cancel`, reason ? { reason } : undefined),
   /** A person lets go of an agent's encargo, pending again for another agent. */
   soltarEncargo: (id: number, reason?: string) => request<Encargo>("POST", `/api/encargos/${id}/soltar`, reason ? { reason } : undefined),
   setEncargoApp: (id: number, app: string) => request<Encargo>("POST", `/api/encargos/${id}/app`, { app }),
+  /** A person's choice of an encargo's category (Ruta 277), in any state; "" leaves it without one. */
+  setEncargoCategoria: (id: number, categoria: Categoria | "") => request<Encargo>("POST", `/api/encargos/${id}/categoria`, { categoria }),
   stopEncargo: (id: number) => request<Encargo>("POST", `/api/encargos/${id}/stop`),
   answerEncargo: (id: number, answer: string) => request<Encargo>("POST", `/api/encargos/${id}/answer`, { answer }),
   passEncargo: (id: number) => request<Encargo>("POST", `/api/encargos/${id}/pass`),
