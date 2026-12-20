@@ -32,7 +32,8 @@ const corto = (sha: string) => sha.slice(0, 7);
 /**
  * The lines on a ready encargo's row: «Goes into main cleanly, and with the other N ready ones»; one «Conflicts with
  * encargo N in <file>» for each; apart, in red, «Conflicts with main in <file>: the branch has to be updated», with the
- * button that asks its agent to update it, or what came of asking.
+ * button that asks its agent to update it, or what came of asking. In the integration queue nobody is asked: the queue
+ * makes the merge itself (encargo 184).
  */
 export function ChoquesFila({ c, onChange }: { c: ChoquesEncargo; onChange: () => void }) {
   const conexion = useConexion();
@@ -54,7 +55,9 @@ export function ChoquesFila({ c, onChange }: { c: ChoquesEncargo; onChange: () =
       )}
       {!c.clean && !!c.main?.length && (
         <p className="choque con-main">
-          {t("Conflicts with main in {files}: the branch has to be updated", { files: archivos(c.main) })}
+          {c.enCola
+            ? t("Conflicts with main in {files}: the integration queue sees to it", { files: archivos(c.main) })
+            : t("Conflicts with main in {files}: the branch has to be updated", { files: archivos(c.main) })}
           {!!c.desde?.length && <span className="muted"> · {t("main moved on with encargo {n}", { n: c.desde[0] })}</span>}
         </p>
       )}
@@ -76,7 +79,7 @@ export function ChoquesFila({ c, onChange }: { c: ChoquesEncargo; onChange: () =
           {!!c.despues?.length && <> · {t("update it after {list}", { list: c.despues.map((n) => `#${n}`).join(", ") })}</>}
         </p>
       )}
-      {!!c.main?.length && (
+      {!!c.main?.length && !c.enCola && (
         c.pedido ? (
           <p className="choque pedido">
             {c.pedido.answered ? t("Its agent answered: it is updating the branch.") : t("Its agent was asked to update it {ago}.", { ago: timeAgo(c.pedido.at) })}

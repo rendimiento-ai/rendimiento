@@ -514,6 +514,10 @@ func (s *Server) pedirActualizar(w http.ResponseWriter, r *http.Request, login s
 		httpError(w, http.StatusConflict, "its branch goes into the default branch cleanly")
 		return
 	}
+	if errors.Is(err, platform.ErrEnCola) {
+		httpError(w, http.StatusConflict, "its branch is in the integration queue, which merges it with the default branch itself")
+		return
+	}
 	if err != nil {
 		httpError(w, http.StatusInternalServerError, err.Error())
 		return

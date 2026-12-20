@@ -170,7 +170,18 @@ func (p *Platform) Choques(ctx context.Context, a *store.App, wait time.Duration
 	if err != nil {
 		return choques.Mapa{}, err
 	}
+	// The integration queue makes the merge of the ones in it: nobody is
+	// asked to bring the default branch in (encargo 184).
+	open, err := p.Store.OpenIntegrations(ctx, a.ID)
+	if err != nil {
+		return choques.Mapa{}, err
+	}
+	enCola := map[string]bool{}
+	for _, r := range open {
+		enCola[r.Branch] = r.Publish
+	}
 	for i, e := range m.Encargos {
+		m.Encargos[i].EnCola = enCola[e.Branch]
 		if pd, ok := pedidos[e.Encargo]; ok && pd.SHA == e.SHA {
 			m.Encargos[i].Pedido = &choques.Pedido{At: pd.At, Answered: pd.AnsweredAt != nil}
 		}
@@ -181,6 +192,10 @@ func (p *Platform) Choques(ctx context.Context, a *store.App, wait time.Duration
 // ErrNoChoca is PedirActualizar's answer for a ready encargo whose branch
 // goes into the default branch cleanly, or is not known yet.
 var ErrNoChoca = errors.New("its branch does not conflict with the default branch")
+
+// ErrEnCola is PedirActualizar's answer for a branch in its app's
+// integration queue, which makes the merge itself (encargo 184).
+var ErrEnCola = errors.New("its branch is in the integration queue")
 
 // PedirActualizar asks the agent of a ready encargo whose branch conflicts
 // with the default branch to update it, in a comment of the person on the
@@ -193,6 +208,9 @@ func (p *Platform) PedirActualizar(ctx context.Context, a *store.App, e store.En
 	c, ok := m.Of(e.ID)
 	if !ok || len(c.Main) == 0 {
 		return store.Comentario{}, ErrNoChoca
+	}
+	if c.EnCola {
+		return store.Comentario{}, ErrEnCola
 	}
 	body := fmt.Sprintf("Su rama %s choca con main en %s. Actualícela: traiga main a su rama, resuelva el choque y vuelva a correr sus pruebas; luego responda este comentario.",
 		c.Branch, strings.Join(c.Main, ", "))

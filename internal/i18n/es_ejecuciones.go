@@ -154,6 +154,7 @@ var _ = textos("ejecuciones", map[string]string{
 	"Not run: %s.":                                                                                  "No se corrió: %s.",
 
 	// The integration queue of an app that merges by itself (encargo 118).
+	"the integration queue tests from 1 to 5 at once": "la cola de integración prueba de 1 a 5 a la vez",
 	"pull request #%d waits in the integration queue: it is tested on top of %s before it is merged":       "la solicitud de incorporación n.º %d espera en la cola de integración: se prueba encima de %s antes de integrarla",
 	"pull request #%d passed on top of %s but was not merged: %s":                                          "la solicitud de incorporación n.º %d pasó encima de %s, pero no se integró: %s",
 	"merged pull request #%d after its tests passed on top of %s (run #%d)":                                "se integró la solicitud de incorporación n.º %d después de que sus pruebas pasaran encima de %s (ejecución #%d)",

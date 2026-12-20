@@ -24,4 +24,5 @@ var _ = textos("encargos", map[string]string{
 	"send 1 to 100 encargos":                                                              "mande de 1 a 100 encargos",
 	"no run of that branch":                                                               "esa rama no tiene ejecuciones",
 	"the summary of the day goes out at most twice a day, at hours like 09:00":            "el resumen del día sale a lo más dos veces al día, a horas como 09:00",
+	"its branch is in the integration queue, which merges it with the default branch itself": "su rama está en la cola de integración, que la mezcla con la rama principal por su cuenta",
 })

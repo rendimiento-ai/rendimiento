@@ -67,3 +67,26 @@ func TestIntegrationCandidateChecksParents(t *testing.T) {
 		})
 	}
 }
+
+// The tree of a commit, which says whether two commits hold the same files
+// (the integration queue, encargo 184).
+func TestTreeSHA(t *testing.T) {
+	sha, tree := strings.Repeat("a", 40), strings.Repeat("d", 40)
+	a, _ := newApp(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method + " " + r.URL.Path {
+		case "POST /app/installations/42/access_tokens":
+			_ = json.NewEncoder(w).Encode(map[string]string{"token": "test-token", "expires_at": time.Now().Add(time.Hour).Format(time.RFC3339)})
+		case "GET /repos/owner/repo/git/commits/" + sha:
+			fmt.Fprintf(w, `{"sha":%q,"tree":{"sha":%q}}`, sha, tree)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	c := &Client{app: a, installation: 42}
+	if got, err := c.treeSHA(context.Background(), "owner/repo", sha); err != nil || got != tree {
+		t.Fatalf("tree = %q, %v", got, err)
+	}
+	if got, err := c.treeSHA(context.Background(), "owner/repo", "main"); err == nil {
+		t.Fatalf("took a name for a commit: %q", got)
+	}
+}

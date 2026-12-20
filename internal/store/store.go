@@ -112,9 +112,12 @@ type App struct {
 	AutoMerge bool `json:"autoMerge"`
 	MergeAny  bool `json:"mergeAny"`
 	// IntegrationQueue has an app that merges by itself test each approved
-	// pull request on top of its default branch first, one at a time, and
-	// merge it only if that passes (encargo 118).
+	// pull request on top of its default branch first, and merge it only if
+	// that passes (encargo 118).
 	IntegrationQueue bool `json:"integrationQueue"`
+	// IntegrationQueueSize is how many of them are tested at once, each on
+	// top of the ones ahead of it (encargo 184): 1 to MaxIntegrationQueue.
+	IntegrationQueueSize int `json:"integrationQueueSize"`
 	// Forja is where the app's code lives: "github" (ForjaGitHub),
 	// "gitlab", "bitbucket" or "forgejo". A GitLab or a Forgejo app's Repo
 	// starts with its forja's address (git.example.com/group/project), a
@@ -144,13 +147,13 @@ func (a *App) ForjaOf() string {
 	return a.Forja
 }
 
-const appCols = `id, name, repo, installation_id, default_branch, spec, created_at, org_id, auto_encargo, auto_merge, merge_any, forja, solo_local, integration_queue`
+const appCols = `id, name, repo, installation_id, default_branch, spec, created_at, org_id, auto_encargo, auto_merge, merge_any, forja, solo_local, integration_queue, integration_queue_size`
 
 // scanApp reads an app row (with its spec, stored as JSON).
 func scanApp(row pgx.Row) (*App, error) {
 	var a App
 	var raw []byte
-	if err := row.Scan(&a.ID, &a.Name, &a.Repo, &a.InstallationID, &a.DefaultBranch, &raw, &a.CreatedAt, &a.OrgID, &a.AutoEncargo, &a.AutoMerge, &a.MergeAny, &a.Forja, &a.SoloLocal, &a.IntegrationQueue); err != nil {
+	if err := row.Scan(&a.ID, &a.Name, &a.Repo, &a.InstallationID, &a.DefaultBranch, &raw, &a.CreatedAt, &a.OrgID, &a.AutoEncargo, &a.AutoMerge, &a.MergeAny, &a.Forja, &a.SoloLocal, &a.IntegrationQueue, &a.IntegrationQueueSize); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrNotFound
 		}
@@ -1165,6 +1168,20 @@ func (s *Store) SetAppAutoMerge(ctx context.Context, appID int64, on, anyPull bo
 // tests each approved pull request on top of its default branch first.
 func (s *Store) SetAppIntegrationQueue(ctx context.Context, appID int64, on bool) error {
 	_, err := s.pool.Exec(ctx, `UPDATE apps SET integration_queue = $2 WHERE id = $1`, appID, on)
+	return err
+}
+
+// MaxIntegrationQueue is the most candidates an app's integration queue
+// tests at once.
+const MaxIntegrationQueue = 5
+
+// SetAppIntegrationQueueSize is how many candidates the app's integration
+// queue tests at once (1: only the first).
+func (s *Store) SetAppIntegrationQueueSize(ctx context.Context, appID int64, n int) error {
+	if n < 1 || n > MaxIntegrationQueue {
+		return fmt.Errorf("the integration queue tests from 1 to %d at once", MaxIntegrationQueue)
+	}
+	_, err := s.pool.Exec(ctx, `UPDATE apps SET integration_queue_size = $2 WHERE id = $1`, appID, n)
 	return err
 }
 

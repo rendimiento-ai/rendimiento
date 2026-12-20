@@ -15,10 +15,12 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/store"
 )
 
-// advanceIntegrationQueue checks the first approved request against the forge.
-// It prepares CI evidence; it merges the pull request only for an app that
-// merges by itself through its queue, once the candidate passed on top of
-// the default branch it still is (cola_integra.go, encargo 118).
+// advanceIntegrationQueue checks the approved requests against the forge:
+// the first one, and the ones tested on top of it when the app's queue
+// tests several at once (cola_especula.go, encargo 184). It prepares CI
+// evidence; it merges a pull request only for an app that merges by itself
+// through its queue, once its candidate passed on top of what the default
+// branch still is (cola_integra.go, encargo 118).
 func (p *Platform) advanceIntegrationQueue(ctx context.Context, app *store.App) error {
 	repo := p.repos(app)
 	merger, ok := repo.(forja.IntegrationMerger)
@@ -29,56 +31,133 @@ func (p *Platform) advanceIntegrationQueue(ctx context.Context, app *store.App) 
 	return errors.Join(cleanupErr, p.advanceIntegrationRequest(ctx, app, repo, merger))
 }
 
+// rehacer is the base no candidate has: what comes after one that was not
+// made again has nothing to stand on.
+const rehacer = "?"
+
 func (p *Platform) advanceIntegrationRequest(ctx context.Context, app *store.App, repo forja.Repos, merger forja.IntegrationMerger) error {
-	item, err := p.Store.NextIntegrationCandidate(ctx, app.ID)
-	if errors.Is(err, store.ErrNotFound) {
-		return nil
-	}
-	if err != nil {
+	items, err := p.Store.OpenIntegrations(ctx, app.ID)
+	if err != nil || len(items) == 0 {
 		return err
 	}
-	pr, err := repo.Pull(ctx, app.InstallationID, app.Repo, item.Pull)
-	if err != nil {
-		return err
+	cupo := p.cupoIntegracion(app)
+	main := ""          // the default branch's commit
+	primera := true     // no entry ahead is still open
+	sobre := ""         // what the next candidate goes on top of
+	hay, corren := 0, 0 // the candidates it would have under it, and how many of them are in CI
+	caben := func(item store.IntegrationRequest) bool {
+		return hay < cupo && sobre != rehacer && p.especula.pudo(item.ID, sobre) && p.cabenMasCandidatos(corren)
 	}
-	if pr.State != "open" || pr.Draft || pr.Base.Ref != app.DefaultBranch ||
-		pr.Head.Ref != item.Branch || pr.Head.SHA != item.Head || item.Branch == app.DefaultBranch ||
-		!strings.EqualFold(pr.Head.Repo.FullName, app.Repo) {
-		return p.Store.RetireIntegrationCandidate(ctx, item, "superseded")
-	}
-	base, err := repo.BranchSHA(ctx, app.InstallationID, app.Repo, app.DefaultBranch)
-	if err != nil {
-		return err
-	}
-	if item.RunID == 0 {
-		err := p.prepareIntegrationCandidate(ctx, app, repo, merger, item, base)
-		if item.Publish && errors.Is(err, forja.ErrConflict) {
-			// It no longer merges with the default branch, which moved
-			// while it waited: it leaves the queue (encargo 118).
-			return p.integracionFallida(ctx, app, item, nil)
+	for _, item := range items {
+		if !primera && item.RunID == 0 && !caben(item) {
+			continue // it waits its turn
 		}
-		return err
-	}
-	if item.Base != base {
-		return p.Store.RetireIntegrationCandidate(ctx, item, "")
-	}
-	run, err := p.Store.GetRun(ctx, item.RunID)
-	if err != nil {
-		return err
-	}
-	switch run.Status {
-	case store.RunFailed, store.RunCancelled:
-		return p.integracionFallida(ctx, app, item, run)
-	case store.RunSucceeded:
-		ready, err := p.Store.IntegrationCandidateReady(ctx, item.ID, base, item.Head)
+		pr, err := repo.Pull(ctx, app.InstallationID, app.Repo, item.Pull)
 		if err != nil {
 			return err
 		}
-		if !ready {
-			return p.integracionFallida(ctx, app, item, run)
+		if pr.State != "open" || pr.Draft || pr.Base.Ref != app.DefaultBranch ||
+			pr.Head.Ref != item.Branch || pr.Head.SHA != item.Head || item.Branch == app.DefaultBranch ||
+			!strings.EqualFold(pr.Head.Repo.FullName, app.Repo) {
+			if cupo == 1 && primera {
+				return p.Store.RetireIntegrationCandidate(ctx, item, "superseded")
+			}
+			if err := p.soltarCandidato(ctx, app, item, "superseded"); err != nil {
+				return err
+			}
+			continue // the ones behind it no longer have it under them
 		}
-		if item.Publish {
-			return p.integrarCandidato(ctx, app, repo, item)
+		if main == "" {
+			if main, err = repo.BranchSHA(ctx, app.InstallationID, app.Repo, app.DefaultBranch); err != nil {
+				return err
+			}
+			sobre = main
+		}
+		if item.RunID != 0 {
+			vale := item.Base == sobre
+			if !vale && primera && cupo > 1 {
+				// What the default branch has now may be the very files it
+				// was tested on: the one ahead of it, merged.
+				if vale, err = p.mismosArchivos(ctx, app, item.Base, main); err != nil {
+					return err
+				}
+			}
+			if !vale {
+				if cupo == 1 && primera {
+					return p.Store.RetireIntegrationCandidate(ctx, item, "")
+				}
+				if err := p.soltarCandidato(ctx, app, item, ""); err != nil {
+					return err
+				}
+				item.RunID, item.Base, item.Candidate = 0, "", ""
+				if !primera && !caben(item) {
+					sobre = rehacer
+					continue
+				}
+			}
+		}
+		if item.RunID == 0 {
+			candidate, err := p.prepareIntegrationCandidate(ctx, app, repo, merger, item, sobre)
+			switch {
+			case err == nil && candidate != "":
+				sobre, primera = candidate, false
+				hay++
+				corren++
+				continue
+			case err == nil:
+				return nil // another worker has it
+			case !primera:
+				// It conflicts with one ahead of it, which may not go in: it
+				// is decided when it is the first. The ones behind go on.
+				p.Log.Info("integration queue: not tested with the ones ahead", "app", app.Name, "pull", item.Pull, "err", err)
+				p.especula.noPudo(item.ID, sobre)
+				continue
+			case item.Publish && errors.Is(err, forja.ErrConflict):
+				// It no longer merges with the default branch, which moved
+				// while it waited: it leaves the queue (encargo 118).
+				if err := p.integracionFallida(ctx, app, item, nil); err != nil || cupo == 1 {
+					return err
+				}
+				continue
+			}
+			return err
+		}
+		run, err := p.Store.GetRun(ctx, item.RunID)
+		if err != nil {
+			return err
+		}
+		paso := false
+		switch run.Status {
+		case store.RunSucceeded:
+			if paso, err = p.Store.IntegrationCandidateReady(ctx, item.ID, item.Base, item.Head); err != nil {
+				return err
+			}
+		case store.RunFailed, store.RunCancelled:
+		default:
+			// Still in CI.
+			sobre, primera = item.Candidate, false
+			hay++
+			corren++
+			continue
+		}
+		switch {
+		case paso && primera && item.Publish:
+			if item.Base != main && pr.Mergeable == nil {
+				return nil // GitHub still works out the merge that just went in
+			}
+			// One merge each time: the next one waits for the forja to show
+			// the default branch with this one in.
+			return p.integrarCandidato(ctx, app, repo, item, main)
+		case paso:
+			sobre, primera = item.Candidate, false
+			hay++
+		case primera:
+			if err := p.integracionFallida(ctx, app, item, run); err != nil || cupo == 1 {
+				return err
+			}
+		default:
+			// It failed with others under it, and it may be their doing: it
+			// stays until they are in or out. The ones behind go on without it.
 		}
 	}
 	return nil
@@ -112,27 +191,30 @@ func (p *Platform) cleanIntegrationBranches(ctx context.Context, app *store.App,
 	return failures
 }
 
-func (p *Platform) prepareIntegrationCandidate(ctx context.Context, app *store.App, repo forja.Repos, merger forja.IntegrationMerger, item store.IntegrationRequest, base string) error {
+// prepareIntegrationCandidate merges a request's head on top of base in a
+// temporary branch and queues its run. It returns the candidate's commit, or
+// "" when another worker gave the request one first.
+func (p *Platform) prepareIntegrationCandidate(ctx context.Context, app *store.App, repo forja.Repos, merger forja.IntegrationMerger, item store.IntegrationRequest, base string) (string, error) {
 	var suffix [8]byte
 	if _, err := rand.Read(suffix[:]); err != nil {
-		return err
+		return "", err
 	}
 	branch := fmt.Sprintf("rendimiento-integracion/%d-%x", item.ID, suffix)
 	candidate, err := merger.CreateIntegrationCandidate(ctx, app.InstallationID, app.Repo, branch, base, item.Head)
 	if err != nil {
-		return err
+		return "", err
 	}
 	_, err = p.queuePreparedIntegration(ctx, app, item.ID, branch, base, candidate)
 	if err == nil {
-		return nil
+		return candidate, nil
 	}
 	clean, cancel := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
 	defer cancel()
 	cleanupErr := repo.DeleteBranch(clean, app.InstallationID, app.Repo, branch)
 	if errors.Is(err, store.ErrIntegrationQueueOpen) {
-		return cleanupErr // another worker already attached a candidate
+		return "", cleanupErr // another worker already attached a candidate
 	}
-	return errors.Join(err, cleanupErr)
+	return "", errors.Join(err, cleanupErr)
 }
 
 func (p *Platform) queuePreparedIntegration(ctx context.Context, app *store.App, id int64, branch, base, candidate string) (*store.Run, error) {

@@ -16,3 +16,12 @@ func ReservedIntegrationBranch(branch string) bool { return integrationBranch.Ma
 type IntegrationMerger interface {
 	CreateIntegrationCandidate(ctx context.Context, installation int64, repo, branch, base, head string) (string, error)
 }
+
+// TreeReader is the optional capability to say which tree (the exact files,
+// with their modes) a commit has: two commits with the same one hold the
+// same files whatever their history. The integration queue needs it to test
+// several candidates at once (encargo 184): the commit a merge makes is not
+// the candidate that was tested, but has its tree.
+type TreeReader interface {
+	TreeSHA(ctx context.Context, installation int64, repo, sha string) (string, error)
+}

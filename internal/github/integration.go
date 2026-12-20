@@ -52,3 +52,28 @@ func (c *Client) createIntegrationCandidate(ctx context.Context, repo, branch, b
 	}
 	return candidate.SHA, nil
 }
+
+// TreeSHA is the tree of a commit (forja.TreeReader).
+func (h *Holder) TreeSHA(ctx context.Context, installation int64, repo, sha string) (string, error) {
+	c, err := h.client(installation)
+	if err != nil {
+		return "", err
+	}
+	return c.treeSHA(ctx, repo, sha)
+}
+
+func (c *Client) treeSHA(ctx context.Context, repo, sha string) (string, error) {
+	if !integrationSHA.MatchString(sha) {
+		return "", errors.New("invalid commit")
+	}
+	var commit struct {
+		Tree struct{ SHA string }
+	}
+	if err := c.do(ctx, http.MethodGet, "/repos/"+repo+"/git/commits/"+sha, nil, &commit); err != nil {
+		return "", err
+	}
+	if !integrationSHA.MatchString(commit.Tree.SHA) {
+		return "", errors.New("GitHub did not say the tree of the commit")
+	}
+	return commit.Tree.SHA, nil
+}

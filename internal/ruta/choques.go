@@ -96,6 +96,9 @@ func choquesOut(m choques.Mapa, c choques.Encargo) *ChoquesOut {
 		return out
 	}
 	switch {
+	case len(c.Main) > 0 && c.EnCola:
+		// The queue makes the merge, and asks if it cannot (encargo 184).
+		out.Dice = append(out.Dice, fmt.Sprintf("choca con main en %s: está en la cola de integración, que lo atiende; no traiga main por su cuenta", archivos(c.Main)))
 	case len(c.Main) > 0:
 		line := fmt.Sprintf("choca con main en %s: hay que actualizar la rama", archivos(c.Main))
 		if len(c.Desde) > 0 {

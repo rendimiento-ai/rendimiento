@@ -31,10 +31,10 @@ import (
 // fix it, the way "Ask it to update it" does (encargo 109). The default
 // branch only ever gets what passed on top of it.
 //
-// One candidate is tested at a time, in the order they were approved; the
-// ones approved in the same minute go in the order the conflicts box
-// suggests (encargo 109). Testing several at once, each on top of the ones
-// ahead of it, is encargo 184's.
+// They go in the order they were approved; the ones approved in the same
+// minute, in the order the conflicts box suggests (encargo 109). How several
+// are tested at once, each on top of the ones ahead of it, is in
+// cola_especula.go (encargo 184).
 
 // colaIntegra says whether the app merges through its integration queue:
 // it merges by itself, it asked for the queue, and its forja can make a
@@ -113,9 +113,9 @@ type listoParaIntegrar struct {
 }
 
 // integrarCandidato merges a queued pull request whose candidate passed on
-// top of the default branch, which is still base: GitHub merges the head
-// that was approved, never a newer one.
-func (p *Platform) integrarCandidato(ctx context.Context, app *store.App, repo forja.Repos, item store.IntegrationRequest) error {
+// top of the default branch, which is at main and holds the files of its
+// base: GitHub merges the head that was approved, never a newer one.
+func (p *Platform) integrarCandidato(ctx context.Context, app *store.App, repo forja.Repos, item store.IntegrationRequest, main string) error {
 	if !mergesItself(app) {
 		// Nobody merges by itself any more: the pull request waits for a person.
 		return p.Store.RetireIntegrationCandidate(ctx, item, "superseded")
@@ -151,8 +151,8 @@ func (p *Platform) integrarCandidato(ctx context.Context, app *store.App, repo f
 	// The tested commit and the merged one have the same files only if
 	// nothing else went into the default branch in between.
 	if head, err := repo.BranchSHA(ctx, app.InstallationID, app.Repo, app.DefaultBranch); err == nil {
-		if parent, err := repo.FirstParent(ctx, app.InstallationID, app.Repo, head); err == nil && parent != "" && parent != item.Base && head != item.Head {
-			p.Log.Warn("integration queue: the default branch moved while merging", "app", app.Name, "pull", item.Pull, "tested_on", shortSHA(item.Base), "parent", shortSHA(parent))
+		if parent, err := repo.FirstParent(ctx, app.InstallationID, app.Repo, head); err == nil && parent != "" && parent != main && head != item.Head {
+			p.Log.Warn("integration queue: the default branch moved while merging", "app", app.Name, "pull", item.Pull, "tested_on", shortSHA(main), "parent", shortSHA(parent))
 		}
 	}
 	p.Log.Info("integration queue: merged", "app", app.Name, "branch", item.Branch, "pull", item.Pull, "candidate_run", item.RunID)

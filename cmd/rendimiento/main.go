@@ -563,6 +563,9 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	executor.Disco = capacity.Disco
 	executor.ARatos = capacity.ARatos
 	executor.Caches = capacity.Caches
+	// The integration queue tests no more candidates at once while steps
+	// wait for a node (encargo 184).
+	p.EsperanNodo = executor.EsperanNodo
 	p.Runner = pipeline.NewRunner(executor, p, parallel)
 	p.Runner.Log = log.With("component", "runner")
 	// The cluster's package mirrors (ESPEJO_*, encargo 114): every step gets them.
