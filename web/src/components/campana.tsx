@@ -117,7 +117,7 @@ export function Campana({ role, operator, buzon }: { role?: string; operator?: b
     ...((vigia?.nuevos ?? 0) > 0 ? [{
       clave: "vigia",
       texto: tn(vigia!.nuevos, "The lookout saw {n} thing this week", "The lookout saw {n} things this week"),
-      a: "/registro",
+      a: "/registro#vigia-titulo",
     }] : []),
     ...(publicada && publicada.how !== "self" && publicada.newer && publicada.latest ? [{
       clave: "publicada",

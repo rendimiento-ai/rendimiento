@@ -1,13 +1,14 @@
 // «Para integrar» (Ruta 272): what is ready to merge in every app, in one place and in the order to merge it, so a
 // person does not go from the runs to the Ruta to the pull requests for each branch. The clean ones merge from here,
 // one by one or all in order; Renovate's go together; each app's deliveries waiting are shown against its limit.
-import { CabeceraCotija } from "../components/cotija";
-import "./plaza.css";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, session, type BandejaItem, type BandejaTope, type Pregon } from "../api";
 import { ErrorBox, usePoll } from "../components/ui";
 import { EsqBandeja, EsqPregon, EsqRenglones } from "../components/esqueleto";
+import { Ir24 } from "../cotija/Entorno24";
+import { G24 } from "../cotija/Piezas24";
+import { Plaza24 } from "../cotija/Plaza24";
 import { t, tn } from "../i18n";
 import { useConexion } from "../conexion";
 import { apagado, PorQueApagado } from "../components/conexion-aviso";
@@ -141,7 +142,8 @@ function ResumenDelDia() {
     api.guardarPregonero({ apagado, horas: valor.split(",").map((h) => h.trim()).filter(Boolean) }).then(() => { setHoras(undefined); reload(); }, setErr);
   };
   return (
-    <section className="bandeja-tope">
+    <section>
+      <small>El Pregonero</small>
       <h2>{t("Summary of the day")}</h2>
       <p className="small muted">
         {!data.correo ? t("Emails are not set up, so it goes nowhere.")
@@ -233,25 +235,13 @@ export function Bandeja() {
   const resto = items.filter((it) => !(it.renovate && it.clean && it.merges));
   const hechas = limpias.filter((it) => resultados[clave(it)]?.ok).length;
   return (
+    <Plaza24 lugar="integrar" linea={t("Compare what passed its tests with what will reach main.")}>
     <div className="bandeja">
-      <CabeceraCotija title={t("To merge")} scene={
-        <g stroke="#653528" strokeWidth="2" fill="#ffedc8">
-          <path d="M144 72h52V39h-52z" />
-          <path d="M155 47h29m-29 8h20m-20 8h24" />
-          <g className={items.length ? "plaza-carta" : undefined}>
-            <rect x="170" y="51" width="35" height="24" rx="3" fill="#f9c05b" />
-            <path d="m171 53 16 12 17-12" fill="none" />
-          </g>
-        </g>
-      }>
-        <p>{t("Review what each branch changes and any conflicts before you merge.")}</p>
-        <div className="bandeja-cabeza">
-          {data && <span className="bandeja-cuenta">{items.length}</span>}
-          <span className="muted">{t("in every app, in the suggested order")}</span>
-        </div>
-      </CabeceraCotija>
       <ErrorBox error={error} />
       {!data && !error && <EsqBandeja />}
+      {data && (
+        <p className="bandeja-cabeza"><span className="bandeja-cuenta">{items.length}</span> {t("in every app, in the suggested order")}</p>
+      )}
       {data?.partial && <p className="small muted">{t("Some app's branches could not be read now; they show on the next look.")}</p>}
       {data && !data.partial && items.length === 0 && <p className="bandeja-vacia">{t("Nothing is waiting for you: no branch has passed and waits to be merged.")}</p>}
       {data?.pregon && items.length > 0 && <Pregonero p={data.pregon} />}
@@ -263,7 +253,7 @@ export function Bandeja() {
           </p>
           <div className="row">
             <button className="primary grande" {...apagado(conexion, enOrden || hechas === limpias.length)} onClick={() => integrarVarias(limpias)}>
-              ▶ {tn(limpias.length, "Merge the clean one", "Merge the {n} clean ones, in order")}
+              <G24 de="mezcla" /> {tn(limpias.length, "Merge the clean one", "Merge the {n} clean ones, in order")}
             </button>
             {(enOrden || hechas > 0) && <span className="small">{t("{n} of {total} approved", { n: hechas, total: limpias.length })}</span>}
             <PorQueApagado />
@@ -294,17 +284,19 @@ export function Bandeja() {
         {data && (
           <aside className="bandeja-lado">
             {data.topes.length > 0 && (
-              <>
-                <h2>{t("Deliveries waiting")}</h2>
+              <section>
+                <small>{t("Deliveries waiting")}</small>
+                <h2>{t("Load by app")}</h2>
                 <p className="small muted">{t("Per app, against its limit: at the limit, agents take no more encargos of it until you merge or send one back.")}</p>
                 {data.topes.map((x) => <Tope key={x.app} x={x} />)}
-                <Link className="small" to="/infraestructura?parte=capacidad#limites">{t("Change the limit")}</Link>
-              </>
+                <Ir24 a="/infraestructura?parte=capacidad#limites">{t("Change the limit")}</Ir24>
+              </section>
             )}
             <ResumenDelDia />
           </aside>
         )}
       </div>
     </div>
+    </Plaza24>
   );
 }

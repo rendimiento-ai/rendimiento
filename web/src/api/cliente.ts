@@ -5,7 +5,7 @@ import type { MemberRole } from "./acceso";
 // The signed-in person, set once when the app loads (switching organization
 // reloads the page). Pages read it to show what the person may use.
 /** Who is signed in, for the pages: operator, role, and whether rendimiento runs on a cluster (not on a computer). */
-export const session: { operator: boolean; role: MemberRole; cluster: boolean; mercado: boolean; appPrefix: string; uso: boolean; demo: boolean } = { operator: false, role: "guest", cluster: false, mercado: false, appPrefix: "", uso: false, demo: false };
+export const session: { operator: boolean; role: MemberRole; cluster: boolean; mercado: boolean; buzon: boolean; appPrefix: string; uso: boolean; demo: boolean } = { operator: false, role: "guest", cluster: false, mercado: false, buzon: false, appPrefix: "", uso: false, demo: false };
 
 /** When the person's day began, for "today" (the server's otherwise is the last 24 hours). */
 export const hoy = () => {

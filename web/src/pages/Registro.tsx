@@ -2,14 +2,16 @@
 // above, in one place and newest first, for the platform's administrators.
 // Filters by process, app, level, time and text; older lines come by a
 // cursor; each line opens to its attributes.
-import { CabeceraCotija } from "../components/cotija";
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { api, timeAgo, type LogFilter, type LogLine } from "../api";
-import { locale, t } from "../i18n";
+import { locale, t, tn } from "../i18n";
 import { ErrorBox, usePoll } from "../components/ui";
 import { Vigia } from "../components/vigia";
 import { EsqTabla } from "../components/esqueleto";
+import { Ficha24, Ir24, Pliegue24 } from "../cotija/Entorno24";
+import { G24 } from "../cotija/Piezas24";
+import { Plaza24 } from "../cotija/Plaza24";
 
 /** The processes of a cluster, and the single one of a computer. */
 const PROCESSES = ["api", "control", "worker", "agents", "traces", "all", "local"];
@@ -23,7 +25,14 @@ const RANGES: { id: string; label: string; hours: number }[] = [
 ];
 
 function levelBadge(l: LogLine["level"]) {
-  return l === "ERROR" ? "bad" : l === "WARN" ? "warn" : "ok";
+  return l === "ERROR" ? "bad" : l === "WARN" ? "warn" : "run";
+}
+
+/** Its hour; with the day too when it was not today. */
+function cuando(at: string) {
+  const d = new Date(at);
+  const hora = d.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+  return d.toDateString() === new Date().toDateString() ? hora : `${d.toLocaleDateString(locale, { day: "numeric", month: "short" })} ${hora}`;
 }
 
 /** One line: when, level, process, app and message; it opens to its attributes. */
@@ -34,8 +43,8 @@ function Linea({ l }: { l: LogLine }) {
   return (
     <>
       <tr className={`registro-fila registro-${l.level.toLowerCase()}`}>
-        <td title={new Date(l.at).toLocaleString(locale)}>{timeAgo(l.at)}</td>
-        <td><span className={`badge ${levelBadge(l.level)}`}>{l.level}</span></td>
+        <td title={timeAgo(l.at)}><time dateTime={l.at}>{cuando(l.at)}</time></td>
+        <td><Ficha24 tono={levelBadge(l.level)} de={l.level === "INFO" ? "activity" : undefined}>{l.level}</Ficha24></td>
         <td className="mono">{l.process}</td>
         <td>{l.app ? <Link to={`/apps/${encodeURIComponent(l.app)}`}>{l.app}</Link> : <span className="muted">—</span>}</td>
         <td className="registro-mensaje">
@@ -132,72 +141,80 @@ export function Registro() {
     }
   };
 
+  // The bell's link to what the lookout saw, under the lines: there once they have their room.
+  const { hash } = useLocation();
+  const listas = !!lines || !!error;
+  useEffect(() => {
+    if (hash && listas) document.getElementById(hash.slice(1))?.scrollIntoView({ block: "start" });
+  }, [hash, listas]);
+
   // A process seen in the lines but not in the usual list (a test server) can be picked too.
   const processes = [...new Set([...PROCESSES, ...(lines ?? []).map((l) => l.process).filter(Boolean)])];
 
   return (
-    <>
-      <CabeceraCotija title={t("Log")} scene={
-        <g className="registro-hoja" stroke="#763e27" strokeWidth="2">
-          <rect x="152" y="29" width="36" height="45" rx="4" fill="#fff2cf" />
-          <path d="M159 39h22m-22 7h22m-22 7h12" />
-          <circle cx="179" cy="62" r="7" fill="var(--cempasuchil)" />
-        </g>
-      }>
-        <p>{t("Find a request or error, then open its message to inspect the details.")}</p>
-        <Link to="/problems">{t("Warnings and errors, grouped, are on the Problems page.")}</Link>
-      </CabeceraCotija>
-      <details className="registro-info">
-        <summary>{t("What is kept for 30 days?")}</summary>
-        <p className="sub">
-          {t("Every line rendimiento's own processes (api, control, worker, agents, traces) wrote at INFO and above, in one place: a restart no longer loses them. Requests slower than a second and answers that failed (5xx) are noted with their route. Lines are kept for 30 days. Secrets are removed before a line is kept: values that look like tokens, passwords or keys, and every attribute whose name says it holds one.")}
-        </p>
-      </details>
-      <Vigia />
-      <div className="card rel-filters registro-filtros">
-        <label className="small">{t("Process")}{" "}
+    <Plaza24 lugar="registro" linea={t("Find errors and warnings of the platform by process, app and time.")}>
+      <section className="hoja-plaza24" aria-labelledby="registro-busca">
+        <div className="alto-plaza24"><h2 id="registro-busca">{t("What to look for")}</h2><button type="button" className="enlace-plaza24" onClick={reset}>{t("Clear filters")}</button></div>
+      <div className="registro-filtros">
+        <label>{t("Process")}{" "}
           <select value={proceso} onChange={(e) => setProceso(e.target.value)}>
             <option value="">{t("Every process")}</option>
             {processes.map((p) => <option key={p} value={p}>{p}</option>)}
           </select>
         </label>
-        <label className="small">{t("App")}{" "}
+        <label>{t("App")}{" "}
           <select value={app} onChange={(e) => setApp(e.target.value)}>
             <option value="">{t("Every app")}</option>
             {apps?.map((a) => <option key={a.name} value={a.name}>{a.name}</option>)}
           </select>
         </label>
-        <label className="small">{t("Level")}{" "}
+        <label>{t("Level")}{" "}
           <select value={nivel} onChange={(e) => setNivel(e.target.value as LogFilter["nivel"])}>
             <option value="">{t("Everything")}</option>
             <option value="WARN">{t("Warnings and errors")}</option>
             <option value="ERROR">{t("Errors only")}</option>
           </select>
         </label>
-        <label className="small">{t("Period")}{" "}
+        <label>{t("Period")}{" "}
           <select value={rango} onChange={(e) => setRango(e.target.value)}>
             {RANGES.map((r) => <option key={r.id} value={r.id}>{t(r.label)}</option>)}
           </select>
         </label>
-        <label className="small">{t("Until")}{" "}
+        <label>{t("Until")}{" "}
           <input type="datetime-local" value={hasta} onChange={(e) => setHasta(e.target.value)} />
         </label>
-        <input type="search" className="registro-buscar" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Search the messages")} aria-label={t("Search the messages")} />
-        <button type="button" onClick={reset}>{t("Clear filters")}</button>
+        <label className="registro-buscar">{t("Search the messages")}{" "}
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("e.g. 503, worker or /health")} />
+        </label>
+      </div>
+      </section>
+      <div className="alto-plaza24 suelto">
+        <h2>{!lines ? t("Lines") : next ? t("The latest {n} lines", { n: lines.length }) : tn(lines.length, "{n} line", "{n} lines")}</h2>
+        <div className="enlaces-plaza24">
+          <Link className="enlace-plaza24" to="#vigia-titulo">{t("What the lookout saw")}</Link>
+          <Ir24 a="/bitacora">{t("See actions in the Bitácora")}</Ir24>
+        </div>
       </div>
       <ErrorBox error={error} />
-      {!!error && !lines && <button type="button" onClick={() => setRetry(n => n + 1)}>{t("Try again")}</button>}
+      {!!error && !lines && <button type="button" className="pildora" onClick={() => setRetry(n => n + 1)}>{t("Try again")}</button>}
       {!lines && !error && <EsqTabla filas={12} columnas={5} />}
-      {lines && lines.length === 0 && <div className="card empty" role="status"><p>{t("No lines match.")}</p></div>}
+      {lines && lines.length === 0 && <div className="vacio-plaza24" role="status"><p>{t("No lines match.")}</p></div>}
       {lines && lines.length > 0 && (
-        <div style={{ overflowX: "auto" }}>
-          <table className="bitacora small registro-tabla">
+        <div className="marco-plaza24">
+          <table className="registro-tabla">
             <thead><tr><th>{t("When")}</th><th>{t("Level")}</th><th>{t("Process")}</th><th>{t("App")}</th><th>{t("Message")}</th></tr></thead>
             <tbody>{lines.map((l) => <Linea key={l.id} l={l} />)}</tbody>
           </table>
         </div>
       )}
-      {next && <p><button type="button" disabled={loadingOlder} onClick={older}>{t("Show older lines")}</button></p>}
-    </>
+      {next && <button type="button" className="pildora" disabled={loadingOlder} onClick={older}>{t("Show older lines")} <G24 de="clock" /></button>}
+      <p className="callado-plaza24 pie-plaza24">{t("The platform keeps 30 days of lines.")} <Ir24 a="/problems">{t("Problems, grouped")}</Ir24></p>
+      <section className="hoja-plaza24 plegada-plaza24">
+        <Pliegue24 titulo={t("What is kept for 30 days?")}>
+          <p>{t("Every line rendimiento's own processes (api, control, worker, agents, traces) wrote at INFO and above, in one place: a restart no longer loses them. Requests slower than a second and answers that failed (5xx) are noted with their route. Lines are kept for 30 days. Secrets are removed before a line is kept: values that look like tokens, passwords or keys, and every attribute whose name says it holds one.")}</p>
+        </Pliegue24>
+      </section>
+      <Vigia />
+    </Plaza24>
   );
 }

@@ -4385,8 +4385,8 @@ button.grande{min-height:48px;padding:0 20px;font-size:16px}
 .bandeja-cuerpo h3{margin:0;font-size:16.5px}
 .bandeja-app{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:12.5px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--c, var(--muted))}
 .bandeja-toca{padding:1px 9px;border-radius:999px;font-size:12px;font-weight:700;text-transform:none;letter-spacing:0;background:var(--idle-bg);color:var(--text)}
-.bandeja-toca.migracion{background:color-mix(in srgb,var(--grana) 16%,var(--card));color:var(--grana)}
-.bandeja-toca.deploy{background:color-mix(in srgb,var(--anil) 14%,var(--card));color:var(--anil)}
+.bandeja-toca.migracion{background:color-mix(in srgb,var(--grana) 16%,var(--card));color:var(--bad)}
+.bandeja-toca.deploy{background:color-mix(in srgb,var(--anil) 14%,var(--card));color:var(--text)}
 .bandeja-toca.interfaz{background:color-mix(in srgb,var(--rosa) 14%,var(--card))}
 .bandeja-toca.pruebas,.bandeja-toca.libro{background:color-mix(in srgb,var(--nopal) 14%,var(--card))}
 .bandeja-resumen{margin:0;color:var(--muted);max-width:72ch}

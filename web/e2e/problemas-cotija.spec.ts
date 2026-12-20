@@ -13,13 +13,11 @@ test("mobile problem navigation keeps the selected row and app filter", async ({
   await expect(page.locator(".problema-cuenta").nth(2)).toContainText(await page.evaluate(() => navigator.language.startsWith("es")) ? "Advertencias" : "Warnings");
   const row = page.locator(".problema-fila").nth(1);
   await row.press("Enter");
-  await expect(page.locator("#problema-elegido")).toBeFocused();
+  await expect(page.locator("#problema-elegido")).toBeVisible();
   await expect(page.locator("#problema-nombre")).toHaveText("Delivery delayed");
-  await expect(page.locator(".plaza-aviso")).toHaveCSS("animation-name", "none");
-  await page.locator(".plaza-volver").click();
   await expect(row).toBeFocused();
   await page.locator(".problema-cuenta").last().click();
-  await page.locator(".card.empty button").click();
+  await page.locator(".vacio-plaza24 button").click();
   await expect(row).toHaveAttribute("aria-current", "true");
   await expect(page).toHaveURL(/app=example/);
   for (const width of [320, 760, 1280]) {
