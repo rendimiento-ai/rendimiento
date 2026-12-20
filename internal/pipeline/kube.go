@@ -1285,7 +1285,13 @@ func (k *KubeExecutor) cacheInUse(ctx context.Context, pod string, step Step) bo
 		return true
 	}
 	for _, p := range l.Items {
-		if p.Name == pod || p.Spec.NodeName == "" || p.Status.Phase == corev1.PodSucceeded || p.Status.Phase == corev1.PodFailed {
+		if p.Name == pod || p.Status.Phase == corev1.PodSucceeded || p.Status.Phase == corev1.PodFailed {
+			continue
+		}
+		if slices.Contains(limpiando(&p), cacheName(step)) {
+			return true // a cleaning (of an earlier process too) is removing it, or will
+		}
+		if p.Spec.NodeName == "" {
 			continue
 		}
 		for _, v := range p.Spec.Volumes {

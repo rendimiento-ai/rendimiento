@@ -138,7 +138,7 @@ func (k *KubeExecutor) limpiarCaches(step Step) corev1.Container {
 // limpiarCachesScript never fails the step: a folder it cannot remove
 // stays for the next test.
 const limpiarCachesScript = `mkdir -p "/caches/$PROPIA" && touch "/caches/$PROPIA"
-find /caches -mindepth 1 -maxdepth 1 -type d ! -name "$PROPIA" -mtime +"$DIAS" -print -exec rm -rf {} \; 2>&1 || true
+find /caches -mindepth 1 -maxdepth 1 -type d -name 'cache-*' ! -name "$PROPIA" -mtime +"$DIAS" -print -exec rm -rf {} \; 2>&1 || true
 exit 0`
 
 // presionDisco says whether the kubelet reports the node's disk nearly full.
