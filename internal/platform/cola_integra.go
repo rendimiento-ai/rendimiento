@@ -176,7 +176,9 @@ func (p *Platform) integracionFallida(ctx context.Context, app *store.App, item 
 	}
 	var failed []string
 	state, msg := store.MergeConflict, M("pull request #%d conflicts with %s, which moved while it waited in the integration queue: not merged", item.Pull, app.DefaultBranch)
-	if candidate != nil {
+	if candidate == nil {
+		p.choqueVisto(ctx, app, item.Branch, item.Head)
+	} else {
 		failed, _ = p.Store.FailedSteps(ctx, candidate.ID)
 		steps := strings.Join(failed, ", ")
 		if steps == "" {
