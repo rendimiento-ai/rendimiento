@@ -11,6 +11,7 @@ import { EsqBandeja, EsqPregon, EsqRenglones } from "../components/esqueleto";
 import { t, tn } from "../i18n";
 import { useConexion } from "../conexion";
 import { apagado, PorQueApagado } from "../components/conexion-aviso";
+import { PuebloVivo } from "../components/pueblo-vivo";
 
 /** What a branch touches, as a label. */
 const tocaLabel: Record<string, string> = {
@@ -245,6 +246,7 @@ export function Bandeja() {
         </g>
       }>
         <p>{t("Review what each branch changes and any conflicts before you merge.")}</p>
+        <PuebloVivo momento="revisar" />
         <div className="bandeja-cabeza">
           {data && <span className="bandeja-cuenta">{items.length}</span>}
           <span className="muted">{t("in every app, in the suggested order")}</span>
