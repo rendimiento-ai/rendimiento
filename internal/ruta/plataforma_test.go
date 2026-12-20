@@ -18,6 +18,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/spec"
 	"github.com/rendimiento-ai/rendimiento/internal/revision"
 	"github.com/rendimiento-ai/rendimiento/internal/store"
+	"github.com/rendimiento-ai/rendimiento/internal/vueltas"
 )
 
 type fakePlataforma struct {
@@ -171,6 +172,14 @@ func (f *fakePlataforma) Choques(_ context.Context, a *store.App) (choques.Mapa,
 	return f.choques, nil
 }
 
+// Vueltas are invented numbers: two conflicts, and nothing known of main
+// being brought in.
+func (f *fakePlataforma) Vueltas(context.Context, *store.App) (vueltas.Medida, error) {
+	dos := 2
+	return vueltas.Medida{Total: vueltas.Periodo{Choques: &dos}, Semanas: []vueltas.Periodo{}, Archivos: []vueltas.Archivo{{Archivo: "es.ts", Ramas: 2}},
+		Ramas: []vueltas.Rama{}, Dias: make([]vueltas.Dia, 30)}, nil
+}
+
 func (f *fakePlataforma) RetryRun(_ context.Context, id int64) (*store.Run, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -268,6 +277,12 @@ func TestPlataformaTools(t *testing.T) {
 	}
 	if seg, _ := out["seguridad"].(map[string]any); seg["ejecucion"] != float64(10) || seg["detenida"] != true {
 		t.Fatalf("the app's security review = %v", out["seguridad"])
+	}
+	// Its conflicts and rounds: what is not known is null, not zero.
+	integ, _ := out["integracion"].(map[string]any)
+	total, _ := integ["total"].(map[string]any)
+	if traer, hay := total["por_traer"]; total["choques"] != float64(2) || !hay || traer != nil || len(integ["dias"].([]any)) != 7 {
+		t.Fatalf("the app's conflicts and rounds = %v", integ)
 	}
 	// A release that failed verification brings what was seen then; one
 	// that passed does not.

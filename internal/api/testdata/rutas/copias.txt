@@ -7,3 +7,4 @@ GET /api/apps/{app}/copias org guest
 DELETE /api/apps/{app}/copias/{n} org collaborator
 POST /api/apps/{app}/copias/{n}/extender org collaborator
 POST /api/apps/{app}/copias/{n}/rehacer org collaborator
+GET /api/apps/{app}/vueltas org guest
