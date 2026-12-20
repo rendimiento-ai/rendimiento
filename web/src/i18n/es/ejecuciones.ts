@@ -56,6 +56,7 @@ export default {
   "Pull request #{pull} conflicts with the default branch: both changed the same lines. Resolve it on {branch} and push; the new commit is tested and merged by itself.": "La solicitud de incorporación n.º {pull} tiene conflictos con la rama principal: ambas cambiaron las mismas líneas. Resuélvalo en {branch} y envíela; la confirmación nueva se prueba y se integra sola.",
   "Resolve the conflict of {branch} in {app}": "Resolver el conflicto de {branch} en {app}",
   "Ask an agent to resolve it": "Pedírselo a un agente",
+  "Encargo #{id} asks an agent to resolve it": "El encargo n.º {id} le pide a un agente que lo resuelva",
   "Jump to the error": "Saltar al error",
   "How to show the steps": "Cómo mostrar los pasos",
   "The race": "La carrera",

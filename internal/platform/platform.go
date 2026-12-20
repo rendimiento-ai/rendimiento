@@ -156,6 +156,10 @@ type Platform struct {
 	// long (nil: none known). While any does, the integration queue prepares
 	// no more candidates than the first (cola_especula.go).
 	EsperanNodo func(desde time.Duration) int
+
+	// Sintaxis merges a file by its syntax, for the conflicts of the
+	// integration queue (sintaxis.go; nil: that method is skipped).
+	Sintaxis MezclaSintaxis
 	// LiveQuota is the organizations' quota now, as the Environment page
 	// may set it (nil: Config.OrgQuota).
 	LiveQuota func() OrgQuota

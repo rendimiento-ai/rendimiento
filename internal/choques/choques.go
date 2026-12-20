@@ -10,7 +10,7 @@
 //
 // Merge is git merge-tree's question, asked without git: the platform's
 // image has none, so the files come from the forja, as for the merges
-// rendimiento already makes by itself (platform.resolveAddOnly) and the
+// rendimiento already makes by itself (platform.resolveConflict) and the
 // coding agent's (internal/mezcla). Build is pure.
 package choques
 

@@ -648,6 +648,14 @@ func (s *Store) SetRunMerge(ctx context.Context, runID int64, pull int, state, m
 	return err
 }
 
+// ChoqueDeSolicitud is the last run of a pull request's branch that did not
+// go in because it conflicted with the default branch (ErrNotFound when none
+// did).
+func (s *Store) ChoqueDeSolicitud(ctx context.Context, appID int64, pull int, branch string) (*Run, error) {
+	return scanRun(s.pool.QueryRow(ctx, `SELECT `+runCols+` FROM runs
+		WHERE app_id = $1 AND branch = $2 AND pull_number = $3 AND merge_state = 'conflict' ORDER BY id DESC LIMIT 1`, appID, branch, pull))
+}
+
 // SetRunUntested records what of the run's change no step builds or tests.
 func (s *Store) SetRunUntested(ctx context.Context, runID int64, paths []string) error {
 	if paths == nil {

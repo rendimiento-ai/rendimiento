@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"os/signal"
 	"slices"
 	"strconv"
@@ -566,6 +567,9 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	// The integration queue tests no more candidates at once while steps
 	// wait for a node (encargo 184).
 	p.EsperanNodo = executor.EsperanNodo
+	if bin, err := exec.LookPath("mergiraf"); err == nil {
+		p.Sintaxis = platform.ConMergiraf(bin) // the image has it (hack/mergiraf.sh)
+	}
 	p.Runner = pipeline.NewRunner(executor, p, parallel)
 	p.Runner.Log = log.With("component", "runner")
 	// The cluster's package mirrors (ESPEJO_*, encargo 114): every step gets them.

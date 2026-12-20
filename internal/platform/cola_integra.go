@@ -142,6 +142,7 @@ func (p *Platform) integrarCandidato(ctx context.Context, app *store.App, repo f
 		p.Log.Error("integration queue: record the merge", "app", app.Name, "pull", item.Pull, "err", err)
 	}
 	p.noteMerged(ctx, app, item.Branch, item.Head, now)
+	p.choqueResueltoEnLaRama(ctx, app, item.Pull, item.Branch, item.Head)
 	p.integradaConPolitica(ctx, app, source, now)
 	if err := repo.DeleteBranch(ctx, app.InstallationID, app.Repo, item.Branch); err != nil {
 		p.Log.Warn("merge: delete the branch", "app", app.Name, "branch", item.Branch, "err", err)
@@ -161,32 +162,65 @@ func (p *Platform) integrarCandidato(ctx context.Context, app *store.App, repo f
 
 // integracionFallida takes a pull request out of the queue because its
 // candidate failed on top of the default branch (candidate is its run), or
-// because it no longer merges with it (candidate nil): its run says so, and
-// the agent of its encargo is asked to update the branch.
+// because it no longer merges with it (candidate nil). A conflict is
+// resolved if rendimiento can (resolveConflict): the merge is committed on
+// the branch, tested as any of its commits, and comes back to the queue when
+// it passes, with what its app asks for to go in. Else the run says so, and
+// an agent is asked to update the branch; the queue goes on either way.
 func (p *Platform) integracionFallida(ctx context.Context, app *store.App, item store.IntegrationRequest, candidate *store.Run) error {
+	if candidate == nil && item.Publish && mergesItself(app) {
+		return p.integracionChoca(ctx, app, item)
+	}
 	if err := p.Store.RetireIntegrationCandidate(ctx, item, "failed"); err != nil {
 		return err
 	}
-	if !item.Publish {
+	if !item.Publish || candidate == nil {
 		return nil // a test a person asked for: its page says how it went
 	}
 	source, err := p.Store.RunAt(ctx, app.ID, item.Branch, item.Head)
 	if err != nil {
 		return err
 	}
-	var failed []string
-	state, msg := store.MergeConflict, M("pull request #%d conflicts with %s, which moved while it waited in the integration queue: not merged", item.Pull, app.DefaultBranch)
-	if candidate != nil {
-		failed, _ = p.Store.FailedSteps(ctx, candidate.ID)
-		steps := strings.Join(failed, ", ")
-		if steps == "" {
-			steps = string(candidate.Status)
-		}
-		state, msg = store.MergeBroke, M("pull request #%d passed alone, but its tests failed on top of %s in run #%d (%s): not merged", item.Pull, app.DefaultBranch, candidate.ID, steps)
+	failed, _ := p.Store.FailedSteps(ctx, candidate.ID)
+	steps := strings.Join(failed, ", ")
+	if steps == "" {
+		steps = string(candidate.Status)
 	}
+	state, msg := store.MergeBroke, M("pull request #%d passed alone, but its tests failed on top of %s in run #%d (%s): not merged", item.Pull, app.DefaultBranch, candidate.ID, steps)
 	p.anotarFusion(ctx, app, source, item.Pull, state, msg)
 	p.avisarAgente(ctx, app, item, candidate, failed)
 	p.Log.Info("integration queue: left the queue", "app", app.Name, "branch", item.Branch, "pull", item.Pull, "state", state)
+	return nil
+}
+
+// integracionChoca takes out of the queue a pull request that does not merge
+// with the default branch, resolved by rendimiento or handed to an agent.
+func (p *Platform) integracionChoca(ctx context.Context, app *store.App, item store.IntegrationRequest) error {
+	source, err := p.Store.RunAt(ctx, app.ID, item.Branch, item.Head)
+	if err != nil {
+		return err
+	}
+	sha, joined, conflicts, err := p.resolveConflict(ctx, app, source, item.Branch)
+	if err == nil && sha != "" {
+		if err := p.Store.RetireIntegrationCandidate(ctx, item, "superseded"); err != nil {
+			return err
+		}
+		p.anotarFusion(ctx, app, source, item.Pull, store.MergeResolved, joined.mensaje(item.Pull, app.DefaultBranch, sha))
+		p.resuelto(ctx, app, source, item.Branch, sha, joined)
+		p.Log.Info("integration queue: conflict resolved", "app", app.Name, "branch", item.Branch, "pull", item.Pull, "sha", shortSHA(sha))
+		return nil
+	}
+	if errors.Is(err, forja.ErrConflict) {
+		return nil // the branch moved meanwhile: the next look takes it out
+	}
+	if err != nil {
+		p.Log.Info("integration queue: could not join the conflict", "app", app.Name, "pull", item.Pull, "err", err)
+	}
+	if err := p.Store.RetireIntegrationCandidate(ctx, item, "failed"); err != nil {
+		return err
+	}
+	p.anotarFusion(ctx, app, source, item.Pull, store.MergeConflict, p.choca(ctx, app, source, item.Pull, item.Branch, conflicts))
+	p.Log.Info("integration queue: left the queue", "app", app.Name, "branch", item.Branch, "pull", item.Pull, "state", store.MergeConflict, "files", conflicts)
 	return nil
 }
 
@@ -213,20 +247,13 @@ func (p *Platform) avisarAgente(ctx context.Context, app *store.App, item store.
 	if err != nil || e.App != app.Name || e.OrgID != app.OrgID {
 		return
 	}
-	var body string
-	if candidate != nil {
-		steps := strings.Join(failed, ", ")
-		if steps == "" {
-			steps = "sin paso marcado"
-		}
-		body = fmt.Sprintf("Su rama %s pasó sola, pero al probarla encima de %s falló en la ejecución %d (%s), así que salió de la cola de integración y no se integró. "+
-			"Traiga %s a su rama, corrija lo que se rompe al juntarlas y vuelva a correr sus pruebas. Cuando pase, una persona la aprueba otra vez y vuelve a la cola. Luego responda este comentario.",
-			item.Branch, app.DefaultBranch, candidate.ID, steps, app.DefaultBranch)
-	} else {
-		body = fmt.Sprintf("Su rama %s ya no entra limpia en %s: %s avanzó mientras esperaba en la cola de integración, y no se integró. "+
-			"Traiga %s a su rama, resuelva el choque y vuelva a correr sus pruebas. Cuando pase, una persona la aprueba otra vez y vuelve a la cola. Luego responda este comentario.",
-			item.Branch, app.DefaultBranch, app.DefaultBranch, app.DefaultBranch)
+	steps := strings.Join(failed, ", ")
+	if steps == "" {
+		steps = "sin paso marcado"
 	}
+	body := fmt.Sprintf("Su rama %s pasó sola, pero al probarla encima de %s falló en la ejecución %d (%s), así que salió de la cola de integración y no se integró. "+
+		"Traiga %s a su rama, corrija lo que se rompe al juntarlas y vuelva a correr sus pruebas. Cuando pase, una persona la aprueba otra vez y vuelve a la cola. Luego responda este comentario.",
+		item.Branch, app.DefaultBranch, candidate.ID, steps, app.DefaultBranch)
 	if _, err := p.Store.ComentarEncargo(ctx, app.OrgID, n, "rendimiento", body); err != nil {
 		p.Log.Warn("integration queue: could not tell the agent", "app", app.Name, "encargo", n, "err", err)
 	}
