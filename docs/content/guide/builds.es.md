@@ -165,6 +165,20 @@ Abra la ejecución y elija el paso en espera. Encima del registro compare lo que
 
 Después de tres minutos, cada paso anterior protege espacio en un nodo compatible. Los demás pueden aprovechar el espacio restante. La plataforma toma en cuenta dónde quedará espacio al terminar los trabajos en curso y vuelve a comprobar las reservas reales antes de iniciar cada paso.
 
+### Lo que usa cada paso {#what-each-step-uses}
+
+Debajo de las ejecuciones de una aplicación, **Lo que usan sus pasos** compara, por cada prueba y tarea y por arquitectura, lo que pide, lo que usó y lo que pediría: *pide 1; usó 0.9 en sus últimas 20 ejecuciones buenas; pediría 1.1*. **Solo informa**: cada paso sigue pidiendo lo que dice `rendimiento.yaml` (hasta el tope de la [capacidad](../environment/deploy.md#capacity)). Úselo para corregir `resources` usted mismo.
+
+Unos dos minutos después de que termina una prueba o una tarea, la plataforma lee su procesador y su memoria de la base de métricas (`METRICS_URL`) y guarda la mediana y el percentil 95 del procesador, la memoria máxima, cuánto tardó, su nodo y si topó con su límite. El paso nunca espera por eso. No se guarda nada sin métricas ni de un paso de menos de un minuto; las construcciones no se miden, porque su trabajo ocurre en BuildKit. Se conservan las últimas 200 de cada paso.
+
+Cómo calcula:
+
+- **Con sus últimas 20 ejecuciones buenas**, donde las nuevas pesan más, y un margen: 20 % de procesador, 40 % de memoria (sin memoria, un paso muere). Necesita 6 ejecuciones buenas; antes se queda con lo que pide el paso. Una ejecución rara no mueve nada.
+- **Sube de inmediato** cuando un paso se queda sin memoria, topa con su límite o se le acaba el tiempo con el procesador ocupado.
+- **Baja despacio**: a lo más 15 % por vez, después de 10 ejecuciones buenas, y nunca mientras una de las últimas 10 haya topado con su límite, porque esa necesitaba más de lo que se midió.
+- **La duración se compara solo en el mismo tipo de nodo** (el `node.kubernetes.io/instance-type` de la nube; sin él, el mismo nodo). Dos ejecuciones seguidas más lentas cuentan solo si al paso también le faltó turno de procesador; si solo tardó más, no es falta de procesador.
+- Nunca pasa del nodo más grande que puede recibir el paso.
+
 ## Leer una construcción fallida {#reading-a-failed-build}
 
 Cuando abre otra ejecución, la selección del paso, los registros y la revisión de seguridad corresponden a esa ejecución. Si falla la consulta de seguridad, pulse **Intentar de nuevo** para repetirla sin iniciar otra construcción. Si no hay una revisión registrada, se desconoce el resultado. Solo una revisión terminada puede indicar que no se encontró nada.

@@ -176,6 +176,7 @@ Cada tema registra sus rutas en `internal/api/rutas_<tema>.go`, y `Server.Handle
 | GET | `/api/apps/{app}/impact` | lo que quitaría un borrado (se muestra antes de confirmar) |
 | POST | `/api/apps/{app}/disconnect` | deja de administrar la aplicación pero deja corriendo sus cargas de trabajo |
 | GET | `/api/apps/{app}/runs` | las ejecuciones de integración continua |
+| GET | `/api/apps/{app}/medida` | lo que pide cada prueba y tarea, lo que usó en sus últimas ejecuciones y lo que pediría ([solo se muestra](../guide/builds.md#what-each-step-uses)); CPU en milésimas de núcleo, memoria en bytes |
 | GET | `/api/apps/{app}/branch-kinds` | el tipo de cada rama de las últimas 50 ejecuciones (main, fix, feature, release, deps, other) y su solicitud de incorporación ([Tipos de rama](../guide/builds.md#kinds-of-branch)) |
 | GET | `/api/apps/{app}/abiertas` | cada rama que todavía no está en la rama principal y cada solicitud de incorporación abierta, sin importar su edad: con su última ejecución, si la principal avanzó desde que salió, si choca, su encargo, cuándo se movió y si está dormida ([Abiertas](../guide/caminos.md#open)) |
 | GET | `/api/apps/{app}/caminos` | las ejecuciones de los últimos 14 días por rama, con dónde salió y dónde se integró cada una ([Caminos](../guide/caminos.md)) |

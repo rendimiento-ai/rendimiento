@@ -187,7 +187,7 @@ Los días y las horas se cuentan en `PUBLIC_STATS_TZ`.
 | `TRACE_SAMPLE` | `0.1` | | la proporción de solicitudes normales que guarda el servicio de trazas para la [cascada](../guide/universe.md#following-one-request); las que fallan y las lentas siempre se guardan |
 | `TRACE_SLOW` | `1s` | | una solicitud que tarda esto o más siempre se guarda (`0`: apagado) |
 | `TRACE_RETENTION_DAYS` | `7` | | días de solicitudes guardadas; los días anteriores se borran completos |
-| `METRICS_URL` | *(vacío: sin latencia en el mapa)* | `http://vmsingle.monitoring.svc.cluster.local:8428` | un almacén compatible con Prometheus (VictoriaMetrics) donde el colector escribe el grafo de servicios; el [universo](../guide/universe.md) lee de ahí las llamadas, los errores y la latencia |
+| `METRICS_URL` | *(vacío: sin latencia en el mapa)* | `http://vmsingle.monitoring.svc.cluster.local:8428` | un almacén compatible con Prometheus (VictoriaMetrics) donde el colector escribe el grafo de servicios; el [universo](../guide/universe.md) lee de ahí las llamadas, los errores y la latencia, y las ejecuciones de una aplicación, [lo que usó cada paso](../guide/builds.md#what-each-step-uses) |
 
 ## IA {#ai}
 

@@ -1,0 +1,1 @@
+- **Runs:** under an app's runs, what each test and task asks for, what it really used in its last 20 good runs (processor and memory, by architecture) and what it would ask for, with why. It only informs: every step still asks for what `rendimiento.yaml` says. It needs a metrics store (`METRICS_URL`).
