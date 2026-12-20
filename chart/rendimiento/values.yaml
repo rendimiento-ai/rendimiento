@@ -75,6 +75,17 @@ postgres:
   storage: 5Gi
   existingSecret: ""   # with bundled: false, a Secret with key "url"
 
+# The sealed store of secrets (SECRETS_KEY_FILE): with it, the platform's
+# own secrets are sealed in Postgres instead of Kubernetes Secrets, and
+# servers of one's own can keep their SSH keys (guide/servidores). Name a
+# Secret you make with the key in "llave":
+#   kubectl -n rendimiento create secret generic rendimiento-llave-secretos \
+#     --from-literal=llave="$(head -c32 /dev/urandom | base64)"
+# Back the key up apart from the database: without it nothing sealed opens.
+# "": no sealed store.
+secretsKey:
+  existingSecret: ""
+
 # Storage class for Postgres, app volumes and test caches ("": the default).
 storageClass: ""
 

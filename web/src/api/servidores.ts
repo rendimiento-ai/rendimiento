@@ -58,12 +58,16 @@ export interface CorreAviso {
   version?: string;
   ambientes?: string[];
   avisos?: { id: string; resumen?: string; severidad?: string }[];
-  /** For sin-revisar: sin-version, consulta, apagado or propias (the images rendimiento built). */
+  /** For sin-revisar: sin-version, consulta, apagado or propias (the images rendimiento built); for a server's packages
+   * also sin-volcado (the mirror at home has none of its system) or sistema (OSV does not name its system's packages). */
   motivo?: string;
   vence?: string;
   dias?: number;
   k3s?: boolean;
   propias?: number;
+  /** For a system package: the server and the systemd service that run it (pendiente 348); imagen is empty then. */
+  servidor?: string;
+  servicio?: string;
 }
 
 /** A systemd service that runs on a server of one's own (servidor.ServicioSistema). */
@@ -72,6 +76,12 @@ export interface ServicioSistema {
   descripcion?: string;
   /** Its sub-state: running, exited… */
   estado: string;
+  /** The system package its unit or program came from, and the version installed (pendiente 348). */
+  paquete?: string;
+  version?: string;
+  /** Its source package and the OSV ecosystem of the server's system (Debian:12), where OSV knows it. */
+  fuente?: string;
+  ecosistema?: string;
 }
 
 /** What runs on a server of one's own besides rendimiento's (destino.CorreServidor, encargo 163). */

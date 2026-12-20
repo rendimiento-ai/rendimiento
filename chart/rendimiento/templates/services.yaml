@@ -29,6 +29,10 @@ spec:
         checksum/config: {{ include (print $root.Template.BasePath "/config.yaml") $root | sha256sum }}
     spec:
       serviceAccountName: rendimiento
+      {{- if $root.Values.secretsKey.existingSecret }}
+      # The key's file is readable by the platform's user only.
+      securityContext: { fsGroup: 65532 }
+      {{- end }}
       containers:
         - name: rendimiento
           image: {{ include "rendimiento.image" $root }}
@@ -51,6 +55,9 @@ spec:
             {{- end }}
             - name: SETUP_TOKEN
               valueFrom: { secretKeyRef: { name: rendimiento-setup, key: token } }
+            {{- if $root.Values.secretsKey.existingSecret }}
+            - { name: SECRETS_KEY_FILE, value: /etc/rendimiento/llave-secretos/llave }
+            {{- end }}
           ports:
             {{- if eq $s.role "traces" }}
             - { name: otlp, containerPort: 4318 }
@@ -78,6 +85,15 @@ spec:
             runAsUser: 65532
             runAsGroup: 65532
             capabilities: { drop: [ALL] }
+          {{- if $root.Values.secretsKey.existingSecret }}
+          volumeMounts:
+            - { name: llave-secretos, mountPath: /etc/rendimiento/llave-secretos, readOnly: true }
+          {{- end }}
+      {{- if $root.Values.secretsKey.existingSecret }}
+      volumes:
+        - name: llave-secretos
+          secret: { secretName: {{ $root.Values.secretsKey.existingSecret }}, defaultMode: 0440 }
+      {{- end }}
 {{- end }}
 ---
 apiVersion: v1

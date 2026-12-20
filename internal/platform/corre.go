@@ -96,6 +96,11 @@ type AvisoCorre struct {
 	// Propias counts the images built by rendimiento, which the security
 	// review of each run looks at, not this.
 	Propias int `json:"propias,omitempty"`
+	// Servidor and Servicio say, for a system package, which server and
+	// which of its systemd services run it (pendiente 348); Imagen is
+	// empty then.
+	Servidor string `json:"servidor,omitempty"`
+	Servicio string `json:"servicio,omitempty"`
 }
 
 var (
@@ -190,7 +195,7 @@ func (p *Platform) LoQueCorre(ctx context.Context, app *store.App) (*CorreVista,
 		v.Servidores = append(v.Servidores, cs)
 	}
 	v.Adopciones = p.adopcionesVivas(ctx, app, v, adopciones)
-	v.Avisos = append(p.avisosSeguridad(ctx, imagenes), v.Avisos...)
+	v.Avisos = append(append(p.avisosSeguridad(ctx, imagenes), p.avisosPaquetes(ctx, v.Servidores)...), v.Avisos...)
 	return v, nil
 }
 
