@@ -307,3 +307,45 @@ user@1000.service           loaded active running User Manager for UID 1000
 		t.Fatalf("services = %+v", got)
 	}
 }
+
+func TestLeerPaquetes(t *testing.T) {
+	svcs := []servidor.ServicioSistema{{Nombre: "jellyfin"}, {Nombre: "nginx"}, {Nombre: "a-mano"}}
+	salida := "os\tdebian\t12\t12 (bookworm)\n" +
+		"svc\tnginx\tnginx-core\tnginx\t1.22.1-9+deb12u2\n" +
+		"svc\tjellyfin\tjellyfin-server\t\t10.10.3+deb12\n" +
+		"svc\tdesconocido\tx\tx\t1\n" +
+		"svc\ta-mano\t\t\t\n"
+	servidor.LeerPaquetes(salida, svcs)
+	if j := svcs[0]; j.Paquete != "jellyfin-server" || j.Fuente != "jellyfin-server" || j.Version != "10.10.3+deb12" || j.Ecosistema != "Debian:12" {
+		t.Fatalf("jellyfin = %+v", j)
+	}
+	if n := svcs[1]; n.Paquete != "nginx-core" || n.Fuente != "nginx" || n.Version != "1.22.1-9+deb12u2" {
+		t.Fatalf("nginx = %+v", n)
+	}
+	if svcs[2].Paquete != "" {
+		t.Fatalf("a-mano = %+v", svcs[2])
+	}
+
+	// rpm: a version, and no ecosystem OSV names this way.
+	fedora := []servidor.ServicioSistema{{Nombre: "caddy"}}
+	servidor.LeerPaquetes("os\tfedora\t41\t41 (Server Edition)\nsvc\tcaddy\tcaddy\t\t2.8.4-1.fc41\n", fedora)
+	if c := fedora[0]; c.Paquete != "caddy" || c.Version != "2.8.4-1.fc41" || c.Ecosistema != "" || c.Fuente != "" {
+		t.Fatalf("caddy = %+v", c)
+	}
+}
+
+func TestEcosistema(t *testing.T) {
+	for _, c := range []struct{ id, vid, ver, want string }{
+		{"debian", "12", "12 (bookworm)", "Debian:12"},
+		{"debian", "11.5", "", "Debian:11"},
+		{"ubuntu", "24.04", "24.04.1 LTS (Noble Numbat)", "Ubuntu:24.04:LTS"},
+		{"ubuntu", "24.10", "24.10 (Oracular Oriole)", "Ubuntu:24.10"},
+		{"debian", "", "", ""},
+		{"fedora", "41", "41", ""},
+		{"raspbian", "11", "11 (bullseye)", ""},
+	} {
+		if got := servidor.Ecosistema(c.id, c.vid, c.ver); got != c.want {
+			t.Errorf("Ecosistema(%q, %q, %q) = %q, want %q", c.id, c.vid, c.ver, got, c.want)
+		}
+	}
+}

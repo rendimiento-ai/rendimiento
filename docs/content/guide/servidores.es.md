@@ -14,6 +14,19 @@ Este es el séptimo de siete pasos de la [configuración en git](gitops.md).
 
 Los servidores necesitan el almacén sellado de secretos, donde se guardan sus llaves: en una computadora siempre está; en un clúster, defina `SECRETS_KEY_FILE`. Sin él, la sección lo dice y no ofrece el formulario.
 
+En un clúster instalado con el chart de Helm, haga un Secret con una llave nueva y nómbrelo en `secretsKey.existingSecret`; el chart lo monta en cada servicio y define `SECRETS_KEY_FILE`:
+
+```sh
+kubectl -n rendimiento create secret generic rendimiento-llave-secretos \
+  --from-literal=llave="$(head -c32 /dev/urandom | base64)"
+helm upgrade rendimiento ./chart/rendimiento -n rendimiento --reuse-values \
+  --set secretsKey.existingSecret=rendimiento-llave-secretos
+```
+
+Con los manifiestos de `deploy/`, agregue lo mismo a cada Deployment desde su overlay: un volumen de ese Secret, montado de solo lectura en `/etc/rendimiento/llave-secretos`, y `SECRETS_KEY_FILE=/etc/rendimiento/llave-secretos/llave`. Guarde una copia de la llave aparte de los respaldos de la base de datos: sin ella nada sellado se abre.
+
+Encenderlo en un clúster que ya corre cambia dónde guarda la plataforma sus propios secretos, no solo las llaves de los servidores: las credenciales de la aplicación de GitHub, las llaves de IA y los secretos de las forjas y de los proveedores de inicio de sesión se leen entonces del almacén sellado, y los que eran Secrets de Kubernetes no se pasan. Cuente con capturarlos otra vez (la aplicación de GitHub desde **/setup**) antes de encenderlo.
+
 ## Su huella {#its-fingerprint}
 
 rendimiento confía en la identidad de un servidor desde el primer uso: usted confirma su huella la primera vez, y a partir de ahí se rechaza un servidor que responda con otra. No corre nada en él, la tarjeta del ambiente dice que el despliegue falló y por qué, y **Probar la conexión** muestra la huella anterior y la nueva con un aviso. Una huella que cambia es lo que se ve cuando se reinstala un servidor, y también cuando hay alguien en medio: solo una persona que pueda ver el servidor sabe cuál es. Una vez que la comparó, **Son iguales: confirmar la nueva** la guarda.
@@ -41,7 +54,7 @@ tipo: servidor
 servidor: casa
 ```
 
-Sus contenedores leen los secretos propios del ambiente (`X-pruebas` por cada secreto `X`) de donde la plataforma los guarda: en una computadora, el almacén sellado; en un clúster, los Secrets de la aplicación. rendimiento se los pasa a los contenedores al arrancarlos; nunca van a git.
+Sus contenedores leen los secretos propios del ambiente (`X-pruebas` por cada secreto `X`) de donde la plataforma los guarda: en una computadora, el almacén sellado; en un clúster, los Secrets de la aplicación, o, con [OpenBao](../architecture/security.md#openbao), primero OpenBao, en la misma ruta que lee un ambiente en el clúster (`<montaje>/<prefijo>/<app>/X-pruebas`), y el Secret de la aplicación solo donde OpenBao no tiene ninguno. rendimiento se los pasa a los contenedores al arrancarlos; nunca van a git.
 
 De forma predeterminada, los servicios del ambiente escuchan solo en `127.0.0.1` del servidor, y rendimiento llega a ellos por la conexión SSH. Marque **Llegar a los ambientes desde mi red** en el servidor para publicarlos también en la dirección del propio servidor: la tarjeta del ambiente muestra entonces su dirección, `http://<servidor>:<puerto>/`.
 
@@ -49,11 +62,12 @@ De forma predeterminada, los servicios del ambiente escuchan solo en `127.0.0.1`
 
 Bajo los ambientes de la aplicación, [Lo que corre ahí](gitops.md#what-runs-there) lee cada servidor donde corre un ambiente: los contenedores que no son de ningún proyecto, con **Describirlo en el proyecto**, que abre la solicitud de cambios que lo agrega a `rendimiento.yaml` con su imagen y su puerto (los valores de sus variables quedan fuera), y los servicios de systemd del servidor aparte de los suyos (`ssh`, `cron`, `docker` y similares), que se muestran, porque `rendimiento.yaml` no puede describirlos. Las imágenes de esos contenedores se consultan en [OSV](seguridad.md) con las demás.
 
+Cada servicio muestra el paquete del sistema de donde vienen su unidad o su programa y la versión instalada, que se leen con `dpkg` o `rpm` (rendimiento solo lee; no instala nada). En Debian y Ubuntu esos paquetes también se consultan en OSV, por su paquete fuente y la versión del sistema (`Debian:12`, `Ubuntu:24.04:LTS`), y sus avisos piden atención como los de una imagen. En otro sistema, o donde el espejo de la casa no tiene avisos de esa versión, la página dice que no se revisaron. Una unidad que alguien escribió a mano no es de ningún paquete y no muestra versión.
+
 ## Lo que todavía no hace {#what-it-does-not-do-yet}
 
 - Producción corre donde la plataforma corre sus aplicaciones; solo los ambientes antes de producción van a un servidor.
 - Las tareas de despliegue y las pruebas en el navegador corren solo en producción, como en todo ambiente.
-- En un clúster cuyas aplicaciones toman sus secretos de OpenBao, un ambiente en un servidor solo lee los Secrets del clúster.
 - Un dominio (`domain:`) no se dirige a un servidor: llegue al ambiente en la dirección del servidor.
 
 ## Desde la API {#from-the-api}

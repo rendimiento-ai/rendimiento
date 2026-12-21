@@ -14,6 +14,19 @@ This is the seventh of seven steps of [configuration in git](gitops.md).
 
 Servers need the sealed store of secrets, where their keys are kept: on a computer it is always there; in a cluster, set `SECRETS_KEY_FILE`. Without it the section says so and offers no form.
 
+In a cluster installed with the Helm chart, make a Secret with a new key and name it in `secretsKey.existingSecret`; the chart mounts it in every service and sets `SECRETS_KEY_FILE`:
+
+```sh
+kubectl -n rendimiento create secret generic rendimiento-llave-secretos \
+  --from-literal=llave="$(head -c32 /dev/urandom | base64)"
+helm upgrade rendimiento ./chart/rendimiento -n rendimiento --reuse-values \
+  --set secretsKey.existingSecret=rendimiento-llave-secretos
+```
+
+With the manifests in `deploy/`, add the same to each Deployment from your overlay: a volume from that Secret, mounted read-only at `/etc/rendimiento/llave-secretos`, and `SECRETS_KEY_FILE=/etc/rendimiento/llave-secretos/llave`. Keep a copy of the key apart from the database's backups: without it nothing sealed opens.
+
+Turning it on in a cluster that already runs moves where the platform keeps its own secrets, not only the servers' keys: the GitHub App's credentials, the AI keys and the secrets of the forges and sign-in providers are then read from the sealed store, and the ones that were Kubernetes Secrets are not carried over. Plan to enter them again (the GitHub App from **/setup**) before you turn it on.
+
 ## Its fingerprint {#its-fingerprint}
 
 rendimiento trusts a server's identity on first use: you confirm its fingerprint the first time, and from then on a server that answers with another one is refused. Nothing runs on it, the environment's card says the deploy failed and why, and **Try the connection** shows the old fingerprint and the new one with a warning. A changed fingerprint is what a reinstalled server looks like, and also what someone in between looks like: only a person who can look at the server can tell which. Once you have compared it, **They are the same: confirm the new one** keeps it.
@@ -41,7 +54,7 @@ tipo: servidor
 servidor: casa
 ```
 
-Its containers read the environment's own secrets (`X-pruebas` for each secret `X`), from where the platform keeps them: on a computer, the sealed store; in a cluster, the app's Secrets. rendimiento passes them to the containers when it starts them; they never go to git.
+Its containers read the environment's own secrets (`X-pruebas` for each secret `X`), from where the platform keeps them: on a computer, the sealed store; in a cluster, the app's Secrets, or, with [OpenBao](../architecture/security.md#openbao), OpenBao first, at the same path an environment in the cluster reads (`<mount>/<prefix>/<app>/X-pruebas`), and the app's Secret only where OpenBao has none. rendimiento passes them to the containers when it starts them; they never go to git.
 
 By default the environment's services listen only on the server's `127.0.0.1`, and rendimiento reaches them through the SSH connection. Tick **Reach the environments from my network** on the server to publish them on the server's own address too: the environment's card then shows its address, `http://<server>:<port>/`.
 
@@ -49,11 +62,12 @@ By default the environment's services listen only on the server's `127.0.0.1`, a
 
 Under the app's environments, [What runs there](gitops.md#what-runs-there) reads each server an environment runs on: the containers of no project, with **Describe it in the project**, which opens the pull request that adds it to `rendimiento.yaml` with its image and port (its variables' values stay out), and the server's systemd services besides its own (`ssh`, `cron`, `docker` and the like), which are shown, since `rendimiento.yaml` cannot describe them. The images of those containers are looked up in [OSV](seguridad.md) with the others.
 
+Each service shows the system package its unit or its program came from and the version installed, read with `dpkg` or `rpm` (rendimiento only reads; it installs nothing). On Debian and Ubuntu those packages are looked up in OSV too, by their source package and the server's release (`Debian:12`, `Ubuntu:24.04:LTS`), and their advisories ask for attention as an image's do. On another system, or where the mirror at home has no advisories for that release, the page says they were not looked up. A unit someone wrote by hand belongs to no package and shows no version.
+
 ## What it does not do yet {#what-it-does-not-do-yet}
 
 - Production runs where the platform runs its apps; only environments before production go to a server.
 - Deploy tasks and the browser tests run in production only, as for every environment.
-- In a cluster whose apps' secrets come from OpenBao, an environment on a server reads only the cluster's Secrets.
 - A domain (`domain:`) is not routed to a server: reach the environment at the server's address.
 
 ## From the API {#from-the-api}

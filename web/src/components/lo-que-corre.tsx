@@ -91,7 +91,12 @@ function EnServidor({ app, s, abiertas, writer, done }: { app: App; s: CorreEnSe
         <div className="stack" style={{ gap: 2 }}>
           <span className="small">{t("Its systemd services, outside git (rendimiento.yaml cannot describe them; they are shown):")}</span>
           <ul className="small" style={{ margin: 0 }}>
-            {s.servicios!.map((svc) => <li key={svc.nombre}><span className="mono">{svc.nombre}</span>{svc.descripcion && <span className="muted"> · {svc.descripcion}</span>} · {svc.estado}</li>)}
+            {s.servicios!.map((svc) => (
+              <li key={svc.nombre}>
+                <span className="mono">{svc.nombre}</span>{svc.descripcion && <span className="muted"> · {svc.descripcion}</span>}
+                {svc.paquete && <> · <span className="mono">{svc.paquete} {svc.version}</span></>} · {svc.estado}
+              </li>
+            ))}
           </ul>
         </div>
       )}
@@ -270,17 +275,37 @@ function FilaAviso({ a }: { a: CorreAviso }) {
       "sin-version": t("its tag says no version"),
       consulta: t("OSV did not answer"),
       apagado: t("looking up advisories is off"),
+      "sin-volcado": t("the mirror at home has no advisories for this system"),
     };
+    if (a.motivo === "sistema") {
+      return <span className="small muted">{t("{server}: the packages of its systemd services were not looked up (OSV does not name its system's packages).", { server: a.servidor ?? "" })}</span>;
+    }
+    if (a.servicio) {
+      return (
+        <span className="small muted">
+          {t("{pkg} {version} (service {service} on {server}): not looked up ({why}).", { pkg: a.paquete ?? "", version: a.version ?? "", service: a.servicio, server: a.servidor ?? "", why: motivo[a.motivo ?? ""] ?? a.motivo ?? "" })}
+        </span>
+      );
+    }
     return <span className="small muted">{t("{image}: not looked up ({why}).", { image: a.imagen ?? "", why: motivo[a.motivo ?? ""] ?? a.motivo ?? "" })}</span>;
   }
   const n = a.avisos?.length ?? 0;
+  const pkg = { pkg: a.paquete ?? "", version: a.version ?? "", image: a.imagen ?? "", service: a.servicio ?? "", server: a.servidor ?? "" };
+  let frase: string;
+  if (a.servicio) {
+    frase = n === 0
+      ? t("{pkg} {version} (service {service} on {server}): no known advisories.", pkg)
+      : tn(n, "{pkg} {version} (service {service} on {server}) has {n} advisory.", "{pkg} {version} (service {service} on {server}) has {n} advisories.", pkg);
+  } else {
+    frase = n === 0
+      ? t("{pkg} {version} ({image}): no known advisories.", pkg)
+      : tn(n, "{pkg} {version} ({image}) has {n} advisory.", "{pkg} {version} ({image}) has {n} advisories.", pkg);
+  }
   return (
     <div className="stack" style={{ gap: 2 }}>
       <span>
         <span className={`badge ${nivelBadge[a.nivel]}`}>{t("security")}</span>{" "}
-        {n === 0
-          ? t("{pkg} {version} ({image}): no known advisories.", { pkg: a.paquete ?? "", version: a.version ?? "", image: a.imagen ?? "" })
-          : tn(n, "{pkg} {version} ({image}) has {n} advisory.", "{pkg} {version} ({image}) has {n} advisories.", { pkg: a.paquete ?? "", version: a.version ?? "", image: a.imagen ?? "" })}
+        {frase}
       </span>
       {n > 0 && (
         <span className="small muted">

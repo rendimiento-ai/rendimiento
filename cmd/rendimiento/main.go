@@ -483,9 +483,11 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	}
 	if caja != nil {
 		// Environments can run on servers of one's own, over SSH; their
-		// containers read the app's secrets from the cluster.
+		// containers read the app's secrets from OpenBao when it is on, as
+		// an environment in the cluster does, and from the cluster
+		// otherwise (pendiente 348).
 		p.Servidores = &destino.Servidores{Clientes: &servidor.Clientes{Registro: &servidor.Registro{Caja: caja}}, Caja: caja,
-			Secretos: destino.Kubernetes{Kube: kube}.ValoresSecreto}
+			Secretos: destino.SecretosDeServidor(bao, destino.Kubernetes{Kube: kube})}
 	}
 	p.LiveQuota = liveQuota(settings)
 	// The security review of a branch's running copy (encargo 168) looks

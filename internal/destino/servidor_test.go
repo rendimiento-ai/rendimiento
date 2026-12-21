@@ -92,6 +92,10 @@ func servidorConDocker(t *testing.T, e *engine) *servidorprueba.Servidor {
 			fmt.Fprintln(out, "jellyfin.service loaded active running Jellyfin Media Server")
 			fmt.Fprintln(out, "ssh.service loaded active running OpenBSD Secure Shell server")
 			return 0
+		case len(args) > 4 && args[0] == "sh" && args[1] == "-c":
+			// The packages of the services named after the script.
+			fmt.Fprintf(out, "os\tdebian\t12\t12 (bookworm)\nsvc\t%s\tjellyfin-server\t\t10.10.3+deb12\n", args[4])
+			return 0
 		case len(args) == 0 || args[0] != "docker":
 			return 127
 		}
@@ -227,7 +231,8 @@ func TestUnAmbienteCorreEnElServidorPorSSH(t *testing.T) {
 		t.Fatalf("environments on the server: %v %v", got, err)
 	}
 	c, err := ss.Corre(ctx, "casa", func(string) bool { return true })
-	if err != nil || len(c.Servicios) != 1 || c.Servicios[0].Nombre != "jellyfin" {
+	if err != nil || len(c.Servicios) != 1 || c.Servicios[0].Nombre != "jellyfin" ||
+		c.Servicios[0].Version != "10.10.3+deb12" || c.Servicios[0].Ecosistema != "Debian:12" {
 		t.Fatalf("what runs on the server: %+v %v", c, err)
 	}
 	if err := l.QuitarAmbiente(ctx, "tienda", "pruebas"); err != nil {
