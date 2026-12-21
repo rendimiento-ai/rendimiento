@@ -1,1 +1,2 @@
 - **For who develops rendimiento:** the browser tests use Playwright 1.66.1, and say at once when its version and its image differ; Renovate now updates both together.
+- **For who runs rendimiento:** `.github/workflows/forks.yml` (pull requests from forks) still uses the Playwright 1.64.1 image; a person changes it to `playwright:v1.66.1-noble`, since rendimiento's app may not push workflow changes.
