@@ -145,7 +145,7 @@ func (c *Cleaner) Clean(ctx context.Context) (Result, error) {
 		return r, fmt.Errorf("the registry lists no tags; nothing done")
 	}
 	r.Before = share(l)
-	p := Decide(l, use, c.Keep)
+	p := Decide(l, use, c.Keep, time.Now())
 	sh, err := Script(root+"/repositories", p, l.Broken)
 	if err != nil {
 		return r, err

@@ -47,11 +47,25 @@ type Plan struct {
 // version) are someone's choice, and stay.
 var buildTag = regexp.MustCompile(`^[0-9a-f]{7,40}(-[\w.-]+)?$`)
 
-// Decide plans a cleanup. Per repository it keeps the newest keep tags,
-// every tag that is not a build tag, and everything in use; it removes the
-// other tags, and every revision that no kept tag, workload or index
-// still points to: old images, and the build caches each push replaced.
-func Decide(l Listing, use InUse, keep int) Plan {
+// branchCache is the BuildKit cache a branch other than the default one
+// keeps: buildcache-<branch>-<hash of the branch>, and -<arch> for the other
+// architecture's half (see pipeline.buildCache). Main's own, buildcache and
+// buildcache-<arch>, has no hash and does not match.
+var branchCache = regexp.MustCompile(`^buildcache-.+-[0-9a-f]{8}(-[a-z0-9]+)?$`)
+
+// CacheAge is how long a branch's cache stays after its last push. Each
+// branch writes its own and none is ever removed when the branch merges,
+// so they filled the registry (2026-12-21, two hundred in one repository).
+// A branch quiet for longer builds again from main's cache.
+const CacheAge = 7 * 24 * time.Hour
+
+// Decide plans a cleanup. Per repository it keeps the newest keep build
+// tags, every tag that is neither a build tag nor a branch's cache, the
+// branch caches pushed in the last CacheAge before now, and everything in
+// use; it removes the other tags, and every revision that no kept tag,
+// workload or index still points to: old images, and the build caches each
+// push replaced.
+func Decide(l Listing, use InUse, keep int, now time.Time) Plan {
 	byRepo := map[string][]Tag{}
 	for _, t := range l.Tags {
 		byRepo[t.Repo] = append(byRepo[t.Repo], t)
@@ -76,8 +90,19 @@ func Decide(l Listing, use InUse, keep int) Plan {
 		for d := range use.Digests {
 			kept[d] = true
 		}
-		for i, t := range tags {
-			if i < keep || !buildTag.MatchString(t.Name) || use.Tags[repo][t.Name] || use.Digests[t.Digest] {
+		builds := 0
+		for _, t := range tags {
+			stays := use.Tags[repo][t.Name] || use.Digests[t.Digest]
+			switch {
+			case branchCache.MatchString(t.Name):
+				stays = stays || now.Sub(t.At) < CacheAge
+			case buildTag.MatchString(t.Name):
+				stays = stays || builds < keep
+				builds++
+			default:
+				stays = true
+			}
+			if stays {
 				kept[t.Digest] = true
 			} else {
 				p.Tags = append(p.Tags, t)
@@ -120,19 +145,35 @@ var safeName = regexp.MustCompile(`^[A-Za-z0-9._/-]+$`)
 var digestRe = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 
 // Script is the shell that carries the plan out under root (the
-// registry's repositories folder): it first repairs the empty revision
-// links (each holds its own digest), then removes the planned tags and
-// revisions. Names that could escape the folder are refused.
+// registry's repositories folder): it removes the planned tags and
+// revisions, then repairs the empty revision links that stay (each holds
+// its own digest). Removing comes first because a repair writes: on a full
+// disk it failed and stopped the very cleanup that would have made room
+// (2026-12-21). Names that could escape the folder are refused.
 func Script(root string, p Plan, broken map[string][]string) (string, error) {
 	var b strings.Builder
 	b.WriteString("set -e\n")
 	ok := func(s string) bool { return safeName.MatchString(s) && !strings.Contains(s, "..") }
-	for repo, ds := range broken {
-		for _, d := range ds {
+	gone := map[[2]string]bool{}
+	for _, r := range p.Revisions {
+		gone[r] = true
+	}
+	var repairs strings.Builder
+	repos := make([]string, 0, len(broken))
+	for repo := range broken {
+		repos = append(repos, repo)
+	}
+	sort.Strings(repos)
+	for _, repo := range repos {
+		for _, d := range broken[repo] {
 			if !ok(repo) || !digestRe.MatchString(d) {
 				return "", fmt.Errorf("unsafe name %q or digest %q", repo, d)
 			}
-			fmt.Fprintf(&b, "printf '%%s' '%s' > '%s/%s/_manifests/revisions/sha256/%s/link'\n", d, root, repo, d[7:])
+			if gone[[2]string{repo, d}] {
+				continue
+			}
+			link := fmt.Sprintf("%s/%s/_manifests/revisions/sha256/%s/link", root, repo, d[7:])
+			fmt.Fprintf(&repairs, "printf '%%s' '%s' > '%s' || { echo 'could not repair %s (is the disk full?)' >&2; exit 1; }\n", d, link, link)
 		}
 	}
 	for _, t := range p.Tags {
@@ -147,6 +188,7 @@ func Script(root string, p Plan, broken map[string][]string) (string, error) {
 		}
 		fmt.Fprintf(&b, "rm -rf '%s/%s/_manifests/revisions/sha256/%s'\n", root, r[0], r[1][7:])
 	}
+	b.WriteString(repairs.String())
 	return b.String(), nil
 }
 
