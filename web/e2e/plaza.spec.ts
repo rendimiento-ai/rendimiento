@@ -4,7 +4,7 @@ test("a partial inbox cannot claim that nothing is waiting", async ({ page }) =>
   await page.route("**/api/bandeja", route => route.fulfill({ json: { items: [], topes: [], partial: true } }));
   await page.goto("/integrar");
   await expect(page.locator(".bandeja-cuenta")).toHaveText("0");
-  await expect(page.locator(".bandeja > p.small")).toBeVisible();
+  await expect(page.locator(".bandeja > p.small:not(.pueblo-vivo)")).toBeVisible();
   await expect(page.locator(".bandeja-vacia")).toHaveCount(0);
 });
 
