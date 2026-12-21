@@ -296,4 +296,23 @@ export default {
   "Protect the default branch: {n} apps": "Proteger la rama principal: {n} aplicaciones",
   "urgent": "urgente",
   "See what is missing": "Ver qué falta",
+
+  // Categories of encargos and entries (components/categorias.tsx, Ruta 277). "Security" and "Reliability" are in general.ts.
+  "Interface and experience": "Interfaz y experiencia",
+  "Speed and capacity": "Velocidad y capacidad",
+  "Cluster and infrastructure": "Clúster e infraestructura",
+  "Tests and integration": "Pruebas e integración",
+  "Agents and AI": "Agentes e IA",
+  "Book and docs": "Libro y documentación",
+  "Category:": "Categoría:",
+  "By category": "Por categoría",
+  "No category": "Sin categoría",
+  "Category": "Categoría",
+  "Category of encargo {n}": "Categoría del encargo {n}",
+  "Category (optional)": "Categoría (opcional)",
+  "Left empty, the AI proposes one when it estimates the encargo; you can change it on its card.": "Si la deja vacía, la IA propone una al estimar el encargo; usted la cambia en su tarjeta.",
+  "No encargos of this category here.": "No hay encargos de esta categoría aquí.",
+  "Left empty, it comes from its tags when one names a category.": "Si la deja vacía, sale de sus etiquetas cuando una nombra una categoría.",
+  "Nothing of this category here.": "No hay nada de esta categoría aquí.",
+  "changed its category": "cambió su categoría",
 } satisfies Record<string, string>;

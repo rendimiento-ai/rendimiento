@@ -3,7 +3,7 @@
 // (encargo-ficha). What is chosen goes to the coding agent in one go from the bar at the bottom.
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { api, dollars, type Cola, type Encargo } from "../api";
+import { api, dollars, type Categoria, type Cola, type Encargo } from "../api";
 import { useConexion } from "../conexion";
 import { Ficha24, Pliegue24 } from "../cotija/Entorno24";
 import { Busca24, G24, Segmentos24 } from "../cotija/Piezas24";
@@ -11,6 +11,7 @@ import { t, tn } from "../i18n";
 import { OrdenSugerido } from "./choques";
 import { doingText } from "./cola";
 import { PuebloVivo } from "./pueblo-vivo";
+import { ElegirCategoria, FiltroCategorias, pasaCategoria, type FiltroCategoria } from "./categorias";
 import { ColaLinea } from "./cola-integra";
 import { porTrabajo } from "./comentarios";
 import { apagado } from "./conexion-aviso";
@@ -27,6 +28,7 @@ function NuevoEncargo({ onCreated, onClose }: { onCreated: () => void; onClose: 
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [app, setApp] = useState("");
+  const [categoria, setCategoria] = useState<Categoria | "">("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>();
   const apps = useApps();
@@ -36,8 +38,8 @@ function NuevoEncargo({ onCreated, onClose }: { onCreated: () => void; onClose: 
     <form className="panel-entorno24 stack nuevo-encargo" onSubmit={(ev) => {
       ev.preventDefault();
       setBusy(true); setErr(undefined);
-      api.createEncargo({ title: title.trim(), body, app: later ? undefined : app }).then(() => {
-        setBusy(false); setTitle(""); setBody(""); setApp(""); onCreated();
+      api.createEncargo({ title: title.trim(), body, app: later ? undefined : app, categoria }).then(() => {
+        setBusy(false); setTitle(""); setBody(""); setApp(""); setCategoria(""); onCreated();
       }, (e) => { setBusy(false); setErr(e); });
     }}>
       <label className="field"><span>{t("What to do")}</span>
@@ -55,6 +57,10 @@ function NuevoEncargo({ onCreated, onClose }: { onCreated: () => void; onClose: 
         <textarea rows={3} value={body} onChange={(e) => setBody(e.target.value)} placeholder={t("What you know, where to look, and how to tell it is done.")} />
         <PuebloVivo momento="pedir" />
       </label>
+      <div className="field"><span>{t("Category (optional)")}</span>
+        <ElegirCategoria value={categoria} onChange={setCategoria} label={t("Category (optional)")} />
+        <span className="small muted">{t("Left empty, the AI proposes one when it estimates the encargo; you can change it on its card.")}</span>
+      </div>
       <ErrorBox error={err} />
       <div className="et-acciones">
         <button type="submit" className="et-boton principal" {...apagado(conexion, busy || !title.trim() || !app)}>{t("Ask agents")}</button>
@@ -145,11 +151,14 @@ function Tarjeta({ e, cola, chosen, onChoose, onChange }: { e: Encargo; cola?: C
   const ejecucion = ejecucionDe(e, cola);
   const choca = e.status === "delivered" && e.delivery?.choques && !e.delivery.choques.clean && (e.delivery.choques.main?.length || e.delivery.choques.con?.length);
   const resumen = resumenDe(e, cola);
+  const conexion = useConexion();
   return (
-    <article className={`tarjeta-ruta24${chosen ? " escogida" : ""}`} aria-label={`#${e.id} ${e.title}`}>
+    <article id={`encargo-${e.id}`} className={`tarjeta-ruta24${chosen ? " escogida" : ""}`} aria-label={`#${e.id} ${e.title}`}>
       <div className="alto-ruta24"><small>#{e.id}</small><EstadoEncargo e={e} cola={cola} /></div>
       <h3><Link to={fichaDe(e.id)}>{e.title}</Link></h3>
       {resumen && <p>{resumen}</p>}
+      <ElegirCategoria compacto value={e.categoria} label={t("Category of encargo {n}", { n: e.id })} disabled={conexion.sin}
+        onChange={(c) => api.setEncargoCategoria(e.id, c).then(onChange, onChange)} />
       {choca ? <p className="choca-ruta24"><G24 de="alert" />{t("It conflicts with another branch")}</p> : null}
       {e.app && e.delivery?.cola && <ColaLinea app={e.app} branch="main" c={e.delivery.cola} />}
       {e.app ? (
@@ -191,9 +200,11 @@ export function Encargos({ cola, onCola }: { cola?: Cola; onCola: () => void }) 
   const [q, setQ] = useState("");
   const [app, setApp] = useState("");
   const [agente, setAgente] = useState("");
+  // By category (Ruta 277): the chips count the whole page; the board, the list and the batches show the category chosen.
+  const [categoria, setCategoria] = useState<FiltroCategoria>("");
   const todos = (data ?? []).slice(0, limite);
   const unicos = (xs: (string | undefined)[]) => [...new Set(xs.filter((x): x is string => !!x))].sort();
-  const list = todos.filter((e) => halla(e, q, cola) && (!app || e.app === app) && (!agente || (agente === "-" ? !e.keyName : e.keyName === agente)));
+  const list = todos.filter((e) => halla(e, q, cola) && (!app || e.app === app) && (!agente || (agente === "-" ? !e.keyName : e.keyName === agente)) && pasaCategoria(categoria, e.categoria));
   const filtrado = list.length < todos.length;
   const chosenList = todos.filter((e) => chosen.includes(e.id));
   const choosable = list.filter((e) => e.status === "pending" && !porQueNo(e, cola));
@@ -231,6 +242,7 @@ export function Encargos({ cola, onCola }: { cola?: Cola; onCola: () => void }) 
           {unicos(todos.map((e) => e.keyName)).map((x) => <option key={x}>{x}</option>)}
         </select>
       </div>
+      <FiltroCategorias items={todos} value={categoria} onChange={setCategoria} />
       {sent && <p className="small" role="status">{sent}</p>}
       {cola?.mode === "off" && <p className="small muted">{t("To have the platform's AI do them, an administrator turns on the coding agent on the AI page.")} <Link to="/ia">{t("The AI page")}</Link></p>}
       {(easy.length > 0 || hard.length > 0) && (
@@ -243,7 +255,7 @@ export function Encargos({ cola, onCola }: { cola?: Cola; onCola: () => void }) 
       <ErrorBox error={error} />
       {!data && !error && <EsqTarjetas />}
       {data && !list.length && (filtrado
-        ? <p className="vacio-ruta24">{t("No encargo matches.")} <button type="button" className="link" onClick={() => { setQ(""); setApp(""); setAgente(""); }}>{t("Clear the filters")}</button></p>
+        ? <p className="vacio-ruta24">{t("No encargo matches.")} <button type="button" className="link" onClick={() => { setQ(""); setApp(""); setAgente(""); setCategoria(""); }}>{t("Clear the filters")}</button></p>
         : <p className="vacio-ruta24">{t("No encargos. Ask agents for something above, or from a failed run.")}</p>)}
       {list.length > 0 && ver === "tablero" && (
         <div className="tablero-ruta24">

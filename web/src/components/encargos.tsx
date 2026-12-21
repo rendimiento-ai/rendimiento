@@ -14,6 +14,7 @@ import { Comentarios } from "./comentarios";
 import { ChoquesFila } from "./choques";
 import { ColaLinea } from "./cola-integra";
 import { EstimateBar } from "./boleta";
+import { ElegirCategoria, InsigniaCategoria } from "./categorias";
 import { useConexion } from "../conexion";
 import { apagado } from "./conexion-aviso";
 import { UsoLinea } from "./permisos";
@@ -30,6 +31,7 @@ export const eventLabel: Record<string, string> = {
   reviewed: "reviewed", routed: "routed", estimate: "asked to estimate it again", sent: "sent it to the coding agent", returned: "sent back", released: "let go", cancelled: "dropped",
   noted: "added to it", fixed: "ran a fix", ran: "ran a command", app: "chose its app", stop: "asked the coding agent to stop",
   asked: "asked a question", answered: "answered the question", told: "told it", avance: "said how it goes",
+  categoria: "changed its category",
 };
 
 export const routeLabel = { platform: "For the platform's AI", local: "For your own agent" };
@@ -300,6 +302,7 @@ export function EncargoCard({ e, cola, onChange, chosen, onChoose, comentarios }
   const motivo = porQueNo(e, cola);
   const fila = pending && enFila(e, cola);
 
+  const conexion = useConexion();
   const quien = e.keyName ? t("{agent} has it", { agent: e.keyName }) : t("Asked by {who}", { who: e.createdBy });
   return (
     <article className={`encargo-tarjeta${chosen ? " escogido" : ""}${e.status === "delivered" ? " entregado" : ""}`} id={`encargo-${e.id}`}>
@@ -308,6 +311,8 @@ export function EncargoCard({ e, cola, onChange, chosen, onChoose, comentarios }
         <div className="et-titulo">
           <div className="et-insignias">
             {e.app ? <Link className="et-insignia app" to={`/apps/${e.app}`}>{e.app}</Link> : <span className="et-insignia sin-app">{t("No app")}</span>}
+            {open ? <ElegirCategoria compacto value={e.categoria} label={t("Category of encargo {n}", { n: e.id })} disabled={conexion.sin}
+              onChange={(c) => api.setEncargoCategoria(e.id, c).then(onChange, onChange)} /> : <InsigniaCategoria c={e.categoria} />}
             {pending && e.route && <span className={`et-insignia ruta-${e.route}`}>{t(routeLabel[e.route])}</span>}
             {!pending && <span className={`badge ${statusClass[e.status]}`}>{t(statusLabel[e.status])}</span>}
             {fila && <span className="et-insignia fila">{t("in the queue")}</span>}

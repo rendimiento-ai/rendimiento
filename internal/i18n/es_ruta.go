@@ -6,6 +6,7 @@ var _ = textos("ruta", map[string]string{
 	"the title must be 1 to 200 characters":     "el título debe tener de 1 a 200 caracteres",
 	"the text is longer than 50,000 characters": "el texto pasa de 50,000 caracteres",
 	"at most 10 tags":                           "como máximo 10 etiquetas",
+	"unknown category":                          "categoría desconocida",
 	"this looks like it contains a secret (a password, token or key); the Ruta keeps no secrets": "esto parece contener un secreto (una contraseña, un token o una llave); la Ruta no guarda secretos",
 	"bad entry id":                        "número de entrada inválido",
 	"only a to-do stays open":             "solo un pendiente puede seguir abierto",

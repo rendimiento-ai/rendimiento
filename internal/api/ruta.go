@@ -24,6 +24,9 @@ type RutaInput struct {
 	// was set aside; left out, they stay as they are.
 	App       *string `json:"app,omitempty"`
 	Discarded *string `json:"discarded,omitempty"`
+	// Categoria is its main theme, one of store.Categorias ("" for none);
+	// left out, a new entry takes it from its tags and a change keeps it.
+	Categoria *string `json:"categoria,omitempty"`
 }
 
 // check tidies an entry from the Ruta page (trimmed title, lowercase tags)
@@ -50,6 +53,8 @@ func (in *RutaInput) check() string {
 		return "this looks like it contains a secret (a password, token or key); the Ruta keeps no secrets"
 	case in.Discarded != nil && (len([]rune(*in.Discarded)) > 1000 || ruta.LooksSecret(*in.Discarded)):
 		return "why it was set aside must be up to 1,000 characters, with no secrets"
+	case in.Categoria != nil && !store.CategoriaValida(*in.Categoria):
+		return "unknown category"
 	}
 	return ""
 }
@@ -68,12 +73,18 @@ func (s *Server) rutaApp(r *http.Request, name string) (string, bool) {
 	return a.Name, true
 }
 
-// listRuta is the Ruta page's list: entries by kind and text.
+// listRuta is the Ruta page's list: entries by kind and text, and by
+// category (?categoria=, "ninguna" for the ones without one).
 func (s *Server) listRuta(w http.ResponseWriter, r *http.Request, _ string) {
 	q := r.URL.Query()
 	kind := q.Get("kind")
 	if kind != "" && !rutaKinds[kind] {
 		httpError(w, http.StatusBadRequest, "unknown kind")
+		return
+	}
+	cat, ok := categoriaDeConsulta(q.Get("categoria"))
+	if !ok {
+		httpError(w, http.StatusBadRequest, "unknown category")
 		return
 	}
 	all, err := s.Store.SearchRuta(r.Context(), orgOf(r), kind, strings.TrimSpace(q.Get("q")), 500)
@@ -83,11 +94,31 @@ func (s *Server) listRuta(w http.ResponseWriter, r *http.Request, _ string) {
 	}
 	list := []store.RutaEntry{}
 	for _, e := range all {
-		if !rutaAboutHidden(accessOf(r), e) {
+		if !rutaAboutHidden(accessOf(r), e) && (cat == nil || e.Categoria == *cat) {
 			list = append(list, e)
 		}
 	}
 	writeJSON(w, list)
+}
+
+// SinCategoria is how a list asks for the entries or encargos without a
+// category (?categoria=ninguna).
+const SinCategoria = "ninguna"
+
+// categoriaDeConsulta reads a list's ?categoria=: nil for all, else the
+// category to keep ("" for the ones without one); false when unknown.
+func categoriaDeConsulta(v string) (*string, bool) {
+	v = strings.TrimSpace(v)
+	switch {
+	case v == "":
+		return nil, true
+	case v == SinCategoria:
+		none := ""
+		return &none, true
+	case store.CategoriaValida(v):
+		return &v, true
+	}
+	return nil, false
 }
 
 // addRuta writes an entry from the Ruta page, signed by the person.
@@ -101,6 +132,9 @@ func (s *Server) addRuta(w http.ResponseWriter, r *http.Request, login string) {
 		return
 	}
 	e := store.RutaEntry{Kind: in.Kind, Title: in.Title, Body: in.Body, Tags: in.Tags, Done: in.Done, Author: login, OrgID: orgOf(r)}
+	if in.Categoria != nil {
+		e.Categoria = *in.Categoria
+	}
 	if in.App != nil {
 		app, ok := s.rutaApp(r, *in.App)
 		if !ok {
@@ -157,6 +191,9 @@ func (s *Server) updateRuta(w http.ResponseWriter, r *http.Request, login string
 		return
 	}
 	e.Title, e.Body, e.Tags, e.Done = in.Title, in.Body, in.Tags, in.Done
+	if in.Categoria != nil {
+		e.Categoria = *in.Categoria
+	}
 	if in.App != nil {
 		app, ok := s.rutaApp(r, *in.App)
 		if !ok {

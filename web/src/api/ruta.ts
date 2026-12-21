@@ -7,6 +7,9 @@ import type { PermisoPedido } from "./permisos";
 
 export type RutaKind = "decision" | "manual" | "pendiente" | "nota" | "vivido";
 
+/** The main theme of an encargo or an entry (Ruta 277): one of a fixed list, as store.Categorias. */
+export type Categoria = "seguridad" | "interfaz" | "confiabilidad" | "velocidad" | "infraestructura" | "integracion" | "agentes" | "libro";
+
 export interface RutaEntry {
   id: number;
   kind: RutaKind;
@@ -22,6 +25,8 @@ export interface RutaEntry {
   /** The app it is about (its libreta shows it), and why it was set aside. */
   app?: string;
   discarded?: string;
+  /** Its main theme ("" for none yet). */
+  categoria: Categoria | "";
 }
 
 /** A branch a to-do is worked on: merged (when) and in which release, or neither yet (Ruta 267). */
@@ -49,6 +54,8 @@ export interface RutaInput {
   /** Left out, they stay as they are. */
   app?: string;
   discarded?: string;
+  /** Left out, a new entry takes it from its tags and a change keeps it; "" for none. */
+  categoria?: Categoria | "";
 }
 
 // ---- platicar una entrada: a conversation about a Ruta entry (api.PlaticaView) ----

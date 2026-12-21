@@ -129,6 +129,8 @@ type RutaEntry struct {
 	// Discarded is why it was set aside ("" while it stands).
 	App       string `json:"app,omitempty"`
 	Discarded string `json:"discarded,omitempty"`
+	// Categoria is its main theme, one of Categorias ("" for none yet).
+	Categoria string `json:"categoria"`
 }
 
 // AgentAction is one tool call made through the MCP endpoint.
@@ -349,13 +351,13 @@ func (s *Store) ListCargos(ctx context.Context, orgID int64, limit int) ([]Cargo
 // ---- entries ----
 
 const rutaCols = `id, kind, title, body, tags, done, author, by_agent, cargo_id, created_at, updated_at, archived_at, org_id,
-	COALESCE(app, ''), COALESCE(discarded, '')`
+	COALESCE(app, ''), COALESCE(discarded, ''), categoria`
 
 // scanRuta reads a Ruta entry row.
 func scanRuta(row pgx.Row) (RutaEntry, error) {
 	var e RutaEntry
 	err := row.Scan(&e.ID, &e.Kind, &e.Title, &e.Body, &e.Tags, &e.Done, &e.Author, &e.ByAgent, &e.CargoID, &e.CreatedAt, &e.UpdatedAt, &e.ArchivedAt, &e.OrgID,
-		&e.App, &e.Discarded)
+		&e.App, &e.Discarded, &e.Categoria)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return e, ErrNotFound
 	}
@@ -365,15 +367,19 @@ func scanRuta(row pgx.Row) (RutaEntry, error) {
 	return e, err
 }
 
-// AddRuta stores a new entry.
+// AddRuta stores a new entry. One written without a category takes the
+// one its tags point to (CategoriaDeEtiquetas), if any.
 func (s *Store) AddRuta(ctx context.Context, e RutaEntry) (RutaEntry, error) {
 	if e.Tags == nil {
 		e.Tags = []string{}
 	}
+	if e.Categoria == "" {
+		e.Categoria = CategoriaDeEtiquetas(e.Tags)
+	}
 	return scanRuta(s.pool.QueryRow(ctx, `
-		INSERT INTO ruta_entries (kind, title, body, tags, done, author, by_agent, cargo_id, org_id, app, discarded)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NULLIF($10, ''), NULLIF($11, '')) RETURNING `+rutaCols,
-		e.Kind, e.Title, e.Body, e.Tags, e.Done, e.Author, e.ByAgent, e.CargoID, orgOr(e.OrgID), e.App, e.Discarded))
+		INSERT INTO ruta_entries (kind, title, body, tags, done, author, by_agent, cargo_id, org_id, app, discarded, categoria)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NULLIF($10, ''), NULLIF($11, ''), $12) RETURNING `+rutaCols,
+		e.Kind, e.Title, e.Body, e.Tags, e.Done, e.Author, e.ByAgent, e.CargoID, orgOr(e.OrgID), e.App, e.Discarded, e.Categoria))
 }
 
 // orgOr is an organization, or the default one when unset.
@@ -389,8 +395,8 @@ func (s *Store) Ruta(ctx context.Context, id int64) (RutaEntry, error) {
 	return scanRuta(s.pool.QueryRow(ctx, `SELECT `+rutaCols+` FROM ruta_entries WHERE id = $1`, id))
 }
 
-// UpdateRuta replaces an entry's title, body, tags, done, app and why it
-// was discarded, keeping the previous version in ruta_history.
+// UpdateRuta replaces an entry's title, body, tags, done, app, category and
+// why it was discarded, keeping the previous version in ruta_history.
 func (s *Store) UpdateRuta(ctx context.Context, e RutaEntry, changedBy string) (RutaEntry, error) {
 	if e.Tags == nil {
 		e.Tags = []string{}
@@ -401,8 +407,8 @@ func (s *Store) UpdateRuta(ctx context.Context, e RutaEntry, changedBy string) (
 	}
 	defer tx.Rollback(ctx)
 	tag, err := tx.Exec(ctx, `
-		INSERT INTO ruta_history (entry_id, title, body, tags, done, changed_by, app, discarded)
-		SELECT id, title, body, tags, done, $2, app, discarded FROM ruta_entries WHERE id = $1`, e.ID, changedBy)
+		INSERT INTO ruta_history (entry_id, title, body, tags, done, changed_by, app, discarded, categoria)
+		SELECT id, title, body, tags, done, $2, app, discarded, categoria FROM ruta_entries WHERE id = $1`, e.ID, changedBy)
 	if err != nil {
 		return e, err
 	}
@@ -410,8 +416,8 @@ func (s *Store) UpdateRuta(ctx context.Context, e RutaEntry, changedBy string) (
 		return e, ErrNotFound
 	}
 	out, err := scanRuta(tx.QueryRow(ctx, `
-		UPDATE ruta_entries SET title = $2, body = $3, tags = $4, done = $5, app = NULLIF($6, ''), discarded = NULLIF($7, ''), updated_at = now()
-		WHERE id = $1 RETURNING `+rutaCols, e.ID, e.Title, e.Body, e.Tags, e.Done, e.App, e.Discarded))
+		UPDATE ruta_entries SET title = $2, body = $3, tags = $4, done = $5, app = NULLIF($6, ''), discarded = NULLIF($7, ''), categoria = $8, updated_at = now()
+		WHERE id = $1 RETURNING `+rutaCols, e.ID, e.Title, e.Body, e.Tags, e.Done, e.App, e.Discarded, e.Categoria))
 	if err != nil {
 		return out, err
 	}

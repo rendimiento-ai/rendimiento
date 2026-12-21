@@ -3,7 +3,7 @@
 // key made on the Keys tab; lo vivido (what people lived) only people write.
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { api, session, timeAgo, type AgentKey, type AgentModelo, type AgentRole, type CreatedAgentKey, type EstadoPendiente, type RutaEntry, type RutaInput, type RutaKind } from "../api";
+import { api, session, timeAgo, type AgentKey, type AgentModelo, type AgentRole, type Categoria, type CreatedAgentKey, type EstadoPendiente, type RutaEntry, type RutaInput, type RutaKind } from "../api";
 import { FichaEncargo } from "../components/encargo-ficha";
 import { fichaDe } from "../components/encargos";
 import { Encargos } from "../components/vista-encargos";
@@ -23,6 +23,7 @@ import { Ir24, Pliegue24 } from "../cotija/Entorno24";
 import type { Seccion } from "../cotija/Marco";
 import { Busca24, Cabeza24, G24, Loza24, Renglon24, Volver24, type Glifo24 } from "../cotija/Piezas24";
 import "../cotija/ruta24.css";
+import { ElegirCategoria, FiltroCategorias, InsigniaCategoria, pasaCategoria, type FiltroCategoria } from "../components/categorias";
 
 /**
  * The Ruta's views (?tab=): the front page «Para usted» (the default), the encargos, the coding agent's
@@ -68,7 +69,7 @@ function Author({ e }: { e: RutaEntry }) {
   );
 }
 
-/** The form to write or change an entry: kind, title, text, tags and, for a to-do, done. */
+/** The form to write or change an entry: kind, title, text, tags, its category (Ruta 277) and, for a to-do, done. */
 function EntryForm({ initial, kind, onDone, onCancel }: { initial?: RutaEntry; kind: RutaKind; onDone: () => void; onCancel?: () => void }) {
   // What is being written is kept on this device as a draft until it is saved (components/borrador).
   const caja = `ruta-${initial ? initial.id : "nueva"}`;
@@ -83,6 +84,7 @@ function EntryForm({ initial, kind, onDone, onCancel }: { initial?: RutaEntry; k
     kind: initial?.kind ?? kind, title: kept?.title ?? initial?.title ?? "", body: kept?.body ?? initial?.body ?? "", tags: initial?.tags ?? [], done: initial?.done ?? false,
   });
   const [tags, setTags] = useState(kept?.tags ?? (initial?.tags ?? []).join(", "));
+  const [categoria, setCategoria] = useState<Categoria | "">(initial?.categoria ?? "");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>();
   const [guardado, setGuardado] = useState(!!kept);
@@ -95,7 +97,9 @@ function EntryForm({ initial, kind, onDone, onCancel }: { initial?: RutaEntry; k
   const save = () => {
     setBusy(true);
     setErr(undefined);
-    const body = { ...form, tags: tags.split(",").map((s) => s.trim()).filter(Boolean) };
+    const body: RutaInput = { ...form, tags: tags.split(",").map((s) => s.trim()).filter(Boolean) };
+    // A story has no category; a new entry left without one takes it from its tags.
+    if (!vivido && (initial || categoria)) body.categoria = categoria;
     (initial ? api.updateRuta(initial.id, body) : api.addRuta(body)).then(
       () => { setBusy(false); soltarBorrador(caja); onDone(); },
       (e) => { setBusy(false); setErr(e); },
@@ -120,6 +124,12 @@ function EntryForm({ initial, kind, onDone, onCancel }: { initial?: RutaEntry; k
       <label className="field"><span>{t("Tags (comma-separated)")}</span>
         <input value={tags} onChange={(e) => setTags(e.target.value)} placeholder={vivido ? "cotija, escuela" : "stockpulse, respaldos"} />
       </label>
+      {!vivido && (
+        <div className="field"><span>{t("Category")}</span>
+          <ElegirCategoria value={categoria} onChange={setCategoria} label={t("Category")} />
+          {!initial && !categoria && <span className="small muted">{t("Left empty, it comes from its tags when one names a category.")}</span>}
+        </div>
+      )}
       {form.kind === "pendiente" && (
         <label className="small row" style={{ gap: 6 }}>
           <input type="checkbox" style={{ width: "auto" }} checked={form.done} onChange={(e) => setForm({ ...form, done: e.target.checked })} /> {t("Done")}
@@ -156,6 +166,15 @@ function Entries({ kind, me = "" }: { kind?: RutaKind; me?: string }) {
   const conPendientes = !kind || kind === "pendiente";
   const { data: estados, reload: reloadEstados } = usePoll(() => (conPendientes ? api.rutaEstado() : Promise.resolve({} as Record<string, EstadoPendiente>)), [conPendientes], 30000);
   const list = (data ?? []).filter((e) => e.kind !== "vivido");
+  // By category (Ruta 277): ?categoria= keeps the choice in the address, so it can be linked.
+  const [categoria, setCategoriaState] = useState<FiltroCategoria>(() => (params.get("categoria") ?? "") as FiltroCategoria);
+  const setCategoria = (f: FiltroCategoria) => {
+    setCategoriaState(f);
+    const u = new URL(location.href);
+    if (f) u.searchParams.set("categoria", f); else u.searchParams.delete("categoria");
+    history.replaceState(history.state, "", u);
+  };
+  const enCategoria = list.filter((e) => pasaCategoria(categoria, e.categoria));
   const shown = list.find((e) => e.id === open);
   const recargar = () => { reload(); reloadEstados(); };
   if (shown) return <section className="panel-entorno24 hoja-ruta24"><Pagina e={shown} me={me} estado={estados?.[shown.id]} onBack={() => setOpen(undefined)} onChange={recargar} /></section>;
@@ -172,8 +191,10 @@ function Entries({ kind, me = "" }: { kind?: RutaKind; me?: string }) {
       {porConfirmar.length > 0 && <YaQuedaron list={porConfirmar} estados={estados ?? {}} onOpen={setOpen} onChange={recargar} />}
       {!data && !error && <EsqRenglones n={8} />}
       {data && list.length === 0 && !kind && <p className="vacio-ruta24">{q ? t("Nothing matches.") : t("Nothing here yet. Agents add decisions, manuals and to-dos as they work; you can too.")}</p>}
+      <FiltroCategorias items={list} value={categoria} onChange={setCategoria} />
+      {data && list.length > 0 && enCategoria.length === 0 && <p className="vacio-ruta24">{t("Nothing of this category here.")}</p>}
       {kinds.map((k) => {
-        const items = list.filter((e) => e.kind === k.id);
+        const items = enCategoria.filter((e) => e.kind === k.id);
         if (items.length === 0 && k.id !== kind) return null;
         const sec = seccionDe(k.id);
         return (
@@ -189,6 +210,7 @@ function Entries({ kind, me = "" }: { kind?: RutaKind; me?: string }) {
                 ) : null}
                 <button type="button" className="renglon" onClick={() => setOpen(e.id)}>
                   <span className="texto-pz24"><small>#{e.id} · {e.author} · {timeAgo(e.updatedAt)}</small><strong className={e.done ? "tachado" : undefined}>{e.title}</strong></span>
+                  {!categoria && <InsigniaCategoria c={e.categoria} />}
                   {!e.done && <LoTiene q={estados?.[e.id]?.tienen[0]} corto />}
                   <G24 de="entra" />
                 </button>
@@ -241,7 +263,7 @@ function Pagina({ e, me, estado, onBack, onChange }: { e: RutaEntry; me: string;
             ) : (
               <>
                 {e.body && <TextoConFormato text={e.body} className="renglon-texto ruta-body" />}
-                <div className="renglon-texto"><Tags tags={e.tags} /> <Author e={e} /></div>
+                <div className="renglon-texto"><InsigniaCategoria c={e.categoria} /> <Tags tags={e.tags} /> <Author e={e} /></div>
                 {e.kind === "pendiente" && !e.done && estado && <EstadoDePendiente estado={estado} />}
                 {e.app && (
                   <p className="renglon-texto small">

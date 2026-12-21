@@ -3,6 +3,7 @@ package agentes
 import (
 	"context"
 	"log/slog"
+	"strings"
 	"testing"
 
 	"github.com/rendimiento-ai/rendimiento/internal/ia"
@@ -45,8 +46,8 @@ func (s *estimateStore) EncargosToEstimate(context.Context, int) ([]store.Encarg
 	return nil, nil
 }
 
-func (s *estimateStore) SaveEstimate(_ context.Context, id int64, d int, micros int64, reason, route string) error {
-	s.saved[id] = []any{d, micros, reason, route}
+func (s *estimateStore) SaveEstimate(_ context.Context, id int64, d int, micros int64, reason, route, categoria string) error {
+	s.saved[id] = []any{d, micros, reason, route, categoria}
 	return nil
 }
 
@@ -169,6 +170,33 @@ func TestEstimateLearns(t *testing.T) {
 		}
 		if learn && (got[1] != int64(91_200) || got[3] != store.RouteLocal || got[2] != "Un arreglo. (×1.9: lo que gastó el agente de código en 5 encargos)") {
 			t.Errorf("learning on: %v, want $0.0912 (×1.9), over the $0.06: for the person's agent", got)
+		}
+	}
+}
+
+// The estimator keeps the category the model proposes (Ruta 277), only one
+// of the list; and it offers the model every category there is.
+func TestEstimateCategoria(t *testing.T) {
+	st := &estimateStore{auto: 100_000, saved: map[int64][]any{}}
+	m := estimateModel{answers: map[string]string{
+		"Title: un secreto\n": `{"difficulty": 3, "reason": "Quitar un secreto.", "category": "seguridad"}`,
+		"Title: inventada\n":  `{"difficulty": 3, "reason": "Algo.", "category": "producto"}`,
+		"Title: sin ella\n":   `{"difficulty": 3, "reason": "Algo."}`,
+	}}
+	e := &Estimator{Store: st, Model: m, Lang: "es", Log: slog.Default()}
+	for i, title := range []string{"un secreto", "inventada", "sin ella"} {
+		if err := e.Estimate(context.Background(), store.Encargo{ID: int64(i + 1), OrgID: 1, Title: title}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for id, want := range map[int64]string{1: store.CategoriaSeguridad, 2: "", 3: ""} {
+		if got := st.saved[id][4]; got != want {
+			t.Errorf("encargo %d: category %q, want %q", id, got, want)
+		}
+	}
+	for _, c := range store.Categorias {
+		if !strings.Contains(EscalaCategorias, "\n"+c+":") && !strings.HasPrefix(EscalaCategorias, c+":") {
+			t.Errorf("the estimator does not offer the category %q", c)
 		}
 	}
 }

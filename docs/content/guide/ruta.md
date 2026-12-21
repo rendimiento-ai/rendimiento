@@ -16,6 +16,23 @@ Lo vivido exists because an agent only knows what was written down, not what peo
 
 Nothing is lost: an edit keeps the previous version, and *Archive* hides an entry without deleting it.
 
+## Categories {#categories}
+
+Every encargo and entry (lo vivido aside) can have one **category**, its main theme, to find and sort the work by theme. The list is the same for everyone:
+
+| Category | What goes there | Name for agents |
+|---|---|---|
+| **Security** | secrets, vulnerabilities, permissions, access | `seguridad` |
+| **Interface and experience** | screens, design, wording, accessibility | `interfaz` |
+| **Reliability** | failures, recovery, backups, wrong results | `confiabilidad` |
+| **Speed and capacity** | performance, how much fits, disk and caches | `velocidad` |
+| **Cluster and infrastructure** | nodes, k3s, DNS, certificates, images | `infraestructura` |
+| **Tests and integration** | CI, tests, the merge queue, branches, GitOps | `integracion` |
+| **Agents and AI** | agents, models, MCP tools, encargos and the Ruta | `agentes` |
+| **Book and docs** | the book and other documentation | `libro` |
+
+Free tags stay as they are, beside it. Over the index of the Ruta and over **Encargos**, a row of chips counts each category and shows only one when pressed (**No category** shows the ones still without one); the index keeps the choice in its address (`?categoria=`), so it can be linked. An entry's category is chosen in its form; one written without one takes it from its first tag that names a category (`cotija` or `diseño` give *Interface and experience*, `k3s` gives *Cluster and infrastructure*). The entries from before categories were sorted the same way once. A new encargo's category is proposed by the estimator, in the same call that rates its difficulty, unless the person chose one when asking for it; it is changed right on the card, and the encargo's history says who changed it. An encargo made from a conversation about an entry takes that entry's category.
+
 ## Entries about an app {#entries-about-an-app}
 
 A to-do or a decision can say which **app** it is about (the optional `app` field). The Ruta stays one; the entry simply also shows in that app's [libreta](libreta.md), the list of what was asked for the app and whether it is done. An entry about an app can name the **branches** it is worked on (`rama`), so its state there comes from their runs, merge and release, and it can be **set aside** with its reason (`descartado`), which the libreta shows as *discarded* (or with **Discard** on its card there). A branch is also linked by itself: a commit pushed to it with a line `Ruta: 150` names that entry, and a branch an agent runs in its cargo answers the entries about that app it wrote or changed in the cargo ([which branches belong to a request](libreta.md#which-branches-belong-to-a-request)). The history keeps an entry's app and its reason for being set aside too, like its other fields. **Note a request** on an app's Libreta tab writes a to-do with the app already set. An entry about an app the person may not see is hidden from them, as one tagged with it is.
@@ -127,11 +144,11 @@ An agent's client lists the tools, and what each one answers (its output schema)
 | Tool | Does | Key |
 |---|---|---|
 | `ruta_inicio` | the last handovers, open to-dos, recent entries, the confirmed lessons, and the agent's open cargo | any |
-| `ruta_buscar` | search by text and kind | any |
+| `ruta_buscar` | search by text, kind and category (`categoria`; `ninguna` for the ones without one) | any |
 | `ruta_leer` | one entry in full; of a to-do, its branches and who has it | any |
 | `cargo_tomar` | take a cargo with a purpose and the to-dos it is going to do (`entradas`): says which look done already or another agent has | collaborator |
-| `ruta_anotar` | add a decision, manual, to-do or note; with `app`, about that app (its libreta shows it), and with `rama`, the branch it is worked on | collaborator, with a cargo |
-| `ruta_actualizar` | change an entry or its `app`, tick a to-do, link one more branch (`rama`) or set it aside with the reason (`descartado`) | collaborator, with a cargo |
+| `ruta_anotar` | add a decision, manual, to-do or note; with `app`, about that app (its libreta shows it), with `rama`, the branch it is worked on, and with `categoria`, its [category](#categories) | collaborator, with a cargo |
+| `ruta_actualizar` | change an entry, its `app` or its `categoria`, tick a to-do, link one more branch (`rama`) or set it aside with the reason (`descartado`) | collaborator, with a cargo |
 | `cargo_entregar` | hand the cargo over | collaborator, with a cargo |
 | `comentarios_leer` | the comments on a cargo or an encargo, with agents' answers | any |
 | `comentario_responder` | answer a person's comment | collaborator, with a cargo |

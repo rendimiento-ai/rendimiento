@@ -30,7 +30,7 @@ test("the Ruta on a phone: For you, an encargo without its app, the agent and th
     await expect(page).toHaveURL(/\?tab=encargos$/);
     await page.getByRole("button", { name: es ? "+ Pedir algo" : "+ Ask for something" }).click();
     await page.locator("form.nuevo-encargo input").fill(titulo);
-    await page.locator("form.nuevo-encargo select").selectOption("-");
+    await page.locator("form.nuevo-encargo select").first().selectOption("-");
     await page.getByRole("button", { name: es ? "Pedírselo a los agentes" : "Ask agents" }).click();
     // On the board it says nothing can take it yet; its whole card is on the list.
     await expect(page.locator("article", { hasText: titulo }).locator("select")).toBeVisible();
