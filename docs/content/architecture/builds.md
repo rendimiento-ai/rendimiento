@@ -128,14 +128,14 @@ If no daemon is ready, builds fall back to `BUILDKIT_ADDR`. Daemons on nodes tha
 
 ## Keeping the registry small {#keeping-the-registry-small}
 
-Every build pushes an image, and every push of a build cache replaces the one before; the registry keeps them all. In October 2026 its disk filled (98 GB): every push failed with *500 Internal Server Error*, so runs failed at random, after their tests had passed. What filled it was mostly old **build caches**: each push left the previous cache's manifest behind, and the registry's garbage collector counts every manifest as alive.
+Every build pushes an image, and every push of a build cache replaces the one before; the registry keeps them all. In October 2026 its disk filled (98 GB): every push failed with *500 Internal Server Error*, so runs failed at random, after their tests had passed. What filled it was mostly old **build caches**: each push left the previous cache's manifest behind, and the registry's garbage collector counts every manifest as alive. In December 2026 it filled again: each branch had kept its own cache, and nothing removed them once the branch merged (700 of them, idle for more than a week).
 
 With `REGISTRY_CLEANUP=true`, the leader cleans the registry every night (`REGISTRY_CLEANUP_AT`, 03:30 by default, in `PUBLIC_STATS_TZ`), in `internal/registro`:
 
 1. It gathers what must stay: every image a workload in the cluster names (pods, and deployments, stateful sets, daemon sets, replica sets, cron jobs and jobs, running or not) and the images of each app's last 10 releases, so a rollback always finds its images.
 2. It reads the registry's storage, through its pod: every tag with its date, every manifest, and what each index lists.
-3. Per repository it keeps the newest `REGISTRY_KEEP` build tags (10), every tag that is not a build tag (`latest`, `buildcache` and the branches' `buildcache-…`, a version), and everything in use. It removes the other tags, and every manifest that no kept tag, workload or index points to.
-4. It repairs empty manifest links (a push cut short by a full disk leaves them, and they stop the garbage collector), then runs `registry garbage-collect`, which frees the layers nothing points to any more.
+3. Per repository it keeps the newest `REGISTRY_KEEP` build tags (10), each branch's cache (`buildcache-<branch>-<hash>`) for a week after its last push, every other tag (`latest`, main's `buildcache`, a version), and everything in use. It removes the other tags, and every manifest that no kept tag, workload or index points to. A branch quiet for longer than a week builds again from main's cache.
+4. It removes them first, then repairs the empty manifest links that stay (a push cut short by a full disk leaves them, and they stop the garbage collector), then runs `registry garbage-collect`, which frees the layers nothing points to any more. Removing comes first because a repair writes a file: on a full disk it failed and stopped the cleanup before it made any room.
 
 It waits while builds run (a layer pushed during the collection, before its manifest, would look like garbage), for up to four hours. A failure, or a disk still over 80% full afterwards, shows on the [Problems](../guide/problems.md) page.
 

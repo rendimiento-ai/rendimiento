@@ -1,0 +1,1 @@
+- **Image registry:** the nightly cleanup now removes each branch's build cache (`buildcache-<branch>-<hash>`) a week after its last push; they used to stay forever and filled the registry's disk. It also removes before it repairs, so a full disk no longer stops it.
