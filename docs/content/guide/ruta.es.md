@@ -16,6 +16,23 @@ Lo vivido existe porque un agente solo sabe lo que alguien escribió, no lo que 
 
 No se pierde nada: una edición conserva la versión anterior, y *Archivar* esconde una entrada sin borrarla.
 
+## Categorías {#categories}
+
+Cada encargo y cada entrada (salvo lo vivido) puede tener una **categoría**, su tema principal, para encontrar y ordenar el trabajo por tema. La lista es la misma para todos:
+
+| Categoría | Qué va ahí | Nombre para los agentes |
+|---|---|---|
+| **Seguridad** | secretos, vulnerabilidades, permisos, accesos | `seguridad` |
+| **Interfaz y experiencia** | pantallas, diseño, textos, accesibilidad | `interfaz` |
+| **Confiabilidad** | fallas, recuperación, respaldos, resultados equivocados | `confiabilidad` |
+| **Velocidad y capacidad** | desempeño, cuánto cabe, disco y cachés | `velocidad` |
+| **Clúster e infraestructura** | nodos, k3s, DNS, certificados, imágenes | `infraestructura` |
+| **Pruebas e integración** | CI, pruebas, la cola de integración, ramas, GitOps | `integracion` |
+| **Agentes e IA** | agentes, modelos, herramientas de MCP, encargos y la Ruta | `agentes` |
+| **Libro y documentación** | el libro y demás documentación | `libro` |
+
+Las etiquetas libres se quedan como están, junto a ella. Sobre el índice de la Ruta y sobre **Encargos**, una fila de botones cuenta cada categoría y, al presionar uno, muestra solo esa (**Sin categoría** muestra las que todavía no tienen); el índice guarda la elección en su dirección (`?categoria=`), para poder enlazarla. La categoría de una entrada se escoge en su formulario; una que se escribe sin ella la toma de su primera etiqueta que nombra una categoría (`cotija` o `diseño` dan *Interfaz y experiencia*, `k3s` da *Clúster e infraestructura*). Las entradas de antes de las categorías se clasificaron así una vez. La categoría de un encargo nuevo la propone el estimador, en la misma llamada en que califica su dificultad, salvo que la persona haya escogido una al pedirlo; se cambia ahí mismo en la tarjeta, y la historia del encargo dice quién la cambió. Un encargo que sale de una plática sobre una entrada toma la categoría de esa entrada.
+
 ## Entradas de una aplicación {#entries-about-an-app}
 
 Un pendiente o una decisión puede decir de qué **aplicación** trata (el campo opcional `app`). La Ruta sigue siendo una sola; la entrada simplemente sale también en la [libreta](libreta.md) de esa aplicación, la lista de lo que se pidió para ella y si ya se hizo. Una entrada de una aplicación puede nombrar las **ramas** en que se trabaja (`rama`), para que su estado salga de sus ejecuciones, su integración y su versión, y se puede **dejar de lado** con su porqué (`descartado`), que la libreta muestra como *descartado* (o con **Descartar** en su tarjeta ahí). Una rama también se liga sola: una confirmación subida a ella con una línea `Ruta: 150` nombra esa entrada, y una rama que un agente ejecuta en su cargo responde a las entradas de esa aplicación que escribió o cambió en el cargo ([qué ramas son de un pedido](libreta.md#which-branches-belong-to-a-request)). El historial guarda también la aplicación de una entrada y su porqué de dejarla de lado, como sus demás campos. **Anotar un pedido**, en la pestaña Libreta de una aplicación, escribe un pendiente con la aplicación ya puesta. Una entrada de una aplicación que la persona no puede ver se le esconde, igual que una etiquetada con ella.
@@ -127,11 +144,11 @@ El cliente de un agente lista las herramientas, y lo que responde cada una (su e
 | Herramienta | Hace | Llave |
 |---|---|---|
 | `ruta_inicio` | las últimas entregas, los pendientes abiertos, lo reciente, las lecciones confirmadas y el cargo abierto del agente | cualquiera |
-| `ruta_buscar` | busca por texto y por tipo | cualquiera |
+| `ruta_buscar` | busca por texto, por tipo y por categoría (`categoria`; `ninguna` para las que no tienen) | cualquiera |
 | `ruta_leer` | una entrada completa; de un pendiente, sus ramas y quién lo tiene | cualquiera |
 | `cargo_tomar` | toma un cargo con un propósito y los pendientes que va a hacer (`entradas`): dice cuáles ya parecen hechos o los tiene otro agente | colaborador |
-| `ruta_anotar` | agrega una decisión, un manual, un pendiente o una nota; con `app`, de esa aplicación (sale en su libreta), y con `rama`, la rama en que se trabaja | colaborador, con cargo |
-| `ruta_actualizar` | cambia una entrada o su `app`, marca un pendiente como hecho, liga una rama más (`rama`) o la deja de lado con su porqué (`descartado`) | colaborador, con cargo |
+| `ruta_anotar` | agrega una decisión, un manual, un pendiente o una nota; con `app`, de esa aplicación (sale en su libreta), con `rama`, la rama en que se trabaja, y con `categoria`, su [categoría](#categories) | colaborador, con cargo |
+| `ruta_actualizar` | cambia una entrada, su `app` o su `categoria`, marca un pendiente como hecho, liga una rama más (`rama`) o la deja de lado con su porqué (`descartado`) | colaborador, con cargo |
 | `cargo_entregar` | entrega el cargo | colaborador, con cargo |
 | `comentarios_leer` | los comentarios de un cargo o un encargo, con las respuestas de los agentes | cualquiera |
 | `avisos_esperar` | esperar un comentario sobre su trabajo o el final de una ejecución de sus encargos | cualquiera |

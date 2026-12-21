@@ -20,6 +20,8 @@ type NewEncargo struct {
 	Body  string `json:"body"`
 	App   string `json:"app"`
 	RunID *int64 `json:"runId"`
+	// Categoria is its main theme ("" leaves it to the estimator).
+	Categoria string `json:"categoria"`
 }
 
 // EncargoEnLista is an encargo as the Ruta's list shows it: a delivered one
@@ -60,11 +62,17 @@ const choquesWait = 2 * time.Second
 // listEncargos lists the open encargos, the most recently changed first
 // (?all=1: also reviewed and cancelled; ?limit=: how many, 100 when it
 // says none, so the page can ask for more; ?entregas=1: where the work of
-// each delivered one is, which may ask the forja).
+// each delivered one is, which may ask the forja; ?categoria=: only the
+// ones of a category, "ninguna" for those without one).
 func (s *Server) listEncargos(w http.ResponseWriter, r *http.Request, _ string) {
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 	if limit <= 0 || limit > store.MaxEncargos {
 		limit = 100
+	}
+	cat, ok := categoriaDeConsulta(r.URL.Query().Get("categoria"))
+	if !ok {
+		httpError(w, http.StatusBadRequest, "unknown category")
+		return
 	}
 	list, err := s.Store.ListEncargos(r.Context(), orgOf(r), r.URL.Query().Get("all") != "1", limit)
 	if err != nil {
@@ -73,6 +81,9 @@ func (s *Server) listEncargos(w http.ResponseWriter, r *http.Request, _ string) 
 	}
 	out := []EncargoEnLista{}
 	for _, e := range list {
+		if cat != nil && e.Categoria != *cat {
+			continue
+		}
 		if accessOf(r).Sees(e.App) { // an app whose list leaves the person out
 			out = append(out, EncargoEnLista{Encargo: e})
 		}
@@ -193,6 +204,10 @@ func (s *Server) createEncargo(w http.ResponseWriter, r *http.Request, login str
 		httpError(w, http.StatusBadRequest, "this looks like it contains a secret; say where it lives instead of its value")
 		return
 	}
+	if !store.CategoriaValida(in.Categoria) {
+		httpError(w, http.StatusBadRequest, "unknown category")
+		return
+	}
 	var run *store.Run
 	if in.RunID != nil {
 		var err error
@@ -242,7 +257,7 @@ func (s *Server) createEncargo(w http.ResponseWriter, r *http.Request, login str
 			}
 		}
 	}
-	e, err := s.Store.CreateEncargo(r.Context(), store.Encargo{Title: in.Title, Body: in.Body, App: in.App, RunID: in.RunID, CreatedBy: login, OrgID: orgOf(r)})
+	e, err := s.Store.CreateEncargo(r.Context(), store.Encargo{Title: in.Title, Body: in.Body, App: in.App, RunID: in.RunID, CreatedBy: login, OrgID: orgOf(r), Categoria: in.Categoria})
 	if err != nil {
 		httpError(w, http.StatusInternalServerError, err.Error())
 		return

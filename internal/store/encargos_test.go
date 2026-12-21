@@ -109,10 +109,10 @@ func TestEncargoEstimate(t *testing.T) {
 	if _, err := s.RouteEncargo(ctx, b.ID, "p0dxD", RouteLocal); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SaveEstimate(ctx, a.ID, 2, 440_000, "un texto", RoutePlatform); err != nil {
+	if err := s.SaveEstimate(ctx, a.ID, 2, 440_000, "un texto", RoutePlatform, ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SaveEstimate(ctx, b.ID, 1, 110_000, "otro", RoutePlatform); err != nil {
+	if err := s.SaveEstimate(ctx, b.ID, 1, 110_000, "otro", RoutePlatform, ""); err != nil {
 		t.Fatal(err)
 	}
 	if waiting(a.ID) || waiting(b.ID) {
@@ -157,8 +157,8 @@ func TestEncargosForTheCoder(t *testing.T) {
 	easy, _ := s.CreateEncargo(ctx, Encargo{Title: "codigo-facil", App: "tienda", CreatedBy: "p0dxD", OrgID: org.ID})
 	hard, _ := s.CreateEncargo(ctx, Encargo{Title: "codigo-dificil", App: "tienda", CreatedBy: "p0dxD", OrgID: org.ID})
 	noApp, _ := s.CreateEncargo(ctx, Encargo{Title: "codigo-sin-app", CreatedBy: "p0dxD", OrgID: org.ID})
-	_ = s.SaveEstimate(ctx, easy.ID, 1, 110_000, "", RoutePlatform)
-	_ = s.SaveEstimate(ctx, hard.ID, 8, 7_000_000, "", RouteLocal)
+	_ = s.SaveEstimate(ctx, easy.ID, 1, 110_000, "", RoutePlatform, "")
+	_ = s.SaveEstimate(ctx, hard.ID, 8, 7_000_000, "", RouteLocal, "")
 	next := func() int64 {
 		for {
 			e, err := s.EncargoForCoder(ctx)
@@ -230,9 +230,9 @@ func TestEncargosOfTheSystem(t *testing.T) {
 	written, _ := s.CreateEncargo(ctx, Encargo{Title: "sistema-escrito", App: "tienda", CreatedBy: "p0dxD", OrgID: org.ID})
 	fix, _ := s.CreateEncargo(ctx, Encargo{Title: "Fix run #987654 of tienda", App: "tienda", RunID: &run, CreatedBy: "agente diagnosticador", ByAgent: true, OrgID: org.ID})
 	dear, _ := s.CreateEncargo(ctx, Encargo{Title: "sistema-caro", App: "tienda", RunID: &run, CreatedBy: "agente diagnosticador", ByAgent: true, OrgID: org.ID})
-	_ = s.SaveEstimate(ctx, written.ID, 2, 12_000, "", RoutePlatform)
-	_ = s.SaveEstimate(ctx, fix.ID, 4, 50_000, "", RoutePlatform)
-	_ = s.SaveEstimate(ctx, dear.ID, 9, 900_000, "", RouteLocal)
+	_ = s.SaveEstimate(ctx, written.ID, 2, 12_000, "", RoutePlatform, "")
+	_ = s.SaveEstimate(ctx, fix.ID, 4, 50_000, "", RoutePlatform, "")
+	_ = s.SaveEstimate(ctx, dear.ID, 9, 900_000, "", RouteLocal, "")
 	if err := s.SetCodeAgent(ctx, org.ID, CodeAgentSystem, "p0dxD"); err != nil {
 		t.Fatal(err)
 	}

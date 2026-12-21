@@ -317,6 +317,35 @@ func (s *Server) setEncargoApp(w http.ResponseWriter, r *http.Request, login str
 	s.encargoAnswer(w, e, err)
 }
 
+// setEncargoCategoria is a person's choice of an encargo's category (Ruta
+// 277), in any state: "" leaves it without one.
+func (s *Server) setEncargoCategoria(w http.ResponseWriter, r *http.Request, login string) {
+	id, ok := s.encargoID(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		Categoria string `json:"categoria"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	in.Categoria = strings.TrimSpace(in.Categoria)
+	if !store.CategoriaValida(in.Categoria) {
+		httpError(w, http.StatusBadRequest, "unknown category")
+		return
+	}
+	if e, err := s.Store.Encargo(r.Context(), id); err == nil && !s.mayActOn(r, e.App) {
+		httpError(w, http.StatusForbidden, "your role here does not allow this; ask an administrator")
+		return
+	}
+	e, err := s.Store.SetEncargoCategoria(r.Context(), id, login, in.Categoria)
+	if err == nil {
+		s.Log.Info("encargo category chosen", "id", id, "categoria", in.Categoria, "by", login)
+	}
+	s.encargoAnswer(w, e, err)
+}
+
 // stopEncargo asks the platform's coding agent to stop the encargo it
 // does: it gives it back to the person with what it did.
 func (s *Server) stopEncargo(w http.ResponseWriter, r *http.Request, login string) {

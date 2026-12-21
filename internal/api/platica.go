@@ -665,13 +665,14 @@ func (s *Server) encargosDePlatica(w http.ResponseWriter, r *http.Request, login
 			prev := made[d-1]
 			b.WriteString(say.say("\n**Después de:** el encargo #%d «%s»; hágalo cuando ese esté hecho.\n", "\n**After:** encargo #%d «%s»; do it once that one is done.\n", prev.ID, prev.Title))
 		}
-		enc, err := s.Store.CreateEncargo(ctx, store.Encargo{Title: x.Titulo, Body: b.String(), App: x.App, CreatedBy: login, OrgID: org})
+		// It takes the category of the entry it was talked over from (Ruta 277).
+		enc, err := s.Store.CreateEncargo(ctx, store.Encargo{Title: x.Titulo, Body: b.String(), App: x.App, CreatedBy: login, OrgID: org, Categoria: e.Categoria})
 		if err != nil {
 			httpError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
 		cost, route := est.Precio(ctx, set, x.Dificultad)
-		if err := s.Store.SaveEstimate(ctx, enc.ID, x.Dificultad, cost, say.say("Lo estimó la plática que lo propuso.", "Estimated by the conversation that proposed it."), route); err != nil {
+		if err := s.Store.SaveEstimate(ctx, enc.ID, x.Dificultad, cost, say.say("Lo estimó la plática que lo propuso.", "Estimated by the conversation that proposed it."), route, ""); err != nil {
 			httpError(w, http.StatusInternalServerError, err.Error())
 			return
 		}

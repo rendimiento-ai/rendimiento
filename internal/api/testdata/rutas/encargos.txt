@@ -17,6 +17,7 @@ POST /api/encargos/{id}/actualizar org collaborator
 POST /api/encargos/{id}/answer org collaborator
 POST /api/encargos/{id}/app org collaborator
 POST /api/encargos/{id}/cancel org collaborator
+POST /api/encargos/{id}/categoria org collaborator
 POST /api/encargos/{id}/estimate org collaborator
 POST /api/encargos/{id}/pass org collaborator
 POST /api/encargos/{id}/review org collaborator
