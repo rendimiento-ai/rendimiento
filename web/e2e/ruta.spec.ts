@@ -33,7 +33,7 @@ test("the Ruta on a phone: For you, an encargo without its app, the agent and th
     await page.locator("form.nuevo-encargo select").first().selectOption("-");
     await page.getByRole("button", { name: es ? "Pedírselo a los agentes" : "Ask agents" }).click();
     // On the board it says nothing can take it yet; its whole card is on the list.
-    await expect(page.locator("article", { hasText: titulo }).locator("select")).toBeVisible();
+    await expect(page.locator("article", { hasText: titulo }).locator("select[id^=\"app-de-\"]")).toBeVisible();
     await page.getByRole("button", { name: es ? "Lista" : "List", exact: true }).click();
     const card = page.locator("article.encargo-tarjeta", { hasText: titulo });
     await expect(card).toBeVisible();
