@@ -52,6 +52,29 @@ const agente = {
   ],
   hechos: [{ id: 1, at: hace(90000), tipo: "demonio", nodo: "nodo-b", accion: "reiniciar-demonio", objetivo: "ci/buildkitd-1", datos: { pod: "buildkitd-1" }, por: "prueba", ok: true }],
 };
+const cache = (nombre: string, gib: number, horas: number, otros = {}) => ({ nombre, bytes: gib * GiB, usada: hace(horas * 3600), ...otros });
+const disco = (nodo: string, librePct: number, otros = {}) => ({ nodo, guarda: false, motivos: [], librePct, deMetricas: true, total: 0, libre: 0, caches: [], ocupan: 0, recuperable: 0, restos: 0, ajenas: 0, ajenasBytes: 0, ...otros });
+/** The CI caches: a node «a ratos» under the floor, with the maintenance off, as it starts. */
+export const caches = {
+  ajuste: { encendido: false, metaPct: 25, disparoPct: 20 }, pisoPct: 15,
+  nodos: [
+    disco("nodo-a", 61), disco("nodo-b", 10), disco("nodo-c", 44, { motivos: ["cordoned"] }), disco("nodo-gpu", 72, { motivos: ["busy"] }),
+    disco("nodo-escritorio", 14.2, {
+      guarda: true, motivos: ["disk"], total: 220 * GiB, libre: 31.2 * GiB, medidaAt: hace(900), ocupan: 31 * GiB, recuperable: 24 * GiB, ajenas: 1, ajenasBytes: 2 * GiB,
+      caches: [
+        cache("cache-tienda-vieja", 12, 120, { sugerida: true }),
+        cache("cache-tienda-web", 12, 30, { app: "tienda", paso: "web:test", lugar: 1, sugerida: true }),
+        cache("cache-api-clima-api-2-1f3a9c0e", 7, 0.1, { app: "api-clima", paso: "api:test", lugar: 2, enUso: true }),
+      ],
+    }),
+  ],
+  volumenes: [{ nombre: "cache-tienda-web", app: "tienda", bytes: 10 * GiB }, { nombre: "cache-api-clima-api", app: "api-clima", bytes: 10 * GiB }],
+  buildkit: [{ demonio: "buildkitd-a-ratos-0", nodo: "nodo-escritorio", total: 19 * GiB, recuperable: 15 * GiB, medidaAt: hace(900) }],
+  tareas: [{
+    id: 4, nodo: "nodo-escritorio", que: "limpiar", sola: false, por: "prueba", metaBytes: 0, estado: "hecha", pedidaAt: hace(90000), terminadaAt: hace(89900),
+    resultado: { total: 220 * GiB, antes: 30 * GiB, despues: 36 * GiB, caches: [{ nombre: "cache-ida", bytes: 6 * GiB, motivo: "borrada" }, { nombre: "cache-tienda-web", bytes: 0, motivo: "en-uso" }] },
+  }],
+};
 const externos = (es: boolean) => ({
   externas: 2, puedeProbar: true,
   dependencias: [
@@ -78,6 +101,7 @@ export async function llenar(page: Page, es: boolean, otros: { me?: Record<strin
   });
   await page.route("**/api/environment/nodes/*/cifras", (r) => r.fulfill({ json: cifras(decodeURIComponent(r.request().url().split("/").at(-2)!)) }));
   await json("**/api/environment/agente", agente);
+  await json("**/api/environment/caches", caches);
   await json("**/api/environment/externos", externos(es));
   await json("**/api/servidores", { disponible: true, servidores: [servidor] });
   const run = { appId: 1, sha: "0123456789abcdef", branch: "main", event: "push", deploy: true, message: "", createdAt: hace(200), startedAt: hace(180) };

@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { api, envApi, infraApi, session, timeAgo, type CapacityView, type Corriendo, type EnvCheck, type EnvNode, type EnvReport, type EnvStatus } from "../api";
 import { useAncla } from "../components/ancla";
 import { AgenteInfraSeccion, hechoTexto, porQue, tituloHallazgo } from "../components/agente_infra";
+import { CachesCapacidad, CachesNodoPanel } from "../components/caches-ci";
 import { EsqBloques } from "../components/esqueleto";
 import { TablaExternos } from "../components/externos";
 import { NoExiste } from "../components/falla";
@@ -21,7 +22,7 @@ type Parte = "nodos" | "capacidad" | "red";
 const RUTA = "/infraestructura";
 const direccion: Record<Parte, string> = { nodos: RUTA, capacidad: `${RUTA}?parte=capacidad`, red: `${RUTA}?parte=red` };
 /** The parts an address can name by its anchor alone (the ones the Environment page had). */
-const deAncla: Record<string, Parte> = { "#agente-infra": "nodos", "#limites": "capacidad", "#servidores": "red", "#externos": "red" };
+const deAncla: Record<string, Parte> = { "#agente-infra": "nodos", "#limites": "capacidad", "#caches": "capacidad", "#servidores": "red", "#externos": "red" };
 
 export function parteDe(search: string, hash: string): Parte {
   const p = new URLSearchParams(search).get("parte");
@@ -185,6 +186,7 @@ function Volver() {
 function FichaNodo({ r, nombre, cap }: { r: EnvReport; nombre: string; cap?: CapacityView }) {
   const n = r.nodes.find((x) => x.name === nombre);
   const { data: c, error } = usePoll(() => envApi.cifrasNodo(nombre), [nombre], 60000);
+  useAncla(useLocation().hash.slice(1), !!n);
   const { data: agente } = usePoll(() => infraApi.ver().catch(() => undefined), [], 60000);
   if (!n) {
     return (
@@ -245,6 +247,7 @@ function FichaNodo({ r, nombre, cap }: { r: EnvReport; nombre: string; cap?: Cap
               <div className="infra24-comando"><code>{comando}</code><CopyButton text={comando} className="small" /></div>
             </details>
           </Panel>
+          <Panel titulo={t("Disk and CI caches")} id="caches"><CachesNodoPanel nodo={n.name} /></Panel>
           {n.aRatos && (
             <Panel titulo={t("On only sometimes")}>
               <div className="infra24-caja">
@@ -337,6 +340,7 @@ function ParteCapacidad({ r, cap, ci, onSaved }: { r: EnvReport; cap?: CapacityV
           ))}
         </Panel>
       )}
+      <Panel titulo={t("Disk and CI caches")} id="caches"><CachesCapacidad rutaNodo={rutaNodo} /></Panel>
       <div id="limites"><Capacidad nodes={r.nodes} onSaved={onSaved} /></div>
     </>
   );

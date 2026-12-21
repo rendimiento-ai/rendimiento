@@ -15,7 +15,8 @@ export function esperaNodo(text?: string) {
   return { text: [...lines.slice(0, start + 1), ...lines.slice(end)].join("\n"), snapshot: current ? lines[end - 1].slice(prefix.length) : undefined };
 }
 
-function motivo(code: string) {
+/** Why a node takes no step, in words: the taquilla's codes, and the two only its page has (tests off, busy). */
+export function motivo(code: string) {
   switch (code) {
     case "cpu": return t("Insufficient CPU");
     case "memory": return t("Insufficient memory");
@@ -27,6 +28,8 @@ function motivo(code: string) {
     case "disk": return t("Less than 15% disk space free for caches");
     case "pressure": return t("Node reports disk pressure");
     case "arch": return t("Image architecture could not be confirmed");
+    case "tests": return t("Tests turned off on its switches");
+    case "busy": return t("Too full now: new steps and builds go to other nodes until it eases.");
     default: return "";
   }
 }
