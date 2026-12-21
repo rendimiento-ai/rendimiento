@@ -9,6 +9,10 @@ export default {
   "The encargo is estimated first: how hard it is and what the platform's AI would spend. You see it before anyone starts.": "El encargo se estima primero: qué tan difícil es y cuánto gastaría la IA de la plataforma. Usted lo ve antes de que alguien empiece.",
   "e.g. Find out why analizar-accion fails": "p. ej. Averiguar por qué falla analizar-accion",
   "What you know, where to look, and how to tell it is done.": "Lo que sabe, dónde mirar y cómo saber que quedó.",
+  // Decision 319 where work is asked for and reviewed (components/pueblo-vivo.tsx; its questions go through a variable).
+  "What does the person need to understand or do?": "¿Qué necesita entender o hacer la persona?",
+  "Before merging: what changed for the person, how was it checked, and what can they do if it fails? For an internal change, the guarantee it keeps and its test are enough.": "Antes de integrar: ¿qué cambió para la persona, cómo se comprobó y qué puede hacer si falla? En un cambio interno basta la garantía que conserva y su prueba.",
+  "Decision #{n}: a living town": "Decisión #{n}: un pueblo vivo",
   "Ask agents": "Pedírselo a los agentes",
   "waiting on": "espera la",
   "about": "sobre la",

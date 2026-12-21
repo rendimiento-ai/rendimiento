@@ -10,6 +10,7 @@ import { Busca24, G24, Segmentos24 } from "../cotija/Piezas24";
 import { t, tn } from "../i18n";
 import { OrdenSugerido } from "./choques";
 import { doingText } from "./cola";
+import { PuebloVivo } from "./pueblo-vivo";
 import { ColaLinea } from "./cola-integra";
 import { porTrabajo } from "./comentarios";
 import { apagado } from "./conexion-aviso";
@@ -52,6 +53,7 @@ function NuevoEncargo({ onCreated, onClose }: { onCreated: () => void; onClose: 
       </label>
       <label className="field"><span>{t("Detail")}</span>
         <textarea rows={3} value={body} onChange={(e) => setBody(e.target.value)} placeholder={t("What you know, where to look, and how to tell it is done.")} />
+        <PuebloVivo momento="pedir" />
       </label>
       <ErrorBox error={err} />
       <div className="et-acciones">

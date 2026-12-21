@@ -79,6 +79,10 @@ type Check struct {
 	Fix string `json:"fix,omitempty"`
 	// Off is an optional integration that is not set up (and need not be).
 	Off bool `json:"off,omitempty"`
+	// Guide is the book's page on it, from the book's root
+	// ("environment/deploy/#cluster-certificates"): the page links it in the
+	// reader's language.
+	Guide string `json:"guide,omitempty"`
 }
 
 // Option is one choice for a provider slot; unavailable ones are on the roadmap.
@@ -224,6 +228,10 @@ type Config struct {
 	// Encabezados: the apps' ingresses carry their security headers
 	// (ENCABEZADOS_INGRESS=1, encargo 166).
 	Encabezados bool
+	// CertificadoAPI says when the API server's certificate expires
+	// (CertificadoAPI(cfg), Ruta 299). nil: the page has no check for the
+	// cluster's certificates.
+	CertificadoAPI func(ctx context.Context) (time.Time, error)
 }
 
 // Forja is a GitLab or a Bitbucket workspace connected: its kind ("gitlab",

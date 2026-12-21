@@ -30,6 +30,10 @@ export function informe(es: boolean) {
     ddns: { enabled: true, ip: "203.0.113.10", checkedAt: hace(60), changedAt: hace(900000) },
     checks: [
       check("github", "Integrations", "GitHub", d("the app is installed in example", "la aplicación está instalada en example")),
+      check("cluster-certificates", "Cluster", d("Cluster certificates", "Certificados del clúster"), d("they expire on 2027-07-18, in 210 days", "vencen el 2027-07-18, en 210 días"), {
+        required: false, guide: "environment/deploy/#cluster-certificates",
+        details: [d("k3s renews them when it restarts with less than 120 days left, and warns on the node before then.", "k3s los renueva al reiniciarse cuando les quedan menos de 120 días, y antes avisa en el nodo.")],
+      }),
       check("storage", "Cluster", d("Persistent storage", "Almacenamiento persistente"), d("apps with volumes use longhorn", "las aplicaciones con volúmenes usan longhorn")),
       check("dns", "Networking", "DNS", d("2 zones answer", "2 zonas responden")),
       check("cert-manager", "TLS", "cert-manager", d("ready", "listo")),

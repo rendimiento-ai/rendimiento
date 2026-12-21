@@ -40,6 +40,9 @@ test("the inbox: merge the clean ones in order, Renovate together, the limit per
 
   await page.goto("/integrar");
   await expect(page.locator("main h1")).toHaveText(es ? "Para integrar" : "To merge");
+  // Decision 319's question for reviewing (Ruta 320), with a link to the decision in the Ruta.
+  await expect(page.getByText(es ? "Antes de integrar: ¿qué cambió para la persona" : "Before merging: what changed for the person")).toBeVisible();
+  await expect(page.getByRole("link", { name: es ? "Decisión #319: un pueblo vivo" : "Decision #319: a living town" })).toHaveAttribute("href", "/ruta?entrada=319");
   const pregon = page.getByRole("region", { name: es ? "Integrar las limpias" : "Merge the clean ones" });
   const pregonero = page.getByRole("region", { name: "El Pregonero" });
   await expect(pregonero).toContainText("Cuatro entran limpias; Grupos cambia la base de datos.");

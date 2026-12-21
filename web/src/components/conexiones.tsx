@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { envApi, session, timeAgo, type EnvCheck, type EnvProvider, type EnvReport, type EnvStatus } from "../api";
 import { Ficha24, Ir24, Panel24, Pliegue24, Sello24, type Dib, type Tono } from "../cotija/Entorno24";
-import { t, tn } from "../i18n";
+import { lang, t, tn } from "../i18n";
 import { Forjas } from "./forjas";
 
 // What the platform connects to, on the Environment page: who answers, and what can be done with each one.
@@ -20,6 +20,9 @@ const diasHasta = (when: string) => Math.floor((new Date(when).getTime() - Date.
 
 /** A key expires within the 30 days the page warns about (llaves.Aviso). */
 const venceProximo = (when?: string) => !!when && diasHasta(when) < 30;
+
+/** A check's page in the book, in the reader's language. */
+export const libroDe = (guia: string) => (lang === "es" ? "https://aprende.rendimiento.ai/" : "https://learn.rendimiento.ai/") + guia;
 
 /** The connection whose fold opens for each check (the «See» of what needs you). */
 export const conexionDe: Record<string, string> = {
@@ -138,7 +141,7 @@ function DynamicDNS({ ddns, onSynced }: { ddns: NonNullable<EnvReport["ddns"]>; 
  */
 export function CheckRow({ c }: { c: EnvCheck }) {
   const [open, setOpen] = useState(c.status !== "ok");
-  const hasMore = (c.details?.length ?? 0) > 0 || !!c.fix;
+  const hasMore = (c.details?.length ?? 0) > 0 || !!c.fix || !!c.guide;
   return (
     <div className="env-check">
       <div className="row between" style={{ cursor: hasMore ? "pointer" : undefined }} onClick={() => hasMore && setOpen(!open)}>
@@ -167,6 +170,7 @@ export function CheckRow({ c }: { c: EnvCheck }) {
               <pre className="file" style={{ whiteSpace: "pre-wrap" }}>{c.fix}</pre>
             </div>
           )}
+          {c.guide && <div className="small" style={{ marginTop: 8 }}><a href={libroDe(c.guide)} target="_blank" rel="noreferrer">{t("In the book")}</a></div>}
         </div>
       )}
     </div>

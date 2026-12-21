@@ -12,6 +12,7 @@ import { Plaza24 } from "../cotija/Plaza24";
 import { t, tn } from "../i18n";
 import { useConexion } from "../conexion";
 import { apagado, PorQueApagado } from "../components/conexion-aviso";
+import { PuebloVivo } from "../components/pueblo-vivo";
 
 /** What a branch touches, as a label. */
 const tocaLabel: Record<string, string> = {
@@ -237,6 +238,7 @@ export function Bandeja() {
   return (
     <Plaza24 lugar="integrar" linea={t("Compare what passed its tests with what will reach main.")}>
     <div className="bandeja">
+      <PuebloVivo momento="revisar" />
       <ErrorBox error={error} />
       {!data && !error && <EsqBandeja />}
       {data && (

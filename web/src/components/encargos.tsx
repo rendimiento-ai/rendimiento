@@ -17,6 +17,7 @@ import { EstimateBar } from "./boleta";
 import { useConexion } from "../conexion";
 import { apagado } from "./conexion-aviso";
 import { UsoLinea } from "./permisos";
+import { PuebloVivo } from "./pueblo-vivo";
 
 export const statusLabel: Record<EncargoStatus, string> = {
   pending: "Pending", taken: "Taken", waiting: "Waiting", asking: "Asks you", delivered: "Delivered", reviewed: "Reviewed", cancelled: "Dropped",
@@ -335,6 +336,7 @@ export function EncargoCard({ e, cola, onChange, chosen, onChoose, comentarios }
       {e.result && <div className="encargo-result"><TextoConFormato text={e.result} />
         {e.links.map((l) => <div key={l}><a className="small" href={l} target="_blank" rel="noreferrer">{l}</a></div>)}</div>}
       {e.status === "delivered" && e.delivery && <Entrega d={e.delivery} />}
+      {e.status === "delivered" && <PuebloVivo momento="revisar" />}
       {e.status === "delivered" && e.delivery?.choques && <ChoquesFila c={e.delivery.choques} onChange={onChange} />}
       {e.app && e.delivery?.cola && <ColaLinea app={e.app} branch="main" c={e.delivery.cola} />}
       {e.comment && pending && <p className="small"><strong>{t("Sent back:")}</strong> {e.comment}</p>}

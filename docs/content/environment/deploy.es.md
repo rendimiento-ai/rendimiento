@@ -398,6 +398,19 @@ En un clúster, la página Entorno dice primero cómo va todo (*Todo en marcha*,
 
 Los nodos uno por uno, la [Capacidad](#capacity), sus servidores propios, el agente de la infraestructura y [lo que sale de aquí](#what-leaves-here) están en la página Infraestructura. Las animaciones se detienen cuando el dispositivo pide menos movimiento.
 
+### Los certificados del clúster {#cluster-certificates}
+
+k3s emite sus propios certificados por 365 días: el del servidor de la API y el certificado de cliente de quien administra, que va en el kubeconfig. Cuando vencen, `kubectl` responde *You must be logged in to the server (the server has asked for the client to provide credentials)*. **Certificados del clúster**, en Entorno → **Todas las revisiones** (en Clúster), dice cuándo vencen: la plataforma lee la fecha del certificado del servidor de la API con un saludo TLS que confía en la CA del clúster. El certificado del kubeconfig no se ve desde dentro del clúster, pero k3s los emite y los renueva juntos, así que esa fecha vale por los dos. También muestra los avisos que k3s deja en un nodo (`CertificateExpirationWarning`) cuando a cualquiera de sus certificados, el del kubeconfig incluido, le falta poco para vencer, mientras Kubernetes los conserva.
+
+En k3s la revisión pide atención 120 días antes de la fecha, cuando reiniciar k3s ya los renueva, y es urgente desde 30 días antes o una vez vencidos. Las demás distribuciones reciben su aviso a 90 días y solo la fecha, sin los pasos de k3s. Su **Ver** (o el **+** de su renglón) muestra los pasos:
+
+1. En el nodo del plano de control, vea las fechas: `sudo k3s certificate check --output table`.
+2. Renuévelos. k3s renueva los certificados a los que les quedan menos de 120 días (90 antes de sus versiones de mayo de 2025) cada vez que arranca: `sudo systemctl restart k3s`. Para renovarlos todos ya: `sudo systemctl stop k3s && sudo k3s certificate rotate && sudo systemctl start k3s`.
+3. Vuelva a copiar el kubeconfig: `sudo cat /etc/rancher/k3s/k3s.yaml > ~/.kube/config && chmod 600 ~/.kube/config`.
+4. En otra computadora, copie ese archivo y cambie `127.0.0.1` por la dirección del nodo del plano de control.
+
+Una vez vencido el certificado del propio servidor de la API, puede que los pods de la plataforma tampoco lleguen al clúster, y que la página no cargue para decirlo: renuévelos antes de la fecha.
+
 ### Lo que sale de aquí {#what-leaves-here}
 
 «Autoalojado» solo es cierto si nada sale sin que usted lo sepa. En **Infraestructura → Red y servicios**, para los administradores, **Lo que sale de aquí** muestra todo con lo que habla la plataforma, un renglón por cosa: la forja y el inicio de sesión, la IA (un modelo local, Anthropic), el correo (Resend), el DNS y los certificados (Cloudflare), las [señales de vida](../guide/senales.md), la consulta de versiones nuevas, las fuentes de la web, el archivo de registros, la telemetría y las visitas. Cada renglón dice a dónde va, el ajuste que lo cambia, un enlace a su página en este libro y su estado:

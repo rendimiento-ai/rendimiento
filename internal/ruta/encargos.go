@@ -99,6 +99,10 @@ type EncargoOut struct {
 	// otros encargos listos de su aplicación choca y en qué archivos, y su
 	// turno para integrarlo (en encargo_leer y encargo_entregar).
 	Choques *ChoquesOut `json:"choques,omitempty"`
+	// PuebloVivo, in encargo_tomar and encargo_leer of an open encargo: the
+	// two questions of decision 319 to answer when starting and when
+	// delivering (Ruta 320).
+	PuebloVivo *PuebloVivoOut `json:"pueblo_vivo,omitempty"`
 }
 
 // SucesoOut is one step of an encargo's history.
@@ -170,13 +174,13 @@ type esperarOut struct {
 
 type entregarEncargoIn struct {
 	ID        int64    `json:"id" jsonschema:"el número del encargo"`
-	Resultado string   `json:"resultado" jsonschema:"qué hizo y cómo lo comprobó; qué debe revisar la persona"`
+	Resultado string   `json:"resultado" jsonschema:"qué cambió y cómo lo comprobó, y qué puede hacer la persona si falla (decisión 319); qué debe revisar"`
 	Enlaces   []string `json:"enlaces,omitempty" jsonschema:"la rama, la ejecución, la solicitud de cambios"`
 }
 
 type avanceIn struct {
 	ID    int64  `json:"id" jsonschema:"el número del encargo"`
-	Texto string `json:"texto" jsonschema:"en una o dos oraciones: qué hizo y qué sigue (al tomarlo, su plan)"`
+	Texto string `json:"texto" jsonschema:"en una o dos oraciones: qué hizo y qué sigue (al tomarlo, su plan y qué necesita entender o hacer la persona)"`
 	Rama  string `json:"rama,omitempty" jsonschema:"la rama en que trabaja, si ya hay una"`
 }
 
@@ -195,10 +199,10 @@ func (s *Server) addEncargoTools(srv herramientas, write bool) {
 		return
 	}
 	addTool(s, srv, &mcp.Tool{Name: "encargo_crear", Description: "Crea un encargo pendiente: algo que hay que hacer y que usted no va a hacer ahora (p. ej. una falla que encontró). Necesita un cargo abierto."}, s.encargoCrear)
-	addTool(s, srv, &mcp.Tool{Name: "encargo_tomar", Description: "Toma un encargo pendiente: queda a su nombre y nadie más lo puede tomar. Trabaje en la rama que dice «rama» (fix/… para un arreglo, feature/… para algo nuevo), así rendimiento la reconoce, y entréguela con su enlace. En seguida deje un avance con su plan (encargo_avance), y otro cada 30 minutos o al cambiar de paso: las personas lo ven en la fila de la Ruta, y para entregar hace falta al menos uno. Si el encargo nombra pendientes que ya parecen hechos o que tiene otro agente, se lo dice en antes_de_empezar. Necesita un cargo abierto."}, s.encargoTomar)
+	addTool(s, srv, &mcp.Tool{Name: "encargo_tomar", Description: "Toma un encargo pendiente: queda a su nombre y nadie más lo puede tomar. Trabaje en la rama que dice «rama» (fix/… para un arreglo, feature/… para algo nuevo), así rendimiento la reconoce, y entréguela con su enlace. En seguida deje un avance con su plan (encargo_avance), y otro cada 30 minutos o al cambiar de paso: las personas lo ven en la fila de la Ruta, y para entregar hace falta al menos uno. Si el encargo nombra pendientes que ya parecen hechos o que tiene otro agente, se lo dice en antes_de_empezar. En pueblo_vivo vienen las dos preguntas de la decisión 319: qué necesita entender o hacer la persona (dígalo en su plan) y qué contar al entregar. Necesita un cargo abierto."}, s.encargoTomar)
 	addTool(s, srv, &mcp.Tool{Name: "encargo_avance", Description: "Cuenta cómo va su encargo, en una o dos oraciones: qué hizo y qué sigue (al tomarlo, su plan), y la rama si ya hay. Sale en su historia y en la fila de la Ruta, junto a lo que trabajan los demás agentes. Deje uno al tomarlo y otro cada 30 minutos o al cambiar de paso: sin noticias en 30 minutos la fila lo marca, y a la hora se le avisa a la persona. Las ejecuciones de su rama las anota rendimiento solo. Necesita un cargo abierto."}, s.encargoAvance)
 	addTool(s, srv, &mcp.Tool{Name: "encargo_esperar", Description: "Espera a que termine una ejecución de CI de su encargo (hasta 50 segundos por llamada) y le dice cómo terminó. Si no terminó, vuelva a llamar. Úsela en vez de consultar una y otra vez."}, s.encargoEsperar)
-	addTool(s, srv, &mcp.Tool{Name: "encargo_entregar", Description: "Entrega su encargo: qué hizo, cómo lo comprobó, y los enlaces (rama, ejecución, solicitud de cambios). La persona lo revisa o lo devuelve con un comentario. Hace falta haber dejado al menos un avance (encargo_avance)."}, s.encargoEntregar)
+	addTool(s, srv, &mcp.Tool{Name: "encargo_entregar", Description: "Entrega su encargo: qué cambió, cómo lo comprobó, qué puede hacer la persona si falla (decisión 319; en un cambio interno, la garantía que se conserva y su prueba), y los enlaces (rama, ejecución, solicitud de cambios). La persona lo revisa o lo devuelve con un comentario. Hace falta haber dejado al menos un avance (encargo_avance)."}, s.encargoEntregar)
 	addTool(s, srv, &mcp.Tool{Name: "encargo_soltar", Description: "Suelta un encargo que no puede terminar, con el motivo; vuelve a quedar pendiente para otro."}, s.encargoSoltar)
 }
 
@@ -253,6 +257,7 @@ func (s *Server) encargoLeer(ctx context.Context, k store.AgentKey, in encargoIn
 	}
 	out := encargoOut(e, true)
 	out.Choques = s.choquesDe(ctx, k, e)
+	out.PuebloVivo = puebloVivo(e)
 	out.Comentarios, err = s.hiloEncargo(ctx, k, e.ID)
 	return out, err
 }
@@ -316,6 +321,7 @@ func (s *Server) encargoTomar(ctx context.Context, k store.AgentKey, in encargoI
 		return EncargoOut{}, err
 	}
 	out := encargoOut(taken, true)
+	out.PuebloVivo = puebloVivo(taken)
 	if out.Comentarios, err = s.hiloEncargo(ctx, k, taken.ID); err != nil {
 		return out, err
 	}
