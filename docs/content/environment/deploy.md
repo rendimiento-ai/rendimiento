@@ -492,7 +492,31 @@ The database, the secrets key, the mode and the role change only with Helm: with
 | BuildKit daemons | the `buildkit` add-on (`example/gitops/buildkit/`): a StatefulSet with one daemon per worker node, and one on a [node «a ratos»](#nodes-a-ratos) |
 | Railpack CLI image | `make railpack-image` from `deploy/railpack/Dockerfile`, checksum-pinned |
 | Railpack frontend | pulled by BuildKit from `ghcr.io/railwayapp/railpack-frontend` at the pinned version |
+| Mergiraf, in the platform's image | pinned by version and sha256 in `hack/mergiraf.sh`; a program of its own (GPL-3.0-only), about 80 MB (7.5 MB compressed) |
 | Clone and build client images | `alpine/git`, `moby/buildkit` (the client must match the daemon's version) |
+
+### CI caches on the nodes' disks {#ci-caches}
+
+A node with less than 15 % of its disk free takes no test with a cache, and what fills a [node «a ratos»](#nodes-a-ratos) is, as a rule, the caches themselves. **Disk and CI caches**, in **Infrastructure → Capacity** and on each node's page, shows:
+
+- **each node's free disk** (from node-exporter when the platform has `METRICS_URL`; without it, from the last measure) and **why a node takes no steps**, or not all of them, in the same words a [waiting step](../guide/builds.md#waiting-for-a-node) uses;
+- **the caches on a node «a ratos»**, the least used first: how big each one is, when a test last used it, and the app and step it belongs to. One that no step of the last 60 days has says so: its app or its step is gone, or changed its name;
+- **the caches kept in volumes**, apart: the storage decides which disks hold them, so they are counted on no node;
+- **each BuildKit daemon's cache**, what it holds and what it could let go, as the daemon itself says (`buildctl du`). It is only shown: BuildKit cleans by its own rules (its `gc` configuration), and rendimiento does not remove anything from it yet.
+
+The platform measures every 6 hours (every 30 minutes a node that is short of room), and when an administrator presses **Measure now**. A measure is a short pod on the node that only reads the folder.
+
+**Cleaning by hand.** On the node's page, **Choose what to remove…** marks the least used caches it takes to reach the target. Change the choice, look at the total, and confirm. Only administrators of the platform can, and the [bitácora](../architecture/security.md#the-bitacora) keeps who asked, what went and how much the disk got back. A cache that a test took meanwhile stays, and the result says why.
+
+**Cleaning by itself.** It starts **off**: the first time, look at what it would remove. Turned on, when a node «a ratos» falls under 20 % free it removes the least used caches until it has 25 %; both numbers change there. The room between them keeps it from cleaning again and again, and it waits an hour between two cleanings of a node. It does not depend on a test starting, so a node that stopped taking tests gets its room back and takes them again. When the caches are not enough, it says so: something else fills the disk.
+
+What it never touches, by hand or by itself:
+
+- a cache a step is using or has set aside, or one used after it was measured (nor, by itself, one used in the last hour);
+- anything in the folder that is not named as a CI cache, a symbolic link, or a folder with another disk mounted inside;
+- anything outside `/var/lib/rendimiento-cache`: that folder is all its pod can reach. Volumes, projects, backups and the coding agent's caches are not there.
+
+A cache removed is only time: its next test starts from zero and fills it again. A cleaning cut short (the platform restarted, the node turned off) leaves no half a cache where a test would find it, and the next one finishes it. Under *DiskPressure* the node takes no new pod, not even this one: free space there by hand first.
 
 ### Nodes «a ratos» {#nodes-a-ratos}
 
@@ -503,7 +527,7 @@ While it is on:
 - **Images get both halves.** The `buildkit` add-on keeps one daemon on it (`buildkitd-a-ratos`, cache in a folder of its own disk). A build makes its usual half on a daemon of the cluster's architecture and, at the same time, the other half there; the platform then writes one OCI index at the image's tag, so the image runs on any node. The build's log says so: `building the amd64 half on …` and `one image for arm64 and amd64`.
 - **Tests may run there, and prefer it,** when every image the test runs has that architecture (an image of the platform's registry is asked; a public one is taken to have it) and the test keeps no cache volume.
 - **Tests and tasks with a cache go there when it has room.** A cache volume (Longhorn's) does not reach a node «a ratos», so the step's cache there is a folder of the node's own disk, `/var/lib/rendimiento-cache/<cache>`, kept between runs like its BuildKit daemon's. The platform picks the node «a ratos» that is on, takes tests, has the step's images' architecture and has room for its CPU and memory now, the one with the most room, and pins the step to it; the log says `this step runs on … with its cache on that node's disk`. If it is not placed there within 2 minutes, the step goes as before, with its volume. Its *run tests* switch turns this off too.
-- **Its disk is watched.** A node «a ratos» with less than 15 % of its disk free keeps no test's cache: the kubelet's *DiskPressure* says so, and so does node-exporter's root filesystem when the platform has `METRICS_URL` (read once a minute; without it only *DiskPressure* counts). A full disk would make the kubelet evict every pod on it, its BuildKit daemon included. And each test placed there first cleans the folder: it touches its own cache and removes the caches no test has used in 7 days, those of apps that are gone or were renamed.
+- **Its disk is watched.** A node «a ratos» with less than 15 % of its disk free keeps no test's cache: the kubelet's *DiskPressure* says so, and so does node-exporter's root filesystem when the platform has `METRICS_URL` (read once a minute; without it only *DiskPressure* counts). A full disk would make the kubelet evict every pod on it, its BuildKit daemon included. And each test placed there first cleans the folder: it touches its own cache and removes the caches no test has used in 7 days, those of apps that are gone or were renamed. Its caches are seen and removed sooner from [Infrastructure](#ci-caches).
 - **If it is turned off mid-step,** the kubelet ends the step within its grace period (90 seconds) and the platform runs it again once on another node, with a note: `moved: … shut down`.
 
 While it is off, nothing waits for it: images are built for one architecture (the other half's failure is only a note), the Environment page draws its house asleep under a moon, and neither the nodes check nor Problems counts it, or its pods, as down.

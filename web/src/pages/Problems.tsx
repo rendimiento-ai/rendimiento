@@ -1,19 +1,20 @@
 // The Problems page: rendimiento's own warnings and errors from the last 30
-// days, repeats grouped: the list on the left (open ones first), the one
-// chosen on the right, with what happened and what to do. Problems about an
+// days, repeats grouped: one sheet each (open ones first), the one chosen
+// open in its place with what happened and what to do. Problems about an
 // app also show as a banner on its page (AppProblems).
-import { CabeceraCotija } from "../components/cotija";
-import "./problemas.css";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { useLayoutEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, session, timeAgo, type Problem, type SeRepara } from "../api";
 import { ErrorBox, usePoll } from "../components/ui";
 import { locale, t, tn } from "../i18n";
-import { EsqListaDetalle, Esqueleto, Hueso } from "../components/esqueleto";
+import { EsqRenglones } from "../components/esqueleto";
 import { useConexion } from "../conexion";
 import { apagado } from "../components/conexion-aviso";
 import { anotar } from "../uso";
 import { EvidenciaFallo } from "../components/evidencia";
+import { Ficha24, Ir24, Pliegue24 } from "../cotija/Entorno24";
+import { G24 } from "../cotija/Piezas24";
+import { Dato24, Hoja24, Plaza24 } from "../cotija/Plaza24";
 
 // The top bar's link lives apart, so the shell does not carry this page.
 export { ProblemsNavLink } from "../components/enlace-problemas";
@@ -192,8 +193,8 @@ function AskAgent({ p, appKnown }: { p: Problem; appKnown: boolean }) {
     <button className="primary" disabled={busy} title={t("Creates an encargo for an agent to take")} onClick={() => {
       setBusy(true);
       api.createEncargo({ title: title.length > 200 ? title.slice(0, 199) + "…" : title, body, app: appKnown ? p.app : undefined })
-        .then((e) => navigate(`/ruta?tab=encargos#encargo-${e.id}`), (e) => { setBusy(false); alert(e.message); });
-    }}>{t("Ask an agent")}</button>
+        .then((e) => navigate(`/ruta?tab=encargos&encargo=${e.id}`), (e) => { setBusy(false); alert(e.message); });
+    }}>{t("Ask an agent")}<G24 de="bot" /></button>
   );
 }
 
@@ -204,95 +205,76 @@ function evidenceRelease(p: Problem): number | undefined {
   return m ? Number(m[1]) : undefined;
 }
 
-/** One problem, in full: what happened, what to do, its 30 days, the buttons and the technical detail. */
-function ProblemDetail({ p, open, appKnown, onDismiss, seRepara, onSeRepara }: {
-  p: Problem; open: boolean; appKnown: boolean; onDismiss: () => void; seRepara?: boolean; onSeRepara: (l: SeRepara[]) => void;
+/** One problem: where, what and how it stands; the chosen one opens in its place with what happened, what to do and its figures. */
+function Asunto({ p, on, pick, open, appKnown, onDismiss, seRepara, onSeRepara }: {
+  p: Problem; on: boolean; pick: () => void; open: boolean; appKnown: boolean; onDismiss: () => void; seRepara?: boolean; onSeRepara: (l: SeRepara[]) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const conexion = useConexion();
   const tone = toneOf(p);
   const hint = hintFor(p.message);
   return (
-    <main className="ld-detalle problema-detalle" id="problema-elegido" tabIndex={-1} aria-labelledby="problema-nombre">
-      <button className="link plaza-volver" onClick={() => {
-        const row = document.querySelector<HTMLButtonElement>('.problema-fila[aria-current="true"]');
-        row?.focus({ preventScroll: true });
-        row?.scrollIntoView({ block: "center" });
-      }}>↑ {t("Back to the problem list")}</button>
-      <div>
-        <div className="row" style={{ alignItems: "baseline", flexWrap: "wrap", gap: 8 }}>
-          <span className={`badge ${tone}`}>{p.resolvedAt ? t("Resolved") : p.level === "ERROR" ? t("Error") : t("Warning")}</span>
-          <span className="small muted">
-            <Where p={p} link />
-            {p.resolvedAt ? <> · <span className="problema-resuelto">{t("Resolved {when}", { when: timeAgo(p.resolvedAt) })}{p.resolution ? `: ${resolutionText(p.resolution)}` : ""}</span></>
-              : p.dismissedAt ? <> · {t("dismissed {when}", { when: timeAgo(p.dismissedAt) })}</> : null}
-          </span>
-        </div>
-        <h2 id="problema-nombre" className="ld-titulo problema-titulo">{t(p.message)}</h2>
-      </div>
-      <section className="ld-sec">
-        <h3>{t("What happened")}</h3>
-        {hint?.what && <p>{hint.what()}</p>}
-        {readable(p.detail) && <p>{p.detail}</p>}
-        {evidenceRelease(p) !== undefined && <EvidenciaFallo app={p.app} release={evidenceRelease(p)!} abierta />}
-        <p className="muted">{p.count > 1
-          ? t("It happened {n} times: the first {first}, the last {last}.", { n: p.count, first: timeAgo(p.firstAt), last: timeAgo(p.lastAt) })
-          : t("It happened {when}.", { when: timeAgo(p.lastAt) })}</p>
-      </section>
-      {hint && (
-        <section className="ld-sec">
-          <h3>{t("What to do")}</h3>
-          <p>{hint.todo()}</p>
-        </section>
-      )}
-      <DayStrip p={p} color={colorOf(tone)} />
-      {open && (
-        <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
-          <AskAgent p={p} appKnown={appKnown} />
-          <button {...apagado(conexion, busy, t("Hide it until it happens again"))}
-            onClick={() => { anotar("dismiss_problem"); setBusy(true); api.dismissProblem(p.id).then(onDismiss, (e) => { setBusy(false); alert(e.message); }); }}>
-            {t("Dismiss")}
-          </button>
-          {session.operator && seRepara === false && (
-            <button className="se-repara-boton" {...apagado(conexion, busy, t("rendimiento tries it again by itself: this one and its repeats close after 30 minutes without happening again"))}
-              onClick={() => {
-                setBusy(true);
-                api.ponerSeRepara(p.message, true).then((l) => { onSeRepara(l); onDismiss(); }, (e) => { setBusy(false); alert(e.message); });
-              }}>
-              <IconoRepara /> {t("Repairs itself")}
-            </button>
+    <article className={`hoja-plaza24 asunto-plaza24${on ? " elegido" : ""}`} id={on ? "problema-elegido" : undefined} data-tono={tone}>
+      <button className="problema-fila" aria-current={on} onClick={pick}>
+        <small><Where p={p} /> · {t("last {when}", { when: timeAgo(p.lastAt) })}</small>
+        <h3 id={on ? "problema-nombre" : undefined}>{t(p.message)}</h3>
+        <span className="estado-plaza24">
+          <Ficha24 tono={tone}>{p.resolvedAt ? t("Resolved") : p.level === "ERROR" ? t("Error") : t("Warning")}</Ficha24>
+          <small>{tn(p.count, "{n} time", "{n} times")}</small>
+        </span>
+      </button>
+      {on && (
+        <div className="dentro-plaza24">
+          {(p.resolvedAt || p.dismissedAt) && (
+            <p className="callado-plaza24">
+              {p.resolvedAt ? <>{t("Resolved {when}", { when: timeAgo(p.resolvedAt) })}{p.resolution ? `: ${resolutionText(p.resolution)}` : ""}</> : t("dismissed {when}", { when: timeAgo(p.dismissedAt) })}
+            </p>
           )}
+          {hint?.what && <p>{hint.what()}</p>}
+          {readable(p.detail) && <p>{p.detail}</p>}
+          {evidenceRelease(p) !== undefined && <EvidenciaFallo app={p.app} release={evidenceRelease(p)!} abierta />}
+          <div className="datos-plaza24">
+            <Dato24 nombre={t("It happened")} valor={tn(p.count, "{n} time", "{n} times")} pie={t("in the last 30 days")} tono={tone} />
+            <Dato24 nombre={t("First")} valor={timeAgo(p.firstAt)} pie={new Date(p.firstAt).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })} />
+            <Dato24 nombre={t("Last")} valor={timeAgo(p.lastAt)} pie={new Date(p.lastAt).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })} />
+          </div>
+          <DayStrip p={p} color={colorOf(tone)} />
+          {hint && <div className="hacer-plaza24"><strong>{t("What to do")}</strong><p>{hint.todo()}</p></div>}
+          {seRepara && !p.resolvedAt && (
+            <p className="callado-plaza24">{t("This one repairs itself: it closes after 30 minutes without happening again, and opens again if it comes back.")}</p>
+          )}
+          <Pliegue24 titulo={t("Technical detail")}>
+            {p.detail && <pre className="crudo-plaza24">{p.detail}</pre>}
+            <dl className="hechos-plaza24">
+              <div><dt>{t("Message")}</dt><dd><code>{p.message}</code></dd></div>
+              {p.component && <div><dt>{t("Component")}</dt><dd><code>{p.component}</code></dd></div>}
+              {p.attrs && <div><dt>{t("Attributes")}</dt><dd><code>{p.attrs}</code></dd></div>}
+              <div><dt>{t("First")}</dt><dd>{new Date(p.firstAt).toLocaleString(locale)}</dd></div>
+              <div><dt>{t("Last")}</dt><dd>{new Date(p.lastAt).toLocaleString(locale)}</dd></div>
+            </dl>
+          </Pliegue24>
+          <div className="botones-plaza24">
+            {open && <AskAgent p={p} appKnown={appKnown} />}
+            {open && (
+              <button className="pildora" {...apagado(conexion, busy, t("Hide it until it happens again"))}
+                onClick={() => { anotar("dismiss_problem"); setBusy(true); api.dismissProblem(p.id).then(onDismiss, (e) => { setBusy(false); alert(e.message); }); }}>
+                {t("Dismiss")}
+              </button>
+            )}
+            {open && session.operator && seRepara === false && (
+              <button className="pildora" {...apagado(conexion, busy, t("rendimiento tries it again by itself: this one and its repeats close after 30 minutes without happening again"))}
+                onClick={() => {
+                  setBusy(true);
+                  api.ponerSeRepara(p.message, true).then((l) => { onSeRepara(l); onDismiss(); }, (e) => { setBusy(false); alert(e.message); });
+                }}>
+                <G24 de="refresh" /> {t("Repairs itself")}
+              </button>
+            )}
+            {appKnown && <Ir24 a={`/apps/${p.app}`}>{t("Open {app}", { app: p.app })}</Ir24>}
+          </div>
         </div>
       )}
-      {seRepara && !p.resolvedAt && (
-        <p className="se-repara-nota small">{t("This one repairs itself: it closes after 30 minutes without happening again, and opens again if it comes back.")}</p>
-      )}
-      <details className="problema-tecnico">
-        <summary>{t("Technical detail")}</summary>
-        {p.detail && <pre className="problema-crudo mono">{p.detail}</pre>}
-        <dl className="small">
-          <dt>{t("Message")}</dt><dd className="mono">{p.message}</dd>
-          {p.component && <><dt>{t("Component")}</dt><dd className="mono">{p.component}</dd></>}
-          {p.attrs && <><dt>{t("Attributes")}</dt><dd className="mono">{p.attrs}</dd></>}
-          <dt>{t("First")}</dt><dd>{new Date(p.firstAt).toLocaleString(locale)}</dd>
-          <dt>{t("Last")}</dt><dd>{new Date(p.lastAt).toLocaleString(locale)}</dd>
-        </dl>
-      </details>
-    </main>
-  );
-}
-
-/** A row of the list: a dot of its color, the message, and where and how often. */
-function ProblemRow({ p, on, pick }: { p: Problem; on: boolean; pick: () => void }) {
-  const c = colorOf(toneOf(p));
-  return (
-    <button className={`ld-item problema-fila${on ? " on" : ""}`} style={{ ["--c" as string]: c }} aria-current={on} onClick={pick}>
-      <span className="ld-punto" style={{ background: c, margin: "6px 0 0" }} aria-hidden="true" />
-      <span className="problema-fila-texto">
-        {t(p.message)}
-        <span className="ld-sub">{p.resolvedAt ? t("Resolved") : p.level === "ERROR" ? t("Error") : t("Warning")} · <Where p={p} /> · {tn(p.count, "{n} time", "{n} times")}</span>
-      </span>
-    </button>
+    </article>
   );
 }
 
@@ -334,93 +316,82 @@ export function Problems() {
   // when it is gone (dismissed, filtered out) the first open one is shown.
   const chosenID = Number(params.get("p"));
   const chosen = shown.find((p) => p.id === chosenID) ?? open[0] ?? shown[0];
-  // On a phone the one chosen is below the list: bring it into view.
-  const [focusID, setFocusID] = useState<number>();
-  const elegir = (id: number) => {
-    poner("p", String(id));
-    if (window.matchMedia("(max-width: 760px)").matches) setFocusID(id);
-  };
-  useLayoutEffect(() => {
-    if (focusID === undefined || chosen?.id !== focusID) return;
-    const panel = document.getElementById("problema-elegido");
-    panel?.focus({ preventScroll: true });
-    panel?.scrollIntoView({ block: "start" });
-    setFocusID(undefined);
-  }, [focusID, chosen?.id]);
+  // A link with its ?p= (the bell, an email) opens on that one, wherever it stands in the list.
+  const llego = useRef(chosenID);
+  useEffect(() => {
+    if (!llego.current || chosen?.id !== llego.current) return;
+    llego.current = 0;
+    if (open[0]?.id !== chosen.id) document.getElementById("problema-elegido")?.scrollIntoView({ block: "center" });
+  }, [chosen, open]);
+  const abiertos = all.filter(isOpenP).length;
 
   return (
-    <>
-      <CabeceraCotija title={t("Problems")} scene={
-        <g className={data && all.some(isOpenP) ? "plaza-aviso" : undefined} stroke="#643322" strokeWidth="2.5" strokeLinecap="round">
-          <path d="M170 31v8" />
-          <circle cx="170" cy="72" r="5" fill="#f59b24" />
-          <path d="M148 69q7-6 7-16a15 15 0 0 1 30 0q0 10 7 16Z" fill="#ffd168" />
-          <path d="M156 61h28" stroke="var(--grana)" />
-        </g>
-      }>
-        <p>{t("Choose a warning or error to see what happened, where and how often in the last 30 days.")}</p>
-        <details className="plaza-ayuda">
-          <summary>{t("When does a problem close?")}</summary>
-          <p>
-            {t("Warnings and errors from rendimiento itself in the last 30 days: configs it rejected, emails it could not send, DNS or GitHub calls that failed. Repeats are grouped. A problem stays open for {n} hours after it last happened, until rendimiento sees it fixed (a later push accepted, a later email sent, or, for work it retries by itself, 30 minutes without failing again), or until dismissed; it reopens if it happens again. Outages of your apps are on each app's Reliability tab.", { n: data?.openForHours ?? 24 })}
-          </p>
-        </details>
-        {session.operator && <Link to="/registro" className="registro-enlace">{t("The platform's whole log")}</Link>}
-      </CabeceraCotija>
-      {!data && !error && <Esqueleto><div className="problema-cuentas">{Array.from({ length: 4 }, (_, i) => <Hueso key={i} className="esq-cuenta" />)}</div></Esqueleto>}
-      {data && (
-        <div className="problema-cuentas" role="group" aria-label={t("Filter problems")}>
-          {filtros.map((f) => (
-            <button key={f.id} className="problema-cuenta" aria-pressed={ver === f.id} onClick={() => poner("ver", ver === f.id ? "" : f.id)}>
-              <span>{f.label}</span>
-              <b style={{ color: f.color }}>{all.filter(f.test).length}</b>
-            </button>
-          ))}
+    <Plaza24 lugar="problemas" linea={!data ? t("What rendimiento itself warned about in the last 30 days.")
+      : abiertos ? tn(abiertos, "One open matter. See what happened and what it needs.", "{n} open matters. See what happened and what each one needs.")
+      : t("Nothing open: rendimiento has no problem to show you now.")}>
+      <div className="barra-plaza24">
+        {data && (
+          <div className="fichas-plaza24" role="group" aria-label={t("Filter problems")}>
+            {filtros.map((f) => (
+              <button key={f.id} className="problema-cuenta" aria-pressed={ver === f.id} onClick={() => poner("ver", ver === f.id ? "" : f.id)}>
+                {f.label} · <b>{all.filter(f.test).length}</b>
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="filtros-plaza24">
+          <label>{t("App")}{" "}
+            <select value={app} onChange={(e) => poner("app", e.target.value)}>
+              <option value="">{t("All apps and the platform")}</option>
+              {apps?.map((a) => <option key={a.id} value={a.name}>{a.name}</option>)}
+            </select>
+          </label>
+          <label><input type="checkbox" checked={dismissed} onChange={(e) => setDismissed(e.target.checked)} /> {t("Show dismissed")}</label>
         </div>
-      )}
-      <div className="rel-filters plaza-filtros">
-        <label className="small">{t("App")}{" "}
-          <select value={app} onChange={(e) => poner("app", e.target.value)}>
-            <option value="">{t("All apps and the platform")}</option>
-            {apps?.map((a) => <option key={a.id} value={a.name}>{a.name}</option>)}
-          </select>
-        </label>
-        <label className="small row" style={{ gap: 6 }}>
-          <input type="checkbox" checked={dismissed} onChange={(e) => setDismissed(e.target.checked)} /> {t("Show dismissed")}
-        </label>
       </div>
       <ErrorBox error={error} />
-      {!data && !error && <EsqListaDetalle cabeza={false} />}
-      {data && all.length === 0 && (
-        <div className="card empty"><p>{app ? t("No problems in the last 30 days for {app}.", { app }) : t("No problems in the last 30 days.")}</p></div>
-      )}
-      {data && all.length > 0 && shown.length === 0 && <div className="card empty" role="status"><p>{t("Nothing here.")}</p>
-        <button onClick={() => poner("ver", "")}>{t("Remove this filter")}</button>
-      </div>}
-      {chosen && (
-        <div className="lista-detalle problemas">
-          <aside className="ld-lista" aria-label={t("Problems")}>
-            {groups.map((g) => g.items.length > 0 && (
-              <div key={g.label}>
-                <div className="ld-grupo">{g.label} <span style={{ fontWeight: 400 }}>{g.items.length}</span></div>
-                {g.items.map((p) => <ProblemRow key={p.id} p={p} on={p.id === chosen.id} pick={() => elegir(p.id)} />)}
-              </div>
-            ))}
-          </aside>
-          <ProblemDetail key={chosen.id} p={chosen} open={isOpenP(chosen)} appKnown={!!apps?.some((a) => a.name === chosen.app)} onDismiss={reload}
-            seRepara={enUso?.has(chosen.message)} onSeRepara={setLista} />
+      <div className="dos-plaza24">
+        <div className="lista-plaza24">
+          {!data && !error && <Hoja24 titulo={t("Problems")}><EsqRenglones n={5} /></Hoja24>}
+          {data && all.length === 0 && (
+            <div className="vacio-plaza24"><p>{app ? t("No problems in the last 30 days for {app}.", { app }) : t("No problems in the last 30 days.")}</p></div>
+          )}
+          {data && all.length > 0 && shown.length === 0 && <div className="vacio-plaza24" role="status"><p>{t("Nothing here.")}</p>
+            <button className="pildora" onClick={() => poner("ver", "")}>{t("Remove this filter")}</button>
+          </div>}
+          {groups.map((g) => g.items.length > 0 && (
+            <section key={g.label} aria-label={g.label}>
+              {g.items !== open && <h2 className="grupo-plaza24">{g.label} <small>{g.items.length}</small></h2>}
+              {g.items.map((p) => (
+                <Asunto key={p.id} p={p} on={p.id === chosen?.id} pick={() => poner("p", String(p.id))} open={isOpenP(p)}
+                  appKnown={!!apps?.some((a) => a.name === p.app)} onDismiss={reload} seRepara={enUso?.has(p.message)} onSeRepara={setLista} />
+              ))}
+            </section>
+          ))}
         </div>
-      )}
+        <aside className="lado-plaza24">
+          <Hoja24 sobre={t("From the warning to the fix")} titulo={t("When does a problem close?")}>
+            <ol className="pasos-plaza24">
+              <li><strong>{t("It is noted")}</strong><small>{t("Repeats are grouped in one.")}</small></li>
+              <li><strong>{t("Someone looks into it")}</strong><small>{t("You, or an agent you ask.")}</small></li>
+              <li><strong>{t("It closes by itself")}</strong><small>{t("When rendimiento sees it fixed, or after {n} hours without happening again.", { n: data?.openForHours ?? 24 })}</small></li>
+              <li><strong>{t("It opens again if it comes back")}</strong><small>{t("Also one you dismissed.")}</small></li>
+            </ol>
+            <Pliegue24 titulo={t("What shows here")}>
+              <p>{t("Warnings and errors from rendimiento itself in the last 30 days: configs it rejected, emails it could not send, DNS or GitHub calls that failed. Repeats are grouped. A problem stays open for {n} hours after it last happened, until rendimiento sees it fixed (a later push accepted, a later email sent, or, for work it retries by itself, 30 minutes without failing again), or until dismissed; it reopens if it happens again. Outages of your apps are on each app's Reliability tab.", { n: data?.openForHours ?? 24 })}</p>
+            </Pliegue24>
+          </Hoja24>
+          {data && all.length > 0 && (
+            <Hoja24 sobre={t("Last 30 days")} titulo={t("Does it repeat?")}>
+              <p>{tn(all.filter((p) => p.count > 1).length, "One of these problems happened more than once.", "{n} of these problems happened more than once.")} {tn(all.filter((p) => p.resolvedAt).length, "One is resolved.", "{n} are resolved.")}</p>
+              {session.role !== "guest" && <Ir24 a="/bitacora">{t("See the Bitácora")}</Ir24>}
+            </Hoja24>
+          )}
+          {session.operator && <Link to="/registro" className="registro-enlace renglon-suelto24"><G24 de="rollo" /><span><strong>{t("The platform's whole log")}</strong><small>{t("Every line of its processes, with filters")}</small></span><G24 de="entra" /></Link>}
+        </aside>
+      </div>
       {lista && <SeReparanSolos lista={lista} onCambio={(l) => { setLista(l); reload(); }} />}
-    </>
-  );
-}
-
-function IconoRepara({ size = 18 }: { size?: number }) {
-  return (
-    <svg className="icono" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5" />
-    </svg>
+    </Plaza24>
   );
 }
 
@@ -446,8 +417,8 @@ function SeReparanSolos({ lista, onCambio }: { lista: SeRepara[]; onCambio: (l: 
     ? (s.quitado ? t("always · taken out by {who}", { who: s.por ?? "" }) : t("always, with rendimiento"))
     : t("added by {who}", { who: s.por ?? "" });
   return (
-    <section className="se-reparan" aria-labelledby="se-reparan">
-      <h2 id="se-reparan" className="se-reparan-h2"><span className="se-reparan-icono"><IconoRepara /></span>{t("The ones that repair themselves")}</h2>
+    <section className="se-reparan hoja-plaza24" aria-labelledby="se-reparan">
+      <h2 id="se-reparan">{t("The ones that repair themselves")}</h2>
       <p className="small muted" style={{ margin: 0 }}>{t("Checked every 5 minutes: an open problem with one of these messages that has not happened for 30 minutes closes by itself. The «always» ones come with rendimiento; any can be taken out and put back.")}</p>
       <div className="table-wrap">
         <table className="se-reparan-tabla">
@@ -455,7 +426,7 @@ function SeReparanSolos({ lista, onCambio }: { lista: SeRepara[]; onCambio: (l: 
           <tbody>
             {[...propios, ...vistos].map((s) => (
               <tr key={s.mensaje} className={s.quitado ? "quitado" : ""}>
-                <td><span className="se-reparan-msg"><IconoRepara size={16} /><code>{s.mensaje}</code></span></td>
+                <td><span className="se-reparan-msg"><G24 de="refresh" /><code>{s.mensaje}</code></span></td>
                 <td className="small">{s.deSiempre && !s.quitado ? <span className="muted">{origen(s)}</span> : <span className="chip">{origen(s)}</span>}</td>
                 <td className="small muted">{s.cerrados ? `${s.cerrados} · ${timeAgo(s.ultimo!)}` : "—"}</td>
                 <td>

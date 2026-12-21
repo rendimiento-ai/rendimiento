@@ -39,6 +39,7 @@ test("a merged-by-itself pull request says where it stands in the integration qu
   const cola = [
     { id: 7, pull: 41, branch: "feature/otra", head: "a".repeat(40), state: "testing", turn: 1, run: 5101, at: ahora },
     { id: 8, pull: 42, branch: rama(ESPERA), head: "b".repeat(40), state: "queued", turn: 2, at: ahora },
+    { id: 9, pull: 43, branch: "feature/tercera", head: "d".repeat(40), state: "testing", turn: 3, ahead: [41], run: 5102, at: ahora },
     { id: 6, pull: 40, branch: rama(ROTA), head: "c".repeat(40), state: "failed", run: 5099, failed: ["platform:test"], at: ahora },
   ];
   const fila = (id: number, status: string, c: object) => ({
@@ -50,7 +51,7 @@ test("a merged-by-itself pull request says where it stands in the integration qu
     fila(ESPERA, "delivered", cola[1]), fila(ROTA, "reviewed", cola[2]), ...(real as unknown[]),
   ]));
 
-  await page.goto("/ruta?tab=encargos");
+  await page.goto("/ruta?tab=encargos&ver=lista");
   const espera = page.locator(`#encargo-${ESPERA} .cola-integra`);
   await expect(espera).toContainText(es ? "En la cola, turno 2" : "In the queue, turn 2");
   await expect(espera).toContainText(es ? "Espera a las de adelante y luego se prueba encima de main" : "Waits for the ones ahead of it, then it is tested on top of main");
@@ -62,15 +63,19 @@ test("a merged-by-itself pull request says where it stands in the integration qu
     ramas: [
       { name: "feature/otra", sha: "a".repeat(40), pr: 41, moved: ahora },
       { name: rama(ROTA), sha: "c".repeat(40), pr: 40, moved: ahora },
+      { name: "feature/tercera", sha: "d".repeat(40), pr: 43, moved: ahora },
     ],
   } }));
   await page.goto(`/apps/${app}/abiertas`);
   const lineas = page.locator(".abiertas-tabla .cola-integra");
-  await expect(lineas).toHaveCount(2);
+  await expect(lineas).toHaveCount(3);
   await expect(lineas.nth(0)).toContainText(es ? "Se prueba ahora encima de main; solo se integra si pasa" : "Tested now on top of main; it is merged only if it passes");
   await expect(lineas.nth(0).getByRole("link")).toHaveAttribute("href", `/apps/${app}/runs/5101`);
   await expect(lineas.nth(1)).toContainText(es ? "Fuera de la cola" : "Out of the queue");
   await expect(lineas.nth(1)).toContainText(es ? "La mezcla con main falló en platform:test: no se integró" : "The merge with main failed in platform:test: not merged");
   await expect(lineas.nth(1).getByRole("link")).toHaveAttribute("href", `/apps/${app}/runs/5099`);
+  // Tested at the same time as the first, with it ahead (encargo 184).
+  await expect(lineas.nth(2)).toContainText(es ? "En la cola, turno 3" : "In the queue, turn 3");
+  await expect(lineas.nth(2)).toContainText(es ? "Se prueba ahora con #41 delante, encima de main; solo se integra si pasa" : "Tested now with #41 ahead, on top of main; it is merged only if it passes");
   expect(problemas).toEqual([]);
 });

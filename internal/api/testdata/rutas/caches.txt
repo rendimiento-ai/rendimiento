@@ -1,0 +1,5 @@
+# The routes of caches (rutas_caches.go); TestRutas says what each word means.
+GET /api/environment/caches platform guest cluster
+PUT /api/environment/caches platform admin cluster
+POST /api/environment/caches/nodos/{node}/limpiar platform admin cluster
+POST /api/environment/caches/nodos/{node}/medir platform admin cluster

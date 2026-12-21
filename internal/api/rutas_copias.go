@@ -8,6 +8,7 @@ func (s *Server) rutasCopias(r *rutas) {
 	r.auth(store.MemberGuest, "GET /api/apps/{app}/branch-kinds", s.branchKinds)
 	r.auth(store.MemberGuest, "GET /api/apps/{app}/caminos", s.appCaminos)
 	r.auth(store.MemberGuest, "GET /api/apps/{app}/abiertas", s.appAbiertas)
+	r.auth(store.MemberGuest, "GET /api/apps/{app}/vueltas", s.appVueltas)
 	r.auth(store.MemberGuest, "GET /api/apps/{app}/choques", s.appChoques)
 	// Its live copies, on the Caminos tab (copias.go).
 	s.copiasRoutes(r)

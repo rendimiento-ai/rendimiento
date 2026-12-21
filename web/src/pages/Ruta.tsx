@@ -2,9 +2,11 @@
 // in any one agent's session. Agents read and write it over MCP (/mcp) with a
 // key made on the Keys tab; lo vivido (what people lived) only people write.
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { api, session, timeAgo, type AgentKey, type AgentModelo, type AgentRole, type Categoria, type CreatedAgentKey, type EstadoPendiente, type RutaEntry, type RutaInput, type RutaKind } from "../api";
-import { Encargos } from "../components/encargos";
+import { FichaEncargo } from "../components/encargo-ficha";
+import { fichaDe } from "../components/encargos";
+import { Encargos } from "../components/vista-encargos";
 import { Agente, useCola } from "../components/cola";
 import { ParaUsted } from "../components/portada";
 import { Comentarios, porTrabajo } from "../components/comentarios";
@@ -17,6 +19,10 @@ import { TextoConFormato } from "../components/texto";
 import { EsqCuaderno, EsqRenglones } from "../components/esqueleto";
 import { Platica, usePlatica } from "../components/platica";
 import { LoAprendido } from "../components/lo-aprendido";
+import { Ir24, Pliegue24 } from "../cotija/Entorno24";
+import type { Seccion } from "../cotija/Marco";
+import { Busca24, Cabeza24, G24, Loza24, Renglon24, Volver24, type Glifo24 } from "../cotija/Piezas24";
+import "../cotija/ruta24.css";
 import { ElegirCategoria, FiltroCategorias, InsigniaCategoria, pasaCategoria, type FiltroCategoria } from "../components/categorias";
 
 /**
@@ -25,12 +31,12 @@ import { ElegirCategoria, FiltroCategorias, InsigniaCategoria, pasaCategoria, ty
  * the old default, where ?entrada=N opens one), the to-dos, decisions and manuals alone, lo vivido,
  * the cargos and the agents' keys.
  */
-type Vista = "para-usted" | "encargos" | "agente" | "aprendido" | "cuaderno" | "ruta" | "pendientes" | "decisiones" | "manuales" | "vivido" | "cargos" | "llaves";
-const vistas: Vista[] = ["para-usted", "encargos", "agente", "aprendido", "cuaderno", "ruta", "pendientes", "decisiones", "manuales", "vivido", "cargos", "llaves"];
+type Vista = "para-usted" | "encargos" | "agente" | "aprendido" | "cuaderno" | "ruta" | "pendientes" | "decisiones" | "manuales" | "notas" | "vivido" | "cargos" | "llaves";
+const vistas: Vista[] = ["para-usted", "encargos", "agente", "aprendido", "cuaderno", "ruta", "pendientes", "decisiones", "manuales", "notas", "vivido", "cargos", "llaves"];
 /** The notebook's sections (the bottom bar marks «Cuaderno» on them). */
-const delCuaderno: Vista[] = ["cuaderno", "ruta", "pendientes", "decisiones", "manuales", "vivido", "cargos", "llaves"];
+const delCuaderno: Vista[] = ["cuaderno", "ruta", "pendientes", "decisiones", "manuales", "notas", "vivido", "cargos", "llaves"];
 /** The kind of entries each section of one kind shows. */
-const kindOf: Partial<Record<Vista, RutaKind>> = { pendientes: "pendiente", decisiones: "decision", manuales: "manual" };
+const kindOf: Partial<Record<Vista, RutaKind>> = { pendientes: "pendiente", decisiones: "decision", manuales: "manual", notas: "nota" };
 
 const kinds: { id: RutaKind; label: string }[] = [
   { id: "decision", label: "Decisions" },
@@ -43,26 +49,8 @@ const kindLabel: Record<RutaKind, string> = {
   decision: "Decision", manual: "Manual", pendiente: "To do", nota: "Note", vivido: "Lived",
 };
 
-/** A monarch, which no single one of makes the whole journey. */
-function Monarca({ size = 34 }: { size?: number }) {
-  return (
-    <svg className="monarca" width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
-      <g stroke="#1b1b1b" strokeWidth="2.2" strokeLinejoin="round">
-        <path d="M31 30 C22 12 6 10 5 20 C4 30 16 33 30 33 Z" fill="#E8890C" />
-        <path d="M33 30 C42 12 58 10 59 20 C60 30 48 33 34 33 Z" fill="#E8890C" />
-        <path d="M30 34 C18 36 10 46 16 52 C22 57 29 46 31 36 Z" fill="#D9760A" />
-        <path d="M34 34 C46 36 54 46 48 52 C42 57 35 46 33 36 Z" fill="#D9760A" />
-        <path d="M12 18 L28 31 M52 18 L36 31 M17 47 L30 36 M47 47 L34 36" fill="none" strokeWidth="1.4" />
-      </g>
-      <ellipse cx="32" cy="34" rx="2.4" ry="13" fill="#1b1b1b" />
-      <path d="M31 22 C29 15 26 12 23 11 M33 22 C35 15 38 12 41 11" stroke="#1b1b1b" strokeWidth="1.5" fill="none" />
-      <g fill="#fff">
-        <circle cx="8" cy="20" r="1.3" /><circle cx="11" cy="26" r="1.1" /><circle cx="56" cy="20" r="1.3" /><circle cx="53" cy="26" r="1.1" />
-        <circle cx="16" cy="50" r="1.1" /><circle cx="48" cy="50" r="1.1" />
-      </g>
-    </svg>
-  );
-}
+/** What is searched: «#318» looks for entry 318. */
+const numero = (q: string) => q.trim().replace(/^#(?=\d+$)/, "");
 
 /** An entry's tags, as small labels. */
 function Tags({ tags }: { tags: string[] }) {
@@ -173,7 +161,7 @@ function Entries({ kind, me = "" }: { kind?: RutaKind; me?: string }) {
   const [q, setQ] = useState(() => params.get("q") ?? "");
   const [adding, setAdding] = useState(() => params.get("nueva") === "1");
   const [open, setOpen] = useState<number | undefined>(() => Number(params.get("entrada")) || undefined);
-  const { data, error, reload } = usePoll(() => api.ruta({ q, kind }), [q, kind], 30000);
+  const { data, error, reload } = usePoll(() => api.ruta({ q: numero(q), kind }), [q, kind], 30000);
   // What is known of the open to-dos: their branches, who has them, what to confirm (Ruta 267).
   const conPendientes = !kind || kind === "pendiente";
   const { data: estados, reload: reloadEstados } = usePoll(() => (conPendientes ? api.rutaEstado() : Promise.resolve({} as Record<string, EstadoPendiente>)), [conPendientes], 30000);
@@ -189,50 +177,49 @@ function Entries({ kind, me = "" }: { kind?: RutaKind; me?: string }) {
   const enCategoria = list.filter((e) => pasaCategoria(categoria, e.categoria));
   const shown = list.find((e) => e.id === open);
   const recargar = () => { reload(); reloadEstados(); };
-  if (shown) return <Pagina e={shown} me={me} estado={estados?.[shown.id]} onBack={() => setOpen(undefined)} onChange={recargar} />;
+  if (shown) return <section className="panel-entorno24 hoja-ruta24"><Pagina e={shown} me={me} estado={estados?.[shown.id]} onBack={() => setOpen(undefined)} onChange={recargar} /></section>;
   const toggleDone = (e: RutaEntry) => api.updateRuta(e.id, { ...e, done: !e.done }).then(recargar, (x) => alert(x.message));
   const porConfirmar = list.filter((e) => e.kind === "pendiente" && !e.done && (estados?.[e.id]?.porConfirmar.length ?? 0) > 0);
   return (
     <div className="hoja-vista">
-      <div className="hoja-cabeza">
-        <h2 className="mano">{kind ? t(kinds.find((k) => k.id === kind)?.label ?? "") : t("Index of the Ruta")}</h2>
-        <div className="row">
-          <input className="ruta-search" type="search" placeholder={t("Search the notebook…")} aria-label={t("Search the Ruta…")} value={q} onChange={(e) => setQ(e.target.value)} />
-          <button className="primary" onClick={() => setAdding(!adding)}>{adding ? t("Close") : t("New entry")}</button>
-        </div>
+      <div className="busca-ruta24">
+        <Busca24 valor={q} poner={setQ} pista={t("Search by topic or number")} nombre={t("Search the Ruta…")} />
+        <button type="button" className="primary" aria-expanded={adding} onClick={() => setAdding(!adding)}><G24 de={adding ? "cross" : "plus"} />{adding ? t("Close") : t("New entry")}</button>
       </div>
       {adding && <EntryForm kind={kind ?? "nota"} onDone={() => { setAdding(false); reload(); }} onCancel={() => setAdding(false)} />}
       <ErrorBox error={error} />
       {porConfirmar.length > 0 && <YaQuedaron list={porConfirmar} estados={estados ?? {}} onOpen={setOpen} onChange={recargar} />}
       {!data && !error && <EsqRenglones n={8} />}
-      {data && list.length === 0 && <p className="renglon-texto muted">{q ? t("Nothing matches.") : t("Nothing here yet. Agents add decisions, manuals and to-dos as they work; you can too.")}</p>}
+      {data && list.length === 0 && !kind && <p className="vacio-ruta24">{q ? t("Nothing matches.") : t("Nothing here yet. Agents add decisions, manuals and to-dos as they work; you can too.")}</p>}
       <FiltroCategorias items={list} value={categoria} onChange={setCategoria} />
-      {data && list.length > 0 && enCategoria.length === 0 && <p className="renglon-texto muted">{t("Nothing of this category here.")}</p>}
+      {data && list.length > 0 && enCategoria.length === 0 && <p className="vacio-ruta24">{t("Nothing of this category here.")}</p>}
       {kinds.map((k) => {
         const items = enCategoria.filter((e) => e.kind === k.id);
-        if (items.length === 0) return null;
+        if (items.length === 0 && k.id !== kind) return null;
+        const sec = seccionDe(k.id);
         return (
-          <section key={k.id} aria-label={t(k.label)}>
-            <div className="indice-grupo" style={{ color: kindColor[k.id] }}>{t(k.label)}</div>
+          <section key={k.id} className="panel-entorno24 grupo-ruta24" aria-label={t(k.label)}>
+            <div className="cabeza-ruta24"><Loza24 de={sec.de} color={sec.color} /><div><h2>{t(sec.titulo)}</h2><p>{t(sec.linea)}</p></div></div>
+            {!items.length && <p className="nada-ruta24">{q ? t("Nothing matches.") : t("Nothing here yet. Agents add decisions, manuals and to-dos as they work; you can too.")}</p>}
             {items.map((e) => (
               <div key={e.id} className="indice-fila">
                 {e.kind === "pendiente" ? (
-                  <button className={`check${e.done ? " on" : ""}`} aria-pressed={e.done} aria-label={t("Done")} onClick={() => toggleDone(e)}>
+                  <button type="button" className={`check${e.done ? " on" : ""}`} aria-pressed={e.done} aria-label={t("Done")} onClick={() => toggleDone(e)}>
                     <svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>
                   </button>
-                ) : <span className="marca" style={{ ["--c" as string]: kindColor[e.kind] }} />}
-                <button className="renglon" onClick={() => setOpen(e.id)}>
-                  <strong className={e.done ? "tachado" : undefined}>{e.title}</strong>
+                ) : null}
+                <button type="button" className="renglon" onClick={() => setOpen(e.id)}>
+                  <span className="texto-pz24"><small>#{e.id} · {e.author} · {timeAgo(e.updatedAt)}</small><strong className={e.done ? "tachado" : undefined}>{e.title}</strong></span>
                   {!categoria && <InsigniaCategoria c={e.categoria} />}
                   {!e.done && <LoTiene q={estados?.[e.id]?.tienen[0]} corto />}
-                  <span className="puntos" />
-                  <span className="small muted">{timeAgo(e.updatedAt)}</span>
+                  <G24 de="entra" />
                 </button>
               </div>
             ))}
           </section>
         );
       })}
+      {kind === "pendiente" && <Ir24 a="/ruta?tab=encargos">{t("See every encargo")}</Ir24>}
     </div>
   );
 }
@@ -254,14 +241,14 @@ function Pagina({ e, me, estado, onBack, onChange }: { e: RutaEntry; me: string;
     <div className="hoja-vista">
       <div className="hoja-cabeza">
         <div className="row">
-          <button onClick={onBack}>{t("← Index")}</button>
+          <button type="button" className="volver-ruta24" onClick={onBack}><G24 de="vuelve" />{t("Back to the list")}</button>
           <span className="indice-grupo" style={{ color: kindColor[e.kind] }}>{t(kindLabel[e.kind])}</span>
           {e.app && <span className="ruta-tag">{e.app}</span>}
         </div>
       </div>
       {editing ? <EntryForm initial={e} kind={e.kind} onDone={() => { setEditing(false); onChange(); }} onCancel={() => setEditing(false)} /> : (
         <>
-          <h2 className="mano pagina-titulo">{e.title}</h2>
+          <h2 className="pagina-titulo">{e.title}</h2>
           {platicable && (
             <div className="pl-pestanas" role="tablist" aria-label={t("Views of the entry")}>
               {tabs.map((x) => (
@@ -375,6 +362,12 @@ function YaQuedaron({ list, estados, onOpen, onChange }: { list: RutaEntry[]; es
   );
 }
 
+/** The head of a section of the notebook: its drawing, its name and what it holds. */
+function CabezaSeccion({ id }: { id: Vista }) {
+  const s = secciones.find((x) => x.id === id)!;
+  return <div className="cabeza-ruta24 suelta"><Loza24 de={s.de} color={s.color} /><div><h2>{t(s.titulo)}</h2><p>{t(s.linea)}</p></div></div>;
+}
+
 /** The "Lived" tab: what people wrote about working here, in their words (agents cannot write these). */
 function Vivido() {
   const [adding, setAdding] = useState(false);
@@ -382,6 +375,7 @@ function Vivido() {
   const [editing, setEditing] = useState<number>();
   return (
     <>
+      <CabezaSeccion id="vivido" />
       <p className="sub">{t("Stories people lived, in their own words. Agents read them, with respect, but cannot write or change them: what a person lived is not a technical fact, and is not anyone else's to rewrite.")}</p>
       <button className="primary" onClick={() => setAdding(!adding)}>{adding ? t("Close") : t("Tell a story")}</button>
       {adding && <div style={{ marginTop: 12 }}><EntryForm kind="vivido" onDone={() => { setAdding(false); reload(); }} onCancel={() => setAdding(false)} /></div>}
@@ -419,6 +413,7 @@ function Cargos() {
   const [showActions, setShowActions] = useState(false);
   return (
     <>
+      <CabezaSeccion id="cargos" />
       <p className="sub">{t("A cargo is an agent's turn of work: taken with a purpose, handed over with what it did and what is left, so the next one (another session, another model, or a person) knows where things stand.")}</p>
       <ErrorBox error={error} />
       {!data && !error && <EsqRenglones />}
@@ -445,7 +440,7 @@ function Cargos() {
             {showActions ? t("Hide what agents did") : tn(data.actions.length, "Show the latest agent action", "Show the latest {n} agent actions")}
           </a>
           {showActions && (
-            <table className="ruta-actions small">
+            <div className="tabla-ruta24"><table className="ruta-actions small">
               <thead><tr><th>{t("When")}</th><th>{t("Key")}</th><th>{t("Tool")}</th><th>{t("Result")}</th></tr></thead>
               <tbody>
                 {data.actions.map((a) => (
@@ -455,7 +450,7 @@ function Cargos() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           )}
         </section>
       )}
@@ -589,10 +584,11 @@ function Keys() {
     k.revokedAt ? t("revoked") : new Date(k.expiresAt).getTime() < now ? t("expired") : t("active");
   return (
     <>
+      <CabezaSeccion id="llaves" />
       <p className="sub">{t("Agents connect to the Ruta over MCP with a key. A key is shown once, stored only as a hash, always expires, and can be revoked here at any time. Everything an agent does with it is recorded on the Cargos tab.")}</p>
       {created ? <Connect k={created} onClose={() => setCreated(undefined)} /> : <NewKey onCreated={(k) => { setCreated(k); reload(); }} />}
       <ErrorBox error={error} />
-      <table className="ruta-actions small" style={{ marginTop: 16 }}>
+      <div className="tabla-ruta24"><table className="ruta-actions small" style={{ marginTop: 16 }}>
         <thead><tr><th>{t("Name")}</th><th>{t("Access")}</th><th>{t("Model")}</th><th>{t("State")}</th><th>{t("Expires")}</th><th>{t("Last used")}</th><th /></tr></thead>
         <tbody>
           {data?.map((k) => (
@@ -617,143 +613,165 @@ function Keys() {
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
       <Atajo />
     </>
   );
 }
 
-/** The four places of the Ruta: on a phone the bar at the bottom, on a computer the tabs on top. */
-const lugares: { id: Vista; label: string; icono: string }[] = [
-  { id: "para-usted", label: "For you", icono: "M4 13l3-8h10l3 8v6H4z M4 13h5l1 2h4l1-2h5" },
-  { id: "encargos", label: "Encargos", icono: "M6 4h12v16H6z M9 9h6 M9 13h6" },
-  { id: "agente", label: "The agent", icono: "M5 8h14v11H5z M12 8V4 M9 13h.01 M15 13h.01" },
-  { id: "aprendido", label: "Learned", icono: "M9 18h6 M10 21h4 M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z" },
-  { id: "cuaderno", label: "Journal", icono: "M5 5h14v14H5z M5 10h14 M10 10v9" },
+/** The notebook's sections: what each answers, what it holds and its drawing. */
+interface SeccionCuaderno { id: Vista; titulo: string; pregunta: string; linea: string; de: Glifo24; color: "maiz" | "anil" | "nopal" | "rosa" | "arena" | "teja" }
+const secciones: SeccionCuaderno[] = [
+  { id: "pendientes", titulo: "To-dos", pregunta: "What is left to do?", linea: "Open ideas and tasks still to be solved.", de: "clock", color: "maiz" },
+  { id: "decisiones", titulo: "Decisions", pregunta: "Why was it chosen so?", linea: "What was agreed, its reasons and the alternatives considered.", de: "branch", color: "anil" },
+  { id: "manuales", titulo: "Manuals", pregunta: "How is it done?", linea: "Steps to do a task or solve a known failure.", de: "libro", color: "nopal" },
+  { id: "notas", titulo: "Notes and proposals", pregunta: "What ideas are being explored?", linea: "Drafts, observations and designs to look at.", de: "libreta", color: "rosa" },
+  { id: "vivido", titulo: "Lo vivido", pregunta: "How did people live it?", linea: "Personal stories, in the words of who lived them.", de: "corazon", color: "rosa" },
+  { id: "cargos", titulo: "Agents' sessions", pregunta: "What did each agent do?", linea: "Each session is called a cargo: its purpose, what it handed over and what was left.", de: "bot", color: "anil" },
+  { id: "llaves", titulo: "Access keys", pregunta: "Who may come in?", linea: "The agents' credentials, what they may do and until when.", de: "llave", color: "maiz" },
 ];
+const seccionDe = (kind: RutaKind) => secciones.find((x) => kindOf[x.id] === kind)!;
 
-/** The notebook's sections as colored cards (C2), each with a line of what it holds. */
-function Cuaderno({ ir }: { ir: (v: Vista) => void }) {
+/** One section of the notebook as a card: how many it holds, what it answers and the latest in it. */
+function TarjetaSeccion({ s, n, ultimo }: { s: SeccionCuaderno; n?: number; ultimo?: { a: string; texto: string } }) {
+  return (
+    <article className="panel-entorno24 seccion-ruta24">
+      <Link className="abre-seccion24" to={`/ruta?tab=${s.id}`}><Loza24 de={s.de} color={s.color} /><h3>{t(s.titulo)}</h3>{n !== undefined && <b>{n}</b>}<G24 de="entra" /></Link>
+      <strong>{t(s.pregunta)}</strong>
+      <p>{t(s.linea)}</p>
+      {ultimo && <Link className="ultimo-ruta24" to={ultimo.a}>{ultimo.texto}</Link>}
+    </article>
+  );
+}
+
+/** The notebook: its search, its sections as cards, and at its side the latest entries, the keys and what each word means. */
+function Cuaderno() {
   const [q, setQ] = useState("");
-  const { data: portada } = usePoll(api.portada, [], 60000);
+  const { data: entradas, error } = usePoll(() => api.ruta(), [], 60000);
+  const { data: actividad } = usePoll(api.rutaActivity, [], 60000);
   const { data: llaves } = usePoll(() => (session.role === "admin" ? api.agentKeys().catch(() => []) : Promise.resolve([])), [], 0);
-  const { data: hallado } = usePoll(() => (q.trim() ? api.ruta({ q: q.trim() }) : Promise.resolve(undefined)), [q], 0);
-  const activas = (llaves ?? []).filter((k) => !k.revokedAt && new Date(k.expiresAt).getTime() > Date.now()).length;
-  const c = portada?.counts;
-  const tarjetas: { id: Vista; titulo: string; linea: string; tono: string }[] = [
-    { id: "pendientes", titulo: t("To-dos"), linea: c ? tn(c.pendientes, "{n} open to-do", "{n} open to-dos") : "", tono: "cempasuchil" },
-    { id: "decisiones", titulo: t("Decisions"), linea: t("with their reasons"), tono: "anil" },
-    { id: "manuales", titulo: t("Manuals"), linea: t("known failures and how they are fixed"), tono: "nopal" },
-    { id: "vivido", titulo: t("Lived"), linea: c ? (c.vividoNew ? tn(c.vividoNew, "{n} new story", "{n} new stories") : t("stories people lived")) : "", tono: "rosa" },
-    { id: "cargos", titulo: t("Cargos"), linea: t("who worked and what they handed over"), tono: "terciopelo" },
-    ...(session.role === "admin" ? [{ id: "llaves" as Vista, titulo: t("Agent keys"), linea: llaves ? tn(activas, "{n} active key", "{n} active keys") : "", tono: "maiz" }] : []),
-  ];
+  const { data: hallado } = usePoll(() => (q.trim() ? api.ruta({ q: numero(q) }) : Promise.resolve(undefined)), [q], 0);
+  const activas = (llaves ?? []).filter((k) => !k.revokedAt && new Date(k.expiresAt).getTime() > Date.now());
+  const de = (k: RutaKind) => (entradas ?? []).filter((e) => e.kind === k && !e.done);
+  const enlace = (e: RutaEntry) => `/ruta?tab=${e.kind === "vivido" ? "vivido" : "ruta"}&entrada=${e.id}`;
+  const tarjeta = (s: SeccionCuaderno) => {
+    const kind = s.id === "vivido" ? "vivido" : kindOf[s.id];
+    if (s.id === "cargos") {
+      const c = actividad?.cargos[0];
+      return <TarjetaSeccion key={s.id} s={s} n={actividad?.cargos.length} ultimo={c && { a: "/ruta?tab=cargos", texto: `#${c.id} · ${c.keyName} · ${c.purpose}` }} />;
+    }
+    if (s.id === "llaves") return <TarjetaSeccion key={s.id} s={s} n={activas.length} ultimo={activas[0] && { a: "/ruta?tab=llaves", texto: activas[0].name }} />;
+    const suyas = kind ? de(kind) : [];
+    return <TarjetaSeccion key={s.id} s={s} n={entradas && suyas.length} ultimo={suyas[0] && { a: enlace(suyas[0]), texto: `#${suyas[0].id} · ${suyas[0].title}` }} />;
+  };
+  const fila = (e: RutaEntry) => {
+    const s = e.kind === "vivido" ? secciones[4] : seccionDe(e.kind);
+    return <Renglon24 key={e.id} a={enlace(e)} icono={<Loza24 de={s.de} color={s.color} />} titulo={e.title} sub={`${t(s.titulo)} · #${e.id} · ${timeAgo(e.updatedAt)}`} />;
+  };
   return (
     <div className="vista-cuaderno">
-      <div className="vista-cabeza"><h1 className="row" style={{ gap: 10 }}><Monarca /> {t("The journal")}</h1></div>
-      <p className="sub">{t("No monarch makes the whole journey; it takes several generations, and still they find the same forests in Michoacán. Each agent session is one generation: the Ruta keeps the way. Decisions with their reasons, manuals, to-dos, and what each agent handed over, for the next one, whoever it is.")}</p>
-      <input className="cu-buscar" type="search" placeholder={t("Search the notebook…")} aria-label={t("Search the Ruta…")} value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="busca-ruta24">
+        <Busca24 valor={q} poner={setQ} pista={t("Search by topic or number")} nombre={t("Search the Ruta…")} />
+        <Link className="btn primary" to="/ruta?tab=ruta&nueva=1"><G24 de="plus" />{t("New entry")}</Link>
+      </div>
+      <ErrorBox error={error} />
       {q.trim() ? (
-        <section aria-label={t("What was found")} className="cu-hallado">
+        <section aria-label={t("What was found")} className="panel-entorno24">
+          <div className="cabeza-entorno24"><h2>{t("What was found")}</h2></div>
           {!hallado && <EsqRenglones n={4} />}
-          {hallado && !hallado.length && <p className="muted">{t("Nothing matches.")}</p>}
-          <ul className="pu-ultimo">{hallado?.slice(0, 30).map((e) => (
-            <li key={e.id}><span className="marca" style={{ ["--c" as string]: kindColor[e.kind] }} /> <Link to={`/ruta?tab=${e.kind === "vivido" ? "vivido" : "ruta"}&entrada=${e.id}`}>{e.title}</Link> <span className="small muted">{t(kindLabel[e.kind])} · {timeAgo(e.updatedAt)}</span></li>
-          ))}</ul>
+          {hallado && !hallado.length && <p className="nada-ruta24">{t("Nothing matches.")}</p>}
+          {hallado?.slice(0, 30).map(fila)}
         </section>
-      ) : (
-        <>
-          {!portada && <EsqCuaderno />}
-          {portada && (
-            <div className="cu-tarjetas">
-              {tarjetas.map((x) => (
-                <button key={x.id} type="button" className={`cu-tarjeta tono-${x.tono}`} onClick={() => ir(x.id)}>
-                  <strong>{x.titulo}</strong><span>{x.linea}</span>
-                </button>
-              ))}
-            </div>
-          )}
-          {portada && portada.latest.length > 0 && (
-            <section className="cu-ultimo" aria-labelledby="cu-ultimo">
-              <h2 id="cu-ultimo">{t("The latest written")}</h2>
-              <ul className="pu-ultimo">{portada.latest.map((e) => (
-                <li key={e.id}><span className="marca" style={{ ["--c" as string]: kindColor[e.kind] }} /> <Link to={`/ruta?tab=ruta&entrada=${e.id}`}>{e.title}</Link> <span className="small muted">{timeAgo(e.updatedAt)}</span></li>
-              ))}</ul>
+      ) : !entradas ? !error && <EsqCuaderno /> : (
+        <div className="cuaderno-ruta24">
+          <div>
+            <h2>{t("The team's guide")}</h2>
+            <div className="secciones-ruta24">{secciones.slice(0, 4).map(tarjeta)}</div>
+            <h2>{t("People and agents")}</h2>
+            <div className="secciones-ruta24">{secciones.slice(4, 6).map(tarjeta)}</div>
+          </div>
+          <aside>
+            <div className="fila-entorno24 entre-entorno24"><h2>{t("To look up")}</h2><Ir24 a="/ruta?tab=ruta">{t("The whole index")}</Ir24></div>
+            <section className="panel-entorno24" aria-label={t("To look up")}>
+              {entradas.filter((e) => e.kind !== "vivido").slice(0, 4).map(fila)}
+              {!entradas.some((e) => e.kind !== "vivido") && <p className="nada-ruta24">{t("Nothing here yet. Agents add decisions, manuals and to-dos as they work; you can too.")}</p>}
             </section>
-          )}
-          <Link className="et-boton principal" to="/ruta?tab=ruta&nueva=1">{t("+ Write in the Ruta")}</Link>
-        </>
+            {session.role === "admin" && <><h2>{t("Administration")}</h2>{tarjeta(secciones[6])}</>}
+            <section className="panel-entorno24" aria-label={t("What each word means")}>
+              <Pliegue24 titulo={t("To-do or encargo?")}><p>{t("A to-do is an idea kept for later. An encargo is work an agent takes, does and hands over for you to review.")}</p></Pliegue24>
+              <Pliegue24 titulo={t("Note or decision?")}><p>{t("A note explores; a decision says what was chosen and why, so nobody argues it again without knowing.")}</p></Pliegue24>
+              <Pliegue24 titulo={t("Encargo or cargo?")}><p>{t("An encargo is the work; a cargo is an agent's session, which may do several or none.")}</p></Pliegue24>
+              <Pliegue24 titulo={t("Why is it called la Ruta?")}><p>{t("No monarch makes the whole journey; it takes several generations, and still they find the same forests in Michoacán. Each agent session is one generation: the Ruta keeps the way. Decisions with their reasons, manuals, to-dos, and what each agent handed over, for the next one, whoever it is.")}</p></Pliegue24>
+            </section>
+          </aside>
+        </div>
       )}
     </div>
   );
 }
 
+/** The sections of the Ruta under its town. */
+const lugares = (): Seccion[] => [
+  { to: "/ruta", title: t("For you"), caption: t("What waits for your review"), icon: <G24 de="charola" />, mark: "sprout" },
+  { to: "/ruta?tab=encargos", title: t("Encargos"), caption: t("Tasks and who has them"), icon: <G24 de="libreta" />, mark: "orbit" },
+  { to: "/ruta?tab=agente", title: t("Agents"), caption: t("Who works on what"), icon: <G24 de="bot" />, mark: "nopal-pz24" },
+  { to: "/ruta?tab=aprendido", title: t("Learned"), caption: t("Lessons and what they avoid"), icon: <G24 de="foco" />, mark: "sprout" },
+  { to: "/ruta?tab=cuaderno", title: t("Journal"), caption: t("Notes and decisions"), icon: <G24 de="libro" />, mark: "bot" },
+];
+
 /**
  * The Ruta page: the platform's memory, kept by people and agents. It opens on «Para usted», what waits
- * for the person; the encargos, the coding agent and the notebook are the other three places.
+ * for the person; the encargos, the agents, what was learned and the notebook are its other places.
  */
 export function Ruta({ me = "" }: { me?: string }) {
-  // ?tab= opens a view (a run's "Ask an agent" lands on encargos); ?entrada=N an entry of the index.
-  const [params, setParams] = useSearchParams();
+  // ?tab= opens a view (a run's "Ask an agent" lands on encargos); ?entrada=N an entry of the index; ?encargo=N an encargo.
+  const [params] = useSearchParams();
+  const { hash } = useLocation();
+  const navigate = useNavigate();
   const asked = params.get("tab") as Vista;
-  const vista: Vista = vistas.includes(asked) ? asked : params.has("entrada") ? "ruta" : "para-usted";
-  const ir = (id: Vista) => {
-    setParams(id === "para-usted" ? {} : { tab: id });
-    window.scrollTo({ top: 0 });
-  };
+  const vista: Vista = vistas.includes(asked) ? asked : params.has("entrada") ? "ruta" : params.has("encargo") ? "encargos" : "para-usted";
+  // The links of before, /ruta?tab=encargos#encargo-N, open its page too.
+  const viejo = vista === "encargos" ? Number(/^#encargo-(\d+)$/.exec(hash)?.[1]) || 0 : 0;
+  useEffect(() => { if (viejo) navigate(fichaDe(viejo), { replace: true }); }, [viejo, navigate]);
+  const encargo = vista === "encargos" ? viejo || Number(params.get("encargo")) || 0 : 0;
   const { data: cola, error: colaError, reload: reloadCola } = useCola();
+  const [dicho, setDicho] = useState("");
   const enCuaderno = delCuaderno.includes(vista);
-  // The notebook's sections keep the sheet with its section tabs, as before.
-  const separadores: { id: Vista; label: string; color: string }[] = [
-    { id: "ruta", label: "The Ruta", color: "#F2A93B" }, { id: "pendientes", label: "To-dos", color: "#E8890C" }, { id: "decisiones", label: "Decisions", color: "#9DB4F2" },
-    { id: "manuales", label: "Manuals", color: "#A8CFA0" }, { id: "vivido", label: "Lived", color: "#E58FB5" }, { id: "cargos", label: "Cargos", color: "#C9A2D8" },
-    ...(session.role === "admin" ? [{ id: "llaves" as Vista, label: "Keys", color: "#E9B824" }] : []),
-  ];
+  useEffect(() => { window.scrollTo({ top: 0 }); }, [vista, encargo]);
+  const lema = encargo ? t("How it goes, what was said and the evidence.")
+    : vista === "para-usted" ? dicho || t("What waits for your word, and what agents do meanwhile.")
+    : vista === "encargos" ? t("The tasks by state, and who takes care of each.")
+    : vista === "agente" ? t("What each agent does, and what it may do.")
+    : vista === "aprendido" ? t("What each part of rendimiento learned from what happened, and what you teach it.")
+    : t("Find what was decided, how to solve a failure or what an agent left.");
+  const actual = enCuaderno ? "/ruta?tab=cuaderno" : vista === "para-usted" ? "/ruta" : `/ruta?tab=${vista}`;
+  const otras = secciones.filter((x) => x.id !== vista && (x.id !== "llaves" || session.role === "admin"));
   return (
-    <div className={`ruta-nueva vista-${vista}`}>
-      <nav className="ruta-lugares" aria-label={t("Places of the Ruta")}>
-        {lugares.map((l) => {
-          const on = l.id === vista || (l.id === "cuaderno" && enCuaderno);
-          const cuantos = l.id === "agente" && cola ? cola.now.length + cola.next.length : 0;
-          return (
-            <a key={l.id} href={l.id === "para-usted" ? "/ruta" : `/ruta?tab=${l.id}`} aria-current={on ? "page" : undefined} className={on ? "on" : undefined}
-              onClick={(e) => { e.preventDefault(); ir(l.id); }}>
-              <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d={l.icono} /></svg>
-              <span>{t(l.label)}</span>
-              {cuantos > 0 && <span className="nav-count">{cuantos}</span>}
-            </a>
-          );
-        })}
-      </nav>
-      <div className="ruta-vista" key={vista}>
-        {vista === "para-usted" && <ParaUsted me={me} cola={cola} onCola={reloadCola} />}
-        {vista === "encargos" && <Encargos cola={cola} onCola={reloadCola} />}
+    <div className="ruta24 ropa-pz24">
+      <Cabeza24 icono="libro" rastro={enCuaderno ? t("La Ruta · The team's memory") : t("The team's memory")} titulo={enCuaderno ? t("The journal") : t("La Ruta")}
+        motivo="monarcas" nombre={t("Places of the Ruta")} secciones={lugares()} actual={actual}><p>{lema}</p></Cabeza24>
+      <div className="ruta-vista" key={`${vista}${encargo}`}>
+        {vista === "para-usted" && <ParaUsted cola={cola} onCola={reloadCola} decir={setDicho} />}
+        {vista === "encargos" && (encargo ? <FichaEncargo id={encargo} cola={cola} onCola={reloadCola} /> : <Encargos cola={cola} onCola={reloadCola} />)}
         {vista === "agente" && <Agente cola={cola} error={colaError} onChange={reloadCola} />}
         {vista === "aprendido" && <LoAprendido />}
-        {vista === "cuaderno" && <Cuaderno ir={ir} />}
+        {vista === "cuaderno" && <Cuaderno />}
         {enCuaderno && vista !== "cuaderno" && (
-          <>
-            <div className="vista-cabeza">
-              <a className="cu-volver" href="/ruta?tab=cuaderno" onClick={(e) => { e.preventDefault(); ir("cuaderno"); }}>{t("← Journal")}</a>
-              <h1 className="row" style={{ gap: 10 }}><Monarca /> {t("La Ruta")}</h1>
+          <div className="cuaderno-ruta24">
+            <div>
+              <Volver24 a="/ruta?tab=cuaderno">{t("The journal's index")}</Volver24>
+              {(vista === "ruta" || kindOf[vista]) && <Entries key={`${vista}${params.get("entrada") ?? ""}`} kind={kindOf[vista]} me={me} />}
+              {vista === "vivido" && <Vivido />}
+              {vista === "cargos" && <Cargos />}
+              {vista === "llaves" && <Keys />}
             </div>
-            <div className="libro">
-              <div className="hoja">
-                <div className="anillos" aria-hidden="true">{Array.from({ length: 8 }, (_, i) => <span key={i} />)}</div>
-                <div className="vuelta">
-                  {(vista === "ruta" || kindOf[vista]) && <Entries key={vista} kind={kindOf[vista]} me={me} />}
-                  {vista === "vivido" && <Vivido />}
-                  {vista === "cargos" && <Cargos />}
-                  {vista === "llaves" && <Keys />}
-                </div>
-              </div>
-              <nav className="separadores" aria-label={t("Sections of the Ruta")}>
-                {separadores.map((x) => (
-                  <button key={x.id} className={`sep${vista === x.id ? " on" : ""}`} style={{ ["--c" as string]: x.color }} aria-current={vista === x.id ? "page" : undefined} onClick={() => ir(x.id)}>{t(x.label)}</button>
-                ))}
+            <aside>
+              <h2 id="otras-secciones">{t("Other sections")}</h2>
+              <nav className="panel-entorno24" aria-labelledby="otras-secciones">
+                {otras.map((x) => <Renglon24 key={x.id} a={`/ruta?tab=${x.id}`} icono={<Loza24 de={x.de} color={x.color} />} titulo={t(x.titulo)} sub={t(x.pregunta)} />)}
               </nav>
-            </div>
-          </>
+            </aside>
+          </div>
         )}
       </div>
     </div>

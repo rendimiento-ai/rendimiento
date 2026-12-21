@@ -75,3 +75,9 @@ export function TextoConFormato({ text, className }: { text: string; className?:
     </div>
   );
 }
+
+/** The first line of a text, short. */
+export const primera = (s: string, n = 90) => {
+  const l = (s || "").split("\n").map((x) => x.replace(/[#*_`>]/g, "").trim()).find(Boolean) ?? "";
+  return l.length > n ? `${l.slice(0, n - 1)}…` : l;
+};

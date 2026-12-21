@@ -2,14 +2,18 @@
 // the platform's AI made of it, for a person to rewrite the draft in their
 // own words and send it with their name. Nothing goes out by itself.
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError, timeAgo, type ClaseOpinion, type EstadoOpinion, type Opinion, type OpinionDetalle } from "../api";
-import { EsqListaDetalle, Esqueleto, Hueso } from "../components/esqueleto";
-import { t, tn } from "../i18n";
+import { EsqRenglones } from "../components/esqueleto";
+import { locale, t, tn } from "../i18n";
 import { useConexion } from "../conexion";
 import { apagado, PorQueApagado } from "../components/conexion-aviso";
 import { BorradorGuardado, borradorDe, guardarBorrador, soltarBorrador } from "../components/borrador";
-import { usePoll } from "../components/ui";
+import { ErrorBox, usePoll } from "../components/ui";
+import { Cajas24 } from "../cotija/Correo24";
+import { Ficha24, Pliegue24, type Tono } from "../cotija/Entorno24";
+import { G24, Volver24 } from "../cotija/Piezas24";
+import { Hoja24, Plaza24 } from "../cotija/Plaza24";
 
 const clases: Record<ClaseOpinion, string> = {
   ya_existe: "It exists already",
@@ -22,6 +26,7 @@ const estados: Record<EstadoOpinion, string> = {
   respondido: "Answered",
   descartado: "Dismissed",
 };
+const tonos: Record<EstadoOpinion, Tono> = { por_revisar: "warn", respondido: "ok", descartado: "wait" };
 
 /** Where a match points: a book page, a Ruta entry, or an earlier comment. */
 function Coincidencia({ ref_, abrir }: { ref_: string; abrir: (id: number) => void }) {
@@ -38,7 +43,9 @@ function Coincidencia({ ref_, abrir }: { ref_: string; abrir: (id: number) => vo
 export function Buzon() {
   const { data, error, reload } = usePoll(() => api.opiniones(), [], 30000);
   const [filtro, setFiltro] = useState<EstadoOpinion>("por_revisar");
-  const [abierta, setAbierta] = useState<number>();
+  const [params, setParams] = useSearchParams();
+  const abierta = Number(params.get("carta")) || undefined;
+  const setAbierta = (id: number) => setParams({ carta: String(id) });
   const lista = data ?? [];
   // A group's count: how many comments ask the same thing (the evidence of demand).
   const grupos = useMemo(() => {
@@ -52,40 +59,41 @@ export function Buzon() {
   const vistas = lista.filter((o) => o.estado === filtro);
   const cuenta = (e: EstadoOpinion) => lista.filter((o) => o.estado === e).length;
 
+  const marco = { lugar: "correo" as const, titulo: t("The team's mailbox"), motivo: "cartas" as const, linea: t("Read each letter, decide what to take to la Ruta and answer in your words.") };
+  if (abierta) return (
+    <Plaza24 {...marco}>
+      <Cajas24 en="equipo" porRevisar={data && cuenta("por_revisar")} />
+      <Volver24 a="/buzon">{t("Every letter")}</Volver24>
+      <Detalle key={abierta} id={abierta} abrir={setAbierta} cambio={reload} lista={lista} />
+    </Plaza24>
+  );
   return (
-    <div className="buzon-pagina">
-      <h1>{t("Comments")}</h1>
-      <p className="muted">{t("What people wrote to the team, from the app and from the public form. The platform's AI sorts each one and drafts an answer; you rewrite it in your words and send it, with your name.")}</p>
-      <div className="tabs" role="tablist">
+    <Plaza24 {...marco}>
+      <Cajas24 en="equipo" porRevisar={data && cuenta("por_revisar")} />
+      <div className="fichas-plaza24 cuadradas" role="group" aria-label={t("Filter the letters")}>
         {(Object.keys(estados) as EstadoOpinion[]).map((e) => (
-          <button key={e} role="tab" aria-selected={filtro === e} className={filtro === e ? "tab on" : "tab"} onClick={() => setFiltro(e)}>
-            {t(estados[e])} <span className="nav-count">{cuenta(e)}</span>
-          </button>
+          <button key={e} aria-pressed={filtro === e} onClick={() => setFiltro(e)}>{t(estados[e])} · <b>{data ? cuenta(e) : "…"}</b></button>
         ))}
       </div>
-      {error ? <p className="error">{error instanceof Error ? error.message : String(error)}</p> : null}
-      {!data && !error && <EsqListaDetalle cabeza={false} />}
-      {(data || !!error) && <div className="buzon-cuerpo">
-        <ul className="buzon-lista">
-          {vistas.length === 0 && <li className="muted small">{t("No comments here.")}</li>}
-          {vistas.map((o) => (
-            <li key={o.id}>
-              <button type="button" className={`buzon-fila${abierta === o.id ? " on" : ""}`} onClick={() => setAbierta(o.id)}>
-                <span className="buzon-fila-arriba">
-                  <span className={`badge clase-${o.clase || "ninguna"}`}>{o.clase ? t(clases[o.clase]) : o.iaError ? t("Unclassified") : t("Sorting…")}</span>
-                  <span className="small muted">{o.origen === "app" ? t("From the app") : t("From the form")} · {timeAgo(o.createdAt)}</span>
-                </span>
-                <span className="buzon-fila-texto">{o.resumen || o.texto.slice(0, 140)}</span>
-                {(grupos[o.grupo ?? o.id] ?? 1) > 1 && (
-                  <span className="small muted">{tn(grupos[o.grupo ?? o.id], "{n} person asks this", "{n} people ask this")}</span>
-                )}
-              </button>
-            </li>
-          ))}
-        </ul>
-        {abierta ? <Detalle id={abierta} abrir={setAbierta} cambio={reload} lista={lista} /> : <div className="buzon-detalle muted">{t("Choose a comment to read it.")}</div>}
-      </div>}
-    </div>
+      <ErrorBox error={error} />
+      {!data && !error && <Hoja24 titulo={t("The team's mailbox")}><EsqRenglones n={4} /></Hoja24>}
+      {data && vistas.length === 0 && <div className="vacio-plaza24"><p>{t("No comments here.")}</p></div>}
+      <ul className="buzon-plaza24">
+        {vistas.map((o) => (
+          <li key={o.id} className="hoja-plaza24">
+            <div className="alto-plaza24"><small>#{o.id} · {timeAgo(o.createdAt)}</small><Ficha24 tono={tonos[o.estado]}>{o.clase ? t(clases[o.clase]) : o.iaError ? t("Unclassified") : t("Sorting…")}</Ficha24></div>
+            <p>{o.resumen || o.texto.slice(0, 140)}</p>
+            <small>{o.origen === "app" ? t("From the app") : t("From the form")}{(grupos[o.grupo ?? o.id] ?? 1) > 1 && <> · {tn(grupos[o.grupo ?? o.id], "{n} person asks this", "{n} people ask this")}</>}</small>
+            <Link className="enlace-plaza24" to={`/buzon?carta=${o.id}`}>{t("Open the letter")} <G24 de="arrow" /></Link>
+          </li>
+        ))}
+      </ul>
+      <section className="hoja-plaza24 plegada-plaza24">
+        <Pliegue24 titulo={t("How this mailbox works")}>
+          <p>{t("What people wrote to the team, from the app and from the public form. The platform's AI sorts each one and drafts an answer; you rewrite it in your words and send it, with your name.")}</p>
+        </Pliegue24>
+      </section>
+    </Plaza24>
   );
 }
 
@@ -148,102 +156,90 @@ function Detalle({ id, abrir, cambio, lista }: { id: number; abrir: (id: number)
     }
   }
 
-  if (!o) return (
-    <div className="buzon-detalle">
-      {error ? <p className="error">{error}</p> : <Esqueleto className="stack">{[60, 92, 84, 70].map((w) => <Hueso key={w} className="esq-renglon" w={`${w}%`} />)}<Hueso h={160} r={12} /></Esqueleto>}
-    </div>
-  );
+  if (!o) return <Hoja24 titulo={t("What they wrote us")}>{error ? <p className="alert">{error}</p> : <EsqRenglones n={5} />}</Hoja24>;
   const respondido = o.estado === "respondido";
   const mismos = lista.filter((x) => x.id !== o.id && (x.grupo ?? x.id) === (o.grupo ?? o.id));
 
   return (
-    <div className="buzon-detalle">
-      <div className="buzon-carta-leida">
-        <div className="small muted">
-          {t("Comment #{n}", { n: o.id })} · {o.origen === "app" ? t("From the app") : t("From the form")} · {new Date(o.createdAt).toLocaleString()}
-        </div>
-        {o.nombre && <div><b>{o.nombre}</b></div>}
-        <p className="buzon-texto">{o.texto}</p>
-        {o.correo && <div className="small">{t("Email")}: <code>{o.correo}</code></div>}
+    <div className="cartas-plaza24">
+      <Hoja24 sobre={`${t("Comment #{n}", { n: o.id })} · ${new Date(o.createdAt).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })}`} titulo={t("What they wrote us")}>
+        <div className="fila-plaza24"><Ficha24 tono={tonos[o.estado]}>{t(estados[o.estado])}</Ficha24><small>{o.origen === "app" ? t("From the app") : t("From the form")}</small></div>
+        <blockquote>{o.nombre && <strong>{o.nombre}</strong>}<p>{o.texto}</p></blockquote>
+        {o.correo && <p>{t("Email")}: <code>{o.correo}</code></p>}
         {o.datos && Object.keys(o.datos).length > 0 && (
-          <div className="small muted">{[o.datos.version && `v${o.datos.version}`, o.datos.modo, o.datos.motor, o.datos.so].filter(Boolean).join(" · ")}</div>
+          <p className="callado-plaza24">{[o.datos.version && `v${o.datos.version}`, o.datos.modo, o.datos.motor, o.datos.so].filter(Boolean).join(" · ")}</p>
         )}
-      </div>
-
-      <div className="buzon-ia">
-        <div className="small muted">{t("What the AI made of it")}</div>
-        {o.iaError ? <p className="small">{t("It could not sort it: {why}", { why: o.iaError })}</p> : !o.clasificadaAt ? <p className="small">{o.rutaId ? t("Writing the draft again, now saying it was noted…") : t("Sorting…")}</p> : (
+        <h3>{t("What the AI made of it")}</h3>
+        {o.iaError ? <p>{t("It could not sort it: {why}", { why: o.iaError })}</p> : !o.clasificadaAt ? <p>{o.rutaId ? t("Writing the draft again, now saying it was noted…") : t("Sorting…")}</p> : (
           <>
             {o.resumen && <p>{o.resumen}</p>}
             {o.coincidencias.length > 0 && (
-              <ul className="small buzon-coincidencias">
+              <ul className="coincide-plaza24">
                 {o.coincidencias.map((c) => <li key={c}><Coincidencia ref_={c} abrir={abrir} /></li>)}
               </ul>
             )}
           </>
         )}
+        {mismos.length > 0 && <p className="callado-plaza24">{t("Asks the same as: {list}", { list: mismos.map((m) => `#${m.id}`).join(", ") })}</p>}
         {!respondido && (
-          <div className="buzon-acciones">
-            <label className="small">
-              {t("Class")}{" "}
+          <>
+            <label className="campo-plaza24">{t("Class")}
               <select value={o.clase || ""} disabled={ocupado} onChange={(e) => hacer(() => api.cambiarOpinion(o.id, { clase: e.target.value as ClaseOpinion }))}>
                 {!o.clase && <option value="">—</option>}
                 {(Object.keys(clases) as ClaseOpinion[]).map((c) => <option key={c} value={c}>{t(clases[c])}</option>)}
               </select>
             </label>
-            <label className="small">
-              {t("Same as comment #")}{" "}
-              <input value={grupo} onChange={(e) => setGrupo(e.target.value.replace(/\D/g, ""))} size={5} inputMode="numeric" />
-              <button type="button" disabled={ocupado} onClick={() => hacer(() => api.cambiarOpinion(o.id, { grupo: Number(grupo) || 0 }))}>{t("Save")}</button>
-            </label>
-            <button type="button" disabled={ocupado} onClick={() => hacer(async () => { await api.reclasificarOpinion(o.id); return api.opinion(o.id); })}>{t("Sort it again")}</button>
-          </div>
+            <Pliegue24 titulo={t("Sort it by hand")}>
+              <div className="fila-plaza24">
+                <label>{t("Same as comment #")}{" "}
+                  <input value={grupo} onChange={(e) => setGrupo(e.target.value.replace(/\D/g, ""))} size={5} inputMode="numeric" />
+                </label>
+                <button type="button" className="pildora" disabled={ocupado} onClick={() => hacer(() => api.cambiarOpinion(o.id, { grupo: Number(grupo) || 0 }))}>{t("Save")}</button>
+                <button type="button" className="pildora" disabled={ocupado} onClick={() => hacer(async () => { await api.reclasificarOpinion(o.id); return api.opinion(o.id); })}>{t("Sort it again")}</button>
+              </div>
+            </Pliegue24>
+          </>
         )}
-        <div className="buzon-acciones">
+        <div className="botones-plaza24">
           {o.rutaId ? (
-            <span className="small">{t("In the Ruta as entry {n}.", { n: o.rutaId })} <Link to="/ruta">{t("Open the Ruta")}</Link></span>
+            <span>{t("In the Ruta as entry {n}.", { n: o.rutaId })} <Link to={`/ruta?tab=ruta&entrada=${o.rutaId}`}>{t("Open the Ruta")}</Link></span>
           ) : (
-            <button type="button" disabled={ocupado} onClick={() => hacer(() => api.pasarOpinionALaRuta(o.id))}
+            <button type="button" className="pildora" disabled={ocupado} onClick={() => hacer(() => api.pasarOpinionALaRuta(o.id))}
               title={t("It becomes an idea in the Ruta, with your name and their words, and the AI drafts the answer again saying it was noted.")}>
-              {t("Pass it to the Ruta")}
+              {t("Pass it to the Ruta")} <G24 de="libreta" />
             </button>
           )}
+          {o.estado === "por_revisar" && <button type="button" className="pildora" {...apagado(conexion, ocupado)} onClick={() => hacer(() => api.cambiarOpinion(o.id, { estado: "descartado" }))}>{t("Set aside")} <G24 de="charola" /></button>}
         </div>
-        {mismos.length > 0 && <div className="small muted">{t("Asks the same as: {list}", { list: mismos.map((m) => `#${m.id}`).join(", ") })}</div>}
-      </div>
+      </Hoja24>
 
       {respondido ? (
-        <div className="buzon-respuesta">
-          <div className="small muted">{t("Answered by {who}, {when}", { who: o.respondidoPor ?? "", when: o.respondidoAt ? timeAgo(o.respondidoAt) : "" })}</div>
-          <p className="buzon-texto">{o.respuesta}</p>
-        </div>
+        <Hoja24 sobre={t("Answered by {who}, {when}", { who: o.respondidoPor ?? "", when: o.respondidoAt ? timeAgo(o.respondidoAt) : "" })} titulo={t("The answer")}>
+          <blockquote><p>{o.respuesta}</p></blockquote>
+        </Hoja24>
       ) : o.estado === "descartado" ? (
-        <div className="buzon-respuesta">
-          <p className="small muted">{t("Set aside: it is not answered, and its email was deleted.")}</p>
-          <button type="button" disabled={ocupado} onClick={() => hacer(() => api.cambiarOpinion(o.id, { estado: "por_revisar" }))}>{t("Back to review")}</button>
-        </div>
+        <Hoja24 sobre={t("The team")} titulo={t("The answer")}>
+          <p>{t("Set aside: it is not answered, and its email was deleted.")}</p>
+          <div className="botones-plaza24"><button type="button" className="pildora" disabled={ocupado} onClick={() => hacer(() => api.cambiarOpinion(o.id, { estado: "por_revisar" }))}>{t("Back to review")}</button></div>
+        </Hoja24>
       ) : (
-        <div className="buzon-respuesta">
-          <label>
-            <span className="small muted">{t("Your answer (the AI's draft: make it yours)")}</span>
+        <Hoja24 sobre={t("The team")} titulo={t("Answer with your name")}>
+          <label className="campo-plaza24">{t("Your answer (the AI's draft: make it yours)")}
             <textarea rows={8} value={respuesta} onChange={(e) => { setRespuesta(e.target.value); setGuardado(guardarBorrador(caja, e.target.value)); setSeguro(false); }} maxLength={8000} />
             <BorradorGuardado si={guardado} />
           </label>
-          <div className="small muted">
+          <p className="callado-plaza24">
             {o.origen === "formulario"
               ? t("It goes once by email to {email}, with your name and their comment.", { email: o.correo || "—" })
               : t("It waits for their installation to fetch it, and shows in their bell.")}
-          </div>
-          {error && <p className="error" role="alert">{error}</p>}
-          <div className="buzon-acciones">
-            <button type="button" className="btn primary" {...apagado(conexion, ocupado || !respuesta.trim())} onClick={() => (seguro ? hacer(() => api.responderOpinion(o.id, respuesta)) : setSeguro(true))}>
-              {seguro ? t("Yes, send it") : t("Send the answer")}
-            </button>
-            {seguro && <button type="button" onClick={() => setSeguro(false)}>{t("Not yet")}</button>}
-            <button type="button" {...apagado(conexion, ocupado)} onClick={() => hacer(() => api.cambiarOpinion(o.id, { estado: "descartado" }))}>{t("Set aside")}</button>
-            <PorQueApagado />
-          </div>
-        </div>
+          </p>
+          {error && <p className="alert" role="alert">{error}</p>}
+          <button type="button" className="btn primary ancho-plaza24" {...apagado(conexion, ocupado || !respuesta.trim())} onClick={() => (seguro ? hacer(() => api.responderOpinion(o.id, respuesta)) : setSeguro(true))}>
+            {seguro ? t("Yes, send it") : t("Send the answer")} <G24 de="arrow" />
+          </button>
+          {seguro && <div className="botones-plaza24"><button type="button" className="pildora" onClick={() => setSeguro(false)}>{t("Not yet")}</button></div>}
+          <PorQueApagado />
+        </Hoja24>
       )}
     </div>
   );

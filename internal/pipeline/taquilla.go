@@ -688,3 +688,18 @@ func (k *KubeExecutor) espera(yo *turno, f *foto) string {
 	sort.Strings(rows)
 	return fmt.Sprintf("%d %d %s", c, m, strings.Join(rows, " "))
 }
+
+// EsperanNodo is how many steps have waited for a node with room for at
+// least that long: the cluster has no room for more work now.
+func (k *KubeExecutor) EsperanNodo(desde time.Duration) int {
+	t := k.taq()
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	n := 0
+	for _, x := range t.fila {
+		if time.Since(x.desde) >= desde {
+			n++
+		}
+	}
+	return n
+}

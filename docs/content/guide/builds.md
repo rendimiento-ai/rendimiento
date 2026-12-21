@@ -35,12 +35,32 @@ Two branches can each pass alone and break a test once both are in: one changes 
 With it on, what rendimiento would merge does not go in at once:
 
 - The pull request enters the app's queue at the commit that was approved, in the order of the yeses. Several approved at the same time go in the order the [suggested order](agents.md) of ready encargos gives.
-- For the first in the queue, rendimiento merges the default branch with it on a temporary branch (`rendimiento-integracion/…`, deleted afterwards) and runs the app's steps on that commit. Nothing is deployed from it.
+- For the first in the queue, rendimiento merges the default branch with it on a temporary branch (`rendimiento-integracion/…`, deleted afterwards) and runs the app's steps on that commit. Nothing is deployed from it. No branch has to bring the default branch in to enter: the queue makes the merge, and while a branch is in it nobody is asked to update it.
 - If they pass and the default branch is still the commit they ran on, the pull request is merged at the approved commit, as above. If the default branch moved meanwhile, the candidate is made again on top of it and tested again.
-- If they fail, the pull request leaves the queue and is not merged; the branch's run says *passed alone, but its tests failed on top of the default branch*, with the steps and the candidate's run. The agent of the encargo that delivered the branch gets a comment on it, as **Ask it to update it** leaves: bring the default branch in, fix what breaks, and run its tests again. Its new commit needs a person's yes again to enter the queue. If the pull request no longer merges with the default branch, which moved while it waited, the same happens with the conflict.
-- One pull request is tested at a time, so each merge waits for one more run. The run's page, the encargo's row and **Deliveries → Open branches** say where each one stands: *In the queue, turn 2*, tested now, or out of the queue and why.
+- If they fail, the pull request leaves the queue and is not merged; the branch's run says *passed alone, but its tests failed on top of the default branch*, with the steps and the candidate's run. The agent of the encargo that delivered the branch gets a comment on it, as **Ask it to update it** leaves: bring the default branch in, fix what breaks, and run its tests again. Its new commit needs a person's yes again to enter the queue.
+- If the pull request no longer merges with the default branch, which moved while it waited, rendimiento tries to resolve the conflict; see [When one conflicts](#queue-conflicts).
+- The run's page, the encargo's row and **Deliveries → Open branches** say where each one stands: *In the queue, turn 2*, tested now with which pull requests ahead, passed and waiting for them, or out of the queue and why.
+
+**Several at once.** **How many are tested at once** (3 unless changed, from 1 to 5) lets the queue bet that the ones ahead pass: the second is tested on top of the default branch *and* the first, the third on top of both. They still go in one by one, in order, and the default branch only moves to files a run passed:
+
+- When the first passes and goes in, the default branch has the very files the second was tested on (rendimiento compares the commits' trees), so its test holds and it goes in too.
+- When one fails with others still ahead of it, the ones behind are tested again without it, and their old runs are stopped. The one that failed is decided once those ahead are in or out: if they went in, it leaves the queue; if one of them left, it is tested again without it.
+- One that conflicts with a pull request ahead of it, not with the default branch, waits for it, and the ones behind go on.
+- If the default branch moves some other way, the queue is made again on top of it. If it moved to the same files (someone merged the first one by hand), nothing is tested again.
+
+The number is a ceiling. The queue never prepares more candidates than **Runs of one app at once** allows ([Capacity](../environment/deploy.md#capacity); 2 unless changed), so raise it to have three in CI. While any step has waited over a minute for a node, only the first is prepared; the ones already running go on. A candidate costs a run, and one that is made again costs another: an app whose approved branches often fail together spends less with **Only the first**, one at a time.
 
 The default branch only gets what passed on top of it. The check that it has not moved is made just before asking GitHub to merge: a push to the default branch in the second between the two is not tested together, and the default branch's own run tests it as always.
+
+#### When one conflicts {#queue-conflicts}
+
+When a pull request no longer merges with the default branch, rendimiento tries, in order and file by file:
+
+1. **Added lines.** If both sides only added lines at the same places, it keeps both, as in any app that merges by itself (above).
+2. **Syntax.** If that is not enough, it merges the file by reading its syntax, with [Mergiraf](https://mergiraf.org): two new keys in the same Go map, whose values gofmt aligned again; two names added to one import. It is tried on Go, TypeScript, JavaScript, JSON, CSS, Markdown and YAML. The result is taken only if every line comes from one of the two sides (spaces and the comma at the end do not count) and none that both have is missing; a Go file is left as gofmt leaves it. A list written on one line is left to a person, because its order may matter.
+3. **An agent.** If anything still conflicts, nothing is committed: the pull request leaves the queue and the conflict goes to an encargo with the branch and the files. It is the branch's open encargo when it has one, or a new one worked on that same branch. It is estimated and routed as any other: the platform's coding agent takes it only if the AI page lets it. Dependency updates are left to their tool, which makes its branch again.
+
+What rendimiento resolves stays on the branch as a merge commit that says which method resolved which files. It is tested whole on the branch, keeps the yes it had because it brings nothing new, and when it passes it goes back to the end of the queue, to be tested on top of the default branch. What an agent resolves needs a person's yes again. The others go on meanwhile. A pull request that conflicts with one ahead of it only waits: there is nothing to resolve yet, since the one ahead may not go in.
 
 ### Just opening the pull request {#just-opening-the-pull-request}
 
@@ -164,6 +184,20 @@ The first build of a service is the slowest: base images and dependencies are do
 Open a run and select a waiting step. Above its log, compare its request with CPU and memory available after reservations on each node. A lightly used node can still have its CPU reserved. Check node settings, image architecture and disk space on intermittent nodes. Below 15% free disk, those nodes stop taking cached tests but can still build images.
 
 After three minutes, each older step protects room on one compatible node. Other steps can use the remaining space. The scheduler considers where current builds will free enough room, then checks actual reservations again before starting anything.
+
+### What each step uses {#what-each-step-uses}
+
+Under an app's runs, **What its steps use** compares, for each test and task and each architecture, what it asks for, what it used and what it would ask for: *asks for 1; used 0.9 in its last 20 good runs; would ask for 1.1*. **It only informs**: every step still asks for what `rendimiento.yaml` says (up to the [capacity's](../environment/deploy.md#capacity) cap). Use it to correct `resources` yourself.
+
+About two minutes after a test or task ends, the platform reads its processor and memory from the metrics store (`METRICS_URL`), keeps its median and 95th percentile of processor, its most memory, how long it took, its node, and whether it reached its limit. The step never waits for that. Nothing is kept without metrics, or for a step under a minute; builds are not measured, because their work happens in BuildKit. The last 200 of each step are kept.
+
+How it reckons:
+
+- **From its last 20 good runs**, the newest weighing more, plus a margin: 20% of processor, 40% of memory (short of memory, a step dies). It needs 6 good runs; until then it stays with what the step asks for. One odd run moves nothing.
+- **It goes up at once** when a step runs out of memory, reaches its limit, or runs out of time with its processor busy.
+- **It comes down slowly**: 15% at a time at most, after 10 good runs, and never while one of the last 10 reached its limit, since that run really needed more than was measured.
+- **Time is compared only on the same kind of node** (the cloud's `node.kubernetes.io/instance-type`; without one, the same node). Two slower runs in a row count only if the step was also short of processor time; slower alone is not for lack of processor.
+- It never goes past the largest node that may take the step.
 
 ## Reading a failed build
 

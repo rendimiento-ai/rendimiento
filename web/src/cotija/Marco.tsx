@@ -89,13 +89,17 @@ function useCuentas(environment: boolean) {
   return { abiertos: problemas?.open ?? 0, nueva, desplegar: !nueva && !!version?.status?.manifests?.changed?.length };
 }
 
+// The pages of La Plaza and of Accesos.
+const dePlaza = /^\/(problems|integrar|bitacora|mercado(\/.*)?|escribir|buzon|registro)$/;
+const deAccesos = /^\/(members|accesos\/permisos|environment\/llaves|cuentas)$/;
+
 // Where the Guide opens the book from each page: the tour's own section.
 const guias: Record<string, string> = { "/": "apps", "/new": "new-app", "/services": "services", "/numeros": "numbers", "/infraestructura": "infrastructure", "/environment": "environment", "/addons": "add-ons" };
 
 // Open the relevant chapter when a page has more than the tour.
 function GuideLink({ href }: { href: string }) {
   const path = useLocation().pathname;
-  const topics: Record<string, string> = { "/uso": "uso", "/senales": "senales", "/universe": "universe", "/ia": "ai" };
+  const topics: Record<string, string> = { "/uso": "uso", "/senales": "senales", "/universe": "universe", "/ia": "ai", "/ruta": "ruta", "/problems": "problems", "/bitacora": "bitacora", "/mercado": "mercado", "/registro": "log", "/members": "people" };
   const topic = topics["/" + path.split("/")[1]];
   const book = lang === "es" ? "https://aprende.rendimiento.ai" : "https://learn.rendimiento.ai";
   return (
@@ -111,7 +115,7 @@ export function Marco({ actions, environment, inbox }: { actions: ReactNode; env
   const [menu, setMenu] = useState("");
   const nav = useRef<HTMLElement>(null);
   const { abiertos, nueva, desplegar } = useCuentas(environment);
-  const aqui = path.startsWith("/infraestructura") ? "infra" : /^\/(environment|addons)/.test(path) ? "env" : "apps";
+  const aqui = path.startsWith("/infraestructura") ? "infra" : deAccesos.test(path) ? "access" : /^\/(environment|addons)/.test(path) ? "env" : path === "/ruta" ? "ruta" : dePlaza.test(path) ? "plaza" : "apps";
   useEffect(() => {
     if (!menu) return;
     const outside = (event: PointerEvent) => {
@@ -191,10 +195,9 @@ export function Marco({ actions, environment, inbox }: { actions: ReactNode; env
                 <Link to="/infraestructura?parte=red">{t("Network and services")}</Link>
                 <Link to="/services">{t("Services")}</Link>
                 <Link to="/addons">{t("Add-ons")}</Link>
-                <Link to="/environment/llaves">{t("Keys")}</Link>
               </>,
             )}
-          <Link to="/ruta">
+          <Link to="/ruta" className={aqui === "ruta" ? "en24" : undefined}>
             {iconos["book-open"]}
             {t("Ruta")}
           </Link>
@@ -211,9 +214,10 @@ export function Marco({ actions, environment, inbox }: { actions: ReactNode; env
               )}
               <Link to="/integrar">{t("To merge")}</Link>
               {session.role !== "guest" && <Link to="/bitacora">{t("Bitácora")}</Link>}
-              {session.operator && <Link to="/registro">{t("Log")}</Link>}
               {session.mercado && <Link to="/mercado">{t("Market")}</Link>}
-              {inbox && <Link to="/buzon">{t("Comments")}</Link>}
+              <Link to="/escribir">{t("Mail")}</Link>
+              {inbox && <Link to="/buzon">{t("The team's mailbox")}</Link>}
+              {session.operator && <Link to="/registro">{t("Technical log")}</Link>}
             </>,
             abiertos,
           )}
@@ -223,6 +227,8 @@ export function Marco({ actions, environment, inbox }: { actions: ReactNode; env
             t("Access and accounts"),
             <>
               <Link to="/members">{t("Members")}</Link>
+              <Link to="/accesos/permisos">{t("Permissions")}</Link>
+              {session.operator && session.cluster && <Link to="/environment/llaves">{t("Keys")}</Link>}
               {!session.demo && <Link to="/cuentas">{t("Your accounts")}</Link>}
             </>,
           )}
@@ -240,7 +246,7 @@ export function Marco({ actions, environment, inbox }: { actions: ReactNode; env
   );
 }
 
-/** Whether a page wears the Cotija v24 frame: the sections of Apps, Environment and Infrastructure, with what opens inside them. */
+/** Whether a page wears the Cotija v24 frame: the sections of Apps, Environment, Infrastructure, la Ruta, La Plaza and Accesos, with what opens inside them. */
 export function conMarco24(path: string): boolean {
-  return /^\/(new|ia|numeros|uso|senales|universe(\/.*)?|services(\/.*)?|infraestructura(\/.*)?|environment(\/.*)?|addons(\/.*)?)?$/.test(path);
+  return /^\/(new|ia|numeros|uso|senales|universe(\/.*)?|services(\/.*)?|infraestructura(\/.*)?|environment(\/.*)?|addons(\/.*)?|ruta)?$/.test(path) || dePlaza.test(path) || deAccesos.test(path);
 }

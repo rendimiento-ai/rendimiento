@@ -16,6 +16,21 @@ git config --global --add safe.directory "$PWD" 2>/dev/null || true
 start=$(date +%s)
 section() { echo "== $1 ($(($(date +%s) - start))s)"; }
 
+# Each Playwright opens only its own browsers, the ones in the image of its
+# version: said here at once, and not by every test (run 3020).
+pw=$(sed -n 's/.*"@playwright\/test": "\([0-9.]*\)".*/\1/p' web/package.json)
+otras=$(grep -n 'mcr\.microsoft\.com/playwright:' rendimiento.yaml | grep -vF "playwright:v$pw-" || true)
+if [ -z "$pw" ] || [ -n "$otras" ]; then
+  echo "web/package.json has @playwright/test ${pw:-without an exact version}; the image must be playwright:v$pw-noble in:"
+  echo "$otras"
+  exit 1
+fi
+# The forks' workflow only a person can change (an app pushing without the
+# workflows permission is refused): said, without stopping these tests.
+if grep -n 'mcr\.microsoft\.com/playwright:' .github/workflows/forks.yml | grep -vF "playwright:v$pw-"; then
+  echo "   .github/workflows/forks.yml still has another Playwright image: a person changes it to playwright:v$pw-noble"
+fi
+
 section go
 GOROOT_DIR=/cache/go-$GO_VERSION
 if [ ! -x "$GOROOT_DIR/bin/go" ]; then

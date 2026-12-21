@@ -11,7 +11,7 @@ test("every page in the menu opens", async ({ page, problemas }) => {
     return page.locator(enlaces).evaluateAll((as) => [...new Set(as.map((a) => a.getAttribute("href") ?? ""))].filter((h) => h.startsWith("/")));
   };
   // The frame of Apps leads to every page the bar of the others leads to, and to some more.
-  const barra = await menu("/ruta", "header.topbar a.nav-link, header.topbar a.btn");
+  const barra = await menu("/seguridad", "header.topbar a.nav-link, header.topbar a.btn");
   const enlaces = await menu("/", "header.topbar nav a, .secciones24 a");
   expect(barra.length).toBeGreaterThan(3);
   expect(enlaces).toEqual(expect.arrayContaining(barra));
@@ -30,11 +30,11 @@ test("the bitácora shows what was done, and its chain holds", async ({ page, pr
   await page.goto("/bitacora");
   await expect(page.locator("main h1").first()).toBeVisible();
   // The action in words, with its route beside it.
-  const fila = page.locator("table.bitacora tr", { hasText: "POST /api/apps" }).first();
+  const fila = page.locator(".historia-plaza24 li", { hasText: "POST /api/apps" }).first();
   await expect(fila).toBeVisible();
   await expect(fila).toContainText(info.project.name === "es" ? "Creó una aplicación" : "Created an app");
-  await expect(page.locator("table.bitacora").first()).toContainText("prueba");
-  await expect(page.locator(".badge.ok").first()).toBeVisible(); // intact
+  await expect(page.locator(".historia-plaza24").first()).toContainText("prueba");
+  await expect(page.locator(".cadena-plaza24:not(.rota)")).toBeVisible(); // intact
   expect(problemas).toEqual([]);
 });
 
@@ -69,7 +69,7 @@ test("the bell's panel fits a phone's screen", async ({ page, problemas }) => {
 // The top bar is one short row, and nothing is wider than the screen.
 test("on a phone the menu is a sheet that peeks from the bottom", async ({ page, problemas }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/bitacora");
+  await page.goto("/seguridad");
   expect((await page.locator("header.topbar").boundingBox())!.height, "one short row").toBeLessThan(70);
   await expect(page.locator("header.topbar a.nav-link")).toHaveCount(0);
   const hoja = page.locator(".menu-hoja");
@@ -85,6 +85,9 @@ test("on a phone the menu is a sheet that peeks from the bottom", async ({ page,
   await expect(hoja).toHaveAttribute("data-altura", "2");
   await expect(hoja.locator(".menu-hoja-cuenta button").last()).toBeInViewport(); // Sign out
   await hoja.locator(".menu-hoja-paginas a.nav-link[href='/integrar']").click();
+  // That page wears the Cotija v24 frame, without the sheet; back, it peeks again.
+  await expect(hoja).toHaveCount(0);
+  await page.goBack();
   await expect(hoja, "a page's link lowers it").toHaveAttribute("data-altura", "0");
   // Dragging it up with a finger raises it; dragging it down lowers it.
   await page.waitForTimeout(500); // the sheet has finished lowering
@@ -110,7 +113,7 @@ test("on a phone the menu is a sheet that peeks from the bottom", async ({ page,
 
 // On a wide screen each page's name has its drawing beside it.
 test("the top bar's pages have their drawings", async ({ page, problemas }) => {
-  await page.goto("/ruta");
+  await page.goto("/seguridad");
   const enlaces = page.locator("header.topbar a.nav-link:has(svg.dibujo)");
   await expect(enlaces.first()).toBeVisible(); // count() does not wait for the page to load
   expect(await enlaces.count()).toBeGreaterThan(3);
@@ -149,7 +152,7 @@ test("the señales page", async ({ page, problemas }, info) => {
 test("the colors and the day/night mode are kept", async ({ page, problemas }, info) => {
   const es = info.project.name === "es";
   await page.emulateMedia({ colorScheme: "light" });
-  await page.goto("/ruta");
+  await page.goto("/seguridad");
   const raiz = page.locator("html");
   const cuenta = page.locator("header.topbar button.cuenta-boton");
   const boton = page.locator("#menu-cuenta button.tema-boton");
@@ -191,7 +194,7 @@ test("the colors and the day/night mode are kept", async ({ page, problemas }, i
 // day and by night, however wide the screen: the pattern repeats, the sun not.
 test("the band's sun is one, on a wide screen too", async ({ page, problemas }) => {
   await page.setViewportSize({ width: 1920, height: 900 });
-  await page.goto("/ruta");
+  await page.goto("/seguridad");
   await expect(page.locator("header.topbar")).toBeVisible();
   const sol = page.locator(".tema-franja .tema-sol");
   for (const tema of ["sierra", "atardecer", "milpa", "bugambilia", "talavera", "adobe"]) {

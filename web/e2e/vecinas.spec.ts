@@ -69,7 +69,7 @@ test("two organizations: neither sees the other's", async ({ page, browser, base
     await suya.goto("/ruta?tab=ruta");
     await expect(suya.locator("main")).toContainText(nota("vecina").title);
     await suya.goto("/bitacora");
-    await expect(suya.locator("table.bitacora").first()).toContainText("POST /api/ruta");
+    await expect(suya.locator(".historia-plaza24").first()).toContainText("POST /api/ruta");
     await expect(suya.locator("main")).not.toContainText("prueba");
     for (const marca of ajeno) await expect(suya.locator("main")).not.toContainText(marca);
   } finally {

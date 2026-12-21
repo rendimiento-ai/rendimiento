@@ -127,11 +127,11 @@ func (p *Platform) Choques(ctx context.Context, a *store.App, wait time.Duration
 		}
 	}
 	if len(missing) > 0 {
-		quien := map[string]int64{main: 0}
+		quien, ramaDe := map[string]int64{main: 0}, map[string]string{}
 		for _, r := range ramas {
-			quien[r.SHA] = r.Encargo
+			quien[r.SHA], ramaDe[r.SHA] = r.Encargo, r.Branch
 		}
-		done := p.choquesRound(a, missing, quien)
+		done := p.choquesRound(a, missing, quien, ramaDe)
 		if wait > 0 {
 			t := time.NewTimer(wait)
 			select {
@@ -170,7 +170,18 @@ func (p *Platform) Choques(ctx context.Context, a *store.App, wait time.Duration
 	if err != nil {
 		return choques.Mapa{}, err
 	}
+	// The integration queue makes the merge of the ones in it: nobody is
+	// asked to bring the default branch in (encargo 184).
+	open, err := p.Store.OpenIntegrations(ctx, a.ID)
+	if err != nil {
+		return choques.Mapa{}, err
+	}
+	enCola := map[string]bool{}
+	for _, r := range open {
+		enCola[r.Branch] = r.Publish
+	}
 	for i, e := range m.Encargos {
+		m.Encargos[i].EnCola = enCola[e.Branch]
 		if pd, ok := pedidos[e.Encargo]; ok && pd.SHA == e.SHA {
 			m.Encargos[i].Pedido = &choques.Pedido{At: pd.At, Answered: pd.AnsweredAt != nil}
 		}
@@ -181,6 +192,10 @@ func (p *Platform) Choques(ctx context.Context, a *store.App, wait time.Duration
 // ErrNoChoca is PedirActualizar's answer for a ready encargo whose branch
 // goes into the default branch cleanly, or is not known yet.
 var ErrNoChoca = errors.New("its branch does not conflict with the default branch")
+
+// ErrEnCola is PedirActualizar's answer for a branch in its app's
+// integration queue, which makes the merge itself (encargo 184).
+var ErrEnCola = errors.New("its branch is in the integration queue")
 
 // PedirActualizar asks the agent of a ready encargo whose branch conflicts
 // with the default branch to update it, in a comment of the person on the
@@ -193,6 +208,9 @@ func (p *Platform) PedirActualizar(ctx context.Context, a *store.App, e store.En
 	c, ok := m.Of(e.ID)
 	if !ok || len(c.Main) == 0 {
 		return store.Comentario{}, ErrNoChoca
+	}
+	if c.EnCola {
+		return store.Comentario{}, ErrEnCola
 	}
 	body := fmt.Sprintf("Su rama %s choca con main en %s. Actualícela: traiga main a su rama, resuelva el choque y vuelva a correr sus pruebas; luego responda este comentario.",
 		c.Branch, strings.Join(c.Main, ", "))
@@ -292,8 +310,9 @@ func (p *Platform) choquesFailed(pares [][2]string) map[[2]string]string {
 // one round at a time per app: a round already going takes the call, and
 // what it leaves is asked again by the next read. The channel closes when
 // the round ends.
-// quien says on whose branch each commit is (0: the default branch).
-func (p *Platform) choquesRound(a *store.App, missing [][2]string, quien map[string]int64) <-chan struct{} {
+// quien says on whose branch each commit is (0: the default branch), and
+// ramaDe which branch that is (none: the default one).
+func (p *Platform) choquesRound(a *store.App, missing [][2]string, quien map[string]int64, ramaDe map[string]string) <-chan struct{} {
 	c := &p.choques
 	c.mu.Lock()
 	if done, ok := c.running[a.ID]; ok {
@@ -339,6 +358,15 @@ func (p *Platform) choquesRound(a *store.App, missing [][2]string, quien map[str
 				res, err := choques.Merge(ctx, repo, k[0], k[1])
 				if err == nil {
 					err = p.Store.GuardarChoque(ctx, app.ID, k[0], k[1], quien[k[0]], quien[k[1]], res)
+				}
+				// One side is the default branch: the conflict counts for the
+				// app's trend (encargo 183).
+				if a, b := ramaDe[k[0]], ramaDe[k[1]]; err == nil && len(res.Files) > 0 && (a == "") != (b == "") {
+					if a != "" {
+						p.guardarChoqueVisto(ctx, &app, a, k[0], res.Files)
+					} else {
+						p.guardarChoqueVisto(ctx, &app, b, k[1], res.Files)
+					}
 				}
 				c.mu.Lock()
 				defer c.mu.Unlock()

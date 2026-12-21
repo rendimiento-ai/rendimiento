@@ -164,20 +164,19 @@ func (p *Platform) mergePull(ctx context.Context, app *store.App, run *store.Run
 	switch {
 	case pr.Mergeable != nil && !*pr.Mergeable:
 		// Where both sides only added lines, rendimiento joins them itself
-		// and tests the merge; anything else is a person's (or their agent's).
-		sha, joined, conflicts, err := p.resolveAddOnly(ctx, app, run, pr.Head.Ref)
-		switch {
-		case err == nil && sha != "":
-			state, msg = store.MergeResolved, M("pull request #%d conflicted with %s only where both sides added lines: rendimiento joined them in %s (%s), and tests it now", number, app.DefaultBranch, shortSHA(sha), strings.Join(joined, ", "))
-			p.queueResolved(ctx, app, run, pr.Head.Ref, sha)
-		case len(conflicts) > 0:
-			state, msg = store.MergeConflict, M("pull request #%d conflicts with %s in %s: not merged", number, app.DefaultBranch, strings.Join(conflicts, ", "))
-		default:
-			if err != nil {
-				p.Log.Info("merge: could not join the conflict", "app", app.Name, "pull", number, "err", err)
-			}
-			state, msg = store.MergeConflict, M("pull request #%d conflicts with %s: not merged", number, app.DefaultBranch)
+		// and tests the merge (with the integration queue, by syntax too);
+		// anything else is a person's (or their agent's).
+		p.choqueVisto(ctx, app, pr.Head.Ref, run.SHA)
+		sha, joined, conflicts, err := p.resolveConflict(ctx, app, run, pr.Head.Ref)
+		if err == nil && sha != "" {
+			state, msg = store.MergeResolved, joined.mensaje(number, app.DefaultBranch, sha)
+			p.resuelto(ctx, app, run, pr.Head.Ref, sha, joined)
+			break
 		}
+		if err != nil {
+			p.Log.Info("merge: could not join the conflict", "app", app.Name, "pull", number, "err", err)
+		}
+		state, msg = store.MergeConflict, p.choca(ctx, app, run, number, pr.Head.Ref, conflicts)
 	case pr.Mergeable == nil:
 		return // GitHub is still working it out: the next look decides
 	case pr.MergeableState == "blocked":
@@ -194,6 +193,7 @@ func (p *Platform) mergePull(ctx context.Context, app *store.App, run *store.Run
 			state, msg = store.MergeBlocked, M("pull request #%d not merged: %s", number, forja.Says(err))
 		} else {
 			p.noteMerged(ctx, app, pr.Head.Ref, run.SHA, time.Now())
+			p.choqueResueltoEnLaRama(ctx, app, number, pr.Head.Ref, run.SHA)
 			p.integradaConPolitica(ctx, app, run, time.Now())
 			// The branch did its work.
 			if err := p.repos(app).DeleteBranch(ctx, app.InstallationID, app.Repo, pr.Head.Ref); err != nil {

@@ -1,0 +1,13 @@
+/* What an app's steps use (components/medida.tsx), under its runs. */
+.medida24 { margin-top: 16px; }
+.medida24-nota { margin: 0; }
+.medida24-pasos { list-style: none; margin: 0; padding: 0; }
+.medida24-pasos > li { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 4px 16px; padding: 12px 0; border-top: 1px solid var(--border); }
+.medida24-paso { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; font-weight: 700; overflow-wrap: anywhere; }
+.medida24-linea { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; margin: 0 0 4px; font-size: 14px; }
+.medida24-linea small { color: var(--muted); font-size: 13px; }
+.medida24-sube { color: var(--bad); }
+.medida24-baja { color: var(--ok); }
+@media (max-width: 760px) {
+  .medida24-pasos > li { grid-template-columns: 1fr; }
+}

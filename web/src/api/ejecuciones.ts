@@ -114,24 +114,27 @@ export interface PullOpened {
 
 export interface IntegrationStatus {
   id?: number;
-  state?: "queued" | "testing" | "passed" | "failed" | "superseded" | "merged";
+  state?: "queued" | "testing" | "passed" | "unsure" | "failed" | "superseded" | "merged";
   candidateId?: number;
   publishable?: boolean;
   turn?: number; // its place among the app's open requests, 1 for the one tested now
   merges?: boolean; // rendimiento merges it once it passes (encargo 118)
+  ahead?: number[]; // the pull requests its candidate has under it, in order (encargo 184)
 }
 
 /**
  * Where a pull request stands in its app's integration queue (encargo 118, internal/store.IntegrationTurn): waiting its
- * turn, tested now on top of the default branch, or taken out because that failed.
+ * turn, tested now on top of the default branch (and of the ones ahead of it, encargo 184), or taken out because that
+ * failed. With others under it, one that passed waits for them, and one that did not is unsure: they decide.
  */
 export interface IntegrationTurn {
   id: number;
   pull: number;
   branch: string;
   head: string;
-  state: "queued" | "testing" | "failed";
+  state: "queued" | "testing" | "passed" | "unsure" | "failed";
   turn?: number;
+  ahead?: number[]; // the pull requests its candidate has under it, in order
   run?: number; // the candidate's run
   failed?: string[]; // the candidate's failed steps
   at: string;
@@ -311,7 +314,7 @@ export default {
   runs: (app: string) => request<Run[]>("GET", `/api/apps/${app}/runs`),
   triggerRun: (app: string, branch?: string) => request<Run>("POST", `/api/apps/${app}/runs`, { branch }),
   setAppAutoMerge: (app: string, on: boolean, any: boolean) => request<void>("PUT", `/api/apps/${app}/auto-merge`, { on, any }),
-  setAppIntegrationQueue: (app: string, on: boolean) => request<void>("PUT", `/api/apps/${app}/integration-queue`, { on }),
+  setAppIntegrationQueue: (app: string, on: boolean, size: number) => request<void>("PUT", `/api/apps/${app}/integration-queue`, { on, size }),
   run: (id: number) => request<Run>("GET", `/api/runs/${id}`),
   corriendo: () => request<Corriendo>("GET", "/api/corriendo"),
   cancelRun: (id: number) => request<void>("POST", `/api/runs/${id}/cancel`),

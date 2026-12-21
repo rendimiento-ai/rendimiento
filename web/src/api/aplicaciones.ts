@@ -231,6 +231,7 @@ export interface App {
   soloLocal?: boolean;
   mergeAny: boolean; // any open pull request, not only the runs a person approved in rendimiento
   integrationQueue?: boolean; // merging by itself, each pull request is tested on top of the default branch first (encargo 118)
+  integrationQueueSize?: number; // how many at once, each on top of the ones ahead of it (encargo 184)
   repo: string;
   installationId: number;
   /** Where its code lives: GitHub, a GitLab or a Forgejo (whose repo starts with its address, git.example.com/group/project) or Bitbucket (bitbucket.org/workspace/repo). */

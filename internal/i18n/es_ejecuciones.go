@@ -55,10 +55,14 @@ var _ = textos("ejecuciones", map[string]string{
 	"the last time in run #%d; retrying hides it, fixing it does not":                    "la última vez, en la ejecución n.º %s; reintentar lo esconde, arreglarlo no",
 	"only administrators retry a run of the main branch: it deploys":                     "solo los administradores reintentan una ejecución de la rama principal: despliega",
 	"retrying what failed":                                                               "reintentando lo que falló",
-	"pull request #%d conflicted with %s only where both sides added lines: rendimiento joined them in %s (%s), and tests it now": "la solicitud n.º %s chocaba con %s solo donde los dos lados agregaron líneas: rendimiento las juntó en %s (%s), y ahora lo prueba",
-	"pull request #%d conflicts with %s in %s: not merged":                                                                        "la solicitud n.º %s choca con %s en %s: no se integró",
-	"a time is like 2026-11-16T09:00:00Z":                                                                                         "una hora se escribe así: 2026-11-16T09:00:00Z",
-	"that is not a page of the log":                                                                                               "esa no es una página del registro",
+	"pull request #%d conflicted with %s only where both sides added lines: rendimiento joined them in %s (%s), and tests it now":               "la solicitud n.º %s chocaba con %s solo donde los dos lados agregaron líneas: rendimiento las juntó en %s (%s), y ahora lo prueba",
+	"pull request #%d conflicts with %s in %s: not merged":                                                                                      "la solicitud n.º %s choca con %s en %s: no se integró",
+	"pull request #%d conflicts with %s in %s: not merged; encargo #%d asks an agent to resolve it":                                             "la solicitud n.º %s choca con %s en %s: no se integró; el encargo n.º %s pide a un agente que lo resuelva",
+	"pull request #%d conflicts with %s: not merged; encargo #%d asks an agent to resolve it":                                                   "la solicitud n.º %s choca con %s: no se integró; el encargo n.º %s pide a un agente que lo resuelva",
+	"pull request #%d conflicted with %s: rendimiento merged it by its syntax in %s (%s), and tests it now":                                     "la solicitud n.º %s chocaba con %s: rendimiento la juntó por su sintaxis en %s (%s), y ahora la prueba",
+	"pull request #%d conflicted with %s: rendimiento resolved it in %s, joining added lines (%s) and merging by syntax (%s), and tests it now": "la solicitud n.º %s chocaba con %s: rendimiento la resolvió en %s, juntando líneas agregadas (%s) y por sintaxis (%s), y ahora la prueba",
+	"a time is like 2026-11-16T09:00:00Z": "una hora se escribe así: 2026-11-16T09:00:00Z",
+	"that is not a page of the log":       "esa no es una página del registro",
 
 	// Declared fixes (internal/arreglos, the run page's button).
 	"a fix never runs on the default branch: it only gets what a person merges":              "un arreglo nunca corre en la rama principal: solo recibe lo que una persona integra",
@@ -154,9 +158,9 @@ var _ = textos("ejecuciones", map[string]string{
 	"Not run: %s.":                                                                                  "No se corrió: %s.",
 
 	// The integration queue of an app that merges by itself (encargo 118).
-	"pull request #%d waits in the integration queue: it is tested on top of %s before it is merged":       "la solicitud de incorporación n.º %d espera en la cola de integración: se prueba encima de %s antes de integrarla",
-	"pull request #%d passed on top of %s but was not merged: %s":                                          "la solicitud de incorporación n.º %d pasó encima de %s, pero no se integró: %s",
-	"merged pull request #%d after its tests passed on top of %s (run #%d)":                                "se integró la solicitud de incorporación n.º %d después de que sus pruebas pasaran encima de %s (ejecución #%d)",
-	"pull request #%d conflicts with %s, which moved while it waited in the integration queue: not merged": "la solicitud de incorporación n.º %d tiene conflictos con %s, que avanzó mientras esperaba en la cola de integración: no se integró",
-	"pull request #%d passed alone, but its tests failed on top of %s in run #%d (%s): not merged":         "la solicitud de incorporación n.º %d pasó sola, pero sus pruebas fallaron encima de %s en la ejecución #%d (%s): no se integró",
+	"the integration queue tests from 1 to 5 at once":                                                "la cola de integración prueba de 1 a 5 a la vez",
+	"pull request #%d waits in the integration queue: it is tested on top of %s before it is merged": "la solicitud de incorporación n.º %d espera en la cola de integración: se prueba encima de %s antes de integrarla",
+	"pull request #%d passed on top of %s but was not merged: %s":                                    "la solicitud de incorporación n.º %d pasó encima de %s, pero no se integró: %s",
+	"merged pull request #%d after its tests passed on top of %s (run #%d)":                          "se integró la solicitud de incorporación n.º %d después de que sus pruebas pasaran encima de %s (ejecución #%d)",
+	"pull request #%d passed alone, but its tests failed on top of %s in run #%d (%s): not merged":   "la solicitud de incorporación n.º %d pasó sola, pero sus pruebas fallaron encima de %s en la ejecución #%d (%s): no se integró",
 })

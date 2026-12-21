@@ -15,7 +15,7 @@ export const RUTAS = [
   "/", "/new", "/mercado", "/mercado/nuevo", "/mercado/:app",
   "/environment", "/environment/llaves", "/infraestructura", "/infraestructura/nodos/:nombre", "/universe", "/universe/requests/:id", "/services",
   "/addons", "/problems", "/integrar", "/seguridad", "/ruta", "/bitacora", "/senales", "/registro",
-  "/ia", "/buzon", "/escribir", "/cuentas", "/members", "/instalacion", "/addons/:name",
+  "/ia", "/buzon", "/escribir", "/cuentas", "/members", "/accesos/permisos", "/instalacion", "/addons/:name",
   "/services/:ns/:name", "/apps/:name", "/apps/:name/:tab",
   "/apps/:name/runs/:id", "/uso", "/numeros",
 ] as const;
@@ -25,7 +25,7 @@ export const ACCIONES = [
   "build_now", "retry", "cancel_run", "merge", "dismiss_problem",
   "ask_agent", "select_step", "switch_theme", "switch_language", "rollback",
   "customize_home", "save_home", "talk_entry", "make_encargos",
-  "open_glance", "open_board", "open_runs", "open_roads", "open_open", "open_releases",
+  "open_glance", "open_board", "open_runs", "open_roads", "open_open", "open_merging", "open_releases",
   "open_services", "open_reliability", "open_visits", "open_notebook", "open_settings",
 ] as const;
 export type Accion = (typeof ACCIONES)[number];

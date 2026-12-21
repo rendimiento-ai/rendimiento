@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { informe, llenar } from "./infra-llena";
+import { caches, informe, llenar } from "./infra-llena";
 import { expect, test } from "./vigia";
 
 // The Infrastructure page (Cotija v24): the nodes, a node, the capacity and the network, with a full cluster.
@@ -168,5 +168,66 @@ test("an anchor stays in sight when the page grows after it, until the person mo
   await page.mouse.move(600, 200);
   await page.mouse.wheel(0, -5000);
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+  expect(problemas).toEqual([]);
+});
+
+test("the CI caches: the node says why it takes no tests; an administrator chooses, sees the total and confirms", async ({ page, problemas }, info) => {
+  const es = info.project.name === "es";
+  await llenar(page, es);
+  const pedidos: unknown[] = [];
+  await page.route("**/api/environment/caches/nodos/nodo-escritorio/limpiar", (r) => {
+    pedidos.push(r.request().postDataJSON());
+    return r.fulfill({ json: { ...caches, nodos: caches.nodos.map((n) => (n.guarda ? { ...n, abierta: "limpiar" } : n)) } });
+  });
+  await abrir(page, "/infraestructura/nodos/nodo-escritorio");
+  const panel = page.getByRole("region", { name: es ? "Disco y cachés de CI" : "Disk and CI caches" });
+  await expect(panel).toContainText(es ? "Menos del 15 % de disco libre" : "Less than 15% disk space free");
+  await expect(panel).toContainText("tienda · web:test");
+  await expect(panel).toContainText(es ? "en uso ahora: se queda" : "in use now: it stays");
+  await expect(panel).toContainText(es ? "Caché de BuildKit · buildkitd-a-ratos-0" : "BuildKit's cache · buildkitd-a-ratos-0");
+  await expect(panel.getByRole("checkbox")).toHaveCount(0);
+
+  await panel.getByRole("button", { name: es ? "Elegir qué borrar…" : "Choose what to remove…" }).click();
+  // What it takes to reach the target comes chosen; one in use cannot be.
+  await expect(panel.getByRole("checkbox", { checked: true })).toHaveCount(2);
+  await expect(panel.getByRole("checkbox", { name: /api-clima/ })).toBeDisabled();
+  await expect(panel.getByRole("status")).toContainText("24.0 GiB");
+  await panel.getByRole("checkbox", { name: /cache-tienda-web/ }).uncheck();
+  await expect(panel.getByRole("status")).toContainText("12.0 GiB");
+  expect(pedidos).toEqual([]);
+  await panel.getByRole("button", { name: es ? "Sí, borrar 1 caché" : "Yes, remove 1 cache" }).click();
+  await expect(panel).toContainText(es ? "Limpiando" : "Cleaning");
+  expect(pedidos).toEqual([{ caches: [{ nombre: "cache-tienda-vieja", usada: caches.nodos.find((n) => n.guarda)!.caches[0].usada }] }]);
+  expect(problemas).toEqual([]);
+});
+
+test("the CI caches' maintenance starts off, and only an administrator turns it on", async ({ page, problemas }, info) => {
+  const es = info.project.name === "es";
+  await llenar(page, es);
+  let guardado: unknown;
+  await page.route("**/api/environment/caches", (r) => {
+    if (r.request().method() === "GET") return r.fallback();
+    guardado = r.request().postDataJSON();
+    return r.fulfill({ json: { ...caches, ajuste: { ...(guardado as object), por: "prueba", at: new Date().toISOString() } } });
+  });
+  await abrir(page, "/infraestructura?parte=capacidad#caches");
+  const panel = page.getByRole("region", { name: es ? "Disco y cachés de CI" : "Disk and CI caches" });
+  const solo = panel.getByRole("checkbox", { name: es ? /Limpiar las cachés de CI/ : /Clean the CI caches/ });
+  await expect(solo).not.toBeChecked();
+  await expect(panel.getByRole("link", { name: /nodo-escritorio/ })).toHaveAttribute("href", "/infraestructura/nodos/nodo-escritorio#caches");
+  await solo.check();
+  await panel.getByRole("spinbutton", { name: es ? "Su meta (% libre)" : "Its target (% free)" }).fill("30");
+  await panel.getByRole("button", { name: es ? "Guardar" : "Save" }).click();
+  await expect(panel).toContainText(es ? "lo cambió prueba" : "changed by prueba");
+  expect(guardado).toEqual({ encendido: true, metaPct: 30, disparoPct: 20 });
+
+  await llenar(page, es, { me: { operator: false, role: "guest" } });
+  await page.unroute("**/api/environment/caches");
+  await page.route("**/api/environment/caches", (r) => r.fulfill({ json: caches }));
+  await abrir(page, "/infraestructura?parte=capacidad");
+  await expect(solo).toBeDisabled();
+  await abrir(page, "/infraestructura/nodos/nodo-escritorio");
+  await expect(panel).toContainText("cache-tienda-web");
+  await expect(panel.getByRole("button")).toHaveCount(0);
   expect(problemas).toEqual([]);
 });

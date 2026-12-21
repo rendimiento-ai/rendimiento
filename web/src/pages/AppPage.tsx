@@ -11,6 +11,7 @@ import { fmtPct, ReliabilityTab } from "../components/reliability";
 import { VisitsTab } from "../components/visits";
 import { CaminosTab } from "../components/caminos-tab";
 import { AbiertasTab } from "../components/abiertas-tab";
+import { IntegracionTab } from "../components/integracion-tab";
 import { LibretaTab } from "../components/libreta";
 import { tecnicoPrimero, Vistazo } from "../components/vistazo";
 import { MesaTab } from "../components/mesa";
@@ -28,6 +29,7 @@ import { useConexion } from "../conexion";
 import { apagado, PorQueApagado } from "../components/conexion-aviso";
 import { BuildNow, puedeConstruir } from "../components/construir";
 import { EvidenciaFallo } from "../components/evidencia";
+import { MedidaDeLaApp } from "../components/medida";
 import { NodosDeLaApp } from "../components/nodos";
 import { matchesRun, PorRama } from "../components/por-rama";
 import { AvisoProteccion, RepositorioProteccion } from "../components/proteccion";
@@ -40,6 +42,7 @@ const tabs = [
   { id: "runs", label: "Runs" },
   { id: "caminos", label: "Roads" },
   { id: "abiertas", label: "Open branches" },
+  { id: "integracion", label: "Merging" },
   { id: "releases", label: "Releases" },
   { id: "overview", label: "Services" },
   { id: "reliability", label: "Reliability" },
@@ -51,12 +54,12 @@ type Seccion = (typeof tabs)[number]["id"];
 
 /**
  * The five tabs over those sections (decision 194): Today (the glance or the work board), Deliveries (runs, roads,
- * releases), Live (services, reliability, visits), the notebook and settings. A tab with sections opens the one last
+ * open branches, merging, releases), Live (services, reliability, visits), the notebook and settings. A tab with sections opens the one last
  * seen in it on this device (Deliveries opens on Runs the first time), and each section is noted in the interface's use.
  */
 const grupos: { id: string; label: string; icon: string; secciones: Seccion[] }[] = [
   { id: "hoy", label: "Today", icon: "M3 18.5h18M6.5 18.5a5.5 5.5 0 0 1 11 0M12 6.5V4M6.3 9.8 4.6 8.1M17.7 9.8l1.7-1.7", secciones: ["", "mesa"] },
-  { id: "entregas", label: "Deliveries", icon: "M6 3v12a3 3 0 0 0 3 3h9M6 9h6a3 3 0 0 1 3 3v6", secciones: ["runs", "caminos", "abiertas", "releases"] },
+  { id: "entregas", label: "Deliveries", icon: "M6 3v12a3 3 0 0 0 3 3h9M6 9h6a3 3 0 0 1 3 3v6", secciones: ["runs", "caminos", "abiertas", "integracion", "releases"] },
   { id: "envivo", label: "Running live", icon: "M2.5 10.5 12 4l9.5 6.5M5.5 9.5v11h13v-11M10 20.5v-4a2 2 0 0 1 4 0v4", secciones: ["overview", "reliability", "visits"] },
   { id: "libreta", label: "Notebook", icon: "M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6zM6 3v18M10 8h6M10 12h6M10 16h3", secciones: ["libreta"] },
   { id: "ajustes", label: "Settings", icon: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z", secciones: ["settings"] },
@@ -65,7 +68,7 @@ const grupoDe = (sec: string) => grupos.find((g) => (g.secciones as string[]).in
 
 /** How each section is noted in the interface's use (uso.ts): only its name. */
 const usoDe: Record<Seccion, Accion> = {
-  "": "open_glance", mesa: "open_board", runs: "open_runs", caminos: "open_roads", abiertas: "open_open", releases: "open_releases",
+  "": "open_glance", mesa: "open_board", runs: "open_runs", caminos: "open_roads", abiertas: "open_open", integracion: "open_merging", releases: "open_releases",
   overview: "open_services", reliability: "open_reliability", visits: "open_visits", libreta: "open_notebook", settings: "open_settings",
 };
 
@@ -174,6 +177,7 @@ export function AppPage() {
       {tab === "runs" && <Runs app={app} />}
       {tab === "caminos" && <CaminosTab name={name} app={app} />}
       {tab === "abiertas" && <AbiertasTab app={app} />}
+      {tab === "integracion" && <IntegracionTab app={app} />}
       {tab === "libreta" && <LibretaTab app={app} />}
       {tab === "releases" && (app.spec.environments?.length ?? 0) > 0 && <Ambientes app={app} />}
       {tab === "releases" && !isLibrary(app.spec) && <LoQueCorre app={app} role={app.role ?? session.role} />}
@@ -571,6 +575,7 @@ function Runs({ app }: { app: App }) {
         </div>
       )}
       {runs && runs.length > 0 && <NodosDeLaApp name={name} />}
+      {runs && runs.length > 0 && <MedidaDeLaApp name={name} />}
     </>
   );
 }
@@ -1079,12 +1084,13 @@ function AutoMergeSetting({ app }: { app: App }) {
 }
 
 /**
- * The integration queue (encargo 118): what rendimiento would merge is first tested on top of the default branch, one
- * pull request at a time, and merged only if that passes. Two branches that pass alone but break a test together then
+ * The integration queue (encargo 118): what rendimiento would merge is first tested on top of the default branch, up to
+ * N pull requests at once (encargo 184), and merged only if that passes. Two branches that pass alone but break a test together then
  * never both reach the default branch. Only GitHub can make the candidate today.
  */
 function ColaIntegraSetting({ app, admin }: { app: App; admin: boolean }) {
   const [on, setOn] = useState(!!app.integrationQueue);
+  const [size, setSize] = useState(app.integrationQueueSize ?? 3);
   const [busy, setBusy] = useState(false);
   const github = forjaOf(app) === "github";
   return (
@@ -1093,15 +1099,27 @@ function ColaIntegraSetting({ app, admin }: { app: App; admin: boolean }) {
         <input id="integration-queue" type="checkbox" checked={on} disabled={!admin || busy || (!github && !on)} onChange={(e) => {
           const v = e.target.checked;
           setBusy(true);
-          api.setAppIntegrationQueue(app.name, v).then(() => { setBusy(false); setOn(v); }, (err: Error) => { setBusy(false); alert(err.message); });
+          api.setAppIntegrationQueue(app.name, v, size).then(() => { setBusy(false); setOn(v); }, (err: Error) => { setBusy(false); alert(err.message); });
         }} />
         <span>{t("Test each one on top of {branch} before merging it", { branch: app.defaultBranch })}</span>
       </label>
       <span className="small muted">
         {github
-          ? t("rendimiento merges {branch} with the pull request on a temporary branch, runs this app's steps on that commit, and merges only if they pass: two branches that pass alone but break a test together never both reach {branch}. One is tested at a time, in the order they were approved, so each merge waits for one more run. If the test fails, it leaves the queue, its run says why, and the agent of its encargo is asked to update the branch.", { branch: app.defaultBranch })
+          ? t("rendimiento merges {branch} with the pull request on a temporary branch, runs this app's steps on that commit, and merges only if they pass: two branches that pass alone but break a test together never both reach {branch}. They go in the order they were approved. If the test fails, it leaves the queue, its run says why, and the agent of its encargo is asked to update the branch.", { branch: app.defaultBranch })
           : t("Only an app on GitHub can test a pull request on top of {branch} for now.", { branch: app.defaultBranch })}
       </span>
+      {on && <>
+        <label className="field" style={{ maxWidth: 420 }}><span>{t("How many are tested at once")}</span>
+          <select id="integration-queue-size" value={size} disabled={!admin || busy} onChange={(e) => {
+            const n = Number(e.target.value);
+            setBusy(true);
+            api.setAppIntegrationQueue(app.name, true, n).then(() => { setBusy(false); setSize(n); }, (err: Error) => { setBusy(false); alert(err.message); });
+          }}>
+            {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n === 1 ? t("Only the first") : t("Up to {n}", { n })}</option>)}
+          </select>
+        </label>
+        <span className="small muted">{t("Each one is tested on top of {branch} and the ones ahead of it, so a test still holds when they go in. If one fails, the ones behind it are tested again without it. Never more than the runs one app may have at once (Infrastructure → Capacity), and only the first while steps wait for a node.", { branch: app.defaultBranch })}</span>
+      </>}
     </div>
   );
 }

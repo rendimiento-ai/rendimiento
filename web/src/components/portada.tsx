@@ -1,39 +1,46 @@
-// The Ruta's front page, «Para usted» (la Ruta nueva, C1 on a phone, C3 on a computer): how many things
-// wait for the person's word, the coding agent live, first what the coding agent asks (answered there, or
-// passed to the person's own agent), then one row for each of those things with ONE
-// action (review a delivered encargo, decide, rate a known failure, do what only they can, read a
-// comment nobody answered), the encargos nobody has yet (chosen right there, their app too), and
-// what goes on meanwhile.
-import { useState, type ReactNode } from "react";
+// The Ruta's front page, «Para usted» (Cotija v24): the encargos in four figures; «Su decisión», what waits for the
+// person's word: what an agent asks (answered there, or passed to the person's own agent), each delivery, then one
+// row for each other thing with ONE action (decide, rate a known failure, do what only they can, read a comment
+// nobody answered) and the encargos nobody has yet (chosen right there, their app too); beside it, what agents have
+// in their hands, who works on what, and the latest note.
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { api, dollars, session, timeAgo, type AhoraLlave, type Cola, type Encargo, type Portada } from "../api";
 import { ErrorBox, usePoll } from "./ui";
 import { t, tn } from "../i18n";
-import { AgenteTira, doingText } from "./cola";
-import { BarraMandar, Dificultad, EscogerApp, porQueNo, routeLabel } from "./encargos";
+import { doingText } from "./cola";
+import { BarraMandar, Dificultad, EscogerApp, fichaDe, porQueNo, routeLabel } from "./encargos";
+import { Ficha24, Ir24 } from "../cotija/Entorno24";
+import { Cifras24, G24, Loza24, Renglon24, type Glifo24 } from "../cotija/Piezas24";
+import { primera } from "./texto";
+import { resumenDe } from "./vista-encargos";
 import { EsqAhora, EsqPortada } from "./esqueleto";
 import { PidePermiso } from "./permisos";
 import { tituloHallazgo } from "./agente_infra";
 
-/** The greeting for the hour of the day. */
-function saludo() {
-  const h = new Date().getHours();
-  return h < 12 ? t("good morning") : h < 19 ? t("good afternoon") : t("good evening");
+/** One thing that needs the person: its drawing, what, a line more, and its one action. */
+function Fila({ color, de, que, mas, accion, a }: { color: "maiz" | "anil" | "nopal" | "rosa" | "arena" | "teja"; de: Glifo24; que: ReactNode; mas?: ReactNode; accion: string; a: string }) {
+  return (
+    <article className="pu-fila">
+      <Loza24 de={de} color={color} />
+      <span className="pu-texto"><strong>{que}</strong>{mas && <span>{mas}</span>}</span>
+      <Link className="et-boton principal" to={a}>{accion}</Link>
+    </article>
+  );
 }
 
-/** The first line of a text, short. */
-const primera = (s: string, n = 90) => {
-  const l = (s || "").split("\n").map((x) => x.replace(/[#*_`>]/g, "").trim()).find(Boolean) ?? "";
-  return l.length > n ? `${l.slice(0, n - 1)}…` : l;
-};
-
-/** One thing that needs the person: its sign, what, a line more, and its one action. */
-function Fila({ tono, signo, que, mas, accion }: { tono: string; signo: string; que: ReactNode; mas?: ReactNode; accion: ReactNode }) {
+/** A delivery to review: what was asked, what the agent says of it, and the way to its page. */
+function Revision({ e }: { e: Encargo }) {
+  const dicho = primera(e.result || e.body, 170);
   return (
-    <article className={`pu-fila tono-${tono}`}>
-      <span className="pu-signo" aria-hidden="true">{signo}</span>
-      <span className="pu-texto"><strong>{que}</strong>{mas && <span>{mas}</span>}</span>
-      {accion}
+    <article className="decide-ruta24">
+      <div className="alto-ruta24"><strong>{t("Encargo #{n}", { n: e.id })}{e.app ? ` · ${e.app}` : ""}</strong><Ficha24 tono="warn" de="alert">{t("To review")}</Ficha24></div>
+      <h3>{e.title}</h3>
+      {dicho && <p>{dicho}</p>}
+      <div className="fila-entorno24 entre-entorno24">
+        <Link className="et-boton principal" to={fichaDe(e.id)} aria-label={t("Review encargo #{n}", { n: e.id })}>{t("Review the delivery")}<G24 de="arrow" /></Link>
+        <span className="small muted">{[e.keyName, e.spentMicros ? dollars(e.spentMicros) : ""].filter(Boolean).join(" · ")}</span>
+      </div>
     </article>
   );
 }
@@ -42,9 +49,9 @@ function Fila({ tono, signo, que, mas, accion }: { tono: string; signo: string; 
 function SinQuien({ list, cola, chosen, setChosen, onChange }: { list: Encargo[]; cola?: Cola; chosen: number[]; setChosen: (l: number[]) => void; onChange: () => void }) {
   const [app, setApp] = useState<number>();
   return (
-    <section className="pu-grupo tono-naranja" aria-labelledby="pu-sin-quien">
+    <section className="pu-grupo" aria-labelledby="pu-sin-quien">
       <div className="pu-grupo-cabeza">
-        <span className="pu-signo" aria-hidden="true">$</span>
+        <Loza24 de="clock" color="arena" />
         <span className="pu-texto">
           <strong id="pu-sin-quien">{tn(list.length, "{n} encargo waits for someone to do it", "{n} encargos wait for someone to do them")}</strong>
           <span>{cola && cola.mode !== "off" ? t("Choose the ones you send to the agent") : t("Leave them to your agent, or turn on the coding agent")}</span>
@@ -70,7 +77,7 @@ function SinQuien({ list, cola, chosen, setChosen, onChange }: { list: Encargo[]
                 ) : <span className="pu-meta falta">{t("It does not say which app it is about")}</span>}
               </span>
               {e.app ? (
-                <Link className="et-boton redondo" to={`/ruta?tab=encargos#encargo-${e.id}`} aria-label={t("More for encargo {n}", { n: e.id })} title={t("Open it")}>⋯</Link>
+                <Link className="et-boton redondo" to={fichaDe(e.id)} aria-label={t("More for encargo {n}", { n: e.id })} title={t("Open it")}>⋯</Link>
               ) : app === e.id ? <EscogerApp e={e} compacto onChange={() => { setApp(undefined); onChange(); }} />
                 : <button type="button" className="et-boton" onClick={() => setApp(e.id)}>{t("Choose app")}</button>}
             </li>
@@ -89,7 +96,7 @@ const letra = (i: number) => String.fromCharCode(65 + i);
  * What the coding agent asks (Ruta 178): the question, its options and a line more, answered right here
  * («Answer and let it go on»: it resumes on its branch with the answer) or passed to the person's own agent.
  */
-function Pregunta({ e, onDone }: { e: Encargo; onDone: (msg: string) => void }) {
+export function Pregunta({ e, onDone }: { e: Encargo; onDone: (msg: string) => void }) {
   const q = e.question!;
   const [opcion, setOpcion] = useState<number>();
   const [mas, setMas] = useState("");
@@ -110,9 +117,9 @@ function Pregunta({ e, onDone }: { e: Encargo; onDone: (msg: string) => void }) 
     }
   };
   return (
-    <section className="pu-grupo tono-anil pu-pregunta" aria-labelledby={`pu-pregunta-${e.id}`}>
+    <section className="pu-grupo pu-pregunta" aria-labelledby={`pu-pregunta-${e.id}`}>
       <div className="pu-grupo-cabeza">
-        <span className="pu-signo" aria-hidden="true">?</span>
+        <Loza24 de="bot" color="anil" />
         <span className="pu-texto">
           <strong id={`pu-pregunta-${e.id}`}>{t("The agent asks you · encargo #{n}", { n: e.id })}</strong>
           <span>{e.title}{e.app ? ` · ${e.app}` : ""} · {timeAgo(q.askedAt)} · {t("it stopped to wait, spending nothing")}</span>
@@ -153,35 +160,6 @@ function Pregunta({ e, onDone }: { e: Encargo; onDone: (msg: string) => void }) 
   );
 }
 
-/** A count of what goes on meanwhile, as a link to where it is. */
-function Cuenta({ n, que, a, tono }: { n: number; que: string; a: string; tono: string }) {
-  return <Link className={`pu-cuenta tono-${tono}`} to={a}><strong>{n}</strong><span>{que}</span></Link>;
-}
-
-/** The coding agent on a computer's right column: what it does now and what follows. */
-function AgenteLado({ cola }: { cola?: Cola }) {
-  if (!cola) return null;
-  return (
-    <section className="pu-lado-caja agente-lado" aria-labelledby="pu-agente">
-      <h2 id="pu-agente">{t("The coding agent")}</h2>
-      {cola.now.length ? cola.now.map((e) => (
-        <div key={e.id} className="pu-agente-ahora">
-          <span className="pu-etiqueta">{t("Doing now")}</span>
-          <Link to="/ruta?tab=agente"><strong><span className="muted">#{e.id}</span> {e.title}</strong></Link>
-          <span className="small muted">{doingText(e)} · {t("{spent} of about {estimate}", { spent: dollars(e.spentMicros ?? 0), estimate: dollars(e.estimateMicros ?? 0) })}</span>
-        </div>
-      )) : <p className="small muted">{cola.mode === "off" ? t("The coding agent is off") : t("Nothing right now.")}</p>}
-      {cola.next.length > 0 && (
-        <>
-          <span className="pu-etiqueta">{t("Next in line")}</span>
-          <ol className="pu-agente-siguen">{cola.next.slice(0, 4).map((e) => <li key={e.id}><span className="muted">#{e.id}</span> {e.title}</li>)}</ol>
-        </>
-      )}
-      <Link className="et-boton" to="/ruta?tab=agente">{t("See the queue")}</Link>
-    </section>
-  );
-}
-
 /** A call this recent says the agent is at work; an open cargo quieter than this, that it went quiet. */
 const TRABAJANDO_MS = 15 * 60 * 1000;
 
@@ -201,18 +179,18 @@ function Ahora() {
   const { data, error } = usePoll(api.rutaAhora, [], 20000);
   const llaves = data ?? [];
   return (
-    <section className="pu-lado-caja ahora" aria-labelledby="pu-ahora">
-      <h2 id="pu-ahora">{t("Now")}</h2>
+    <section className="panel-entorno24 ahora" aria-labelledby="pu-ahora">
+      <div className="cabeza-entorno24"><h2 id="pu-ahora">{t("The team's activity")}</h2></div>
       {!data && !error && <EsqAhora />}
-      {!!error && !data && <p className="small muted">{t("Who is working could not be read now.")}</p>}
-      {data && llaves.length === 0 && <p className="small muted">{t("No agent is working, nor worked today.")}</p>}
+      {!!error && !data && <p className="nada-ruta24">{t("Who is working could not be read now.")}</p>}
+      {data && llaves.length === 0 && <p className="nada-ruta24">{t("No agent is working, nor worked today.")}</p>}
       {llaves.length > 0 && (
         <ul className="ahora-lista">
           {llaves.map((l) => {
             const e = estadoDe(l);
             return (
               <li key={l.keyId} className={`ahora-llave ${e.tono}`}>
-                <span className="ahora-inicial" aria-hidden="true">{(l.llave.trim()[0] ?? "?").toUpperCase()}</span>
+                <span className="ahora-inicial" aria-hidden="true"><G24 de={e.tono === "callado" ? "clock" : "bot"} /></span>
                 <div className="ahora-texto">
                   <div className="ahora-cabeza">
                     <strong>{l.llave}</strong>
@@ -228,7 +206,7 @@ function Ahora() {
                   )}
                   {l.encargos.map((x) => (
                     <p key={x.id} className="ahora-encargo small">
-                      <Link to={`/ruta?tab=encargos#encargo-${x.id}`}><span className="muted">#{x.id}</span> {x.title}</Link>
+                      <Link to={fichaDe(x.id)}><span className="muted">#{x.id}</span> {x.title}</Link>
                       {(x.doing || (x.status === "waiting" && x.waitingRun)) && <span className="muted"> · {doingText(x as unknown as Encargo)}</span>}
                     </p>
                   ))}
@@ -247,106 +225,102 @@ function Ahora() {
   );
 }
 
-/** «Para usted»: the Ruta's front page. */
-export function ParaUsted({ me, cola, onCola }: { me: string; cola?: Cola; onCola: () => void }) {
+/** What agents have in their hands: the platform's coding agent, then each encargo, with where it stands. */
+function EnCurso({ cola }: { cola?: Cola }) {
+  const suyo = cola?.now[0];
+  return (
+    <section className="panel-entorno24" aria-labelledby="pu-en-curso">
+      <div className="cabeza-entorno24"><h2 id="pu-en-curso">{t("Work in progress")}</h2><Ir24 a="/ruta?tab=encargos">{t("See the board")}</Ir24></div>
+      {cola?.now.map((e) => <Renglon24 key={e.id} a={fichaDe(e.id)} de="bot" titulo={`#${e.id} · ${e.title}`} sub={`${t("The coding agent")} · ${doingText(e)} · ${t("{spent} of about {estimate}", { spent: dollars(e.spentMicros ?? 0), estimate: dollars(e.estimateMicros ?? 0) })}`} />)}
+      {cola?.fuera?.map((w) => <Renglon24 key={w.id} a={fichaDe(w.id)} de="bot" titulo={`#${w.id} · ${w.title}`} sub={`${w.keyName ?? ""} · ${resumenDe(w, cola)}`} />)}
+      {cola && (
+        <Renglon24 a="/ruta?tab=agente" de="corre" titulo={cola.mode === "off" ? t("The coding agent is off") : suyo ? t("The coding agent's queue") : t("The agent is resting")}
+          sub={cola.next.length ? `${tn(cola.next.length, "{n} in line", "{n} in line")}: ${cola.next.slice(0, 3).map((e) => `#${e.id}`).join(", ")}` : t("Nothing waits in its line.")} />
+      )}
+    </section>
+  );
+}
+
+/** «Para usted»: the Ruta's front page. decir tells the page's head how it goes. */
+export function ParaUsted({ cola, onCola, decir }: { cola?: Cola; onCola: () => void; decir: (s: string) => void }) {
   const { data, error, reload } = usePoll(api.portada, [], 20000);
-  const { data: llaves } = usePoll(() => (session.role === "admin" ? api.agentKeys().catch(() => []) : Promise.resolve([])), [], 0);
   const [chosen, setChosen] = useState<number[]>([]);
   const [sent, setSent] = useState<string>();
   const change = () => { reload(); onCola(); };
   const p: Portada | undefined = data;
   const cuantas = p ? (p.asking?.length ?? 0) + (p.permisos?.length ?? 0) + (p.infra?.length ?? 0) + p.review.length + p.decide.length + p.yours.length + p.rate.length + p.unanswered.length + p.unowned.length + (p.sinNoticias?.length ?? 0) + ((p.proteger?.length ?? 0) > 0 ? 1 : 0) : 0;
-  const activas = (llaves ?? []).filter((k) => !k.revokedAt && new Date(k.expiresAt).getTime() > Date.now()).length;
-  const encargoDe = (id?: number) => `/ruta?tab=encargos#encargo-${id}`;
+  const dicho = !p ? "" : [
+    cuantas ? tn(cuantas, "{n} thing waits for your word", "{n} things wait for your word") : t("Nothing waits for your word"),
+    p.counts.withAgents ? tn(p.counts.withAgents, "agents have {n} encargo", "agents have {n} encargos") : "",
+  ].filter(Boolean).join("; ") + ".";
+  useEffect(() => { if (dicho) decir(dicho); }, [dicho, decir]);
+  const ultima = p?.latest[0];
   return (
     <div className="portada">
-      <section className="pu-cabeza">
-        <svg className="pu-mariposa" width="54" height="46" viewBox="0 0 40 34" aria-hidden="true">
-          <g className="pu-alas"><path d="M20 17 C10 2 0 6 4 16 C6 22 14 22 20 17Z" /><path d="M20 17 C30 2 40 6 36 16 C34 22 26 22 20 17Z" />
-            <path className="pu-alas-bajas" d="M20 17 C14 26 8 30 10 24Z M20 17 C26 26 32 30 30 24Z" /></g>
-          <path d="M20 10v16" className="pu-torso" />
-        </svg>
-        <span className="pu-saludo">{me ? t("La Ruta · {greeting}, {name}", { greeting: saludo(), name: me }) : t("La Ruta")}</span>
-        <h1>{!p ? t("La Ruta") : cuantas ? tn(cuantas, "{n} thing waits for your word", "{n} things wait for your word") : t("Nothing waits for your word")}</h1>
-        {p && <p className="pu-sub">{t("The rest goes on by itself.")} {p.counts.doneToday > 0 && tn(p.counts.doneToday, "Today {n} thing got done.", "Today {n} things got done.")}</p>}
-        <AgenteTira cola={cola} className="en-cabeza" />
-      </section>
       <ErrorBox error={error} />
       {!p && !error && <EsqPortada />}
       {p && (
-        <div className="pu-cuerpo">
-          <div className="pu-principal">
-            <h2>{t("For you")}</h2>
-            {sent && <p className="small" role="status">{sent}</p>}
-            {(p.permisos ?? []).map((x) => <PidePermiso key={`p${x.id}`} p={x} onDone={(msg) => { setSent(msg); change(); }} />)}
-            {(p.infra ?? []).map((h) => (
-              <Fila key={`i${h.id}`} tono="teja" signo="⚙" que={t("The infrastructure agent asks: {what}", { what: tituloHallazgo(h) })}
-                mas={h.accion === "sin-ci" ? t("It would label the node rendimiento.ai/construye=no") : t("It would restart the daemon's pod")}
-                accion={<Link className="et-boton principal teja" to="/infraestructura#agente-infra">{t("See")}</Link>} />
-            ))}
-            {(p.proteger?.length ?? 0) > 0 && (
-              <Fila tono="grana" signo="!" que={tn(p.proteger!.length, "Protect the default branch: {n} app", "Protect the default branch: {n} apps")}
-                mas={<>{p.proteger!.map((a, i) => <span key={a}>{i > 0 && ", "}<Link to={`/apps/${a}`}>{a}</Link></span>)} · {t("urgent")}</>}
-                accion={<Link className="et-boton principal grana" to={`/apps/${p.proteger![0]}`}>{t("See what is missing")}</Link>} />
-            )}
-            {(p.asking ?? []).map((e) => <Pregunta key={`q${e.id}`} e={e} onDone={(msg) => { setSent(msg); change(); }} />)}
-            {cuantas === 0 && <p className="pu-nada">{t("Nothing needs you now. When an agent delivers something, or something waits for your word, it shows here.")}</p>}
-            {p.review.map((e) => (
-              <Fila key={`r${e.id}`} tono="verde" signo="✓" que={t("Review: encargo #{n} delivered", { n: e.id })}
-                mas={<>{e.title}{e.spentMicros ? ` · ${dollars(e.spentMicros)}` : ""}</>}
-                accion={<Link className="et-boton principal verde" to={encargoDe(e.id)}>{t("Review")}</Link>} />
-            ))}
-            {(p.sinNoticias ?? []).map((w) => (
-              <Fila key={`n${w.id}`} tono="rosa" signo="…" que={t("No news from {agent} on encargo #{n}", { agent: w.keyName ?? "", n: w.id })}
-                mas={<>{w.title} · {t("last heard {time}", { time: timeAgo(w.ultimaNoticia) })}</>}
-                accion={<Link className="et-boton principal rosa" to={`/ruta?tab=agente#fuera-${w.id}`}>{t("See")}</Link>} />
-            ))}
-            {p.unowned.length > 0 && <SinQuien list={p.unowned} cola={cola} chosen={chosen} setChosen={setChosen} onChange={change} />}
-            {p.decide.map((e) => (
-              <Fila key={`d${e.id}`} tono="morado" signo="?" que={t("Decide: {title}", { title: e.title })} mas={primera(e.body) || timeAgo(e.updatedAt)}
-                accion={<Link className="et-boton principal morado" to={`/ruta?tab=ruta&entrada=${e.id}`}>{t("Decide")}</Link>} />
-            ))}
-            {p.rate.map((m) => (
-              <Fila key={`c${m.id}`} tono="rosa" signo="!" que={t("Rate: a failure of {app}", { app: m.app })} mas={t("The diagnostician is not sure · run #{n}", { n: m.runId })}
-                accion={<Link className="et-boton principal rosa" to={`/apps/${m.app}/runs/${m.runId}`}>{t("Rate")}</Link>} />
-            ))}
-            {p.yours.map((e) => (
-              <Fila key={`y${e.id}`} tono="anil" signo="✎" que={t("Do it yourself: {title}", { title: e.title })} mas={primera(e.body) || t("Only you can do it")}
-                accion={<Link className="et-boton principal anil" to={`/ruta?tab=ruta&entrada=${e.id}`}>{t("Steps")}</Link>} />
-            ))}
-            {p.unanswered.map((c) => (
-              <Fila key={`u${c.id}`} tono="teja" signo="“" que={t("Nobody answered: {about}", { about: c.about || t("a comment") })} mas={`${c.author}: ${primera(c.body, 70)}`}
-                accion={<Link className="et-boton principal teja" to={c.encargoId ? encargoDe(c.encargoId) : "/ruta?tab=cargos"}>{t("Read")}</Link>} />
-            ))}
+        <>
+          <Cifras24 nombre={t("The encargos, in figures")} cifras={[
+            { de: "mezcla", color: "maiz", nombre: t("To review"), n: p.review.length + (p.asking?.length ?? 0), a: "/ruta?tab=encargos" },
+            { de: "bot", color: "anil", nombre: t("With agents"), n: p.counts.withAgents, a: "/ruta?tab=agente" },
+            { de: "clock", color: "arena", nombre: t("To take"), n: p.unowned.length, a: "/ruta?tab=encargos" },
+            { de: "check", color: "nopal", nombre: t("Done today"), n: p.counts.doneToday, a: "/ruta?tab=agente" },
+          ]} />
+          <div className="pares-entorno24">
+            <div className="pu-principal">
+              <section className="panel-entorno24" aria-labelledby="pu-decision">
+                <div className="cabeza-entorno24"><h2 id="pu-decision">{t("Your decision")}</h2>{cuantas > 1 && <span className="small muted">{tn(cuantas, "{n} thing", "{n} things")}</span>}</div>
+                {sent && <p className="dicho-ruta24" role="status">{sent}</p>}
+                {(p.permisos ?? []).map((x) => <PidePermiso key={`p${x.id}`} p={x} onDone={(msg) => { setSent(msg); change(); }} />)}
+                {(p.asking ?? []).map((e) => <Pregunta key={`q${e.id}`} e={e} onDone={(msg) => { setSent(msg); change(); }} />)}
+                {p.review.map((e) => <Revision key={`r${e.id}`} e={e} />)}
+                {(p.infra ?? []).map((h) => (
+                  <Fila key={`i${h.id}`} color="teja" de="server" que={t("The infrastructure agent asks: {what}", { what: tituloHallazgo(h) })}
+                    mas={h.accion === "sin-ci" ? t("It would label the node rendimiento.ai/construye=no") : t("It would restart the daemon's pod")}
+                    accion={t("See")} a="/infraestructura#agente-infra" />
+                ))}
+                {(p.proteger?.length ?? 0) > 0 && (
+                  <Fila color="teja" de="escudo" que={tn(p.proteger!.length, "Protect the default branch: {n} app", "Protect the default branch: {n} apps")}
+                    mas={<>{p.proteger!.map((a, i) => <span key={a}>{i > 0 && ", "}<Link to={`/apps/${a}`}>{a}</Link></span>)} · {t("urgent")}</>}
+                    accion={t("See what is missing")} a={`/apps/${p.proteger![0]}`} />
+                )}
+                {cuantas === 0 && <p className="pu-nada">{t("Nothing needs you now. When an agent delivers something, or something waits for your word, it shows here.")}</p>}
+                {(p.sinNoticias ?? []).map((w) => (
+                  <Fila key={`n${w.id}`} color="rosa" de="clock" que={t("No news from {agent} on encargo #{n}", { agent: w.keyName ?? "", n: w.id })}
+                    mas={<>{w.title} · {t("last heard {time}", { time: timeAgo(w.ultimaNoticia) })}</>} accion={t("See")} a={`/ruta?tab=agente#fuera-${w.id}`} />
+                ))}
+                {p.decide.map((e) => (
+                  <Fila key={`d${e.id}`} color="anil" de="branch" que={t("Decide: {title}", { title: e.title })} mas={primera(e.body) || timeAgo(e.updatedAt)}
+                    accion={t("Decide")} a={`/ruta?tab=ruta&entrada=${e.id}`} />
+                ))}
+                {p.rate.map((m) => (
+                  <Fila key={`c${m.id}`} color="rosa" de="alert" que={t("Rate: a failure of {app}", { app: m.app })} mas={t("The diagnostician is not sure · run #{n}", { n: m.runId })}
+                    accion={t("Rate")} a={`/apps/${m.app}/runs/${m.runId}`} />
+                ))}
+                {p.yours.map((e) => (
+                  <Fila key={`y${e.id}`} color="maiz" de="lapiz" que={t("Do it yourself: {title}", { title: e.title })} mas={primera(e.body) || t("Only you can do it")}
+                    accion={t("Steps")} a={`/ruta?tab=ruta&entrada=${e.id}`} />
+                ))}
+                {p.unanswered.map((c) => (
+                  <Fila key={`u${c.id}`} color="arena" de="mail" que={t("Nobody answered: {about}", { about: c.about || t("a comment") })} mas={`${c.author}: ${primera(c.body, 70)}`}
+                    accion={t("Read")} a={c.encargoId ? fichaDe(c.encargoId) : "/ruta?tab=cargos"} />
+                ))}
+                {p.unowned.length > 0 && <SinQuien list={p.unowned} cola={cola} chosen={chosen} setChosen={setChosen} onChange={change} />}
+              </section>
+              <EnCurso cola={cola} />
+            </div>
+            <div>
+              <Ahora />
+              <section className="panel-entorno24" aria-labelledby="pu-nota">
+                <div className="cabeza-entorno24"><h2 id="pu-nota">{t("The latest note")}</h2><Ir24 a="/ruta?tab=cuaderno">{t("Journal")}</Ir24></div>
+                {ultima && <Renglon24 a={`/ruta?tab=ruta&entrada=${ultima.id}`} de="libreta" titulo={ultima.title} sub={`#${ultima.id} · ${ultima.author} · ${timeAgo(ultima.updatedAt)}`} />}
+                <Renglon24 a="/ruta?tab=pendientes" de="clock" titulo={tn(p.counts.pendientes, "{n} to-do for later", "{n} to-dos for later")} sub={t("What nobody took up yet.")} />
+                {p.counts.vividoNew > 0 && <Renglon24 a="/ruta?tab=vivido" de="corazon" titulo={tn(p.counts.vividoNew, "{n} new story", "{n} new stories")} sub={t("In lo vivido, in people's words.")} />}
+              </section>
+            </div>
           </div>
-          <aside className="pu-lado">
-            <Ahora />
-            <AgenteLado cola={cola} />
-            <section className="pu-lado-caja" aria-labelledby="pu-mientras">
-              <h2 id="pu-mientras">{t("Meanwhile")}</h2>
-              <div className="pu-cuentas">
-                <Cuenta tono="anil" n={p.counts.withAgents} que={t("in agents' hands")} a="/ruta?tab=agente" />
-                <Cuenta tono="grana" n={p.counts.pendientes} que={t("to-dos for later")} a="/ruta?tab=pendientes" />
-                <Cuenta tono="verde" n={p.counts.doneToday} que={t("done today")} a="/ruta?tab=agente" />
-                <Cuenta tono="rosa" n={p.counts.vividoNew} que={tn(p.counts.vividoNew, "new story in lo vivido", "new stories in lo vivido")} a="/ruta?tab=vivido" />
-              </div>
-            </section>
-            <section className="pu-lado-caja solo-compu" aria-labelledby="pu-atajos">
-              <h2 id="pu-atajos">{t("The journal")}</h2>
-              <nav className="pu-atajos" aria-labelledby="pu-atajos">
-                <Link to="/ruta?tab=decisiones">{t("Decisions and manuals")}</Link>
-                <Link to="/ruta?tab=cargos">{t("Cargos")}</Link>
-                {session.role === "admin" && <Link to="/ruta?tab=llaves">{t("Agent keys")} <span className="muted">{tn(activas, "{n} active key", "{n} active keys")}</span></Link>}
-              </nav>
-              {p.latest.length > 0 && (
-                <>
-                  <span className="pu-etiqueta">{t("The latest written")}</span>
-                  <ul className="pu-ultimo">{p.latest.slice(0, 4).map((e) => <li key={e.id}><Link to={`/ruta?tab=ruta&entrada=${e.id}`}>{e.title}</Link> <span className="small muted">{timeAgo(e.updatedAt)}</span></li>)}</ul>
-                </>
-              )}
-            </section>
-          </aside>
-        </div>
+        </>
       )}
       <BarraMandar chosen={(p?.unowned ?? []).filter((e) => chosen.includes(e.id))} onClear={() => setChosen([])} onSent={(n) => {
         setChosen([]); setSent(tn(n, "Sent {n} encargo to the coding agent.", "Sent {n} encargos to the coding agent.")); change();

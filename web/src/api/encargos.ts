@@ -131,6 +131,7 @@ export interface ChoquesEncargo {
   of: number;
   despues?: number[];
   pedido?: { at: string; answered: boolean };
+  enCola?: boolean; // the integration queue has it and makes the merge itself (encargo 184)
 }
 
 /** An app's ready encargos in the order to merge them (internal/choques.Mapa): avances are the encargos merged since some ready ones conflicted with them, which now conflict with the default branch. */
@@ -254,7 +255,8 @@ export default {
     const qs = q.toString();
     return request<Encargo[]>("GET", `/api/encargos${qs ? `?${qs}` : ""}`);
   },
-  encargo: (id: number) => request<Encargo>("GET", `/api/encargos/${id}`),
+  /** One encargo with its history; with entregas, its branch, pull request, conflicts and turn too (its own page). */
+  encargo: (id: number, entregas = false) => request<Encargo>("GET", `/api/encargos/${id}${entregas ? "?entregas=1" : ""}`),
   createEncargo: (e: { title: string; body: string; app?: string; runId?: number; categoria?: Categoria | "" }) => request<Encargo>("POST", "/api/encargos", e),
   reviewEncargo: (id: number, accept: boolean, comment = "") => request<Encargo>("POST", `/api/encargos/${id}/review`, { accept, comment }),
   pedirActualizar: (id: number) => request<Comentario>("POST", `/api/encargos/${id}/actualizar`),

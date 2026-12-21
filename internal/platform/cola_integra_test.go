@@ -31,6 +31,7 @@ type gitFalso struct {
 	refs    map[string]string          // branch → commit
 	commits map[string]map[string]bool // commit → the changes in it
 	parents map[string][]string
+	chocan  [2]string // two changes that do not merge with each other
 }
 
 func (g *gitFalso) commit(changes map[string]bool, parents ...string) string {
@@ -39,7 +40,7 @@ func (g *gitFalso) commit(changes map[string]bool, parents ...string) string {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
-	sum := sha1.Sum([]byte(strings.Join(keys, ",") + "|" + strings.Join(parents, ",")))
+	sum := sha1.Sum([]byte(strings.Join(keys, ",") + "|" + strings.Join(parents, ",") + "|" + fmt.Sprint(len(g.commits)))) // no two are the same commit
 	sha := hex.EncodeToString(sum[:])
 	g.commits[sha], g.parents[sha] = changes, parents
 	return sha
@@ -75,13 +76,32 @@ func (g *gitFalso) FirstParent(_ context.Context, _ int64, _, sha string) (strin
 	return "", nil
 }
 
+// TreeSHA: two commits with the same changes have the same files.
+func (g *gitFalso) TreeSHA(_ context.Context, _ int64, _, sha string) (string, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	keys := make([]string, 0, len(g.commits[sha]))
+	for k := range g.commits[sha] {
+		keys = append(keys, k)
+	}
+	if len(keys) == 0 {
+		return "", forja.ErrNotFound
+	}
+	sort.Strings(keys)
+	return strings.Join(keys, ","), nil
+}
+
 func (g *gitFalso) CreateIntegrationCandidate(_ context.Context, _ int64, _, branch, base, head string) (string, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if !forja.ReservedIntegrationBranch(branch) || g.commits[base] == nil || g.commits[head] == nil {
 		return "", errors.New("unexpected integration refs")
 	}
-	sha := g.commit(union(g.commits[base], g.commits[head]), base, head)
+	juntos := union(g.commits[base], g.commits[head])
+	if juntos[g.chocan[0]] && juntos[g.chocan[1]] {
+		return "", forja.ErrConflict
+	}
+	sha := g.commit(juntos, base, head)
 	g.refs[branch] = sha
 	return sha, nil
 }

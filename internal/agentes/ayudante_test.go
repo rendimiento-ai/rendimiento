@@ -33,6 +33,7 @@ func TestAyudanteEnlaces(t *testing.T) {
 		"/":                          true,
 		"/environment/llaves":        true,
 		"/ia#permisos":               true,
+		"/accesos/permisos":          true,
 		"/ruta?tab=encargos":         true,
 		"/apps/tienda":               true,
 		"/apps/tienda/runs/1895":     true,

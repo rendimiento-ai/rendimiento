@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"os/signal"
 	"slices"
 	"strconv"
@@ -64,6 +65,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/infra"
 	"github.com/rendimiento-ai/rendimiento/internal/libreta"
 	"github.com/rendimiento-ai/rendimiento/internal/logarchive"
+	"github.com/rendimiento-ai/rendimiento/internal/medida"
 	"github.com/rendimiento-ai/rendimiento/internal/mercado"
 	"github.com/rendimiento-ai/rendimiento/internal/mesa"
 	"github.com/rendimiento-ai/rendimiento/internal/notify"
@@ -90,6 +92,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/trampas"
 	"github.com/rendimiento-ai/rendimiento/internal/universe"
 	"github.com/rendimiento-ai/rendimiento/internal/uptime"
+	"github.com/rendimiento-ai/rendimiento/internal/vueltas"
 	"github.com/rendimiento-ai/rendimiento/web"
 )
 
@@ -566,6 +569,22 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	executor.Disco = capacity.Disco
 	executor.ARatos = capacity.ARatos
 	executor.Caches = capacity.Caches
+	// What each test and task used, read once it ended from the metrics
+	// store (encargo 189): without one nothing is measured.
+	if u := os.Getenv("METRICS_URL"); u != "" {
+		medidor := medida.NuevoMedidor(&universe.Metrics{URL: u}, st, clientset, log.With("component", "medidor"))
+		go medidor.Run(ctx)
+		executor.Medir = medidor.Anotar
+	}
+	// The integration queue tests no more candidates at once while steps
+	// wait for a node (encargo 184).
+	p.EsperanNodo = executor.EsperanNodo
+	if bin, err := exec.LookPath("mergiraf"); err == nil {
+		p.Sintaxis = platform.ConMergiraf(bin) // the image has it (hack/mergiraf.sh)
+	}
+	// The CI caches on the nodes' disks (Ruta 358): measured and cleaned by
+	// the process that runs the queue, which sets each step's cache aside.
+	cachesCI := &platform.CachesCI{Store: st, Cluster: executor, Disco: capacity.Disco, Log: log.With("component", "ci-caches")}
 	p.Runner = pipeline.NewRunner(executor, p, parallel)
 	p.Runner.Log = log.With("component", "runner")
 	// The cluster's package mirrors (ESPEJO_*, encargo 114): every step gets them.
@@ -598,7 +617,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 		BookURL: os.Getenv("BOOK_URL"), BookURLEs: os.Getenv("BOOK_URL_ES"),
 		Platform: p, Store: st, Kube: kube, GitHub: holder, GitLab: gitlabForja, Bitbucket: bitbucketForja, Forgejo: forgejoForja, Credentials: creds, DNS: dnsProvider, Log: log,
 		SSO:     api.NewSSOSignIn(ssoKeys),
-		BaseURL: baseURL, AllowedUsers: users, SetupToken: os.Getenv("SETUP_TOKEN"), Capacity: capacity, Settings: settings,
+		BaseURL: baseURL, AllowedUsers: users, SetupToken: os.Getenv("SETUP_TOKEN"), Capacity: capacity, Caches: executor, Settings: settings,
 		AppName: env("GITHUB_APP_NAME", "rendimiento"), UI: web.Dist(),
 		Catalog:  &catalog.Builder{Kube: kube},
 		Renovate: renovateRunner,
@@ -1231,6 +1250,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 					log.Info("removed build pods left by the previous process", "count", n)
 				}
 				log.Info("starting CI worker", "maxParallelSteps", parallel)
+				go cachesCI.Run(ctx)
 				p.Work(ctx)
 			})
 		}
@@ -1369,6 +1389,12 @@ func (m plataformaMCP) Libreta(ctx context.Context, a *store.App) (libreta.Libre
 // that reads again later gets the rest.
 func (m plataformaMCP) Choques(ctx context.Context, a *store.App) (choques.Mapa, error) {
 	return m.p.Choques(ctx, a, 10*time.Second)
+}
+
+// Vueltas are the numbers of the app's Merging section (ruta.Medidor,
+// encargo 183).
+func (m plataformaMCP) Vueltas(ctx context.Context, a *store.App) (vueltas.Medida, error) {
+	return m.srv.VueltasDe(ctx, a)
 }
 
 func (m plataformaMCP) RetryRun(ctx context.Context, id int64) (*store.Run, error) {

@@ -5,17 +5,16 @@
 // the bottom. Every target is at least 44 px.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { api, dollars, timeAgo, type Categoria, type Cola, type Comentario, type Encargo, type EncargoDelivery, type EncargoStatus } from "../api";
+import { api, dollars, timeAgo, type Cola, type Comentario, type Encargo, type EncargoDelivery, type EncargoStatus } from "../api";
 import { branchURL, forjaOf, newPullURL, pullURL } from "../forja";
 import { ErrorBox, usePoll } from "./ui";
 import { t, tn } from "../i18n";
 import { TextoConFormato } from "./texto";
-import { Comentarios, porTrabajo } from "./comentarios";
-import { ChoquesFila, OrdenSugerido } from "./choques";
+import { Comentarios } from "./comentarios";
+import { ChoquesFila } from "./choques";
 import { ColaLinea } from "./cola-integra";
 import { EstimateBar } from "./boleta";
-import { ElegirCategoria, FiltroCategorias, InsigniaCategoria, pasaCategoria, type FiltroCategoria } from "./categorias";
-import { EsqTarjetas } from "./esqueleto";
+import { ElegirCategoria, InsigniaCategoria } from "./categorias";
 import { useConexion } from "../conexion";
 import { apagado } from "./conexion-aviso";
 import { UsoLinea } from "./permisos";
@@ -183,12 +182,11 @@ function Menu({ label, items }: { label: string; items: { label: string; onClick
   );
 }
 
-/** One encargo as a card: who asked, its app and route, how hard, its one main action, comments and the «⋯» menu. */
 /**
  * Where a delivered encargo's work is: its branch and its pull request, so what is not merged yet shows
  * (open, merged, closed, or none yet with the link that opens it).
  */
-function Entrega({ d }: { d: EncargoDelivery }) {
+export function Entrega({ d }: { d: EncargoDelivery }) {
   const gitlab = forjaOf(d) === "gitlab";
   const sigla = gitlab ? "!" : "#";
   const abrir = gitlab ? t("Open the merge request") : t("Open the pull request");
@@ -206,33 +204,19 @@ function Entrega({ d }: { d: EncargoDelivery }) {
   );
 }
 
-export function EncargoCard({ e, cola, onChange, chosen, onChoose, comentarios }: {
-  e: Encargo; cola?: Cola; onChange: () => void; chosen: boolean; onChoose: (on: boolean) => void; comentarios: Comentario[];
+/** What becomes of an encargo, in the hands of the person: its one main action, the «⋯» menu, sending it back or
+ *  again, and the questions each asks on the page. antes and menuMas are what the place adds (Comment, History). */
+export function AccionesEncargo({ e, cola, onChange, antes, menuMas = [] }: {
+  e: Encargo; cola?: Cola; onChange: () => void; antes?: ReactNode; menuMas?: { label: string; onClick: () => void }[];
 }) {
-  const [historia, setHistoria] = useState(false);
-  const [full, setFull] = useState<Encargo>();
-  const [comentando, setComentando] = useState(false);
   const [confirma, setConfirma] = useState<"soltar" | "devolver">();
   const [err, setErr] = useState<unknown>();
   const conexion = useConexion();
   const act = (p: Promise<unknown>) => { setErr(undefined); p.then(onChange, setErr); };
-  const verHistoria = () => {
-    if (!historia) api.encargo(e.id).then(setFull, () => undefined);
-    setHistoria(!historia);
-  };
-  // A link to this encargo (#encargo-N) brings it into view.
-  const card = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (location.hash === `#encargo-${e.id}`) card.current?.scrollIntoView({ block: "center" });
-  }, [e.id]);
-
   const pending = e.status === "pending";
   const open = e.status !== "reviewed" && e.status !== "cancelled";
-  const motivo = porQueNo(e, cola);
-  const choosable = pending && !motivo;
   const agentOn = !!cola && cola.mode !== "off";
-  const delCoder = (e.status === "taken" || e.status === "waiting") && !!cola?.now.some((x) => x.id === e.id);
-  const fila = pending && enFila(e, cola);
+  const delCoder = esDelCoder(e, cola);
   // Given back by an agent: what it should know, sent along with it (Reenviar).
   const reenviar = pending && !!e.givenBack && !!e.app;
 
@@ -242,7 +226,7 @@ export function EncargoCard({ e, cola, onChange, chosen, onChoose, comentarios }
     principal = <button type="button" className="et-boton principal verde" {...apagado(conexion)} onClick={() => act(api.reviewEncargo(e.id, true))}>{t("Reviewed ✓")}</button>;
   } else if (delCoder) {
     principal = <Link className="et-boton principal" to="/ruta?tab=agente">{t("See what it does")}</Link>;
-  } else if (fila) {
+  } else if (pending && enFila(e, cola)) {
     principal = <Link className="et-boton principal suave" to="/ruta?tab=agente">{t("See the queue")}</Link>;
   } else if (pending && e.app && e.route === "local" && !e.routeChosen) {
     principal = <button type="button" className="et-boton principal anil" {...apagado(conexion)} onClick={() => act(api.routeEncargo(e.id, "local"))}>{t("Leave it to my agent")}</button>;
@@ -258,29 +242,82 @@ export function EncargoCard({ e, cola, onChange, chosen, onChoose, comentarios }
       : { label: t("Change to the platform's AI"), onClick: () => act(api.routeEncargo(e.id, "platform")) });
   }
   if (delCoder && !e.stopAsked) menu.push({ label: t("Stop the agent"), onClick: () => act(api.stopEncargo(e.id)) });
-  menu.push({ label: historia ? t("Hide history") : t("History"), onClick: verHistoria });
+  menu.push(...menuMas);
   if (open) menu.push({ label: t("Drop it"), onClick: () => setConfirma("soltar"), peligro: true });
+  const mas = <Menu label={t("More for encargo {n}", { n: e.id })} items={menu} />;
 
+  return (
+    <>
+      <ErrorBox error={err} />
+      {confirma === "soltar" ? (
+        <Confirmar pregunta={t("Drop encargo #{n}?", { n: e.id })} si={t("Drop it")} motivo={t("Why (optional): whoever reads it later knows")}
+          onNo={() => setConfirma(undefined)} onSi={(m) => { setConfirma(undefined); act(api.cancelEncargo(e.id, m)); }} />
+      ) : confirma === "devolver" ? (
+        <DevolverForm onNo={() => setConfirma(undefined)} onSi={(c) => { setConfirma(undefined); act(api.reviewEncargo(e.id, false, c)); }} />
+      ) : reenviar ? (
+        <Reenviar e={e} onChange={onChange} setErr={setErr} otraVez={agentOn}>{antes}{mas}</Reenviar>
+      ) : (
+        <div className="et-acciones">
+          {principal}
+          {e.status === "delivered" && <button type="button" className="et-boton" onClick={() => setConfirma("devolver")}>{t("Send back")}</button>}
+          {antes}
+          {mas}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Whether the platform's coding agent has it now. */
+const esDelCoder = (e: Encargo, cola?: Cola) => (e.status === "taken" || e.status === "waiting") && !!cola?.now.some((x) => x.id === e.id);
+
+/** Where an encargo's own page is. */
+export const fichaDe = (id: number) => `/ruta?tab=encargos&encargo=${id}`;
+
+/** Its box to choose it, for the coding agent; off with why when it cannot be chosen. */
+export function Escoger({ e, cola, chosen, onChoose }: { e: Encargo; cola?: Cola; chosen: boolean; onChoose: (on: boolean) => void }) {
+  const motivo = porQueNo(e, cola);
+  return (
+    <label className="et-escoger" title={motivo || t("Choose it")}>
+      <input type="checkbox" checked={chosen} disabled={!!motivo} onChange={(ev) => onChoose(ev.target.checked)}
+        aria-label={motivo ? t("Encargo {n} cannot be chosen: {why}", { n: e.id, why: motivo }) : t("Choose encargo {n}", { n: e.id })} />
+    </label>
+  );
+}
+
+/** One encargo of the list, as a card: who asked, its app and route, how hard, its one main action, comments and the «⋯» menu. */
+export function EncargoCard({ e, cola, onChange, chosen, onChoose, comentarios }: {
+  e: Encargo; cola?: Cola; onChange: () => void; chosen: boolean; onChoose: (on: boolean) => void; comentarios: Comentario[];
+}) {
+  const [historia, setHistoria] = useState(false);
+  const [full, setFull] = useState<Encargo>();
+  const [comentando, setComentando] = useState(false);
+  const verHistoria = () => {
+    if (!historia) api.encargo(e.id).then(setFull, () => undefined);
+    setHistoria(!historia);
+  };
+
+  const pending = e.status === "pending";
+  const open = e.status !== "reviewed" && e.status !== "cancelled";
+  const motivo = porQueNo(e, cola);
+  const fila = pending && enFila(e, cola);
+
+  const conexion = useConexion();
   const quien = e.keyName ? t("{agent} has it", { agent: e.keyName }) : t("Asked by {who}", { who: e.createdBy });
   return (
-    <article className={`encargo-tarjeta${chosen ? " escogido" : ""}${e.status === "delivered" ? " entregado" : ""}`} id={`encargo-${e.id}`} ref={card}>
+    <article className={`encargo-tarjeta${chosen ? " escogido" : ""}${e.status === "delivered" ? " entregado" : ""}`} id={`encargo-${e.id}`}>
       <div className="et-cabeza">
-        {pending && (
-          <label className="et-escoger" title={motivo || t("Choose it")}>
-            <input type="checkbox" checked={chosen} disabled={!choosable} onChange={(ev) => onChoose(ev.target.checked)}
-              aria-label={choosable ? t("Choose encargo {n}", { n: e.id }) : t("Encargo {n} cannot be chosen: {why}", { n: e.id, why: motivo })} />
-          </label>
-        )}
+        {pending && <Escoger e={e} cola={cola} chosen={chosen} onChoose={onChoose} />}
         <div className="et-titulo">
           <div className="et-insignias">
             {e.app ? <Link className="et-insignia app" to={`/apps/${e.app}`}>{e.app}</Link> : <span className="et-insignia sin-app">{t("No app")}</span>}
             {open ? <ElegirCategoria compacto value={e.categoria} label={t("Category of encargo {n}", { n: e.id })} disabled={conexion.sin}
-              onChange={(c) => act(api.setEncargoCategoria(e.id, c))} /> : <InsigniaCategoria c={e.categoria} />}
+              onChange={(c) => api.setEncargoCategoria(e.id, c).then(onChange, onChange)} /> : <InsigniaCategoria c={e.categoria} />}
             {pending && e.route && <span className={`et-insignia ruta-${e.route}`}>{t(routeLabel[e.route])}</span>}
             {!pending && <span className={`badge ${statusClass[e.status]}`}>{t(statusLabel[e.status])}</span>}
             {fila && <span className="et-insignia fila">{t("in the queue")}</span>}
           </div>
-          <strong className="et-nombre"><span className="muted">#{e.id}</span> {e.title}</strong>
+          <strong className="et-nombre"><Link to={fichaDe(e.id)}><span className="muted">#{e.id}</span> {e.title}</Link></strong>
           {pending && motivo && e.app && (
             <span className="et-porque">{t("Cannot be chosen: {why}.", { why: motivo })}
               {cola?.mode === "off" && <> <Link to="/ia">{t("Turn the agent on")}</Link></>}</span>
@@ -291,8 +328,7 @@ export function EncargoCard({ e, cola, onChange, chosen, onChoose, comentarios }
       <div className="et-costo">
         {e.difficulty ? <Dificultad d={e.difficulty} /> : <span className="dif-cuadro vacio" aria-hidden="true">?</span>}
         <span className="et-costo-texto">
-          <strong>{e.difficulty ? t("{how} · about {cost}", { how: difficultyWord(e.difficulty), cost: dollars(e.estimateMicros ?? 0) })
-            : e.estimateReason ? t("No estimate") : t("Estimating…")}</strong>
+          <strong>{costoDe(e)}</strong>
           <span className="small muted">{quien} · {timeAgo(e.createdAt)}
             {e.route === "local" && !e.routeChosen && pending && e.difficulty ? <> · {t("over your amount: better with your agent")}</> : null}
             {e.waitingRun && e.app && <> · <Link to={`/apps/${e.app}/runs/${e.waitingRun}`}>{t("waiting on run #{n}", { n: e.waitingRun })}</Link></>}
@@ -300,12 +336,7 @@ export function EncargoCard({ e, cola, onChange, chosen, onChoose, comentarios }
           </span>
         </span>
       </div>
-      {e.estimateReason && (
-        <details className="et-porque-cuesta">
-          <summary>{e.difficulty ? t("Why it costs that") : t("Why there is no estimate")}</summary>
-          <p>{e.estimateReason}</p>
-        </details>
-      )}
+      <PorQueCuesta e={e} />
       {!!e.spentMicros && <EstimateBar estimate={e.estimateMicros ?? 0} spent={e.spentMicros} />}
       {e.result && <div className="encargo-result"><TextoConFormato text={e.result} />
         {e.links.map((l) => <div key={l}><a className="small" href={l} target="_blank" rel="noreferrer">{l}</a></div>)}</div>}
@@ -314,26 +345,9 @@ export function EncargoCard({ e, cola, onChange, chosen, onChoose, comentarios }
       {e.status === "delivered" && e.delivery?.choques && <ChoquesFila c={e.delivery.choques} onChange={onChange} />}
       {e.app && e.delivery?.cola && <ColaLinea app={e.app} branch="main" c={e.delivery.cola} />}
       {e.comment && pending && <p className="small"><strong>{t("Sent back:")}</strong> {e.comment}</p>}
-      {e.question && <p className="small"><strong>{t("The coding agent asks:")}</strong> {e.question.question} <Link to="/ruta">{t("Answer it")}</Link></p>}
-      <ErrorBox error={err} />
-      {confirma === "soltar" ? (
-        <Confirmar pregunta={t("Drop encargo #{n}?", { n: e.id })} si={t("Drop it")} motivo={t("Why (optional): whoever reads it later knows")}
-          onNo={() => setConfirma(undefined)} onSi={(m) => { setConfirma(undefined); act(api.cancelEncargo(e.id, m)); }} />
-      ) : confirma === "devolver" ? (
-        <DevolverForm onNo={() => setConfirma(undefined)} onSi={(c) => { setConfirma(undefined); act(api.reviewEncargo(e.id, false, c)); }} />
-      ) : reenviar ? (
-        <Reenviar e={e} onChange={onChange} setErr={setErr} otraVez={agentOn}>
-          <button type="button" className="et-boton" aria-expanded={comentando} onClick={() => setComentando(!comentando)}>{t("Comment")}</button>
-          <Menu label={t("More for encargo {n}", { n: e.id })} items={menu} />
-        </Reenviar>
-      ) : (
-        <div className="et-acciones">
-          {principal}
-          {e.status === "delivered" && <button type="button" className="et-boton" onClick={() => setConfirma("devolver")}>{t("Send back")}</button>}
-          {(open || comentarios.length > 0) && <button type="button" className="et-boton" aria-expanded={comentando} onClick={() => setComentando(!comentando)}>{t("Comment")}</button>}
-          <Menu label={t("More for encargo {n}", { n: e.id })} items={menu} />
-        </div>
-      )}
+      {e.question && <p className="small"><strong>{t("The coding agent asks:")}</strong> {e.question.question} <Link to={fichaDe(e.id)}>{t("Answer it")}</Link></p>}
+      <AccionesEncargo e={e} cola={cola} onChange={onChange} menuMas={[{ label: historia ? t("Hide history") : t("History"), onClick: verHistoria }]}
+        antes={(open || comentarios.length > 0) && <button type="button" className="et-boton" aria-expanded={comentando} onClick={() => setComentando(!comentando)}>{t("Comment")}</button>} />
       {(comentarios.length > 0 || comentando) && <Comentarios list={comentarios} encargoId={e.id} onChange={onChange} abierto={comentando} poner={setComentando} />}
       {historia && (
         <div className="small encargo-log">
@@ -344,6 +358,21 @@ export function EncargoCard({ e, cola, onChange, chosen, onChoose, comentarios }
         </div>
       )}
     </article>
+  );
+}
+
+/** How hard it is and about what it would cost, in words; or that nobody knows yet. */
+export const costoDe = (e: Encargo) =>
+  e.difficulty ? t("{how} · about {cost}", { how: difficultyWord(e.difficulty), cost: dollars(e.estimateMicros ?? 0) }) : e.estimateReason ? t("No estimate") : t("Estimating…");
+
+/** Why the estimator said that, folded. */
+export function PorQueCuesta({ e }: { e: Encargo }) {
+  if (!e.estimateReason) return null;
+  return (
+    <details className="et-porque-cuesta">
+      <summary>{e.difficulty ? t("Why it costs that") : t("Why there is no estimate")}</summary>
+      <p>{e.estimateReason}</p>
+    </details>
   );
 }
 
@@ -384,193 +413,6 @@ export function DevolverForm({ onSi, onNo }: { onSi: (c: string) => void; onNo: 
         <button type="button" className="et-boton principal" disabled={!c.trim()} onClick={() => onSi(c.trim())}>{t("Send back")}</button>
         <button type="button" className="et-boton" onClick={onNo}>{t("Cancel")}</button>
       </div>
-    </div>
-  );
-}
-
-/**
- * The form to ask agents for something: what, the app (asked here: without it the coding agent cannot
- * take it, though it can be chosen later on the card) and the detail.
- */
-function NuevoEncargo({ onCreated, onClose }: { onCreated: () => void; onClose: () => void }) {
-  const [title, setTitle] = useState("");
-  const [body, setBody] = useState("");
-  const [app, setApp] = useState("");
-  const [categoria, setCategoria] = useState<Categoria | "">("");
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<unknown>();
-  const apps = useApps();
-  const conexion = useConexion();
-  const later = app === "-";
-  return (
-    <form className="card stack nuevo-encargo" onSubmit={(ev) => {
-      ev.preventDefault();
-      setBusy(true); setErr(undefined);
-      api.createEncargo({ title: title.trim(), body, app: later ? undefined : app, categoria }).then(() => {
-        setBusy(false); setTitle(""); setBody(""); setApp(""); setCategoria(""); onCreated();
-      }, (e) => { setBusy(false); setErr(e); });
-    }}>
-      <label className="field"><span>{t("What to do")}</span>
-        <input value={title} maxLength={200} required onChange={(e) => setTitle(e.target.value)} placeholder={t("e.g. Find out why analizar-accion fails")} />
-      </label>
-      <label className="field"><span>{t("Which app is it about?")}</span>
-        <select className="et-select" value={app} required onChange={(e) => setApp(e.target.value)}>
-          <option value="">{t("Choose one…")}</option>
-          {apps.map((a) => <option key={a.name} value={a.name}>{a.name}</option>)}
-          <option value="-">{t("I do not know yet; I choose it later")}</option>
-        </select>
-        {later && <span className="small muted">{t("Without its app, the coding agent cannot take it; choose it later on its card.")}</span>}
-      </label>
-      <div className="field"><span>{t("Category (optional)")}</span>
-        <ElegirCategoria value={categoria} onChange={setCategoria} label={t("Category (optional)")} />
-        <span className="small muted">{t("Left empty, the AI proposes one when it estimates the encargo; you can change it on its card.")}</span>
-      </div>
-      <label className="field"><span>{t("Detail")}</span>
-        <textarea rows={3} value={body} onChange={(e) => setBody(e.target.value)} placeholder={t("What you know, where to look, and how to tell it is done.")} />
-        <PuebloVivo momento="pedir" />
-      </label>
-      <ErrorBox error={err} />
-      <div className="et-acciones">
-        <button type="submit" className="et-boton principal" {...apagado(conexion, busy || !title.trim() || !app)}>{t("Ask agents")}</button>
-        <button type="button" className="et-boton" onClick={onClose}>{t("Cancel")}</button>
-      </div>
-    </form>
-  );
-}
-
-/**
- * What the encargos would cost with the platform's AI, folded: the open ones (all, and only the easy
- * ones), what the done ones were worth and what the coding agent spent, with the open ones by
- * difficulty from green to red.
- */
-function Cifras({ list }: { list: Encargo[] }) {
-  const estimated = list.filter((e) => e.difficulty && e.status !== "cancelled");
-  if (!estimated.length) return null;
-  const open = estimated.filter((e) => e.status !== "delivered" && e.status !== "reviewed");
-  const easy = open.filter((e) => e.route === "platform");
-  const done = estimated.filter((e) => e.status === "delivered" || e.status === "reviewed");
-  const waiting = list.filter((e) => !e.difficulty && e.status !== "cancelled").length;
-  const byDifficulty = Array.from({ length: 10 }, (_, i) => open.filter((e) => e.difficulty === i + 1));
-  const spent = list.reduce((n, e) => n + (e.spentMicros ?? 0), 0);
-  return (
-    <details className="card encargo-costos">
-      <summary><strong>{t("What the encargos would cost with the platform's AI")}</strong></summary>
-      <div className="encargo-cifras">
-        <div><span className="cifra">{suma(open)}</span><span className="small muted">{tn(open.length, "to do the open one", "to do the {n} open ones")}</span></div>
-        <div><span className="cifra">{suma(easy)}</span><span className="small muted">{tn(easy.length, "to do only the easy one (under your amount)", "to do only the {n} easy ones (under your amount)")}</span></div>
-        <div><span className="cifra">{suma(done)}</span><span className="small muted">{tn(done.length, "what the done one was worth", "what the {n} done ones were worth")}</span></div>
-        <div><span className="cifra">{dollars(spent)}</span><span className="small muted">{t("what the platform's coding agent spent on them; the rest was done by your own agent, paid by the month")}</span></div>
-      </div>
-      {open.length > 0 && (
-        <div className="stack" style={{ gap: 4 }}>
-          <div className="dificultad-barra" role="img" aria-label={t("Open encargos by difficulty")}>
-            {byDifficulty.map((l, i) => l.length > 0 && (
-              <span key={i} style={{ flexGrow: l.length, background: difficultyColor(i + 1) }} title={t("{n} of difficulty {d}", { n: l.length, d: i + 1 })}>{i + 1}</span>
-            ))}
-          </div>
-          <div className="row between small muted"><span>{t("cheap")}</span><span>{t("expensive")}</span></div>
-        </div>
-      )}
-      {waiting > 0 && <span className="small muted">{tn(waiting, "{n} still to estimate", "{n} still to estimate")}</span>}
-    </details>
-  );
-}
-
-/** The apps with ready (delivered) encargos whose merges are known, each once: each gets the order to merge them. */
-const appsListas = (items: Encargo[]) =>
-  [...new Set(items.filter((e) => e.status === "delivered" && e.app && e.delivery?.choques).map((e) => e.app!))];
-
-/** How many encargos a page of the list brings; a link looks this far for its encargo (the server's MaxEncargos is more). */
-const PAGINA = 100;
-const MAS_PAGINAS = 500;
-
-const grupos: { id: string; label: string; de: (e: Encargo) => boolean }[] = [
-  { id: "revisar", label: "To review", de: (e) => e.status === "delivered" || e.status === "asking" },
-  { id: "hacer", label: "Still to do", de: (e) => e.status === "pending" },
-  { id: "agentes", label: "With agents", de: (e) => e.status === "taken" || e.status === "waiting" },
-  { id: "cerrados", label: "Reviewed and dropped", de: (e) => e.status === "reviewed" || e.status === "cancelled" },
-];
-
-/**
- * The Encargos view: work asked of agents. A person (or an agent) asks; an agent takes it, may wait on
- * a run, and hands it over; the person reviews it or sends it back with a comment.
- */
-export function Encargos({ cola, onCola }: { cola?: Cola; onCola: () => void }) {
-  const [all, setAll] = useState(false);
-  // The most recently changed first, a page at a time: one more is asked for, to know whether there are more.
-  const [limite, setLimite] = useState(PAGINA);
-  const { data, error, reload: reloadList } = usePoll(() => api.encargos(all, limite + 1, true), [all, limite], 15000);
-  const mas = (data?.length ?? 0) > limite;
-  const { data: comentarios, reload: reloadComentarios } = usePoll(api.comentarios, [], 15000);
-  const hilos = porTrabajo(comentarios, "encargoId");
-  const reload = () => { reloadList(); reloadComentarios(); onCola(); };
-  const [chosen, setChosen] = useState<number[]>([]);
-  const [sent, setSent] = useState<string>();
-  const [pidiendo, setPidiendo] = useState(false);
-  // A link to an encargo that is not on the page (#encargo-N) shows the closed ones too, then more pages until it is.
-  useEffect(() => {
-    const m = /^#encargo-(\d+)$/.exec(location.hash);
-    if (!m || !data || data.some((e) => e.id === Number(m[1]))) return;
-    if (!all) setAll(true);
-    else if (mas && limite < MAS_PAGINAS) setLimite(limite + PAGINA);
-  }, [data, all, mas, limite]);
-  const list = (data ?? []).slice(0, limite);
-  // By category (Ruta 277): the chips count the whole page; the groups and the batches show the category chosen.
-  const [categoria, setCategoria] = useState<FiltroCategoria>("");
-  const shown = list.filter((e) => pasaCategoria(categoria, e.categoria));
-  const chosenList = list.filter((e) => chosen.includes(e.id));
-  const choosable = shown.filter((e) => e.status === "pending" && !porQueNo(e, cola));
-  const easy = choosable.filter((e) => e.route === "platform");
-  const hard = choosable.filter((e) => e.route !== "platform");
-  const escoger = (l: Encargo[]) => setChosen([...new Set([...chosen, ...l.map((e) => e.id)])]);
-  const titulos = new Map(list.map((e) => [e.id, e.title]));
-  return (
-    <div className="vista-encargos">
-      <div className="vista-cabeza">
-        <h1>{t("Encargos")}</h1>
-        <button type="button" className="et-boton principal naranja" aria-expanded={pidiendo} onClick={() => setPidiendo(!pidiendo)}>{pidiendo ? t("Close") : t("+ Ask for something")}</button>
-      </div>
-      <p className="sub">{t("Work for agents. An agent connected over MCP sees the pending ones when it starts, takes one (nobody else can then), waits on its runs without asking over and over, and hands it over with what it did. You review it, or send it back with what is missing.")}</p>
-      {pidiendo && <NuevoEncargo onCreated={() => { setPidiendo(false); reload(); }} onClose={() => setPidiendo(false)} />}
-      {sent && <p className="small" role="status">{sent}</p>}
-      {(easy.length > 0 || hard.length > 0) && (
-        <div className="et-lotes" role="group" aria-label={t("Choose several")}>
-          <span className="small muted">{t("Choose:")}</span>
-          {easy.length > 0 && <button type="button" className="et-boton" onClick={() => escoger(easy)}>{t("the easy ones ({n} · {cost})", { n: easy.length, cost: suma(easy) })}</button>}
-          {hard.length > 0 && <button type="button" className="et-boton" onClick={() => escoger(hard)}>{t("the hard ones ({n} · {cost})", { n: hard.length, cost: suma(hard) })}</button>}
-        </div>
-      )}
-      {cola?.mode === "off" && <p className="small muted">{t("To have the platform's AI do them, an administrator turns on the coding agent on the AI page.")} <Link to="/ia">{t("The AI page")}</Link></p>}
-      <ErrorBox error={error} />
-      {!data && !error && <EsqTarjetas />}
-      {data && !list.length && <p className="muted">{t("No encargos. Ask agents for something above, or from a failed run.")}</p>}
-      <FiltroCategorias items={list} value={categoria} onChange={setCategoria} />
-      {data && list.length > 0 && !shown.length && <p className="muted">{t("No encargos of this category here.")}</p>}
-      {grupos.map((g) => {
-        const items = shown.filter(g.de);
-        if (!items.length) return null;
-        return (
-          <section key={g.id} className="et-grupo" aria-label={t(g.label)}>
-            <h2>{t(g.label)} <span className="muted">{items.length}</span></h2>
-            {g.id === "revisar" && appsListas(items).map((app) => <OrdenSugerido key={app} app={app} titulos={titulos} />)}
-            {items.map((e) => (
-              <EncargoCard key={e.id} e={e} cola={cola} onChange={reload} chosen={chosen.includes(e.id)} comentarios={hilos.get(e.id) ?? []}
-                onChoose={(on) => setChosen(on ? [...chosen, e.id] : chosen.filter((id) => id !== e.id))} />
-            ))}
-          </section>
-        );
-      })}
-      {mas && (
-        <p className="et-mas">
-          <span className="small muted">{t("These are the {n} that changed last.", { n: list.length })}</span>
-          <button type="button" className="et-boton" onClick={() => setLimite(limite + PAGINA)}>{t("See more encargos")}</button>
-        </p>
-      )}
-      <label className="et-todos"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> {t("Show reviewed and dropped")}</label>
-      <Cifras list={list} />
-      <BarraMandar chosen={chosenList} onClear={() => setChosen([])} onSent={(n) => {
-        setChosen([]); setSent(tn(n, "Sent {n} encargo to the coding agent.", "Sent {n} encargos to the coding agent.")); reload();
-      }} />
     </div>
   );
 }

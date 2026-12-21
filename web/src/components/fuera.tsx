@@ -10,7 +10,7 @@ import { Link } from "react-router-dom";
 import { api, session, timeAgo, type EncargoLog, type EncargoTrabajo } from "../api";
 import { ErrorBox } from "./ui";
 import { t, tn } from "../i18n";
-import { eventLabel } from "./encargos";
+import { eventLabel, fichaDe } from "./encargos";
 
 const robot = "M5 8h14v11H5z M12 8V4 M9 13h.01 M15 13h.01 M9 16h6";
 
@@ -78,7 +78,7 @@ export function TarjetaFuera({ w, onChange }: { w: EncargoTrabajo; onChange: () 
           <span className="fuera-avatar"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#FFFDF8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={robot} /></svg></span>
           <span><strong>{w.keyName}</strong><span className="small muted">{t("an agent from outside")}</span></span>
         </span>
-        <Link className="fuera-titulo" to={`/ruta?tab=encargos#encargo-${w.id}`}>#{w.id} · {w.title}</Link>
+        <Link className="fuera-titulo" to={fichaDe(w.id)}>#{w.id} · {w.title}</Link>
         <span className="fuera-puntos" title={tn(w.avances, "{n} avance", "{n} avances")} aria-label={tn(w.avances, "{n} avance", "{n} avances")}>
           {Array.from({ length: Math.min(w.avances, 8) }, (_, i) => <span key={i} className={i === Math.min(w.avances, 8) - 1 ? "ultimo" : undefined} />)}
         </span>
@@ -97,7 +97,7 @@ export function TarjetaFuera({ w, onChange }: { w: EncargoTrabajo; onChange: () 
           <span>{t("No avance and no run since. If its session closed, the encargo stays taken.")}</span>
           {puede && (
             <span className="row" style={{ gap: 8 }}>
-              <Link className="pildora" to={`/ruta?tab=encargos#encargo-${w.id}`}>{t("Ask it for news")}</Link>
+              <Link className="pildora" to={fichaDe(w.id)}>{t("Ask it for news")}</Link>
               <button className="pildora" disabled={busy} onClick={soltar}>{t("Let it go for another")}</button>
             </span>
           )}
@@ -115,8 +115,8 @@ export function OtrosAgentes({ fuera, onChange }: { fuera: EncargoTrabajo[]; onC
   if (!fuera.length) return null;
   const orden = [...fuera].sort((a, b) => Number(b.sinNoticias) - Number(a.sinNoticias));
   return (
-    <section className="cola-seccion" aria-labelledby="cola-fuera">
-      <h2 id="cola-fuera">{t("Other agents at work")} <span className="muted">{fuera.length}</span></h2>
+    <section className="panel-entorno24 cola-seccion" aria-labelledby="cola-fuera">
+      <h3 id="cola-fuera">{t("Other agents at work")} <span className="muted">{fuera.length}</span></h3>
       <p className="small muted">{t("Your own agents and other people's, over MCP: each tells how it goes, and rendimiento notes its branch's runs.")}</p>
       <div className="fuera-lista">{orden.map((w) => <TarjetaFuera key={w.id} w={w} onChange={onChange} />)}</div>
     </section>

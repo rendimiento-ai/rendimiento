@@ -1,15 +1,20 @@
-import { CabeceraAcceso } from "../components/accesos";
 // The person's accounts on the forjas (Ruta 102): who they are in rendimiento, and the GitLab, Bitbucket and Forgejo accounts linked to them,
 // with which they sign in as themselves (the same roles and the same Ruta). Since encargo 113 also an account at the organization's
 // OpenID Connect provider or LDAP directory.
 import { useState } from "react";
-import { forjasApi, ssoApi, type FactorStep, type Identity, type SSOFactor } from "../api";
+import { forjasApi, session, ssoApi, type FactorStep, type Identity, type SSOFactor } from "../api";
 import { ErrorBox, usePoll } from "../components/ui";
 import { t } from "../i18n";
 import { forjaSello } from "../forja";
 import { useConexion } from "../conexion";
 import { apagado } from "../components/conexion-aviso";
-import { EsqCosa } from "../components/esqueleto";
+import { EsqRenglones } from "../components/esqueleto";
+import { Link } from "react-router-dom";
+import { Accesos24 } from "../cotija/Accesos24";
+import { Ficha24, Ir24, Teja24 } from "../cotija/Entorno24";
+import { G24 } from "../cotija/Piezas24";
+import { Hoja24 } from "../cotija/Plaza24";
+import { MarcoAzulejo } from "../cotija/Servicios24";
 import { CodigosDeRecuperacion, PasoFactor } from "../components/segundoFactor";
 
 /** One's authenticator app at a directory: new recovery codes, or removing it for a new phone, each with a code of it. */
@@ -22,15 +27,16 @@ function SuFactor({ f, onChange }: { f: SSOFactor; onChange: () => void }) {
   const [codigos, setCodigos] = useState<string[]>();
   if (codigos) return <CodigosDeRecuperacion codes={codigos} boton={t("Done")} onContinue={() => { setCodigos(undefined); onChange(); }} />;
   return (
-    <li className="stack" style={{ gap: 8 }}>
-      <span><span className="factor-estado">{t("on")}</span> {t("Authenticator app at {name}, since {date}. {n} recovery codes left.", { name: f.name, date: new Date(f.createdAt).toLocaleDateString(), n: f.recoveryLeft })}</span>
+    <li className="stack" style={{ gap: 12 }}>
+      <div className="rol-accesos24"><Teja24 color="#0b7060" de="shield" /><span><Ficha24 tono="ok">{t("on")}</Ficha24><small>{t("Authenticator app at {name}, since {date}. {n} recovery codes left.", { name: f.name, date: new Date(f.createdAt).toLocaleDateString(), n: f.recoveryLeft })}</small></span></div>
+      <div className="codigos-accesos24" role="meter" aria-label={t("Recovery codes left")} aria-valuemin={0} aria-valuemax={Math.max(10, f.recoveryLeft)} aria-valuenow={f.recoveryLeft}><i style={{ width: `${Math.min(100, f.recoveryLeft * 10)}%` }} /></div>
       {!que ? (
         <div className="row">
-          <button className="small" {...apagado(conexion, busy)} onClick={() => setQue("codigos")}>{t("Make new recovery codes")}</button>
-          <button className="small" {...apagado(conexion, busy)} onClick={() => setQue("quitar")}>{t("Change phone")}</button>
+          <button className="pildora" {...apagado(conexion, busy)} onClick={() => setQue("codigos")}>{t("Make new recovery codes")} <G24 de="llave" /></button>
+          <button className="pildora" {...apagado(conexion, busy)} onClick={() => setQue("quitar")}>{t("Change phone")} <G24 de="refresh" /></button>
         </div>
       ) : (
-        <form className="stack card" onSubmit={(e) => {
+        <form className="stack dentro-accesos24" onSubmit={(e) => {
           e.preventDefault();
           setBusy(true); setErr(undefined);
           const hecho = (ok: () => void) => () => { setBusy(false); setCode(""); setQue(undefined); ok(); };
@@ -64,8 +70,12 @@ export function Cuentas() {
   const [clave, setClave] = useState("");
   const [paso, setPaso] = useState<FactorStep | null>(null);
   const factores = usePoll(() => ssoApi.myFactors(), [], 0);
-  if (error) return <><ErrorBox error={error} /><button onClick={reload}>{t("Try again")}</button></>;
-  if (!data) return <EsqCosa />;
+  const linea = <p data-listo={data ? "" : undefined}>{data ? t("You are {login} in rendimiento. Protect how you sign in, and see how to get back in.", { login: data.login }) : t("Protect how you sign in, and see how to get back in.")}</p>;
+  if (!data) return (
+    <Accesos24 parte="cuentas" linea={linea}>
+      <Hoja24 titulo={t("Linked accounts")}>{error ? <><ErrorBox error={error} /><button className="pildora" onClick={reload}>{t("Try again")}</button></> : <EsqRenglones n={4} />}</Hoja24>
+    </Accesos24>
+  );
   const recargar = () => forjasApi.identities().then((d) => { setBusy(false); setData(d); setDirectorio(undefined); setPaso(null); setUsuario(""); setClave(""); factores.reload(); }, (e) => { setBusy(false); setErr(e); });
   // An OIDC provider let them link without a second factor, and the connection wants one (encargo 113).
   const sinFactor = (data.sso ?? []).find((c) => String(c.id) === new URLSearchParams(location.search).get("sin-factor"));
@@ -83,25 +93,23 @@ export function Cuentas() {
     forjasApi.unlink(i).then(() => forjasApi.identities()).then((d) => { setBusy(false); setData(d); }, (e) => { setBusy(false); setErr(e); });
   };
   return (
-    <>
-      <CabeceraAcceso lugar="accounts" title={t("Your accounts")}>
-        <p className="sub" data-listo="">{t("You are {login} in rendimiento. Link your account on a GitLab, a Bitbucket or a Forgejo connected here, or at your organization's sign-in provider, and signing in with it is signing in as you: the same roles and the same Ruta.", { login: data.login })}</p>
-      </CabeceraAcceso>
-      <nav className="acceso-saltos" aria-label={t("Your accounts")}>
-        <a href="#linked">{t("Linked accounts")}</a>
-        <a href="#factor">{t("Second factor")}</a>
-      </nav>
+    <Accesos24 parte="cuentas" linea={linea}>
+      <MarcoAzulejo />
       <ErrorBox error={err} />
-      {sinFactor && <p className="error" role="alert">{t("{name} let you in without a second factor, and this installation requires one. Set one up in your account there and try again, or ask whoever runs {name} for help.", { name: sinFactor.name })}</p>}
-      <section className="card stack acceso-cuentas" id="linked" tabIndex={-1}>
-        <h2 style={{ margin: 0 }}>{t("Linked accounts")}</h2>
+      {sinFactor && <p className="alert" role="alert">{t("{name} let you in without a second factor, and this installation requires one. Set one up in your account there and try again, or ask whoever runs {name} for help.", { name: sinFactor.name })}</p>}
+      <div className="dos-plaza24">
+      <div className="lista-plaza24">
+      <section className="hoja-plaza24 cuentas-accesos24" id="linked" tabIndex={-1}>
+        <small>@{data.login}</small>
+        <h2>{t("Linked accounts")}</h2>
+        <p>{t("Link your account on a GitLab, a Bitbucket or a Forgejo connected here, or at your organization's sign-in provider, and signing in with it is signing in as you: the same roles and the same Ruta.")} {t("Your role is managed in")} <Link to="/members">{t("Members")}</Link>.</p>
         {data.identities.length === 0 ? <p className="small muted" style={{ margin: 0 }}>{t("None yet.")}</p> : (
           <ul className="cuentas-ligadas">
             {data.identities.map((i) => (
               <li key={`${i.forja}-${i.baseUrl}-${i.externalId}`}>
                 <span className={`forja-sello ${i.forja}`} aria-hidden="true">{forjaSello(i.forja)}</span>
-                <b>@{i.username}</b> <span className="small muted mono">{i.baseUrl}</span>
-                <button className="small" {...apagado(conexion, busy)} onClick={() => unlink(i)}>{t("Unlink")}</button>
+                <span className="de-accesos24"><b>@{i.username}</b><small>{i.baseUrl}</small></span>
+                <button className="enlace-plaza24" {...apagado(conexion, busy)} onClick={() => unlink(i)}>{t("Unlink")}</button>
               </li>
             ))}
           </ul>
@@ -109,28 +117,28 @@ export function Cuentas() {
         {data.gitlab.length > 0 || (data.bitbucket ?? []).length > 0 || (data.forgejo ?? []).length > 0 ? (
           <div className="row">
             {data.gitlab.map((g) => (
-              <button key={`gitlab-${g.id}`} {...apagado(conexion, busy)} onClick={() => link(g.id, "gitlab")}>{t("Link my account on {host}", { host: g.host })}</button>
+              <button className="pildora" key={`gitlab-${g.id}`} {...apagado(conexion, busy)} onClick={() => link(g.id, "gitlab")}>{t("Link my account on {host}", { host: g.host })}</button>
             ))}
             {(data.bitbucket ?? []).map((b) => (
-              <button key={`bitbucket-${b.id}`} {...apagado(conexion, busy)} onClick={() => link(b.id, "bitbucket")}>{t("Link my Bitbucket account (workspace {workspace})", { workspace: b.host })}</button>
+              <button className="pildora" key={`bitbucket-${b.id}`} {...apagado(conexion, busy)} onClick={() => link(b.id, "bitbucket")}>{t("Link my Bitbucket account (workspace {workspace})", { workspace: b.host })}</button>
             ))}
             {(data.forgejo ?? []).map((f) => (
-              <button key={`forgejo-${f.id}`} {...apagado(conexion, busy)} onClick={() => link(f.id, "forgejo")}>{t("Link my account on {host}", { host: f.host })}</button>
+              <button className="pildora" key={`forgejo-${f.id}`} {...apagado(conexion, busy)} onClick={() => link(f.id, "forgejo")}>{t("Link my account on {host}", { host: f.host })}</button>
             ))}
           </div>
         ) : <p className="small muted" style={{ margin: 0 }}>{t("No GitLab, Bitbucket or Forgejo is connected here yet: an operator connects one on the Environment page.")}</p>}
         {(data.sso ?? []).length > 0 && (
           <div className="row">
             {(data.sso ?? []).map((c) => c.kind === "oidc"
-              ? <button key={`oidc-${c.id}`} {...apagado(conexion, busy)} onClick={() => linkOIDC(c.id)}>{t("Link my account at {name}", { name: c.name })}</button>
-              : <button key={`ldap-${c.id}`} {...apagado(conexion, busy)} onClick={() => setDirectorio(c)}>{t("Link my account at {name}", { name: c.name })}</button>)}
+              ? <button className="pildora" key={`oidc-${c.id}`} {...apagado(conexion, busy)} onClick={() => linkOIDC(c.id)}>{t("Link my account at {name}", { name: c.name })}</button>
+              : <button className="pildora" key={`ldap-${c.id}`} {...apagado(conexion, busy)} onClick={() => setDirectorio(c)}>{t("Link my account at {name}", { name: c.name })}</button>)}
           </div>
         )}
         {directorio && paso && (
-          <div className="card"><PasoFactor id={directorio.id} paso={paso} name={directorio.name} onDone={() => { setBusy(true); void recargar(); }} onRestart={() => setPaso(null)} /></div>
+          <div className="dentro-accesos24"><PasoFactor id={directorio.id} paso={paso} name={directorio.name} onDone={() => { setBusy(true); void recargar(); }} onRestart={() => setPaso(null)} /></div>
         )}
         {directorio && !paso && (
-          <form className="stack card" onSubmit={(e) => {
+          <form className="stack dentro-accesos24" onSubmit={(e) => {
             e.preventDefault();
             setBusy(true); setErr(undefined);
             ssoApi.linkLDAP(directorio.id, usuario.trim(), clave).then(
@@ -148,8 +156,9 @@ export function Cuentas() {
           </form>
         )}
       </section>
-      <section className="card stack acceso-cuentas" id="factor" tabIndex={-1}>
-        <h2 style={{ margin: 0 }}>{t("Second factor")}</h2>
+      <section className="hoja-plaza24 cuentas-accesos24" id="factor" tabIndex={-1}>
+        <small>{t("A second check")}</small>
+        <h2>{t("Second factor")}</h2>
         <p className="small muted" style={{ margin: 0 }}>{t("When you sign in with a forja or an OpenID Connect provider, the second factor is asked there, on its own page. When you sign in with a directory that asks for one, rendimiento asks for your authenticator app's code.")}</p>
         <ErrorBox error={factores.error} />
         {!!factores.error && <button onClick={factores.reload}>{t("Try again")}</button>}
@@ -157,6 +166,19 @@ export function Cuentas() {
           ? <p className="small muted" style={{ margin: 0 }}>{t("You have not set up an authenticator app here.")}</p>
           : <ul className="cuentas-factores">{factores.data.map((f) => <SuFactor key={f.connectionId} f={f} onChange={factores.reload} />)}</ul>)}
       </section>
-    </>
+      </div>
+      <aside className="lado-plaza24">
+        <Hoja24 sobre={t("Getting back in")} titulo={t("Before you change phone")}>
+          <p>{t("Keep the old phone until the new one works. Keep your recovery codes somewhere safe, away from the phone; each one works only once.")}</p>
+        </Hoja24>
+        {session.role !== "guest" && (
+          <Hoja24 sobre={t("Access and accounts")} titulo={t("Latest moves")}>
+            <p>{t("Each change of access, with who made it and when.")}</p>
+            <Ir24 a="/bitacora">{t("See the Bitácora")}</Ir24>
+          </Hoja24>
+        )}
+      </aside>
+      </div>
+    </Accesos24>
   );
 }

@@ -80,6 +80,12 @@ if [ "$parte" != escritorio ] && [ ! -x "$TOOLS/setup-envtest" ]; then
   echo "   installing setup-envtest $SETUP_ENVTEST"
   con_cura go install "sigs.k8s.io/controller-runtime/tools/setup-envtest@$SETUP_ENVTEST"
 fi
+# The syntax merge the image carries, for its tests; they are skipped, and
+# say so, when it cannot be downloaded.
+if { [ -z "$parte" ] || [ "$parte" = plataforma ]; } && [ ! -x "$TOOLS/mergiraf" ]; then
+  echo "   downloading mergiraf"
+  sh hack/mergiraf.sh "$(go env GOARCH)" "$TOOLS" || echo "   without mergiraf: its tests are skipped"
+fi
 # The built UI is not in git; vet and tests only need something to embed.
 [ -n "$(ls -A web/dist 2>/dev/null)" ] || { mkdir -p web/dist && echo placeholder > web/dist/index.html; }
 

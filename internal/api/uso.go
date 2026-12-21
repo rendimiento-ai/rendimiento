@@ -23,7 +23,7 @@ var rutasUso = map[string]bool{
 	"/environment": true, "/environment/llaves": true, "/universe": true, "/universe/requests/:id": true, "/services": true,
 	"/infraestructura": true, "/infraestructura/nodos/:nombre": true,
 	"/addons": true, "/problems": true, "/integrar": true, "/seguridad": true, "/ruta": true, "/bitacora": true, "/senales": true, "/registro": true,
-	"/ia": true, "/buzon": true, "/escribir": true, "/cuentas": true, "/members": true, "/instalacion": true, "/addons/:name": true,
+	"/ia": true, "/buzon": true, "/escribir": true, "/cuentas": true, "/members": true, "/accesos/permisos": true, "/instalacion": true, "/addons/:name": true,
 	"/services/:ns/:name": true, "/apps/:name": true, "/apps/:name/:tab": true,
 	"/apps/:name/runs/:id": true, "/uso": true, "/numeros": true,
 	rutaDesconocida: true,
@@ -39,7 +39,7 @@ var accionesUso = map[string]bool{
 	"ask_agent": true, "select_step": true, "switch_theme": true, "switch_language": true, "rollback": true,
 	"customize_home": true, "save_home": true, "talk_entry": true, "make_encargos": true,
 	// Which section of an app's page was opened (decision 194), to see how the five tabs are used.
-	"open_glance": true, "open_board": true, "open_runs": true, "open_roads": true, "open_open": true, "open_releases": true,
+	"open_glance": true, "open_board": true, "open_runs": true, "open_roads": true, "open_open": true, "open_merging": true, "open_releases": true,
 	"open_services": true, "open_reliability": true, "open_visits": true, "open_notebook": true, "open_settings": true,
 }
 

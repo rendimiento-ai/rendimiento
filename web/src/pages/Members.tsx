@@ -1,14 +1,18 @@
-import { CabeceraAcceso } from "../components/accesos";
 import { useEffect, useState } from "react";
 import { Senales } from "../components/senales";
 import { Link, useSearchParams } from "react-router-dom";
-import { api, forjasApi, session, timeAgo, type MemberRole, type Org } from "../api";
+import { api, forjasApi, session, timeAgo, type Member, type MemberRole, type Org } from "../api";
 import { forjasDeEntrada, loginEn, nombreDeEntrada, type ForjaDeEntrada } from "../forja";
 import { ErrorBox, usePoll } from "../components/ui";
-import { EsqListaDetalle, EsqRenglones, Esqueleto, Hueso } from "../components/esqueleto";
+import { EsqRenglones, Esqueleto, Hueso } from "../components/esqueleto";
 import { t } from "../i18n";
 import { memberRoleLabel } from "../components/cuenta";
 import { ConexionesDeEntrada, FactorDeLaPersona } from "../components/sso";
+import { Accesos24, useTraer } from "../cotija/Accesos24";
+import { Pliegue24, Teja24 } from "../cotija/Entorno24";
+import { G24, Renglon24, Segmentos24 } from "../cotija/Piezas24";
+import { Hoja24 } from "../cotija/Plaza24";
+import { MarcoAzulejo } from "../cotija/Servicios24";
 
 // The shell shows these too: they live in components/cuenta, apart from this page.
 export { memberRoleLabel, OrgSwitch } from "../components/cuenta";
@@ -29,7 +33,6 @@ const permisos: { min: MemberRole; text: string }[] = [
   { min: "admin", text: "Add and remove people" },
 ];
 const nivel: Record<MemberRole, number> = { guest: 0, collaborator: 1, admin: 2 };
-const grupoLabel: Record<MemberRole, string> = { admin: "Administrators", collaborator: "Collaborators", guest: "Guests" };
 const colores = ["var(--grana)", "var(--anil)", "var(--nopal)", "var(--rosa)", "var(--cempasuchil)", "var(--teja)"];
 const colorDe = (login: string) => colores[[...login].reduce((n, c) => n + c.charCodeAt(0), 0) % colores.length];
 
@@ -55,90 +58,87 @@ export function Members({ me, role, org }: { me: string; role: MemberRole; org?:
   const elegido = agregando ? undefined : persona !== null
     ? data?.find((m) => m.login === persona)
     : data?.find((m) => m.login.toLowerCase() === me.toLowerCase()) ?? data?.[0];
+  const [panel, traer] = useTraer();
   const yo = (login: string) => login.toLowerCase() === me.toLowerCase();
   return (
-    <>
-      <CabeceraAcceso lugar="members" title={t("Members")}>
-        <p className="sub">{t("People who can sign in here, and what each may do. You are {role}.", { role: t(memberRoleLabel[role]).toLowerCase() })}</p>
-      </CabeceraAcceso>
+    <Accesos24 parte="miembros" linea={<p>{t("People who can sign in here, and what each may do. You are {role}.", { role: t(memberRoleLabel[role]).toLowerCase() })}</p>}>
+      <MarcoAzulejo />
       <ErrorBox error={err ?? error} />
-      {!!error && <button onClick={reload}>{t("Try again")}</button>}
-      {!data && !error ? <EsqListaDetalle cabeza={false} /> : (
-        <div className="lista-detalle acceso-miembros">
-          <aside className="ld-lista">
-            {admin && <button className="primary" onClick={() => setParams({ agregar: "1" }, { replace: true })}>{t("Add someone")}</button>}
-            {(["admin", "collaborator", "guest"] as MemberRole[]).map((r) => {
-              const items = (data ?? []).filter((m) => m.role === r);
-              if (items.length === 0) return null;
-              return (
-                <div key={r}>
-                  <div className="ld-grupo">{t(grupoLabel[r])} · {items.length}</div>
-                  {items.map((m) => (
-                    <button key={m.login} className={`ld-item${elegido?.login === m.login ? " on" : ""}`} style={{ ["--c" as string]: colorDe(m.login) }}
-                      aria-current={elegido?.login === m.login} onClick={() => setParams({ persona: m.login }, { replace: true })}>
-                      <Inicial login={m.login} />
-                      <span className="ld-nombre">@{m.login}{yo(m.login) && <span className="muted" style={{ fontWeight: 400 }}> ({t("you")})</span>}</span>
-                    </button>
-                  ))}
-                </div>
-              );
-            })}
-          </aside>
+      {!!error && <button className="pildora" onClick={reload}>{t("Try again")}</button>}
+      <div className="equipo-accesos24 acceso-miembros">
+        <div>
+          <Hoja24 sobre={org?.name ?? t("Organization")} titulo={data ? t("Team · {n}", { n: data.length }) : t("The team")}>
+            {!data && !error && <EsqRenglones n={5} />}
+            <div className="personas-accesos24">
+              {(["admin", "collaborator", "guest"] as MemberRole[]).flatMap((r) => (data ?? []).filter((m) => m.role === r)).map((m) => (
+                <button key={m.login} type="button" className="persona-accesos24" aria-current={elegido?.login === m.login} onClick={() => { setParams({ persona: m.login }, { replace: true }); traer(); }}>
+                  <Inicial login={m.login} size={40} />
+                  <span><strong>@{m.login}{yo(m.login) && <> · {t("you")}</>}</strong><small>{t(memberRoleLabel[m.role])}</small></span>
+                  <G24 de="entra" />
+                </button>
+              ))}
+            </div>
+            {admin && <div className="botones-plaza24"><button className="primary" onClick={() => { setParams({ agregar: "1" }, { replace: true }); traer(); }}>{t("Add someone")} <G24 de="plus" /></button></div>}
+          </Hoja24>
+          {admin && <DemoLinks org={org} />}
+        </div>
+        <div ref={panel} className="abre-accesos24">
           {data && !agregando && !elegido && (
-            <div className="ld-detalle" role="status">
+            <div className="vacio-plaza24" role="status">
               {persona !== null ? t("This member is unavailable. Choose a person from the list.") : t("No members to show.")}
             </div>
           )}
           {agregando && <AddMember onDone={(login) => { reload(); setParams({ persona: login }, { replace: true }); }} onCancel={() => setParams({}, { replace: true })} />}
-          {elegido && (
-            <main className="ld-detalle" key={elegido.login}>
-              <div className="ld-cabeza">
-                <Inicial login={elegido.login} size={60} />
-                <div style={{ minWidth: 0 }}>
-                  <h2 className="ld-titulo">@{elegido.login}{yo(elegido.login) && <span className="muted" style={{ fontSize: 16, fontWeight: 400 }}> ({t("you")})</span>}</h2>
-                  <span className="small muted">{t("added by {who} · {when}", { who: elegido.addedBy, when: timeAgo(elegido.createdAt) })}</span>
-                </div>
-              </div>
-              <div className="roles-elegir" role="radiogroup" aria-label={t("Role")}>
-                {(["guest", "collaborator", "admin"] as MemberRole[]).map((r) => (
-                  <button key={r} role="radio" aria-checked={elegido.role === r} className={`rol-tarjeta${elegido.role === r ? " on" : ""}`} disabled={!admin}
-                    onClick={() => elegido.role !== r && act(api.setMember(elegido.login, r))}>
-                    <strong>{t(memberRoleLabel[r])}</strong>
-                    <span className="small muted">{t(roleHelp[r])}</span>
-                  </button>
-                ))}
-              </div>
-              <div>
-                <h3 className="ld-h3">{t("What they can do")}</h3>
-                <ul className="permisos">
-                  {permisos.map((p) => {
-                    const si = nivel[elegido.role] >= nivel[p.min];
-                    return <li key={p.text} className={si ? "si" : "no"}><span role="img" aria-label={si ? t("Allowed") : t("Not allowed")}>{si ? "✓" : "—"}</span>{t(p.text)}</li>;
-                  })}
-                </ul>
-              </div>
-              {admin && <FactorDeLaPersona login={elegido.login} />}
-              {admin && (
-                <button style={{ alignSelf: "flex-start" }} onClick={() => confirm(t("Remove {login}? They lose access at once.", { login: elegido.login })) && act(api.removeMember(elegido.login).then(() => setParams({}, { replace: true })))}>
-                  {t("Remove @{login}", { login: elegido.login })}
-                </button>
-              )}
-            </main>
-          )}
+          {elegido && <Persona key={elegido.login + elegido.role} m={elegido} yo={yo(elegido.login)} admin={admin} act={act} onQuitada={() => setParams({}, { replace: true })} />}
+          <section className="hoja-plaza24 plegada-plaza24 agentes-accesos24">
+            <Renglon24 a="/accesos/permisos" icono={<Teja24 color="#a24a22" de="bot" />} titulo={t("And the agents?")} sub={t("See what each one may do, and what they ask for.")} />
+          </section>
+        </div>
+      </div>
+      <div className="mas-accesos24">
+        {admin && <ConexionesDeEntrada />}
+        <Orgs />
+        {session.operator && <Senales />}
+        {session.operator && (
+          <section id="uso">
+            <h2>{t("Use of the interface")}</h2>
+            <p className="sub">{t("Which pages people open, how long they take to show their data and which buttons they use, as totals without names, to take clicks away.")}{" "}
+              <Link to="/uso">{t("See the use, and its switch")}</Link></p>
+          </section>
+        )}
+      </div>
+    </Accesos24>
+  );
+}
+
+/** One person: their role, another to compare, what it lets them do, and the change, which waits for its button. */
+function Persona({ m, yo, admin, act, onQuitada }: { m: Member; yo: boolean; admin: boolean; act: (p: Promise<unknown>) => void; onQuitada: () => void }) {
+  const [rol, setRol] = useState<MemberRole>(m.role);
+  return (
+    <Hoja24 sobre={t("added by {who} · {when}", { who: m.addedBy, when: timeAgo(m.createdAt) })} titulo={<>@{m.login}{yo && <small> ({t("you")})</small>}</>}>
+      <div className="rol-accesos24"><Teja24 color="#0b7060" de="shield" /><span><small>{t("Role now")}</small><strong>{t(memberRoleLabel[m.role])}</strong></span></div>
+      {admin && <p>{t("Compare the roles. The one of now stays until you confirm the change.")}</p>}
+      <div className="elegir-accesos24">
+        <Segmentos24 nombre={t("Role")} valor={rol} poner={setRol} opciones={(["guest", "collaborator", "admin"] as MemberRole[]).map((r) => ({ id: r, texto: t(memberRoleLabel[r]) }))} />
+      </div>
+      <p className="callado-plaza24">{t(memberRoleLabel[rol])}: {t(roleHelp[rol])}.</p>
+      <h3>{rol === m.role ? t("What they can do") : t("What they could do as {role}", { role: t(memberRoleLabel[rol]).toLowerCase() })}</h3>
+      <ul className="puede-accesos24">
+        {permisos.map((p) => {
+          const si = nivel[rol] >= nivel[p.min];
+          return <li key={p.text} className={si ? "si" : "no"}><span>{t(p.text)}</span><b><span aria-hidden="true">{si ? "✓ " : "— "}</span>{si ? t("Yes") : t("No")}</b></li>;
+        })}
+      </ul>
+      {admin && <FactorDeLaPersona login={m.login} />}
+      {admin && (
+        <div className="botones-plaza24">
+          <button className="primary" disabled={rol === m.role} onClick={() => act(api.setMember(m.login, rol))}>{rol === m.role ? t("Change the role") : t("Make them {role}", { role: t(memberRoleLabel[rol]).toLowerCase() })}</button>
+          <button className="enlace-plaza24" onClick={() => confirm(t("Remove {login}? They lose access at once.", { login: m.login })) && act(api.removeMember(m.login).then(onQuitada))}>
+            {t("Remove @{login}", { login: m.login })}
+          </button>
         </div>
       )}
-      {admin && <DemoLinks org={org} />}
-      {admin && <ConexionesDeEntrada />}
-      <Orgs />
-      {session.operator && <Senales />}
-      {session.operator && (
-        <section id="uso" style={{ marginTop: 28 }}>
-          <h2>{t("Use of the interface")}</h2>
-          <p className="sub">{t("Which pages people open, how long they take to show their data and which buttons they use, as totals without names, to take clicks away.")}{" "}
-            <Link to="/uso">{t("See the use, and its switch")}</Link></p>
-        </section>
-      )}
-    </>
+    </Hoja24>
   );
 }
 
@@ -157,13 +157,12 @@ function DemoLinks({ org }: { org?: Org }) {
   const [nueva, setNueva] = useState<string>();
   const [copiada, setCopiada] = useState(false);
   return (
-    <>
-      <h2 style={{ marginTop: 28 }}>{t("Demo links")}</h2>
-      <p className="sub">{t("A secret address that lets someone without GitHub here look around this organization, read-only: apps, runs, logs, encargos and the Ruta. They change nothing and never see the cluster or your other organizations.")}</p>
+    <Hoja24 sobre={t("Visits")} titulo={t("Demo links")}>
+      <p>{t("A secret address that lets someone without GitHub here look around this organization, read-only: apps, runs, logs, encargos and the Ruta. They change nothing and never see the cluster or your other organizations.")}</p>
       {platformOrg ? (
         <p className="small muted">{t("The platform's own organization has no demo links, since its guests see the cluster. Create an organization for the demo below, switch to it, and make the link there.")}</p>
       ) : (
-        <div className="card stack">
+        <>
           <ErrorBox error={error ?? err} />
           {!data && !error && <EsqRenglones n={2} />}
           {nueva && (
@@ -192,6 +191,7 @@ function DemoLinks({ org }: { org?: Org }) {
               ))}
             </ul>
           )}
+          <Pliegue24 titulo={t("Make a demo link")}>
           <div className="form-grid">
             <label className="field"><span>{t("Who it is for (a note for you)")}</span>
               <input value={note} maxLength={120} onChange={(e) => setNote(e.target.value)} placeholder={t("e.g. Y Combinator reviewers")} />
@@ -205,10 +205,11 @@ function DemoLinks({ org }: { org?: Org }) {
           <div><button className="primary" disabled={busy} onClick={() => {
             setBusy(true); setErr(undefined); setCopiada(false);
             api.createDemoLink(note.trim(), days).then((d) => { setBusy(false); setNote(""); setNueva(d.url); reload(); }, (e) => { setBusy(false); setErr(e); });
-          }}>{t("Make a demo link")}</button></div>
-        </div>
+          }}>{t("Make the link")}</button></div>
+          </Pliegue24>
+        </>
       )}
-    </>
+    </Hoja24>
   );
 }
 
@@ -227,8 +228,7 @@ function AddMember({ onDone, onCancel }: { onDone: (login: string) => void; onCa
   const f = forjas?.[elegida];
   const login = f ? loginEn(f, user) : "";
   return (
-    <main className="ld-detalle">
-      <h2 className="ld-titulo">{t("Add someone")}</h2>
+    <Hoja24 sobre={t("A new person")} titulo={t("Add someone")}>
       <div className="stack" style={{ gap: 6 }}>
         <span className="small">{t("Their account is on")}</span>
         {!forjas && !err ? (
@@ -247,9 +247,9 @@ function AddMember({ onDone, onCancel }: { onDone: (login: string) => void; onCa
       <label className="field"><span>{f ? t("{forja} username", { forja: nombreDeEntrada(f) }) : t("Username")}</span>
         <input value={user} autoFocus onChange={(e) => setUser(e.target.value.trim())} placeholder="marta" />
       </label>
-      <div className="roles-elegir" role="radiogroup" aria-label={t("Role")}>
+      <div className="roles-accesos24" role="radiogroup" aria-label={t("Role")}>
         {(["guest", "collaborator", "admin"] as MemberRole[]).map((r) => (
-          <button key={r} role="radio" aria-checked={newRole === r} className={`rol-tarjeta${newRole === r ? " on" : ""}`} onClick={() => setNewRole(r)}>
+          <button key={r} role="radio" aria-checked={newRole === r} className="rol-opcion24" onClick={() => setNewRole(r)}>
             <strong>{t(memberRoleLabel[r])}</strong>
             <span className="small muted">{t(roleHelp[r])}</span>
           </button>
@@ -259,15 +259,15 @@ function AddMember({ onDone, onCancel }: { onDone: (login: string) => void; onCa
         <p className="small" style={{ margin: 0 }}>{t("They will come in as {login}, with «Sign in with {forja}».", { login, forja: nombreDeEntrada(f) })}</p>
       )}
       <ErrorBox error={err} />
-      <div className="row">
+      <div className="botones-plaza24">
         <button className="primary" disabled={busy || !login} onClick={() => {
           setBusy(true); setErr(undefined);
           api.setMember(login, newRole).then(() => { setBusy(false); onDone(login); }, (e) => { setBusy(false); setErr(e); });
         }}>{t("Add")}</button>
-        <button onClick={onCancel}>{t("Cancel")}</button>
+        <button className="pildora" onClick={onCancel}>{t("Cancel")}</button>
       </div>
       <p className="small muted" style={{ margin: 0 }}>{t("Someone with accounts on several forjas links the others themselves, in «Your accounts»: they stay one person, with their roles and their Ruta.")}</p>
-    </main>
+    </Hoja24>
   );
 }
 
@@ -283,8 +283,8 @@ export function Orgs() {
   const [err, setErr] = useState<unknown>();
   const toSlug = (v: string) => v.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
   return (
-    <>
-      <h2 style={{ marginTop: 28 }}>{t("Organizations")}</h2>
+    <section>
+      <h2>{t("Organizations")}</h2>
       <p className="sub">{t("Each organization has its own apps, Ruta, encargos, agent keys and people. Switch between yours at the top.")}</p>
       <ErrorBox error={error ?? err} />
       {!data && !error && <EsqRenglones n={2} />}
@@ -309,7 +309,7 @@ export function Orgs() {
         </div>
       )}
       {session.operator && <GitHubOfOrgs key={data?.length} />}
-    </>
+    </section>
   );
 }
 

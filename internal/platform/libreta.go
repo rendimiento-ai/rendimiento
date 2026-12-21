@@ -180,6 +180,9 @@ func (p *Platform) noteMerged(ctx context.Context, app *store.App, branch, sha s
 	if branch == "" || branch == app.DefaultBranch {
 		return
 	}
+	if err := p.Store.GuardarIntegrada(ctx, app.ID, branch, sha, at); err != nil {
+		p.Log.Warn("rounds: note a merge", "app", app.Name, "branch", branch, "err", err)
+	}
 	n, err := p.Store.MarkRutaMerged(ctx, app.OrgID, app.Name, branch, sha, at)
 	if err != nil {
 		p.Log.Warn("libreta: note a merge", "app", app.Name, "branch", branch, "err", err)

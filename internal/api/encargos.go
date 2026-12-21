@@ -281,13 +281,20 @@ func (s *Server) encargoID(w http.ResponseWriter, r *http.Request) (int64, bool)
 	return id, true
 }
 
-// getEncargo is one encargo with its history.
+// getEncargo is one encargo with its history (?entregas=1: also where its
+// work is once delivered, as in the list; its own page asks).
 func (s *Server) getEncargo(w http.ResponseWriter, r *http.Request, _ string) {
 	id, ok := s.encargoID(w, r)
 	if !ok {
 		return
 	}
 	e, err := s.Store.Encargo(r.Context(), id)
+	if err == nil && r.URL.Query().Get("entregas") == "1" {
+		una := []EncargoEnLista{{Encargo: e}}
+		s.entregas(r, una)
+		writeJSON(w, una[0])
+		return
+	}
 	s.encargoAnswer(w, e, err)
 }
 
@@ -527,6 +534,10 @@ func (s *Server) pedirActualizar(w http.ResponseWriter, r *http.Request, login s
 	c, err := s.Platform.PedirActualizar(r.Context(), a, e, login)
 	if errors.Is(err, platform.ErrNoChoca) {
 		httpError(w, http.StatusConflict, "its branch goes into the default branch cleanly")
+		return
+	}
+	if errors.Is(err, platform.ErrEnCola) {
+		httpError(w, http.StatusConflict, "its branch is in the integration queue, which merges it with the default branch itself")
 		return
 	}
 	if err != nil {

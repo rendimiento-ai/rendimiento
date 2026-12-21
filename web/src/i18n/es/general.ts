@@ -546,4 +546,5 @@ export default {
   "change": "cambiar",
   "this version": "esta versión",
   "certificate": "certificado",
+  "Not measured yet.": "Todavía sin medir.",
 } satisfies Record<string, string>;

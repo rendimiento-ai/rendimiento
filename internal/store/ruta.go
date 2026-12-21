@@ -442,7 +442,7 @@ func (s *Store) SearchRuta(ctx context.Context, orgID int64, kind, text string, 
 	rows, err := s.pool.Query(ctx, `
 		SELECT `+rutaCols+` FROM ruta_entries
 		WHERE archived_at IS NULL AND org_id = $4 AND ($1 = '' OR kind = $1)
-		  AND ($2 = '' OR title ILIKE '%' || $2 || '%' OR body ILIKE '%' || $2 || '%' OR $2 ILIKE ANY (tags))
+		  AND ($2 = '' OR title ILIKE '%' || $2 || '%' OR body ILIKE '%' || $2 || '%' OR $2 ILIKE ANY (tags) OR id::text = $2)
 		ORDER BY updated_at DESC LIMIT $3`, kind, text, limit, orgID)
 	if err != nil {
 		return nil, err

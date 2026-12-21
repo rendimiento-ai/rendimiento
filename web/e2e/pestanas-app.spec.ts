@@ -28,7 +28,7 @@ test("an app's page in five tabs, with their sections", async ({ page, problemas
   await pestanas.getByRole("link", { name: es ? "Entregas" : "Deliveries" }).click();
   await expect(page).toHaveURL(new RegExp(`/apps/${app}/runs$`));
   const secciones = page.getByRole("navigation", { name: es ? "Entregas" : "Deliveries" });
-  await expect(secciones.getByRole("link")).toHaveCount(4);
+  await expect(secciones.getByRole("link")).toHaveCount(5);
   // Open branches: everything not merged yet, however old; here nothing is.
   await secciones.getByRole("link", { name: es ? "Abiertas" : "Open branches" }).click();
   await expect(page).toHaveURL(new RegExp(`/apps/${app}/abiertas$`));

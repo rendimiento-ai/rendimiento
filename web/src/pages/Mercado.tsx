@@ -3,12 +3,15 @@
 // rendimiento in its own repository (internal/mercado), deployed like any app.
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Flor } from "../components/ambiente";
 import { ErrorBox, usePoll } from "../components/ui";
-import { api, timeAgo, type Pagina, type PaletaPagina, type Puesto, type TipoEnlace, type TipoPagina } from "../api";
-import { t } from "../i18n";
+import { api, session, timeAgo, type Pagina, type PaletaPagina, type Puesto, type TipoEnlace, type TipoPagina } from "../api";
+import { t, tn } from "../i18n";
 import { marchita } from "./Dashboard";
-import { EsqListaDetalle, Esqueleto, Hueso } from "../components/esqueleto";
+import { Esqueleto, Hueso } from "../components/esqueleto";
+import { Ficha24, Pliegue24 } from "../cotija/Entorno24";
+import { G24, Renglon24, Segmentos24, Volver24 } from "../cotija/Piezas24";
+import { Hoja24, Plaza24 } from "../cotija/Plaza24";
+import { colorDeTipo, Puesto24 } from "../cotija/Puesto24";
 
 const tipos: { id: TipoPagina; titulo: () => string; texto: () => string }[] = [
   { id: "personal", titulo: () => t("Personal"), texto: () => t("About you, and where to find you.") },
@@ -16,10 +19,6 @@ const tipos: { id: TipoPagina; titulo: () => string; texto: () => string }[] = [
   { id: "evento", titulo: () => t("Event"), texto: () => t("When and where, and the story behind it.") },
   { id: "portafolio", titulo: () => t("Portfolio"), texto: () => t("Your work, in photos.") },
 ];
-
-const tipoColor: Record<TipoPagina, string> = {
-  personal: "var(--rosa)", negocio: "var(--cempasuchil)", evento: "var(--anil)", portafolio: "var(--nopal)",
-};
 
 const paletas: { id: PaletaPagina; nombre: () => string; colores: [string, string] }[] = [
   { id: "cempasuchil", nombre: () => t("Cempasúchil"), colores: ["#E8890C", "#F2C14E"] },
@@ -50,98 +49,125 @@ function sugeridos(tipo: TipoPagina): { etiqueta: string; texto: string }[] {
 
 const tipoNombre = (id: TipoPagina) => tipos.find((x) => x.id === id)?.titulo() ?? id;
 
+const linea = () => t("Walk the stalls, or open yours to show a business, an event, your work or your story.");
+
+/** How a stall is: withered, online or being built. */
+function EstadoPuesto({ p }: { p: Puesto }) {
+  if (marchita(p)) return <Ficha24 tono="bad">{t("Withered stall")}</Ficha24>;
+  return p.status.services?.some((x) => x.url) ? <Ficha24 tono="ok">{t("Online")}</Ficha24> : <Ficha24 tono="run">{t("Being built…")}</Ficha24>;
+}
+
 /**
- * The Mercado page: every stall (a page made from a form) in a list, and the one chosen on the right as its visitors see it,
- * on a phone, with its state, address, owner and last change.
+ * The Mercado page: every stall (a page made from a form) as a card with its drawing; ?puesto= opens one as its visitors
+ * see it, with its state, address, owner and last change.
  */
 export function Mercado() {
   const { data, error } = usePoll(api.mercado, [], 15000);
-  const [params, setParams] = useSearchParams();
-  const elegido = data?.puestos.find((p) => p.app === params.get("puesto")) ?? data?.puestos[0];
+  const [params] = useSearchParams();
+  const pedido = params.get("puesto");
+  const elegido = data?.puestos.find((p) => p.app === pedido);
+  if (elegido) return (
+    <Plaza24 lugar="mercado" linea={linea()}>
+      <Volver24 a="/mercado">{t("Market")}</Volver24>
+      <PuestoVista key={elegido.app} p={elegido} />
+    </Plaza24>
+  );
   return (
-    <div className="mercado">
-      <h1>{t("The Mercado")}</h1>
-      <p className="sub" style={{ marginBottom: 0 }}>{t("Web pages for people who don't write code. Choose a stall to see it as its visitors do.")}</p>
+    <Plaza24 lugar="mercado" linea={linea()}>
       <ErrorBox error={error} />
-      {!data && !error && <EsqListaDetalle cabeza={false} />}
+      {data && pedido && <p className="alert">{t("There is no stall «{app}» here.", { app: pedido })}</p>}
       {data && !data.enabled && (
-        <div className="card stack" style={{ marginTop: 16 }}>
-          <strong>{t("The Mercado is not set up yet.")}</strong>
-          <p className="muted">
-            {t("Its pages live in a GitHub organization of their own: set PAGES_ORG to it, install the GitHub App there for all repositories, and give the App the Administration permission (it creates each page's repository).")}
-          </p>
-        </div>
+        <Hoja24 titulo={t("The Mercado is not set up yet.")}>
+          <p>{t("Its pages live in a GitHub organization of their own: set PAGES_ORG to it, install the GitHub App there for all repositories, and give the App the Administration permission (it creates each page's repository).")}</p>
+        </Hoja24>
       )}
-      {data?.enabled && (
-        <div className="lista-detalle">
-          <aside className="ld-lista">
-            <Link to="/mercado/nuevo" className="btn primary">{t("Open a stall")}</Link>
-            {data.puestos.length === 0 && <p className="small muted" style={{ margin: "8px 4px" }}>{t("No stalls yet. Yours can be the first.")}</p>}
-            {data.puestos.map((p) => {
-              const caida = marchita(p);
-              const color = tipoColor[p.tipo] ?? "var(--grana)";
-              const vivo = !!p.status.services?.some((x) => x.url);
-              return (
-                <button key={p.appId} className={`ld-item${elegido?.app === p.app ? " on" : ""}`} style={{ ["--c" as string]: color }}
-                  aria-current={elegido?.app === p.app} onClick={() => setParams({ puesto: p.app }, { replace: true })}>
-                  <span className="puesto-inicial" style={{ background: color }} aria-hidden="true">{(p.nombre.trim()[0] ?? "?").toUpperCase()}</span>
-                  <span style={{ minWidth: 0 }}>
-                    <span className="ld-nombre">{p.nombre}</span>
-                    <span className="ld-sub">{tipoNombre(p.tipo)} · @{p.owner}</span>
-                  </span>
-                  <span className={`ld-punto ${caida ? "bad" : vivo ? "ok" : "warn"}`} title={caida ? t("Withered stall") : vivo ? t("Online") : t("Being built…")} />
-                </button>
-              );
-            })}
-          </aside>
-          {elegido ? <PuestoVista key={elegido.app} p={elegido} /> : <main className="ld-detalle"><Link to="/mercado/nuevo" className="btn primary big">{t("Open a stall")}</Link></main>}
-        </div>
+      {(data?.enabled || (!data && !error)) && (
+        <>
+          <div className="alto-plaza24 suelto">
+            <div><h2>{t("The stalls of the plaza")}</h2><small>{data ? tn(data.puestos.length, "{n} page, made by people who don't write code", "{n} pages, made by people who don't write code") : t("Loading…")}</small></div>
+            <Link to="/mercado/nuevo" className="btn primary"><G24 de="plus" /> {t("Open a stall")}</Link>
+          </div>
+          {!data && <Esqueleto className="puestos-plaza24">{[1, 2, 3].map((i) => <Hueso key={i} h={330} r={18} />)}</Esqueleto>}
+          {data?.puestos.length === 0 && <div className="vacio-plaza24"><p>{t("No stalls yet. Yours can be the first.")}</p></div>}
+          {!!data?.puestos.length && (
+            <ul className="puestos-plaza24">
+              {data.puestos.map((p) => (
+                <li key={p.appId} className={marchita(p) ? "caida" : undefined}>
+                  <Puesto24 tipo={p.tipo} />
+                  <div>
+                    <div className="alto-plaza24"><small>{tipoNombre(p.tipo)}</small><EstadoPuesto p={p} /></div>
+                    <h3>{p.nombre}</h3>
+                    <p>{t("By @{who} · changed {when}", { who: p.owner, when: timeAgo(p.updatedAt) })}</p>
+                  </div>
+                  <footer>
+                    <Link to={`/mercado?puesto=${encodeURIComponent(p.app)}`} aria-label={t("Visit {name}", { name: p.nombre })}>{t("Visit")} <G24 de="arrow" /></Link>
+                    <Link to={`/mercado/${p.app}`} aria-label={t("Edit {name}", { name: p.nombre })}><G24 de="lapiz" /> {t("Edit")}</Link>
+                  </footer>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
       )}
-    </div>
+      {session.operator && session.cluster && (
+        <section className="hoja-plaza24 plegada-plaza24"><Renglon24 a="/addons" de="boxes" titulo={t("Add-ons of the platform")} sub={t("The services behind the apps.")} /></section>
+      )}
+    </Plaza24>
   );
 }
 
-/** One stall: its page on a phone, as built from its form, beside its state and what to do with it. */
+/** A page as its visitors see it, as on a phone or as wide as it fits. */
+function Vista({ html, fallo, direccion }: { html?: string; fallo?: string; direccion: string }) {
+  const [ancho, setAncho] = useState<"telefono" | "escritorio">("telefono");
+  return (
+    <section className={`vista-plaza24 en-${ancho}`} aria-label={t("Preview")}>
+      <div className="alto-plaza24">
+        <strong>{t("Preview")}</strong>
+        <Segmentos24 nombre={t("The preview's width")} valor={ancho} poner={setAncho} opciones={[{ id: "telefono", texto: t("On a phone") }, { id: "escritorio", texto: t("On a desk") }]} />
+      </div>
+      {html ? <iframe title={t("Preview")} sandbox="" srcDoc={html} /> : fallo ? <div className="vacio-plaza24">{fallo}</div> : (
+        <Esqueleto className="esq-pagina">
+          <Hueso h={22} w="40%" /><Hueso h={140} r={12} /><Hueso className="esq-titulo" w="70%" />
+          <Hueso className="esq-renglon" w="92%" /><Hueso className="esq-renglon" w="80%" /><Hueso h={40} w="55%" r={999} />
+        </Esqueleto>
+      )}
+      {html && fallo && <p className="alert">{fallo}</p>}
+      <small>{direccion || "…"}</small>
+    </section>
+  );
+}
+
+/** One stall: its page as built from its form, beside its state and what to do with it. */
 function PuestoVista({ p }: { p: Puesto }) {
   const [html, setHtml] = useState<string>();
   const [fallo, setFallo] = useState<string>();
+  const [dominio, setDominio] = useState("");
   useEffect(() => {
     let vivo = true;
     api.puesto(p.app)
-      .then((r) => api.previewPagina({ ...vacia, ...r.pagina }, r.dominio))
+      .then((r) => { if (vivo) setDominio(r.dominio); return api.previewPagina({ ...vacia, ...r.pagina }, r.dominio); })
       .then((r) => vivo && setHtml(r.html), (e) => vivo && setFallo(e instanceof Error ? e.message : String(e)));
     return () => { vivo = false; };
   }, [p.app, p.updatedAt]);
-  const caida = marchita(p);
   const url = p.status.services?.find((s) => s.url)?.url;
   return (
-    <main className="ld-detalle puesto-vista">
-      <div className="telefono" aria-label={t("Preview on a phone")}>
-        {html ? <iframe title={t("Preview")} sandbox="" srcDoc={html} /> : fallo ? <div className="empty small">{fallo}</div> : (
-          <Esqueleto className="esq-pagina">
-            <Hueso h={22} w="40%" /><Hueso h={140} r={12} /><Hueso className="esq-titulo" w="70%" />
-            <Hueso className="esq-renglon" w="92%" /><Hueso className="esq-renglon" w="80%" /><Hueso h={40} w="55%" r={999} />
-          </Esqueleto>
-        )}
-      </div>
-      <div className="puesto-datos">
-        <div className="row" style={{ gap: 10 }}>
-          <Flor estado={caida ? "marchita" : "viva"} size={40} label={caida ? t("Withered flower") : t("Blooming flower")} />
-          <h2 className="ld-titulo">{p.nombre}</h2>
-        </div>
-        <div className="puesto-cuadro">
-          <div><span>{t("State")}</span><strong style={{ color: caida ? "var(--bad)" : url ? "var(--ok)" : "var(--warn)" }}>{caida ? t("Withered stall") : url ? t("Online") : t("Being built…")}</strong></div>
-          <div><span>{t("Address")}</span>{url ? <a href={url} target="_blank" rel="noreferrer">{url.replace(/^https?:\/\//, "")}</a> : "—"}</div>
-          <div><span>{t("Stall of")}</span>@{p.owner}</div>
-          <div><span>{t("Last change")}</span>{timeAgo(p.updatedAt)}</div>
-        </div>
-        <div className="row">
-          <Link to={`/mercado/${p.app}`} className="btn primary">{t("Change it")}</Link>
-          {url && <a href={url} target="_blank" rel="noreferrer" className="btn">{t("See it online ↗")}</a>}
-          <Link to={`/apps/${p.app}`} className="btn ghost">{t("Technical details")}</Link>
-        </div>
-      </div>
-    </main>
+    <div className="cartas-plaza24">
+      <Vista html={html} fallo={fallo} direccion={dominio} />
+      <Hoja24 sobre={<span style={{ color: `color-mix(in srgb, ${colorDeTipo(p.tipo)} 55%, var(--text))` }}>{tipoNombre(p.tipo)}</span>} titulo={p.nombre}>
+        <EstadoPuesto p={p} />
+        <dl className="hechos-plaza24">
+          <div><dt>{t("Address")}</dt><dd>{url ? <a href={url} target="_blank" rel="noreferrer">{url.replace(/^https?:\/\//, "")}</a> : dominio || "—"}</dd></div>
+          <div><dt>{t("Stall of")}</dt><dd>@{p.owner}</dd></div>
+          <div><dt>{t("Last change")}</dt><dd>{timeAgo(p.updatedAt)}</dd></div>
+        </dl>
+        <Link to={`/mercado/${p.app}`} className="btn primary ancho-plaza24">{t("Change it")} <G24 de="lapiz" /></Link>
+        <Pliegue24 titulo={t("Technical details")}>
+          <p>{t("This stall is an app like any other, with its runs, releases and address.")}</p>
+          <Link to={`/apps/${p.app}`} className="enlace-plaza24">{t("Open {app}", { app: p.app })} <G24 de="arrow" /></Link>
+          {url && <a href={url} target="_blank" rel="noreferrer" className="enlace-plaza24">{t("See it online ↗")}</a>}
+        </Pliegue24>
+      </Hoja24>
+    </div>
   );
 }
 
@@ -243,11 +269,8 @@ export function PuestoEditor() {
   const fotos = (pagina.foto ? 1 : 0) + galeria.length;
 
   return (
-    <div className="stack">
-      <div className="row between">
-        <h1>{nuevo ? t("Open a stall") : pagina.nombre || t("Your stall")}</h1>
-        <Link to="/mercado" className="btn ghost">{t("Back to the Mercado")}</Link>
-      </div>
+    <Plaza24 lugar="mercado" linea={linea()}>
+      <Volver24 a={nuevo ? "/mercado" : `/mercado?puesto=${app}`}>{nuevo ? t("Market") : pagina.nombre || t("Your stall")}</Volver24>
       {params.get("nuevo") && (
         <div className="card aviso-ok">
           <strong>{t("Your stall is open.")}</strong>{" "}
@@ -255,13 +278,14 @@ export function PuestoEditor() {
         </div>
       )}
       <ErrorBox error={error} />
-      <div className="editor-puesto">
-        <div className="stack editor-form">
-          <fieldset className="card stack">
+      <div className="cartas-plaza24 editor-plaza24">
+        <div className="hoja-plaza24 editor-form">
+          <div className="alto-plaza24"><div><small>{nuevo ? t("Open a stall") : t("Your stall")}</small><h2>{nuevo ? t("What do you want to share?") : pagina.nombre || t("Your stall")}</h2></div></div>
+          <fieldset>
             <legend>{t("What kind of page?")}</legend>
             <div className="tipos-pagina">
               {tipos.map((x) => (
-                <label key={x.id} className={`tipo-pagina${pagina.tipo === x.id ? " elegido" : ""}`} style={{ ["--toldo" as string]: tipoColor[x.id] }}>
+                <label key={x.id} className={`tipo-pagina${pagina.tipo === x.id ? " elegido" : ""}`} style={{ ["--toldo" as string]: colorDeTipo(x.id) }}>
                   <input type="radio" name="tipo" checked={pagina.tipo === x.id} onChange={() => ponerTipo(x.id)} />
                   <strong>{x.titulo()}</strong>
                   <span className="small muted">{x.texto()}</span>
@@ -270,7 +294,7 @@ export function PuestoEditor() {
             </div>
           </fieldset>
 
-          <fieldset className="card stack">
+          <fieldset>
             <legend>{t("Its name")}</legend>
             <label className="campo">{t("Name")}
               <input value={pagina.nombre} maxLength={80} placeholder={t("e.g. Pastelería Ana")} onChange={(e) => ponerNombre(e.target.value)} />
@@ -294,7 +318,7 @@ export function PuestoEditor() {
             )}
           </fieldset>
 
-          <fieldset className="card stack">
+          <fieldset>
             <legend>{t("Colors")}</legend>
             <div className="paletas">
               {paletas.map((x) => (
@@ -307,7 +331,7 @@ export function PuestoEditor() {
             </div>
           </fieldset>
 
-          <fieldset className="card stack">
+          <fieldset>
             <legend>{t("Main photo")}</legend>
             <div className="row">
               {pagina.foto && <img className="foto-mini redonda" src={fotoSrc(pagina.foto)} alt="" />}
@@ -324,13 +348,13 @@ export function PuestoEditor() {
             <span className="small muted">{t("A photo of you, your logo or your place. It shows round, at the top.")}</span>
           </fieldset>
 
-          <fieldset className="card stack">
+          <fieldset>
             <legend>{t("Tell its story")}</legend>
             <textarea rows={7} maxLength={4000} value={pagina.sobre ?? ""} onChange={(e) => set({ sobre: e.target.value })}
               placeholder={t("Who you are, what you do, what makes it special. Leave a blank line between paragraphs.")} />
           </fieldset>
 
-          <fieldset className="card stack">
+          <fieldset>
             <legend>{t("Details")}</legend>
             {detalles.map((d, i) => (
               <div key={i} className="fila-editor">
@@ -342,7 +366,7 @@ export function PuestoEditor() {
             {detalles.length < 8 && <button className="btn" onClick={() => set({ detalles: [...detalles, { etiqueta: "", texto: "" }] })}>{t("Add a detail")}</button>}
           </fieldset>
 
-          <fieldset className="card stack">
+          <fieldset>
             <legend>{t("Where to find you")}</legend>
             {enlaces.map((e, i) => (
               <div key={i} className="fila-editor">
@@ -357,7 +381,7 @@ export function PuestoEditor() {
             {enlaces.length < 8 && <button className="btn" onClick={() => set({ enlaces: [...enlaces, { tipo: "whatsapp", valor: "" }] })}>{t("Add a way to find you")}</button>}
           </fieldset>
 
-          <fieldset className="card stack">
+          <fieldset>
             <legend>{pagina.tipo === "portafolio" ? t("Your work") : t("More photos")}</legend>
             <div className="galeria-editor">
               {galeria.map((f, i) => (
@@ -382,7 +406,7 @@ export function PuestoEditor() {
             <span className="small muted">{t("Up to nine photos in all, the main one included.")}</span>
           </fieldset>
 
-          <fieldset className="card stack">
+          <fieldset>
             <legend>{t("The page's language")}</legend>
             <select value={pagina.idioma} onChange={(e) => set({ idioma: e.target.value as Pagina["idioma"] })}>
               <option value="es">Español</option>
@@ -391,22 +415,16 @@ export function PuestoEditor() {
             <span className="small muted">{t("The language of the page's own words, like its headings. What you write stays as you wrote it.")}</span>
           </fieldset>
 
-          <div className="row">
-            <button className="btn primary big" disabled={guardando || !pagina.nombre.trim() || (nuevo && !direccion)} onClick={publicar}>
+          <div className="botones-plaza24">
+            <button className="btn primary" disabled={guardando || !pagina.nombre.trim() || (nuevo && !direccion)} onClick={publicar}>
               {guardando ? t("Saving…") : nuevo ? t("Open my stall") : t("Save and publish")}
             </button>
             {guardado && <span className="small" style={{ color: "var(--ok)" }}>{t("Saved: the new version will be live in a couple of minutes.")}</span>}
           </div>
         </div>
 
-        <div className="editor-vista">
-          <div className="vista-marco">
-            <div className="vista-barra" aria-hidden="true"><span /><span /><span /><em>{direccion || "…"}</em></div>
-            {html ? <iframe title={t("Preview")} sandbox="" srcDoc={html} /> : <div className="empty">{t("The preview shows here.")}</div>}
-          </div>
-          {errorVista && <div className="small" style={{ color: "var(--bad)" }}>{errorVista}</div>}
-        </div>
+        <Vista html={html} fallo={errorVista} direccion={direccion} />
       </div>
-    </div>
+    </Plaza24>
   );
 }

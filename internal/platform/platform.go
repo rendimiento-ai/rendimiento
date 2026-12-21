@@ -103,6 +103,9 @@ type Platform struct {
 	// choques keeps the heads of the branches of each app's ready encargos
 	// and works out which of them conflict (choques_listos.go).
 	choques choquesState
+	// especula keeps the candidates of the integration queue that could not
+	// be made on top of the ones ahead (cola_especula.go).
+	especula especulaState
 	// bandeja keeps what the inbox «Para integrar» read of each commit
 	// (bandeja.go).
 	bandeja bandejaCache
@@ -149,6 +152,14 @@ type Platform struct {
 	// Capacity is what the Environment page sets now, overriding Workers
 	// and PerApp (nil, or a zero: keep them). Up to MaxWorkers run at once.
 	Capacity func() (workers, perApp int)
+	// EsperanNodo is how many steps have waited for a node for at least that
+	// long (nil: none known). While any does, the integration queue prepares
+	// no more candidates than the first (cola_especula.go).
+	EsperanNodo func(desde time.Duration) int
+
+	// Sintaxis merges a file by its syntax, for the conflicts of the
+	// integration queue (sintaxis.go; nil: that method is skipped).
+	Sintaxis MezclaSintaxis
 	// LiveQuota is the organizations' quota now, as the Environment page
 	// may set it (nil: Config.OrgQuota).
 	LiveQuota func() OrgQuota
@@ -1042,6 +1053,7 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 	if err := p.Store.MarcarPeldano(ctx, run.ID, run.Peldano, steps); err != nil {
 		log.Warn("record the run's rung", "err", err)
 	}
+	p.anotarBase(ctx, app, run)
 	files, prev := p.changes(ctx, app, run)
 	reuse, reuseNote := reusable(sp, files, prev)
 	skip := skippedTasks(sp, run.Deploy, files, prev)

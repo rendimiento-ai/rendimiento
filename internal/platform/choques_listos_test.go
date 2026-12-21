@@ -261,6 +261,18 @@ func TestChoquesListos(t *testing.T) {
 		t.Fatalf("avances %+v, probado %v", m.Avances, m.Probado)
 	}
 
+	// In the integration queue, nobody is asked: the queue makes the merge.
+	q, err := st.QueueIntegrationToMerge(ctx, app.ID, 11, branches[1], strings.Repeat("e", 40), "p0dxD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.PedirActualizar(ctx, app, encs[1], "p0dxD"); !errors.Is(err, ErrEnCola) {
+		t.Fatalf("asked one in the queue: %v", err)
+	}
+	if _, err := st.CloseIntegration(ctx, q, "superseded"); err != nil {
+		t.Fatal(err)
+	}
+
 	// Its agent is asked to update it: a comment that says where it
 	// conflicts, and the map says it was asked. One that goes in clean is
 	// not asked.

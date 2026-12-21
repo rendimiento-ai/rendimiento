@@ -64,6 +64,15 @@
       "groupName": "web npm packages"
     },
     {
+      "description": "Playwright and its image in one branch: each version opens only its own browsers (run 3020).",
+      "matchPackageNames": [
+        "@playwright/test",
+        "playwright",
+        "mcr.microsoft.com/playwright"
+      ],
+      "groupName": "Playwright"
+    },
+    {
       "description": "The OpenTelemetry agents together: a Python app's start depends on them (encargo 140).",
       "matchManagers": [
         "custom.regex"
