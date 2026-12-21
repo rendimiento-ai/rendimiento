@@ -1,0 +1,3 @@
+- **CI caches:** Infrastructure shows each node's free disk, the CI caches on a node «a ratos» by app and step, when it was measured and why a node takes no steps; the caches in volumes and BuildKit's, apart.
+- **CI caches:** an administrator can choose, confirm and remove caches from a node's page; what went, what stayed and why is kept, and written in the bitácora. One in use is never removed.
+- **CI caches:** a maintenance that does not depend on a test starting cleans a node that falls under 20 % free until it has 25 % (both can be changed), the least used first. It starts off: turn it on in Infrastructure → Capacity.

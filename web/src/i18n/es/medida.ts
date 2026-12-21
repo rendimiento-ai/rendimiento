@@ -17,5 +17,4 @@ export default {
   "It takes longer on the same node, short of processor.": "Tarda más en el mismo nodo y le falta turno de procesador.",
   "Set by hand.": "Fijado a mano.",
   "Still learning: {n} of the {need} good runs it needs.": "Todavía aprende: lleva {n} de las {need} ejecuciones buenas que necesita.",
-  "Not measured yet.": "Todavía sin medir.",
 } satisfies Record<string, string>;

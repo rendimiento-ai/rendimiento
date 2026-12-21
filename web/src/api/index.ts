@@ -32,6 +32,7 @@ export { ApiError, duration, session, subscribe, timeAgo } from "./cliente";
 export * from "./acceso";
 export * from "./agentes";
 export * from "./aplicaciones";
+export * from "./caches";
 export * from "./capacidad";
 export * from "./complementos";
 export * from "./copias";

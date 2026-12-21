@@ -178,6 +178,9 @@ type Server struct {
 	RestoreDrills     *restoredrill.Runner
 	// Capacity is the capacity set on the Environment page, as this process follows it.
 	Capacity *platform.CapacityHolder
+	// Caches is what the cluster says of the CI caches (Ruta 358); the
+	// process that runs the queue measures and cleans them.
+	Caches CachesDelCluster
 	// Settings are the platform's live settings (the boundary between
 	// organizations and its quota), as this process follows them.
 	Settings *ajustes.Holder
@@ -288,6 +291,7 @@ func (s *Server) Handler() http.Handler {
 	s.rutasEntregas(r.de("entregas"))
 	s.rutasEntorno(r.de("entorno"))
 	s.rutasCapacidad(r.de("capacidad"))
+	s.rutasCaches(r.de("caches"))
 	s.rutasServidores(r.de("servidores"))
 	s.rutasGitops(r.de("gitops"))
 	s.rutasSeguridad(r.de("seguridad"))

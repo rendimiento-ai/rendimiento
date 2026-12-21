@@ -482,6 +482,29 @@ La base de datos, la llave de los secretos, el modo y el papel se cambian solo c
 | Mergiraf, en la imagen de la plataforma | fijado por versión y sha256 en `hack/mergiraf.sh`; es un programa aparte (GPL-3.0-only), de unos 80 MB (7.5 MB comprimido) |
 | Imágenes de clonado y del cliente de construcción | `alpine/git`, `moby/buildkit` (el cliente debe coincidir con la versión del demonio) |
 
+### Cachés de CI en los discos de los nodos {#ci-caches}
+
+Un nodo con menos del 15 % de su disco libre no recibe pruebas con caché, y lo que llena un [nodo «a ratos»](#nodes-a-ratos) son, casi siempre, las mismas cachés. **Disco y cachés de CI**, en **Infraestructura → Capacidad** y en la página de cada nodo, muestra:
+
+- **el disco libre de cada nodo** (de node-exporter cuando la plataforma tiene `METRICS_URL`; sin él, de la última medición) y **por qué un nodo no recibe pasos**, o no todos, con las mismas palabras de un [paso en espera](../guide/builds.md#waiting-for-a-node);
+- **las cachés de un nodo «a ratos»**, primero las menos usadas: cuánto pesa cada una, cuándo la usó una prueba por última vez, y de qué aplicación y paso es. Si ningún paso de los últimos 60 días la tiene, lo dice: su aplicación o su paso ya no están, o cambiaron de nombre;
+- **las cachés guardadas en volúmenes**, aparte: el almacenamiento decide en qué discos quedan, así que no se cuentan en ningún nodo;
+- **la caché de cada demonio de BuildKit**, lo que guarda y lo que podría soltar, como lo dice el propio demonio (`buildctl du`). Solo se muestra: BuildKit limpia con sus propias reglas (su configuración `gc`), y rendimiento todavía no borra nada de ella.
+
+La plataforma mide cada 6 horas (cada 30 minutos un nodo con poco espacio), y cuando un administrador presiona **Medir ahora**. Una medición es un pod breve en el nodo que solo lee la carpeta.
+
+**Limpiar a mano.** En la página del nodo, **Elegir qué borrar…** marca las cachés menos usadas que hacen falta para llegar a la meta. Cambie la selección, revise el total y confirme. Solo pueden los administradores de la plataforma, y la [bitácora](../architecture/security.md#the-bitacora) guarda quién lo pidió, qué se borró y cuánto recuperó el disco. Una caché que una prueba tomó mientras tanto se queda, y el resultado dice por qué.
+
+**Limpiar por su cuenta.** Empieza **apagado**: la primera vez, revise qué borraría. Encendido, cuando un nodo «a ratos» baja del 20 % libre borra las cachés menos usadas hasta tener el 25 %; los dos números se cambian ahí. El margen entre ellos evita que limpie una y otra vez, y espera una hora entre dos limpiezas de un nodo. No depende de que arranque una prueba, así que un nodo que dejó de recibir pruebas recupera su espacio y las vuelve a recibir. Cuando las cachés no alcanzan, lo dice: otra cosa llena el disco.
+
+Lo que nunca toca, ni a mano ni por su cuenta:
+
+- una caché que un paso está usando o ya apartó, o una que se usó después de medirla (ni, por su cuenta, una que se usó en la última hora);
+- nada de la carpeta que no tenga nombre de caché de CI, ni un enlace simbólico, ni una carpeta con otro disco montado adentro;
+- nada fuera de `/var/lib/rendimiento-cache`: esa carpeta es todo lo que alcanza su pod. Los volúmenes, los proyectos, los respaldos y las cachés del agente de código no están ahí.
+
+Borrar una caché solo cuesta tiempo: su siguiente prueba empieza desde cero y la vuelve a llenar. Una limpieza interrumpida (la plataforma se reinició, el nodo se apagó) no deja media caché donde una prueba la encuentre, y la siguiente la termina. Con *DiskPressure* el nodo no recibe pods nuevos, ni siquiera este: primero libere espacio ahí a mano.
+
 ### Nodos «a ratos» {#nodes-a-ratos}
 
 Un nodo «a ratos» es una computadora que se une al clúster solo a veces: un desktop que ayuda a CI mientras está prendido. Puede ser de otra arquitectura que los demás (un desktop amd64 junto a tarjetas arm64). Lleva la marca y la etiqueta `rendimiento.ai/a-ratos=true` y la etiqueta `rendimiento.ai/construye=si`, así que nada cae en él salvo lo que tolera la marca: nunca sus apps, la base de datos ni la plataforma.
@@ -491,7 +514,7 @@ Mientras está prendido:
 - **Las imágenes salen con sus dos mitades.** El complemento `buildkit` mantiene en él un demonio (`buildkitd-a-ratos`, con su caché en una carpeta de su propio disco). Una construcción hace su mitad de siempre en un demonio de la arquitectura del clúster y, al mismo tiempo, la otra mitad ahí; luego la plataforma escribe un índice OCI en la etiqueta de la imagen, así que la imagen corre en cualquier nodo. El registro de la construcción lo dice: `building the amd64 half on …` y `one image for arm64 and amd64`.
 - **Las pruebas pueden correr ahí, y lo prefieren,** cuando todas las imágenes que usa la prueba tienen esa arquitectura (a una imagen del registro de la plataforma se le pregunta; a una pública se le supone) y la prueba no guarda un volumen de caché.
 - **Las pruebas y tareas con caché van ahí cuando tiene lugar.** Un volumen de caché (de Longhorn) no llega a un nodo «a ratos», así que la caché del paso ahí es una carpeta del disco del propio nodo, `/var/lib/rendimiento-cache/<caché>`, que se guarda entre ejecuciones como la de su demonio de BuildKit. La plataforma escoge el nodo «a ratos» que está prendido, recibe pruebas, tiene la arquitectura de las imágenes del paso y tiene lugar para su CPU y su memoria en ese momento, el que tenga más lugar, y fija el paso ahí; el registro dice `this step runs on … with its cache on that node's disk`. Si no queda ahí en 2 minutos, el paso va como antes, con su volumen. El interruptor *correr pruebas* de su cajón también lo apaga.
-- **Se cuida su disco.** Un nodo «a ratos» con menos del 15 % de su disco libre no recibe la caché de ninguna prueba: lo dice el *DiskPressure* del kubelet, y también el sistema de archivos raíz que mide node-exporter cuando la plataforma tiene `METRICS_URL` (se lee una vez por minuto; sin él solo cuenta *DiskPressure*). Un disco lleno haría que el kubelet desalojara todos los pods del nodo, su demonio de BuildKit incluido. Además, cada prueba que va ahí primero limpia la carpeta: toca su propia caché y borra las que ninguna prueba ha usado en 7 días, las de aplicaciones que ya no están o que cambiaron de nombre.
+- **Se cuida su disco.** Un nodo «a ratos» con menos del 15 % de su disco libre no recibe la caché de ninguna prueba: lo dice el *DiskPressure* del kubelet, y también el sistema de archivos raíz que mide node-exporter cuando la plataforma tiene `METRICS_URL` (se lee una vez por minuto; sin él solo cuenta *DiskPressure*). Un disco lleno haría que el kubelet desalojara todos los pods del nodo, su demonio de BuildKit incluido. Además, cada prueba que va ahí primero limpia la carpeta: toca su propia caché y borra las que ninguna prueba ha usado en 7 días, las de aplicaciones que ya no están o que cambiaron de nombre. Sus cachés se ven, y se borran antes, desde [Infraestructura](#ci-caches).
 - **Si se apaga a media ejecución,** el kubelet termina el paso dentro de su periodo de gracia (90 segundos) y la plataforma lo vuelve a correr una vez en otro nodo, con una nota: `moved: … shut down`.
 
 Mientras está apagado, nada lo espera: las imágenes se construyen para una sola arquitectura (que falle la otra mitad es solo una nota), la página de Entorno dibuja su casita dormida bajo una luna, y ni la revisión de nodos ni Problemas lo cuentan como caído, ni a él ni a sus pods.
