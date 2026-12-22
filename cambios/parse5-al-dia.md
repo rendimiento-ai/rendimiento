@@ -1,0 +1,1 @@
+- **Security:** the script that checks the book's diagrams (`make docs-check`, never part of the platform's image) moves to jsdom 31, which brings parse5 8.1.1: 7.3.0 has a known vulnerability (GHSA-wp8c-jm64-5g84), and the security review marked it high. It now asks for Node 22.22.2 or 24.15 or later.
