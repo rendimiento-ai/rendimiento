@@ -209,6 +209,13 @@ The run page shows each step's log. For builds, BuildKit's output shows each Doc
 
 Sometimes a step fails for the cluster, not for the code: a test environment that timed out under load, a browser test that ran out of time. **Retry what failed**, on the page of a failed run, runs again in the **same run** only the steps that failed and those skipped because of them; the steps that passed keep their result, and a build keeps its image, so nothing is rebuilt. When it passes, the run ends as if it had passed the first time: on a branch its GitHub check turns green and merging by itself takes it; on the main branch the release is made with the images already built.
 
+Two of the cluster's stumbles need nobody: rendimiento runs the step again **by itself**, once, in the same run, with a line `moved: …` in its log that says why.
+
+- **Its cache stopped answering:** the volume behind `/cache` was cut off mid-step (`input/output error` in `/cache`, npm's `EIO`, or a program that dies of `SIGBUS`), which storage too slow under load does. The step runs again with another of its caches, or without one, and on another node when there is one. A task that reads secrets is left failed: it may have already published something, and a person decides.
+- **Its node could not reach the repository:** the clone is tried three times, and then the step goes to another node when there is one.
+
+Each one is also a warning on the [Problems](problems.md) page, with the node and the volume: a step that passes the second time does not hide a disk or a network that needs a look. Everything else that fails waits for a person:
+
 - **Who:** collaborators on a branch. A run of the main branch deploys, so only the app's administrators retry it, and only the branch's latest run (an older one would deploy an older commit). Agents retry runs of branches with `ejecucion_reintentar`, never the main branch's. Each retry is in the bitácora.
 - **At most twice** per run; after that, push a commit or build it again.
 - **The log** of a retried step keeps the earlier attempt, under a line `=== retry 1: running again what did not pass ===`, and the step says which try it is. An earlier attempt already moved to the log archive stays there under its own object, and the page and the agents read it followed by the new one; the new attempt is archived under a key of its own (`…/web_test.intento-2.log.gz`), so it never replaces the first.

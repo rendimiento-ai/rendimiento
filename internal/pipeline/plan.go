@@ -94,6 +94,10 @@ type Step struct {
 	// evitar are nodes «a ratos» that shut down under this step: its second
 	// try stays off them.
 	evitar []string
+	// mejorNo and sinCaches are the node and the caches the step's first try
+	// failed on (tropiezos.go): the second goes elsewhere if it can.
+	mejorNo   string
+	sinCaches []int
 }
 
 // TaskStepID is the ID of a task's step.

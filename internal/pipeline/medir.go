@@ -42,7 +42,7 @@ type medicion struct {
 // step: a panic below stays here, and Medir returns at once.
 func (m *medicion) avisar(ctx context.Context, res *StepResult) {
 	defer func() { _ = recover() }()
-	if m.k.Medir == nil || (m.kind != KindTest && m.kind != KindTask) || m.empezo.IsZero() || errors.Is(ctx.Err(), context.Canceled) || res.seApago != "" {
+	if m.k.Medir == nil || (m.kind != KindTest && m.kind != KindTask) || m.empezo.IsZero() || errors.Is(ctx.Err(), context.Canceled) || res.seApago != "" || res.tropiezo != "" {
 		return
 	}
 	p := PasoTerminado{RunID: m.runID, StepID: m.stepID, Namespace: m.pod.Namespace, Pod: m.pod.Name, Nodo: NodoFijado(m.pod),

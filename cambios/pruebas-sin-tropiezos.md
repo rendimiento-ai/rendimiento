@@ -1,0 +1,4 @@
+- **Runs:** a step whose cache's volume is cut off under it (`input/output error` in `/cache`, npm's `EIO`, `SIGBUS`) runs again by itself, once, with another cache and on another node when there is one; so does one whose node cannot reach the repository, whose clone is now tried three times first. Its log says so, and each one is a warning on the Problems page with the node and the volume. A task that reads secrets is not run again once its command began.
+- **Runs:** a step stopped because another one failed no longer says in its log that its time ran out.
+- **Search:** opened right after going to another page, it no longer closes by itself, with what was typed, when that page arrives.
+- **Its own tests:** the Go tests' summary starts with the first lines of a crash, which its last lines left out, and a browser test no longer fails because the page asked for something as the test ended.
