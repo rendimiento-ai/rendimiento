@@ -1,6 +1,6 @@
 # Problemas
 
-Cuando algo sale mal **dentro de rendimiento mismo**, aparece en la página **Problemas** (en la barra superior, con el número de problemas abiertos). Por ejemplo: un envío cuyo `rendimiento.yaml` fue rechazado, un correo de alerta que no se pudo enviar, una llamada a DNS o a GitHub que falló, un complemento que no se pudo sincronizar.
+Cuando algo sale mal **dentro de rendimiento mismo**, aparece en la página **Problemas** (en La Plaza, con el número de problemas abiertos). Por ejemplo: un envío cuyo `rendimiento.yaml` fue rechazado, un correo de alerta que no se pudo enviar, una llamada a DNS o a GitHub que falló, un complemento que no se pudo sincronizar.
 
 Las interrupciones de sus aplicaciones no son problemas: están en la [pestaña Confiabilidad](reliability.md) de cada aplicación.
 
@@ -45,7 +45,7 @@ Cuando una página de rendimiento no se puede mostrar, dice qué pasó, por qué
 
 - **Esta página no existe**: una dirección que ninguna página tiene, o una aplicación, ejecución o solicitud que no está. Sugiere una aplicación de nombre parecido cuando la hay, dice de qué página venía y ofrece *Ir a Aplicaciones* y *Atrás*.
 - **No tiene acceso a esta página**: existe, pero su cuenta no tiene entrada. Dice en qué organización está usted.
-- **Algo falló al mostrar esta página**: falló la propia interfaz. La barra superior y el menú se quedan; *Intentar de nuevo* vuelve a dibujar la página, y *Avisarle al equipo* abre [la página para escribirle al equipo](comentarios.md) con la página y un código corto ya escritos.
+- **Algo falló al mostrar esta página**: falló la propia interfaz. La barra se queda; *Intentar de nuevo* vuelve a dibujar la página, y *Avisarle al equipo* abre [la página para escribirle al equipo](comentarios.md) con la página y un código corto ya escritos.
 - **rendimiento no responde**: su conexión, o la plataforma actualizándose (menos de un minuto). Vuelve a intentar cada 5 segundos y regresa a la página cuando responde.
 
 Cada una que se muestra se anota aquí una vez, agrupada por tipo y página, con la página de la que venía la persona y la versión de la interfaz (y, si una página falló, su error): *página no encontrada*, *página rechazada: sin acceso*, *una página falló al mostrarse*, *la interfaz no pudo comunicarse con rendimiento* (se anota cuando vuelve a responder). No se guarda quién la vio. Un enlace roto aparece aquí el mismo día: corrija el enlace o descarte el problema.

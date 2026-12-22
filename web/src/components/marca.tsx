@@ -14,16 +14,6 @@ export function Logo() {
   );
 }
 
-/** The seed that sprouts: the icon of the button that makes a new app (it sprouts on hover and focus). */
-export function Semilla() {
-  return (
-    <svg className="semilla" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-      <ellipse cx="12" cy="18" rx="4.2" ry="2.8" />
-      <path className="semilla-brote" d="M12 15.2V9M12 11c0-3 2-4.5 4.5-4.5C16.5 9.5 14.5 11 12 11M12 13c-2.5 0-4-1.5-4-4 2.5 0 4 1.5 4 4" />
-    </svg>
-  );
-}
-
 /** EN/ES: shows the other language, in that language. */
 export function LangSwitch() {
   const other = lang === "es" ? "en" : "es";

@@ -1,0 +1,439 @@
+/* What people see before they sign in: the bar, the town with its road, and one panel to act in. */
+.publico24 .marco24 .grupos24 {
+  gap: 2px;
+}
+.publico24 .marco24 .btn {
+  padding: 9px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.publico24 .acciones24 {
+  gap: 7px;
+}
+.publico24 > .guardapolvo {
+  margin-top: auto;
+}
+.paseo-pu24 {
+  min-width: 0;
+}
+.pagina24 .paseo-pu24 .pueblo24 {
+  position: static;
+  display: block;
+  width: 100%;
+  max-height: none;
+}
+.prado-pu24 {
+  display: block;
+  width: 100%;
+  margin-top: -1px;
+  border-radius: 0 0 26px 26px;
+}
+:root[data-theme="night"] .prado-pu24 {
+  filter: brightness(0.5) saturate(0.9);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="day"]) .prado-pu24 {
+    filter: brightness(0.5) saturate(0.9);
+  }
+}
+
+/* A page with one thing to do. */
+.entrada-pu24 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 80px;
+  align-items: center;
+  padding: 36px 0 24px;
+}
+.pagina24 :is(.entrada-pu24, .portada-pu24) h1 {
+  margin: 14px 0 16px;
+  font-size: clamp(38px, 5vw, 64px);
+  line-height: 1.03;
+  overflow-wrap: break-word;
+}
+.pagina24 :is(.lema-pu24, .portada-pu24 .bv-lead, .portada-pu24 .bienv-entrada) {
+  max-width: 34em;
+  margin: 0 0 18px;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1.5;
+  text-align: left;
+}
+.volver-pu24 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--red24);
+  font-size: 14px;
+  font-weight: 800;
+}
+.volver-pu24 .glifo24 {
+  width: 17px;
+}
+.panel-pu24 {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  padding: 28px 26px;
+  border: 1px solid var(--line24);
+  border-radius: 20px;
+  background: var(--card);
+  box-shadow: 0 4px 0 #663a1810;
+}
+.publico24 .panel-pu24 h2,
+.panel-pu24 h2 {
+  margin: 0;
+  font-size: 26px;
+}
+.panel-pu24 .ld-h3 {
+  color: var(--text);
+  letter-spacing: -0.035em;
+  text-transform: none;
+}
+.panel-pu24 h3 {
+  font-size: 19px;
+}
+.panel-pu24 :is(input, select, textarea) {
+  width: 100%;
+  min-height: 43px;
+  border: 1px solid var(--line24);
+  border-radius: 10px;
+  background: var(--card);
+}
+.panel-pu24 .buzon-carta {
+  gap: 15px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.panel-pu24 .buzon-carta > .btn,
+.panel-pu24 .bv-entrar-formas .btn,
+.panel-pu24 .bv-entrar-ldap button {
+  width: 100%;
+  justify-content: center;
+  text-align: center;
+  white-space: normal;
+}
+.panel-pu24 .buzon-carta :is(input, textarea) {
+  background: var(--card);
+}
+.panel-pu24 .bv-pedir p {
+  margin: 0;
+}
+.bv-entrar-formas,
+.bv-pedir,
+.bv-entrar-ldap {
+  display: grid;
+  gap: 11px;
+}
+.panel-pu24 .bv-correo-dir {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.bv-entrar-sin {
+  display: grid;
+  justify-items: start;
+  gap: 9px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line24);
+}
+.bv-entrar-sin p {
+  margin: 0;
+}
+.etapas-pu24 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.etapas-pu24 .setup-paso {
+  display: flex;
+  gap: 5px;
+  padding-top: 9px;
+  border-top: 5px solid var(--line24);
+  font-size: 13px;
+  font-weight: 800;
+}
+.etapas-pu24 .setup-paso:is(.on, .hecho) {
+  border-color: var(--ok);
+}
+.etapas-pu24 .setup-paso.setup-paso.setup-paso .setup-num {
+  font-weight: 800;
+  display: inline;
+  width: auto;
+  height: auto;
+  background: none;
+  color: inherit;
+}
+.setup-panel {
+  display: grid;
+  gap: 15px;
+  min-width: 0;
+}
+.setup-panel :is(.roles-elegir, .form-grid) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+}
+.setup-panel pre {
+  overflow-x: auto;
+}
+
+/* The front pages. */
+.pagina24 .portada-pu24.portada-pu24 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 60px;
+  align-items: center;
+  justify-items: stretch;
+  padding: 30px 0 44px;
+  text-align: left;
+}
+.portada-pu24 .bienv-acciones {
+  justify-content: flex-start;
+}
+.portada-pu24 .bv-antetitulo {
+  padding: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.publico24 .bienv-seccion {
+  margin-bottom: 56px;
+  scroll-margin-top: 20px;
+}
+.publico24 .bienv-seccion > h2,
+.publico24 :is(.bv-seg-cabeza, .bienv-cierre, .bienv-ruta) h2 {
+  font-size: clamp(27px, 3.1vw, 36px);
+}
+.publico24 .bv-intro {
+  margin-top: -4px;
+}
+.publico24 :is(.bv-camino, .bv-como-tarjeta, .bv-seg-lista, .bv-tabla, .bv-grupo, .bienv-pasos .card, .dicc.card, .bv-mientras > a) {
+  border: 1px solid var(--line24);
+  border-radius: 18px;
+  background: var(--card);
+  box-shadow: 0 4px 0 #663a1810;
+}
+.publico24 .bv-camino {
+  margin-bottom: 56px;
+}
+.publico24 .bienv-pasos .card {
+  padding: 24px;
+  text-align: left;
+}
+.publico24 .bienv-pasos h3 {
+  margin: 14px 0 8px;
+  font-size: 21px;
+}
+.publico24 .dicc.card {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 30px;
+  align-items: center;
+  padding: 26px;
+}
+.publico24 .dicc-dibujo {
+  flex: 1 1 240px;
+}
+.publico24 :is(.bienv-letreros, .bv-letreros) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 18px;
+}
+.publico24 .bienv-letrero {
+  display: grid;
+  align-items: stretch;
+  width: auto;
+}
+.publico24 .bienv-letrero::before,
+.publico24 .bienv-letrero .cuerdas {
+  display: none;
+}
+.publico24 .bienv-letrero .tabla {
+  max-width: none;
+  padding: 20px 22px;
+  border: 1px solid var(--line24);
+  border-top-width: 5px;
+  border-radius: 18px;
+  box-shadow: 0 4px 0 #663a1810;
+  text-align: left;
+  animation: none;
+}
+.publico24 .bienv-letrero p {
+  font-size: 15px;
+}
+.publico24 .bienv-bando {
+  border-radius: 18px;
+  box-shadow: 0 4px 0 #663a1810;
+  transform: none;
+}
+.publico24 .inst-sistemas {
+  border-radius: 12px;
+  border-color: var(--line24);
+  background: var(--sand24);
+}
+.publico24 .inst-sistemas button {
+  padding: 8px 16px;
+  border-radius: 8px;
+  color: var(--text);
+}
+.publico24 .inst-sistemas button.on {
+  background: var(--card);
+  color: var(--red24);
+  box-shadow: 0 1px 3px #663a1826;
+}
+.publico24 .bienv-cierre {
+  padding: 32px 28px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--soft24);
+}
+.publico24 .bv-seguridad {
+  background: var(--sand24);
+}
+@media (min-width: 1000px) {
+  .publico24 .bv-camino-pasos {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px;
+    padding: 20px;
+  }
+  .publico24 .bv-paso {
+    flex-direction: column;
+    align-items: flex-start;
+    margin: 0;
+    padding: 12px;
+  }
+}
+
+/* The site's own .hoy is another page's. */
+.publico24 .bv-seg-lista.hoy {
+  display: block;
+}
+.publico24 .bienv-instalar .bienv-entrada {
+  margin: -4px 0 6px;
+}
+.publico24 .bv-tabla tbody th {
+  color: var(--text);
+  font-size: 14px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.ajustes-pu24 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* An address with nothing at it, no access, or no answer. */
+.pagina24 .falla-pagina {
+  display: block;
+  max-width: none;
+  margin: 0;
+}
+.falla-que {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+  padding: 26px;
+}
+.falla-que > div {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+@media (max-width: 900px) {
+  .entrada-pu24,
+  .pagina24 .portada-pu24.portada-pu24 {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+    padding: 24px 0;
+  }
+  .publico24 .marco24 .grupos24 {
+    order: 3;
+    flex: 1 0 100%;
+  }
+  .publico24 .marco24 .grupos24:empty {
+    display: none;
+  }
+  .publico24 .acciones24 {
+    margin-left: auto;
+  }
+}
+@media (max-width: 560px) {
+  .panel-pu24,
+  .publico24 .dicc.card,
+  .falla-que {
+    padding: 20px 18px;
+  }
+  /* The brand and the switches, then the page's links beside its button. */
+  .publico24 .acciones24 {
+    display: contents;
+  }
+  .ajustes-pu24 {
+    margin-left: auto;
+    gap: 3px;
+  }
+  .publico24 .marco24 .grupos24 {
+    display: flex;
+    flex: 1 1 0;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .publico24 .marco24 .grupos24 > a {
+    flex: none;
+    width: auto;
+    padding-inline: 7px;
+  }
+  .publico24 .marco24 :is(.btn, .bv-botones) {
+    order: 4;
+  }
+  .publico24 .barra24:has(:is(.btn, .bv-botones))::before {
+    content: "";
+    order: 2;
+    flex: 1 0 100%;
+  }
+  /* Only «Home» and no button: the brand already goes there. */
+  .publico24 .barra24:not(:has(:is(.btn, .bv-botones))) .grupos24:has(> :only-child) {
+    display: none;
+  }
+  .publico24 .marco24 .bv-botones .primary {
+    display: none;
+  }
+  .publico24 .marca24 {
+    font-size: 21px;
+  }
+  .publico24 .bienv-seccion {
+    margin-bottom: 40px;
+  }
+  .publico24 .portada-pu24 .bienv-acciones .btn {
+    flex: 1 1 100%;
+    text-align: center;
+    justify-content: center;
+  }
+  .falla-que {
+    flex-direction: column;
+    gap: 12px;
+  }
+}
+@media (max-width: 375px) {
+  .publico24 .marca24 svg {
+    width: 26px;
+  }
+  .ajustes-pu24 .icon-btn[aria-pressed] {
+    display: none;
+  }
+}
+/* The dictionary's numbers and its «Here:», in the color the red takes by night. */
+.publico24 .dicc :is(.dicc-aqui b, .acepcion-num) {
+  color: var(--red24);
+}

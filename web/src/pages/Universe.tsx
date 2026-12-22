@@ -981,7 +981,7 @@ function SystemPanel({ s, world, inside, enter, goApp, setSel, win, people }: {
       </details>
       {(s.kind === "app" && s.app || live) && (
         <div className="u24-salidas">
-          {s.kind === "app" && s.app && <Link to={`/apps/${s.app}`}>{t("Open app")} ↗</Link>}
+          {s.kind === "app" && s.app && <Link to={`/apps/${s.app}`}>{t("Open app")}</Link>}
           {live && <a href={live} target="_blank" rel="noreferrer">{t("Live")} ↗</a>}
         </div>
       )}

@@ -5,12 +5,12 @@
 // the page invites teams to write. On every other installation it only says whom to write to for access
 // (PedirAcceso): the address in CONTACT_EMAIL, or whoever runs the installation when there is none.
 import type { ReactNode } from "react";
-import { Cielo, Guardapolvo, Techo } from "../components/ambiente";
 import { Colibri } from "../components/ayudante";
 import { Abeja, Anillo, Carta, Monarca } from "../components/bienvenida-dibujos";
 import { t } from "../i18n";
 import type { BookLinks } from "./Bienvenida";
-import { BarraPublica, conMarca, correo, libroDe } from "./Sitio";
+import { conMarca, correo, libroDe } from "./Sitio";
+import { Entrada24, MarcoPublico, Paseo24 } from "../cotija/Publico24";
 
 /** The account named by the short cookie the sign-in leaves, if it is still there. */
 function cuentaSinAcceso(): string | undefined {
@@ -75,15 +75,11 @@ export function Pronto({ book, contact }: { book: BookLinks; contact?: string })
     ] },
   ];
   return (
-    <div className="bienv">
-      <Cielo />
-      <Techo />
-      <BarraPublica nav={<><a href="/">{t("Home")}</a>{libro && <a href={libro}>{t("Book")}</a>}</>}>
-        <a className="btn" href="/entrar">{t("Sign in")}</a>
-      </BarraPublica>
-      <main className="bienv-main bv-pronto">
+    <MarcoPublico clase="bv-pronto" nav={<><a href="/">{t("Home")}</a>{libro && <a href={libro}>{t("Book")}</a>}</>}
+      acciones={<a className="btn" href="/entrar">{t("Sign in")}</a>}>
         {sinAcceso && <SinAcceso />}
-        <section className="bv-pronto-heroe" aria-labelledby="titulo">
+        <section className="bv-pronto-heroe portada-pu24" aria-labelledby="titulo">
+          <div>
           {contact && <span className="bv-antetitulo">{t("{host} · By invitation", { host: location.host })}</span>}
           <h1 id="titulo">{t("What's coming")}</h1>
           <p className="bv-lead">{contact
@@ -94,6 +90,8 @@ export function Pronto({ book, contact }: { book: BookLinks; contact?: string })
             <a className={`btn big${escribir ? "" : " primary"}`} href="/#instalar">{t("Install it free")}</a>
             {!escribir && libro && <a className="btn big" href={libro}>{t("Read the book")}</a>}
           </div>
+          </div>
+          <Paseo24 motivo="correo" />
         </section>
 
         <section className="bienv-seccion" aria-labelledby="h-viene">
@@ -144,9 +142,7 @@ export function Pronto({ book, contact }: { book: BookLinks; contact?: string })
             <a href="/entrar"><h3>{t("Already have access?")}</h3><p className="muted">{t("Sign in with the account you were added with.")}</p></a>
           </div>
         </section>
-      </main>
-      <Guardapolvo />
-    </div>
+    </MarcoPublico>
   );
 }
 
@@ -162,14 +158,10 @@ export function PedirAcceso({ contact }: { contact?: string }) {
     ...(cuenta ? [t("My account: {login}", { login: cuenta })] : []), "",
   ]);
   return (
-    <div className="bienv">
-      <Cielo />
-      <Techo />
-      <BarraPublica />
-      <main className="bienv-main bv-entrar">
-        <section className="bv-entrar-tarjeta bv-pedir" aria-labelledby="titulo">
-          <span className="bv-entrar-dibujo" aria-hidden="true"><Colibri size={56} /></span>
-          <h1 id="titulo">{t("Ask for access")}</h1>
+    <MarcoPublico nav={<a href="/">{t("Home")}</a>}>
+      <Entrada24 volver titulo={t("Ask for access")} motivo="correo" flags={escribir ? 2 : 0}
+        texto={t("To use rendimiento here, ask whoever runs this installation to add you.")}>
+        <div className="bv-pedir">
           {sinAcceso && <p className="bv-pedir-cuenta"><b>{cuenta
             ? t("You signed in as {login}, but that account does not have access here yet.", { login: cuenta })
             : t("The account you signed in with does not have access here yet.")}</b></p>}
@@ -179,14 +171,13 @@ export function PedirAcceso({ contact }: { contact?: string }) {
               <p className="bv-correo-dir">{contact}</p>
               <div className="bv-entrar-formas"><a className="btn big primary" href={escribir}>{t("Write an email")}</a></div>
             </>
-          ) : <p className="muted">{t("To use rendimiento here, ask whoever runs this installation to add you.")}</p>}
+          ) : null}
           <div className="bv-entrar-sin">
             <a className="btn" href="/entrar">{sinAcceso ? t("Sign in with another account") : t("Sign in")}</a>
             {sinAcceso && <span className="small muted">{t("If it signs you in with the same account again, sign out of GitHub, GitLab or Bitbucket first.")}</span>}
           </div>
-        </section>
-      </main>
-      <Guardapolvo />
-    </div>
+        </div>
+      </Entrada24>
+    </MarcoPublico>
   );
 }

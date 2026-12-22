@@ -125,14 +125,10 @@ export function EsqCosa({ flor, volver, datos = 0, pestanas, cuerpo: pedido = "b
     <Esqueleto codigo={codigo}>
       {volver && <Hueso className="esq-volver" />}
       {flor ? (
-        <div className="app-cabeza">
-          <Hueso w={64} h={64} r="50%" />
-          <div className="app-titulo"><Hueso className="esq-titulo" w="52%" /><Hueso className="esq-renglon" w="70%" /></div>
-          {!vistazo && <div className="row"><Hueso w={132} h={40} r={999} /><Hueso w={128} h={40} r={10} /></div>}
-        </div>
+        <div className="hero24"><Hueso className="esq-volver" /><Hueso className="esq-titulo" w="44%" h={44} /><Hueso className="esq-renglon" w="36%" /><Hueso className="esq-renglon" w="28%" /></div>
       ) : <Cabeza acciones={acciones} renglones={renglones} />}
+      {pestanas && <Hueso h={86} r={17} style={{ margin: "0 0 18px" }} />}
       {datos > 0 && <div className="datos">{Array.from({ length: datos }, (_, i) => <Hueso key={i} className="esq-dato" />)}</div>}
-      {pestanas && <div className="esq-pestanas">{[64, 72, 92, 60, 84, 70].map((w, i) => <Hueso key={i} w={w} h={18} />)}</div>}
       {cuerpo === "bloques" && <div className="esq-cuerpo"><Hueso h={150} r={14} /><Hueso h={230} r={14} /></div>}
       {cuerpo === "pasos" && (
         <div className="esq-lado">

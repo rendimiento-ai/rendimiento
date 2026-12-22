@@ -27,7 +27,7 @@ One `POST https://rendimiento.ai/api/senales` a week (a few hours either way, so
 - The counts in `semana` are of the last seven days; `apps` and `agentes_con_llave` are how many there are now.
 - `personas` is a range (`1-5`, `6-20`, `21-100`, `100+`), so a team's exact size is never known.
 
-The operators see the next señal **exactly as it would go** under **Members → What rendimiento sends**.
+The operators see the next señal **exactly as it would go** under **Numbers → Señales de vida**.
 
 ## What never goes {#what-never-goes}
 
@@ -35,7 +35,7 @@ App, repository, branch or domain names; GitHub logins, emails or names; secrets
 
 ## Turning them off {#turning-them-off}
 
-- **Members → What rendimiento sends → Turn off** (the platform's operators), or from the bell, which reminds the operators until one of them says **Fine** (its line opens the Señales page, with the switch).
+- **Numbers → Señales de vida → Turn the señales off** (the platform's operators), or from the bell, which reminds the operators until one of them says **Fine** (its line opens the Señales page, with the switch).
 - `SENALES=off` in the environment turns them off for good, whatever the page says.
 
 ## What rendimiento.ai does with them {#what-rendimiento-ai-does-with-them}

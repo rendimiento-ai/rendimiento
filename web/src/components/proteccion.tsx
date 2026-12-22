@@ -41,7 +41,7 @@ function useRevisar(app: string, onDone: (v: ProteccionVista) => void) {
 }
 
 /** The urgent notice at the top of an app's page while its branch's rule misses something. */
-export function AvisoProteccion({ name, branch }: { name: string; branch: string }) {
+export function AvisoProteccion({ name, branch, plegado }: { name: string; branch: string; plegado?: boolean }) {
   const { data, reload } = usePoll(() => api.proteccion(name).catch(() => undefined), [name], 0);
   const [nuevo, setNuevo] = useState<ProteccionVista>();
   const { busy, error, revisar } = useRevisar(name, (v) => { setNuevo(v); reload(); });
@@ -66,9 +66,9 @@ export function AvisoProteccion({ name, branch }: { name: string; branch: string
   }
   if (!v || v.estado !== "falta" || !v.proteccion) return null;
   const archivo = `${name}-${branch.replaceAll("/", "-")}.json`;
-  return (
-    <section className="alert proteccion-aviso" style={{ marginTop: 12 }} aria-labelledby="proteccion-titulo">
-      <strong id="proteccion-titulo">{t("The default branch of {app} is not protected", { app: name })}</strong>
+  const titulo = <strong id="proteccion-titulo">{t("The default branch of {app} is not protected", { app: name })}</strong>;
+  const cuerpo = (
+    <>
       <p className="small" style={{ margin: "4px 0 8px" }}>
         {t("An agent with another credential, or a leaked key, could push straight to {branch} without going through rendimiento. Do it soon: it takes a minute.", { branch })}
       </p>
@@ -93,6 +93,11 @@ export function AvisoProteccion({ name, branch }: { name: string; branch: string
         {t("rendimiento only reads the rules, it never changes them: a platform that can take the protection away does not protect.")}{" "}
         {t("Looked at {time} · it is looked at every day and when the app is made.", { time: timeAgo(v.proteccion.revisada) })}
       </p>
+    </>
+  );
+  return (
+    <section className="alert proteccion-aviso" style={{ marginTop: 12 }} aria-labelledby="proteccion-titulo">
+      {plegado ? <details><summary>{titulo} <span className="ver">{t("See what is missing")}</span></summary>{cuerpo}</details> : <>{titulo}{cuerpo}</>}
     </section>
   );
 }

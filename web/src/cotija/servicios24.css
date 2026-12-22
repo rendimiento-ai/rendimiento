@@ -557,3 +557,28 @@ a.quien24:hover {
     min-height: 0;
   }
 }
+@media (max-width: 560px) {
+  .tarjetas24 {
+    gap: 12px;
+  }
+  .tarjeta24-cuerpo {
+    padding: 12px 14px;
+  }
+  .tarjeta24-cuerpo > p {
+    margin: 6px 0 10px;
+  }
+  .tarjeta24-pie {
+    padding: 0 14px;
+  }
+  .tarjeta24-pie :is(span, a) {
+    padding: 10px 0;
+  }
+}
+@media (max-width: 360px) {
+  .datos-servicio > div {
+    grid-template-columns: 96px minmax(0, 1fr);
+  }
+  .pagina24 .filtros-servicios24 :is(select, select + select) {
+    flex-basis: 100%;
+  }
+}

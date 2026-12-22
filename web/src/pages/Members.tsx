@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
-import { Senales } from "../components/senales";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { api, forjasApi, session, timeAgo, type Member, type MemberRole, type Org } from "../api";
 import { forjasDeEntrada, loginEn, nombreDeEntrada, type ForjaDeEntrada } from "../forja";
 import { ErrorBox, usePoll } from "../components/ui";
@@ -80,7 +79,6 @@ export function Members({ me, role, org }: { me: string; role: MemberRole; org?:
             </div>
             {admin && <div className="botones-plaza24"><button className="primary" onClick={() => { setParams({ agregar: "1" }, { replace: true }); traer(); }}>{t("Add someone")} <G24 de="plus" /></button></div>}
           </Hoja24>
-          {admin && <DemoLinks org={org} />}
         </div>
         <div ref={panel} className="abre-accesos24">
           {data && !agregando && !elegido && (
@@ -96,16 +94,9 @@ export function Members({ me, role, org }: { me: string; role: MemberRole; org?:
         </div>
       </div>
       <div className="mas-accesos24">
+        {admin && <DemoLinks org={org} />}
         {admin && <ConexionesDeEntrada />}
         <Orgs />
-        {session.operator && <Senales />}
-        {session.operator && (
-          <section id="uso">
-            <h2>{t("Use of the interface")}</h2>
-            <p className="sub">{t("Which pages people open, how long they take to show their data and which buttons they use, as totals without names, to take clicks away.")}{" "}
-              <Link to="/uso">{t("See the use, and its switch")}</Link></p>
-          </section>
-        )}
       </div>
     </Accesos24>
   );

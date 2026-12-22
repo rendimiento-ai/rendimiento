@@ -60,10 +60,10 @@ flowchart LR
 | Ship a change | builds only what changed, runs tests, checks the commit on GitHub, rolls out with zero downtime | [Builds](guide/builds.md) |
 | Undo a release | rolls back to any earlier release (images are pinned by digest) | [Apps](guide/apps.md#rollback) |
 | Use a database | `needs: [postgres]` runs one for the app and injects `DATABASE_URL` | [Needs](guide/needs.md) |
-| Call another service | the [Services tab](guide/needs.md#the-services-catalog) shows every service, its address and a snippet to paste | [Needs](guide/needs.md) |
-| Install cluster software | the Add-ons tab installs Helm charts or manifests from git, previews every change, and can adopt what is already running | [Add-ons](guide/addons.md) |
+| Call another service | the [Services page](guide/needs.md#the-services-catalog) shows every service, its address and a snippet to paste | [Needs](guide/needs.md) |
+| Install cluster software | the Add-ons page installs Helm charts or manifests from git, previews every change, and can adopt what is already running | [Add-ons](guide/addons.md) |
 | Keep dependencies fresh | the Renovate add-on opens update PRs that rendimiento builds and checks | [Renovate](guide/renovate.md) |
-| Know if the cluster is healthy | the Environment tab checks every dependency and node | [Tour](start/tour.md#environment) |
+| Know if the cluster is healthy | the Environment page checks every dependency and node | [Tour](start/tour.md#environment) |
 
 !!! note "This book is part of the code"
     It lives in [`docs/`](https://github.com/rendimiento-ai/rendimiento/tree/main/docs) of the repository and is deployed by rendimiento itself, from its own `rendimiento.yaml`, on the home network (its address is in the Services page). Change the code, change the book in the same pull request. The code, the book and the libraries are under the [Apache License 2.0](https://github.com/rendimiento-ai/rendimiento/blob/main/LICENSE). The [code map](reference/code-map.md) is regenerated from the source on every build, so it is never out of date.

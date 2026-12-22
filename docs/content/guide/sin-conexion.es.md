@@ -28,7 +28,7 @@ Lo que usted está escribiendo es lo único que se guarda para después: un come
 
 ## Una versión nueva {#a-new-version}
 
-Cuando se actualizó rendimiento, la página dice **Hay una versión nueva de rendimiento** con un botón **Volver a cargar**, y la carga cuando usted decida, nunca a mitad de lo que está haciendo. Después de **Entorno → Actualizar**, la página se vuelve a cargar sola en la versión nueva, como antes.
+Cuando se actualizó rendimiento, la página dice **Hay una versión nueva de rendimiento** con un botón **Volver a cargar**, y la carga cuando usted decida, nunca a mitad de lo que está haciendo. Después de actualizar desde **Entorno → Actualizaciones**, la página se vuelve a cargar sola en la versión nueva, como antes.
 
 ## Instalarla en el teléfono {#installing-it-on-a-phone}
 

@@ -297,7 +297,7 @@ Lo que la IA puede ver de la aplicación ([Aplicaciones cuyos datos no salen](ai
 
 | Campo | Tipo | Predeterminado | Qué significa |
 |---|---|---|---|
-| `ai.soloLocal` | booleano | `false` | Los datos de la aplicación no salen: solo los agentes con modelo local leen su código, sus ejecuciones y sus registros. Los Ajustes de la aplicación también pueden decirlo; basta con uno, y este no se deshace desde Ajustes. |
+| `ai.soloLocal` | booleano | `false` | Los datos de la aplicación no salen: solo los agentes con modelo local leen su código, sus ejecuciones y sus registros. La Configuración de la aplicación también puede decirlo; basta con uno, y este no se deshace desde Configuración. |
 
 ```yaml
 ai:

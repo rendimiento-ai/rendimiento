@@ -37,7 +37,7 @@ export default {
   "Always ask me": "Siempre me pregunta",
   "By itself when the risk is low and it costs at most": "Sola cuando el riesgo es bajo y cuesta a lo más",
   "The most it may cost without asking, in dollars": "Lo más que puede costar sin preguntar, en dólares",
-  "Merging stays yours, except in the apps that merge by themselves (the app's Settings).": "Integrar sigue siendo suyo, salvo en las aplicaciones que se integran solas (Ajustes de la aplicación).",
+  "Merging stays yours, except in the apps that merge by themselves (the app's Settings).": "Integrar sigue siendo suyo, salvo en las aplicaciones que se integran solas (en la Configuración de la aplicación).",
   "Its permissions": "Sus permisos",
   "Read the code and the logs": "Leer el código y los registros",
   "Write on the update's branch": "Escribir en la rama de la actualización",

@@ -33,6 +33,10 @@
   height: 20px;
   background: url("./papel.svg") left top / 94px 18px repeat-x;
 }
+:root[data-tema] .guirnalda24 {
+  height: auto;
+  background: none;
+}
 .barra24,
 .marca24,
 .acciones24,
@@ -327,6 +331,13 @@
     width: 14px;
     height: 14px;
   }
+  /* Four pages (nobody's operator) fit in one row without their drawings. */
+  .marco24 .grupos24:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(4, auto);
+  }
+  .grupos24:has(> :nth-child(4):last-child) svg {
+    display: none;
+  }
   .grupos24 {
     position: relative;
   }
@@ -511,6 +522,25 @@
 /* The counts the bar keeps in sight, and the search over the page. */
 .grupos24 .nav-count {
   margin-left: 3px;
+}
+/* No room for it beside the name: it rides on the name's corner, and the bar keeps its rows. */
+@media (max-width: 360px), (min-width: 781px) and (max-width: 1400px) {
+  .grupos24 > a,
+  .grupos24 > .grupo24 > button {
+    position: relative;
+  }
+  .grupos24 > a > .nav-count,
+  .grupos24 > .grupo24 > button > .nav-count {
+    position: absolute;
+    top: -4px;
+    right: -2px;
+    margin: 0;
+    min-width: 15px;
+    height: 15px;
+    padding: 0 4px;
+    font-size: 9.5px;
+    line-height: 15px;
+  }
 }
 .grupo24 > div a:has(.nav-count) {
   display: flex;

@@ -6,7 +6,7 @@ Este es el primero de siete pasos; [ambientes y promoción](ambientes.md) es el 
 
 ## Encenderlo {#turning-it-on}
 
-En **Ajustes → Configuración en git** de la aplicación (personas administradoras):
+En **Configuración → Configuración en git** de la aplicación (personas administradoras):
 
 1. Elija **Espejo: escribir cada versión en git**.
 2. Ponga el **repositorio de configuración** como `dueño/nombre` en la forja de la aplicación (`git.example.com/equipo/configuracion` en GitLab o Forgejo). No puede ser el repositorio de esta ni de ninguna otra aplicación que despliegue rendimiento: escribir ahí arrancaría una ejecución.
@@ -49,7 +49,7 @@ Solo se escriben los archivos que cambiaron, en un commit llamado `shop #77 en p
 
 Cuando una versión queda corriendo: pasó su verificación, no tenía una que pasar (un regreso es así), o falló y se quedó porque no había a cuál regresar. Una versión que se revirtió no se escribe; se escribe el regreso que la reemplaza.
 
-El despliegue nunca espera a git ni falla por él. Si una escritura falla (el repositorio no existe, la instalación no puede escribir ahí), los Ajustes de la aplicación dicen por qué, y **Escribir en git ahora** lo intenta de nuevo. `app_estado` les muestra lo mismo a los agentes.
+El despliegue nunca espera a git ni falla por él. Si una escritura falla (el repositorio no existe, la instalación no puede escribir ahí), la Configuración de la aplicación dice por qué, y **Escribir en git ahora** lo intenta de nuevo. `app_estado` les muestra lo mismo a los agentes.
 
 ## Git manda {#git-manda}
 
@@ -64,7 +64,7 @@ rendimiento lee la rama con cada push al repositorio (su webhook) y cada tres mi
 - Un cambio en `base/rendimiento.yaml` (réplicas, variables, dominios, los ajustes de los servicios) despliega las mismas imágenes con los ajustes nuevos: una versión nueva en producción, la misma versión con sus ajustes nuevos en un ambiente anterior. Un commit que cambia una versión y también la base aplica primero la versión y enseguida los ajustes.
 - Un cambio en `ambientes/<ambiente>/terceros.yaml` (una [imagen de terceros](#renovate-in-this-project), por ejemplo la que actualizó Renovate) despliega ahí la misma versión con esa imagen.
 
-Un archivo que no se puede usar (no se lee, nombra otra aplicación, o una imagen no está fijada por digest) se reporta en los Ajustes de la aplicación y en `app_estado`, y se deja fuera: lo que tocaría sigue corriendo como está. Un cambio que no se pudo aplicar (por ejemplo, porque falló una tarea antes de desplegar) también se reporta ahí, y rendimiento no lo vuelve a intentar en cada lectura: espera un commit nuevo o **Sincronizar ahora**. Regresar a una versión anterior en un ambiente antes de producción todavía no se hace desde git.
+Un archivo que no se puede usar (no se lee, nombra otra aplicación, o una imagen no está fijada por digest) se reporta en la Configuración de la aplicación y en `app_estado`, y se deja fuera: lo que tocaría sigue corriendo como está. Un cambio que no se pudo aplicar (por ejemplo, porque falló una tarea antes de desplegar) también se reporta ahí, y rendimiento no lo vuelve a intentar en cada lectura: espera un commit nuevo o **Sincronizar ahora**. Regresar a una versión anterior en un ambiente antes de producción todavía no se hace desde git.
 
 Cambiar una versión desde rendimiento (promover, regresar) primero la escribe en git. Si git no puede recibir el commit, nada cambia y el error lo dice. El regreso automático tras una verificación fallida es la excepción: sigue aunque git esté caído, y se escribe cuando git lo puede recibir.
 
@@ -81,7 +81,7 @@ En Git manda, rendimiento nunca sobrescribe en silencio lo que alguien cambió a
 
 ## Formas del repositorio {#forms-of-the-repository}
 
-**Forma del repositorio**, en los Ajustes de la aplicación, dice dónde viven los archivos de cada ambiente. El árbol de abajo muestra los archivos de la forma elegida, cuál escribe rendimiento y cuál toca Renovate, y el aviso de esa forma.
+**Forma del repositorio**, en la Configuración de la aplicación, dice dónde viven los archivos de cada ambiente. El árbol de abajo muestra los archivos de la forma elegida, cuál escribe rendimiento y cuál toca Renovate, y el aviso de esa forma.
 
 | | Una carpeta por ambiente (recomendada) | Una rama por ambiente | Un repositorio por ambiente |
 |---|---|---|---|
@@ -100,7 +100,7 @@ La rama o el repositorio de cada ambiente se puede cambiar a mano debajo del ár
 
 ## Renovate en este proyecto {#renovate-in-this-project}
 
-En Git manda, **Renovate en este proyecto** (en la tarjeta de la configuración, en Ajustes) hace que Renovate cubra también el repositorio de configuración, además del de la aplicación. Es para las imágenes que rendimiento no construye: una base de datos, un caché, una imagen que un servicio corre tal cual.
+En Git manda, **Renovate en este proyecto** (en la tarjeta Configuración en git, en Configuración) hace que Renovate cubra también el repositorio de configuración, además del de la aplicación. Es para las imágenes que rendimiento no construye: una base de datos, un caché, una imagen que un servicio corre tal cual.
 
 - Esas imágenes viven en `terceros.yaml`, uno por ambiente, junto a su `version.yaml`. Renovate cambia solo el del primer ambiente (`ambientes/pruebas/terceros.yaml` en la forma recomendada), así que su solicitud se prueba ahí primero. Producción recibe la imagen nueva solo cuando la versión se promueve; entonces rendimiento escribe el `terceros.yaml` de producción. Renovate nunca se fusiona solo.
 - Las imágenes que construye rendimiento no las toca Renovate: suben por promoción, del primer ambiente a producción.

@@ -9,6 +9,7 @@ import { Link } from "react-router-dom";
 import { api, session, timeAgo, type AvisoSeguridad, type DesplegadaSeg, type EstadoSegApp, type Gravedad, type SegApp } from "../api";
 import { ErrorBox, usePoll } from "../components/ui";
 import { t, tn } from "../i18n";
+import { Plaza24 } from "../cotija/Plaza24";
 import { useConexion } from "../conexion";
 import { apagado } from "../components/conexion-aviso";
 import { textoMandar } from "../components/seguridad-agente";
@@ -127,17 +128,19 @@ export function SeguridadPage() {
   const abiertos = (data ?? []).filter((a) => a.estado === "abierto" || a.estado === "mandado");
   const otros = (data ?? []).filter((a) => a.estado !== "abierto" && a.estado !== "mandado");
   return (
-    <div className="page seguridad-page">
-      <h1>{t("Security")}</h1>
-      <p className="muted small">
+    // Both shields up only once it is known that nothing is open.
+    <Plaza24 lugar="seguridad" flags={data && abiertos.length === 0 ? 2 : 1}
+      linea={data && (abiertos.length ? tn(abiertos.length, "{n} vulnerability to look at", "{n} vulnerabilities to look at") : t("No vulnerability affects your apps."))}>
+      <div className="seguridad-page" data-listo={data ? "" : undefined}>
+      <p className="card muted small">
         {t("The security agent reads the vulnerability advisories (OSV) every few hours and crosses them with what each app runs: its lockfiles, its base image and its runtime. Fixing goes first in the queue; deploying is a person's.")}
       </p>
       <ErrorBox error={error} />
-      {data && abiertos.length === 0 && <p className="ahora-calma"><i aria-hidden="true" /><span>{t("No vulnerability affects your apps.")}</span></p>}
       {abiertos.map((a) => <Aviso key={a.id} a={a} onChange={reload} />)}
       {todos ? otros.map((a) => <Aviso key={a.id} a={a} onChange={reload} />) : (
         <button type="button" className="link small" onClick={() => setTodos(true)}>{t("Show the last 30 days'")}</button>
       )}
-    </div>
+      </div>
+    </Plaza24>
   );
 }

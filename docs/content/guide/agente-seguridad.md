@@ -51,4 +51,4 @@ An app whose release fails its verification passes to another agent on its own, 
 
 ## The page {#the-page}
 
-**Security** (`/seguridad`) lists the open advisories first: each with its severity, the package and the affected versions, its identifier and aliases, the version that fixes it, its apps with their states, and the buttons. An administrator can set an advisory aside saying why it does not apply (**It does not apply**); the reason is kept with who and when. **Show the last 30 days'** adds the closed ones.
+**Security** (`/seguridad`, in The plaza) lists the open advisories first: each with its severity, the package and the affected versions, its identifier and aliases, the version that fixes it, its apps with their states, and the buttons. An administrator can set an advisory aside saying why it does not apply (**It does not apply**); the reason is kept with who and when. **Show the last 30 days'** adds the closed ones.

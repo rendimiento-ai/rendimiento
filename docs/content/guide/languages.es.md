@@ -4,7 +4,7 @@ rendimiento habla **inglés** y **español de México** (es-MX).
 
 ## En el navegador {#in-the-browser}
 
-El menú de su cuenta (su nombre, a la derecha de la barra superior; en un teléfono, la hoja de abajo) tiene un selector de idioma (**ES** / **EN**). Lo que elija se recuerda en ese navegador. Las fechas y los números también siguen al idioma.
+El menú de su cuenta (su nombre, a la derecha de la barra superior) tiene un selector de idioma (**ES** / **EN**). Lo que elija se recuerda en ese navegador. Las fechas y los números también siguen al idioma.
 
 Mientras usted no elija, el idioma se escoge así:
 

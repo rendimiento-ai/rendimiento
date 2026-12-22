@@ -62,6 +62,8 @@ test("the search finds settings by any word for them, with their book page, and 
   await page.goto("/seguridad");
   await expect(page.locator("main h1").first()).toBeVisible();
   const caja = page.locator("header.topbar .buscador input");
+  await page.keyboard.press("/");
+  await expect(caja).toBeFocused();
   for (const palabra of ["keys", "llaves", "cloudflare"]) {
     await caja.fill(palabra);
     const llaves = page.locator("#buscador-lista [role=group]").first().locator("[role=option]", { hasText: es ? "Llaves" : "Keys" }).first();

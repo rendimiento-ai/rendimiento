@@ -17,7 +17,7 @@ Un comentario desde una instalación sale por el camino de las [señales de vida
 
 ## Lo que ve el equipo {#what-the-team-sees}
 
-Donde se reciben los comentarios (`SENALES_RECIBIR=1`, rendimiento.ai), los operadores de la plataforma tienen **Comentarios** (`/buzon`), con la cuenta en la campana:
+Donde se reciben los comentarios (`SENALES_RECIBIR=1`, rendimiento.ai), los operadores de la plataforma tienen el **Buzón del equipo** (`/buzon`, en La Plaza), con la cuenta en la campana:
 
 - **Por revisar, Respondidos, Descartados:** cada comentario con de dónde vino y, si es del formulario, el correo.
 - **Lo que entendió la IA:** su clase (*Ya existe*, *Nuevo*, *Algo falla*, *Sin sentido*), un resumen de una línea, las páginas del libro, entradas de la Ruta y comentarios anteriores con los que coincide, y el comentario anterior que pide lo mismo. La cuenta de un grupo (*3 personas piden esto*) es la evidencia de demanda.
