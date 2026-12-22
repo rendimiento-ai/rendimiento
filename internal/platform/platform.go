@@ -166,6 +166,14 @@ type Platform struct {
 	// Fixes runs the apps' declared fixes: a Renovate branch whose run
 	// failed on a stale lockfile gets its recipe by itself (nil: never).
 	Fixes *arreglos.Service
+	// ImagenBase says whether a base image was published for an
+	// architecture (imagen.Lector.Tiene; imagen_base.go): a build whose base
+	// lacks the cluster's waits for it instead of failing half way. nil: it
+	// is not asked, and builds start as they are.
+	ImagenBase func(ctx context.Context, image, arch string) (bool, error)
+	// BaseEvery is how often the images runs wait for are asked about again
+	// (0: every 30 minutes).
+	BaseEvery time.Duration
 	// OSV answers the security review's questions about dependencies
 	// (encargo 167; nil: «nothing external», and the review says it did
 	// not look at them).
@@ -735,6 +743,7 @@ func (p *Platform) Work(ctx context.Context) {
 	}()
 	go p.mergeLoop(ctx)
 	go p.PreviewLoop(ctx)
+	go p.imagenBaseLoop(ctx)
 	n := max(p.Workers, 1)
 	if p.Capacity != nil {
 		n = MaxWorkers // the Environment page may raise it; limits() holds the rest back
@@ -1138,7 +1147,15 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 		}
 		toRun[i].DependsOn = deps
 	}
-	results, err := p.Runner.Run(cloneCtx, strconv.FormatInt(run.ID, 10), src, toRun)
+	// A build whose base image has no version for this architecture would
+	// stop half way: the run waits for the image instead (imagen_base.go).
+	var results map[string]pipeline.StepResult
+	bases := p.basesQueFaltan(runCtx, app, run, toRun)
+	if len(bases) > 0 {
+		results = p.esperarBases(run, toRun, bases)
+	} else {
+		results, err = p.Runner.Run(cloneCtx, strconv.FormatInt(run.ID, 10), src, toRun)
+	}
 	for id, r := range kept {
 		if results == nil {
 			results = map[string]pipeline.StepResult{}
@@ -1179,6 +1196,12 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 		}
 		if first != "" {
 			status, msg = store.RunFailed, first
+		}
+		if len(bases) > 0 {
+			// A candidate of the integration queue and an internal
+			// publication are not retried: they only say why.
+			sola := !candidate && !internal && p.guardarEspera(ctx, run, bases)
+			msg = baseMensaje(bases, sola)
 		}
 	}
 	if status == store.RunSucceeded {
@@ -1294,10 +1317,12 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 		p.MergeReady(ctx, app) // after the check: GitHub may ask for it before merging
 	}
 	if !internal && !candidate && (status == store.RunSucceeded || status == store.RunFailed) {
-		go p.pedirAlDia(context.WithoutCancel(ctx), app, run, status == store.RunFailed) // a dependency update's report (decision 191)
-		go p.marcarFijadas(context.WithoutCancel(ctx), app, run)                         // pins without a retention (encargo 143)
+		if len(bases) == 0 { // one that waits for its base image gets it when it runs, or when the wait ends
+			go p.pedirAlDia(context.WithoutCancel(ctx), app, run, status == store.RunFailed) // a dependency update's report (decision 191)
+		}
+		go p.marcarFijadas(context.WithoutCancel(ctx), app, run) // pins without a retention (encargo 143)
 	}
-	if status == store.RunFailed && !run.Deploy && !candidate && p.Fixes != nil {
+	if status == store.RunFailed && !run.Deploy && !candidate && len(bases) == 0 && p.Fixes != nil {
 		// Minutes in a pod of its own: the worker goes on to the next run.
 		go p.fixRenovate(context.WithoutCancel(ctx), app, run, toRun, results)
 	}

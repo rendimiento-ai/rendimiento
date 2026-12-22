@@ -24,6 +24,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/bitbucket"
 	"github.com/rendimiento-ai/rendimiento/internal/destino"
 	"github.com/rendimiento-ai/rendimiento/internal/dns"
+	"github.com/rendimiento-ai/rendimiento/internal/espejos"
 	"github.com/rendimiento-ai/rendimiento/internal/events"
 	"github.com/rendimiento-ai/rendimiento/internal/forgejo"
 	"github.com/rendimiento-ai/rendimiento/internal/forja"
@@ -227,6 +228,7 @@ func runLocal(ctx context.Context, log *slog.Logger, problemLog *problems.Record
 	parallel, _ := strconv.Atoi(env("MAX_PARALLEL_STEPS", "2"))
 	p.Runner = pipeline.NewRunner(executor, p, parallel)
 	p.Runner.Duraciones = st
+	p.ImagenBase = imagenBase(nada, executor.InsecureRegistry, espejos.DeEntorno(os.Getenv))
 	p.Workers, _ = strconv.Atoi(env("PARALLEL_RUNS", "2"))
 	p.PerApp, _ = strconv.Atoi(env("RUNS_PER_APP", "1"))
 	p.Caches = executor

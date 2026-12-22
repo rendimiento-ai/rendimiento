@@ -111,6 +111,12 @@ var _ = textos("ejecuciones", map[string]string{
 	"passed on run #%d (%s), with the same files as this commit": "pasó en la ejecución n.º %d (%s), con los mismos archivos que este commit",
 	"nothing under %s changed on this branch":                    "nada cambió en esta rama dentro de %s",
 
+	// Imágenes base sin esta arquitectura (platform/imagen_base.go, Ruta 204).
+	"not run: %s waits for its base image":                                                     "no corrió: %s espera su imagen base",
+	"waits for %s: it is not published for %s yet (%s, line %d)":                               "espera %s: todavía no se publica para %s (%s, línea %d)",
+	"a base image is not published for %s yet: %s. Use an earlier version, or try again later": "una imagen base todavía no se publica para %s: %s. Use una versión anterior o inténtelo más tarde",
+	"waiting for a base image not published for %s yet: %s. It is looked at again by itself and runs when it is there; to go on now, use an earlier version": "espera una imagen base que todavía no se publica para %s: %s. Se vuelve a revisar sola y corre cuando ya esté; para seguir ahora, use una versión anterior",
+
 	// Peldaños (decision 306, encargo 172).
 	"waits for «In review»: it runs once the branch has an open pull request":   "espera «En revisión»: corre cuando la rama tenga una solicitud de incorporación abierta",
 	"waits for «Ready to integrate»: it runs once the pull request is approved": "espera «Lista para integrar»: corre cuando aprueben la solicitud de incorporación",

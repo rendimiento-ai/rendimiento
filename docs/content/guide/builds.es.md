@@ -199,6 +199,18 @@ Cómo calcula:
 - **La duración se compara solo en el mismo tipo de nodo** (el `node.kubernetes.io/instance-type` de la nube; sin él, el mismo nodo). Dos ejecuciones seguidas más lentas cuentan solo si al paso también le faltó turno de procesador; si solo tardó más, no es falta de procesador.
 - Nunca pasa del nodo más grande que puede recibir el paso.
 
+## Una imagen base que todavía no sale para su clúster {#base-image-architecture}
+
+A veces, la versión nueva de una imagen pública sale primero para un procesador y horas después para los demás. Una actualización que se pasa a ella en ese rato no se puede construir en un clúster de la otra arquitectura (tarjetas arm64, por ejemplo).
+
+Antes de construir, rendimiento lee los Dockerfile de las imágenes que va a construir y le pregunta al registro para qué arquitecturas existe cada imagen base: las de las líneas `FROM` que usa la imagen final y las imágenes de las que copia. Cuando a una le falta la del clúster:
+
+- La ejecución se detiene antes de construir. Su paso queda *esperando* y dice qué imagen, qué arquitectura, y el archivo y la línea que la nombran.
+- **Se vuelve a revisar cada 30 minutos**, y la misma ejecución corre otra vez por sí sola cuando la imagen ya está, aunque ya se haya reintentado dos veces. Con un [espejo de imágenes](../environment/espejos.md#images), una etiqueta que el espejo ya guarda se vuelve a ver después de un día.
+- Deja de esperar a los 7 días, o cuando su rama tiene un commit o una ejecución más nuevos. Para seguir de una vez, use una versión anterior de la imagen.
+
+Si el registro no contesta, pide contraseña o limita las consultas, la construcción empieza como siempre y su registro dice qué pasa. Lo mismo ocurre si la imagen sale de una variable sin valor en el Dockerfile, o si la construye Railpack. Con `NADA_EXTERNO=1` solo se pregunta a los espejos y registros de su propia red.
+
 ## Leer una construcción fallida {#reading-a-failed-build}
 
 Cuando abre otra ejecución, la selección del paso, los registros y la revisión de seguridad corresponden a esa ejecución. Si falla la consulta de seguridad, pulse **Intentar de nuevo** para repetirla sin iniciar otra construcción. Si no hay una revisión registrada, se desconoce el resultado. Solo una revisión terminada puede indicar que no se encontró nada.

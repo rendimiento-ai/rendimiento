@@ -42,6 +42,10 @@ const (
 // archPrincipal is the cluster's architecture: the platform's own.
 var archPrincipal = runtime.GOARCH
 
+// Arquitectura is the one every image is built for: the cluster's (the
+// other half, on a node «a ratos», is extra).
+func Arquitectura() string { return archPrincipal }
+
 // etiquetasCaducan is how long a node's labels are kept before they are
 // read again, so a rendimiento.ai/construye put on or taken off a node while
 // the platform runs (by the infrastructure agent or a person) counts within

@@ -199,6 +199,18 @@ How it reckons:
 - **Time is compared only on the same kind of node** (the cloud's `node.kubernetes.io/instance-type`; without one, the same node). Two slower runs in a row count only if the step was also short of processor time; slower alone is not for lack of processor.
 - It never goes past the largest node that may take the step.
 
+## A base image not published for your cluster yet {#base-image-architecture}
+
+A new version of a public image is sometimes published for one processor first and for the others hours later. An update that moves to it in between cannot be built on a cluster of the other architecture (arm64 boards, say).
+
+Before a run builds anything, rendimiento reads the Dockerfiles of the images it will build and asks the registry which architectures each base image has: those of the `FROM` lines the final image uses, and the images it copies from. When one lacks the cluster's:
+
+- The run stops before building. Its step shows *waiting* and says which image, which architecture, and the file and line that name it.
+- **It is looked at again every 30 minutes**, and the same run goes again by itself once the image is there, even if it was already retried twice. With an [image mirror](../environment/espejos.md#images), a tag the mirror already keeps is seen again after a day.
+- It stops waiting after 7 days, or when its branch has a newer commit or run. To go on now, use an earlier version of the image.
+
+When the registry does not answer, wants a password or limits how often it is asked, the build starts as always, and its log says what happens. So does one whose image comes from a variable with no value in the Dockerfile, and one Railpack builds. With `NADA_EXTERNO=1` only the mirrors and registries of your own network are asked.
+
 ## Reading a failed build
 
 When you open a different run, its step selection, logs and security review start fresh. If the review cannot be loaded, choose **Try again** to read it again without starting a build. A run without a recorded review has no verdict. Only a completed review can report that nothing was found.

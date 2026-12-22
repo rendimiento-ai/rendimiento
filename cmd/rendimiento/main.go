@@ -590,6 +590,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	// The cluster's package mirrors (ESPEJO_*, encargo 114): every step gets them.
 	mirrors := espejos.DeEntorno(os.Getenv)
 	p.Runner.Espejos = mirrors
+	p.ImagenBase = imagenBase(nada, executor.InsecureRegistry, mirrors)
 	// What the platform builds and releases is signed (encargo 117).
 	p.Firmas = firmasDe(ctx, log, kube, ns, executor.InsecureRegistry)
 	// A free slot goes first to a deploy's step, then to the step with the
