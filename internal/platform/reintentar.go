@@ -30,6 +30,12 @@ func (e *NotRetryable) Error() string { return e.Why }
 // (an older one would put back an older commit); who may ask is checked by
 // the caller (administrators for the default branch).
 func (p *Platform) RetryRun(ctx context.Context, id int64) (*store.Run, error) {
+	return p.retryRun(ctx, id, MaxRetries)
+}
+
+// retryRun is RetryRun with its limit: a run that waited for a base image
+// gets one more than a person's (imagen_base.go).
+func (p *Platform) retryRun(ctx context.Context, id int64, max int) (*store.Run, error) {
 	run, err := p.Store.GetRun(ctx, id)
 	if err != nil {
 		return nil, err
@@ -46,12 +52,12 @@ func (p *Platform) RetryRun(ctx context.Context, id int64) (*store.Run, error) {
 			return nil, &NotRetryable{Why: M("run #%d of %s came after this one: retrying this one would deploy an older commit", last.ID, app.DefaultBranch)}
 		}
 	}
-	run, err = p.Store.RetryRun(ctx, id, MaxRetries)
+	run, err = p.Store.RetryRun(ctx, id, max)
 	switch {
 	case errors.Is(err, store.ErrNotFailed):
 		return nil, &NotRetryable{Why: M("only a run that failed can be retried")}
 	case errors.Is(err, store.ErrRetriesSpent):
-		return nil, &NotRetryable{Why: M("this run was already retried %d times: push a commit, or build it again", MaxRetries)}
+		return nil, &NotRetryable{Why: M("this run was already retried %d times: push a commit, or build it again", max)}
 	case err != nil:
 		return nil, err
 	}
