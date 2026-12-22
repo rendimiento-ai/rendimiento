@@ -555,6 +555,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 		CacheSize:         os.Getenv("TEST_CACHE_SIZE"),
 		// The images it asks before a test goes to a node «a ratos» (decision 196).
 		Registry: p.Config.Registry,
+		Log:      log.With("component", "ci"),
 	}
 	// The taquilla reads nodes and pods from informers, not a LIST of the
 	// whole cluster per look (encargo 61; needs watch on nodes).

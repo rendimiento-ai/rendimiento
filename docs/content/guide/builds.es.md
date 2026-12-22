@@ -209,6 +209,13 @@ La página de la ejecución muestra el registro de cada paso. En las construccio
 
 A veces un paso falla por el clúster y no por el código: un entorno de pruebas que se pasó de tiempo con el clúster cargado, una prueba de navegador que se quedó sin tiempo. **Reintentar lo que falló**, en la página de una ejecución que falló, vuelve a correr en la **misma ejecución** solo los pasos que fallaron y los que se saltaron por eso; los que pasaron conservan su resultado, y una construcción conserva su imagen, así que nada se vuelve a construir. Si pasa, la ejecución termina como si hubiera pasado a la primera: en una rama, su comprobación de GitHub se pone verde y la integración por sí sola la toma; en la rama principal, la versión se hace con las imágenes ya construidas.
 
+Dos tropiezos del clúster no necesitan a nadie: rendimiento vuelve a correr el paso **por su cuenta**, una vez, en la misma ejecución, con una línea `moved: …` en su registro que dice por qué.
+
+- **Su caché dejó de responder:** el volumen detrás de `/cache` se desconectó a medio paso (`input/output error` en `/cache`, el `EIO` de npm, o un programa que muere por `SIGBUS`), como pasa cuando el almacenamiento es demasiado lento con mucha carga. El paso corre otra vez con otra de sus cachés, o sin ninguna, y en otro nodo si lo hay. Una tarea que lee secretos se queda como fallida: quizá ya publicó algo, y eso lo decide una persona.
+- **Su nodo no pudo llegar al repositorio:** la descarga se intenta tres veces, y luego el paso va a otro nodo si lo hay.
+
+Cada uno es también un aviso en la página de [Problemas](problems.md), con el nodo y el volumen: un paso que pasa a la segunda no esconde un disco o una red que hay que revisar. Todo lo demás que falla espera a una persona:
+
 - **Quién:** los colaboradores, en una rama. Una ejecución de la rama principal despliega, así que solo la reintentan los administradores de la aplicación, y solo la última de esa rama (una anterior desplegaría un commit más viejo). Los agentes reintentan ejecuciones de ramas con `ejecucion_reintentar`, nunca de la principal. Cada reintento queda en la bitácora.
 - **Dos veces como máximo** por ejecución; después, envíe un commit o constrúyala otra vez.
 - **El registro** de un paso reintentado conserva el intento anterior, bajo una línea `=== retry 1: running again what did not pass ===`, y el paso dice qué intento es. Un intento anterior que ya pasó al archivo de registros se queda ahí, en su propio objeto, y la página y los agentes lo leen seguido del nuevo. El intento nuevo se archiva con una llave propia (`…/web_test.intento-2.log.gz`), así que nunca reemplaza al primero.

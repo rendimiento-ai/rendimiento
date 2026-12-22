@@ -26,6 +26,12 @@ type StepResult struct {
 	// seApago is the node «a ratos» that shut down under the step (the
 	// executor runs it again elsewhere, once).
 	seApago string
+	// tropiezo is what failed under the step that is not its own, on which
+	// node and with which cache (tropiezos.go: it runs again, once).
+	tropiezo tropiezo
+	enNodo   string
+	ranura   int
+	volumen  string
 }
 
 // Lugar is a node a step (or one half of an image) ran on, with its

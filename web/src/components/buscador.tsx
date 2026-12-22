@@ -89,7 +89,15 @@ export function Buscador({ paginas, telefono }: { paginas: PaginaBuscable[]; tel
     document.addEventListener("mousedown", fuera);
     return () => document.removeEventListener("mousedown", fuera);
   }, [abierto]);
-  useEffect(() => { setAbierto(false); setTexto(""); }, [pathname]);
+  // The address changes at once, but `pathname` only when the new page is on the screen, its code downloaded: a
+  // search opened in between was opened at the new address already, and stays, with what was typed in it.
+  const abiertoEn = useRef("");
+  useEffect(() => { if (abierto) abiertoEn.current = window.location.pathname; }, [abierto]);
+  useEffect(() => {
+    if (abierto && abiertoEn.current === pathname) return;
+    setAbierto(false);
+    setTexto("");
+  }, [pathname]);
 
   const resultados = useMemo<Resultado[]>(() => {
     const s = llano(q);

@@ -12,6 +12,13 @@ import { test as base, expect, type Page } from "@playwright/test";
  * vanished for two minutes, and nothing in the log said why.
  */
 export const test = base.extend<{ problemas: string[] }>({
+  // A request the page makes as its test ends may still be in the hands of a route of the test's (one that fetches
+  // the real answer and changes it): with the browser closing, that fetch failed a test that had passed (run 2704).
+  // The routes go before the page does, and what they were doing is let go.
+  page: async ({ page }, use) => {
+    await use(page);
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  },
   problemas: async ({ page }, use, info) => {
     const problemas = vigilar(page);
     const diario = anotar(page);
