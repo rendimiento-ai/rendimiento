@@ -14,6 +14,8 @@ export interface BandejaItem {
   title: string;
   summary?: string;
   encargo?: number;
+  /** Things its encargo asked for that are not proven; merging marks it reviewed. */
+  unproven?: number;
   renovate?: boolean;
   pr?: number;
   run: number;
@@ -63,6 +65,11 @@ export interface Comentario {
   new?: boolean;
 }
 
+/** What is known of a thing the person asked for (internal/store.Frase). */
+export type FraseState = "passed" | "failed" | "flaky" | "again" | "person" | "seen" | "missing";
+/** One thing the person will check to know the encargo is done, with its test and the run whose copy it ran against. */
+export interface Frase { n: number; text: string; state: FraseState; byHand?: string; seenBy?: string; seenAt?: string; test?: string; runId?: number; pull?: number }
+
 export interface Encargo {
   id: number;
   title: string;
@@ -98,6 +105,8 @@ export interface Encargo {
   givenBack?: boolean;
   /** Its main theme (Ruta 277): the estimator proposes it, a person changes it; "" for none yet. */
   categoria: Categoria | "";
+  /** How the person will know it is done. */
+  acceptance?: Frase[];
   /** Delivered, in the list: the branch of its work and its pull request (api.EncargoDelivery). */
   delivery?: EncargoDelivery;
   /** In the list: how late its branch is, when it waited days while the default one moved on. */
@@ -259,7 +268,10 @@ export default {
   },
   /** One encargo with its history; with entregas, its branch, pull request, conflicts and turn too (its own page). */
   encargo: (id: number, entregas = false) => request<Encargo>("GET", `/api/encargos/${id}${entregas ? "?entregas=1" : ""}`),
-  createEncargo: (e: { title: string; body: string; app?: string; runId?: number; categoria?: Categoria | "" }) => request<Encargo>("POST", "/api/encargos", e),
+  createEncargo: (e: { title: string; body: string; app?: string; runId?: number; categoria?: Categoria | ""; acceptance?: string[] }) => request<Encargo>("POST", "/api/encargos", e),
+  /** How the person will know it is done; a changed phrase counts as new. */
+  setFrases: (id: number, phrases: string[]) => request<Encargo>("POST", `/api/encargos/${id}/aceptacion`, { phrases }),
+  verFrase: (id: number, n: number, seen: boolean) => request<Encargo>("POST", `/api/encargos/${id}/aceptacion/${n}/vista`, { seen }),
   reviewEncargo: (id: number, accept: boolean, comment = "") => request<Encargo>("POST", `/api/encargos/${id}/review`, { accept, comment }),
   pedirActualizar: (id: number) => request<Comentario>("POST", `/api/encargos/${id}/actualizar`),
   cancelEncargo: (id: number, reason?: string) => request<Encargo>("POST", `/api/encargos/${id}/cancel`, reason ? { reason } : undefined),

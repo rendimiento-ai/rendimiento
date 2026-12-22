@@ -3434,6 +3434,23 @@ a.et-insignia:hover { text-decoration: none; filter: brightness(.97); }
 .et-confirma { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 14px; background: var(--surface-2); }
 .nuevo-encargo .et-select { width: 100%; }
 
+/* How the person will know an encargo is done (Ruta 294). */
+.frases-escribir { display: flex; flex-direction: column; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.frases-escribir legend { padding: 0; margin-bottom: 4px; font-size: 13px; color: var(--muted); }
+.frase-fila { display: flex; gap: 8px; align-items: center; }
+.frase-fila input { flex: 1; min-width: 0; min-height: 44px; }
+.frase-fila .et-boton { min-width: 44px; min-height: 44px; }
+.frase-otra { align-self: flex-start; }
+.frases { list-style: none; margin: 10px 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.frase { display: flex; gap: 10px; align-items: flex-start; --c: var(--muted); }
+.frase.tono-ok { --c: var(--ok); }
+.frase.tono-bad { --c: var(--bad); }
+.frase.tono-warn { --c: var(--warn); }
+.frase > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.frase-signo { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border: 2px solid var(--c); border-radius: 50%; color: var(--c); font-size: 13px; font-weight: 700; }
+.frase-vista { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.frase-vista input { width: 20px; height: 20px; }
+
 /* The agent's queue (A2). */
 .cola-seccion { display: flex; flex-direction: column; gap: 10px; }
 .cola-seccion h2 { margin: 8px 0 0; font-size: 20px; }

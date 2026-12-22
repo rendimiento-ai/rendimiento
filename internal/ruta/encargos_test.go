@@ -19,6 +19,7 @@ type fakeEncargos struct {
 	mu   sync.Mutex
 	list []store.Encargo
 	keys map[int64]string
+	aMano map[int]string // the phrases left to the person
 }
 
 func (f *fakeEncargos) find(id int64) (*store.Encargo, error) {
@@ -103,6 +104,10 @@ func (f *fakeEncargos) ResumeEncargo(_ context.Context, id, keyID int64, who, no
 		e.Status, e.WaitingRun = store.EncargoTaken, nil
 	}, who, "resumed", note)
 }
+func (f *fakeEncargos) FrasesAMano(_ context.Context, _, _ int64, why map[int]string) error {
+	f.aMano = why
+	return nil
+}
 func (f *fakeEncargos) DeliverEncargo(_ context.Context, id, keyID int64, who, result string, links []string) (store.Encargo, error) {
 	return f.move(id, &keyID, []string{store.EncargoTaken, store.EncargoWaiting}, func(e *store.Encargo) {
 		e.Status, e.Result, e.Links, e.WaitingRun = store.EncargoDelivered, result, links, nil
@@ -151,7 +156,8 @@ func TestEncargoTools(t *testing.T) {
 		apps: []*store.App{{ID: 1, Name: "shop", DefaultBranch: "main"}},
 		runs: map[int64]*store.Run{},
 	}
-	if _, err := fe.CreateEncargo(context.Background(), store.Encargo{Title: "Arreglar el carrito", Body: "falla con 500", App: "shop", CreatedBy: "p0dxD"}); err != nil {
+	if _, err := fe.CreateEncargo(context.Background(), store.Encargo{Title: "Arreglar el carrito", Body: "falla con 500", App: "shop", CreatedBy: "p0dxD",
+		Acceptance: []store.Frase{{N: 1, Text: "puedo pagar", State: store.FraseNada}, {N: 3, Text: "llega el correo", State: store.FraseNada}}}); err != nil {
 		t.Fatal(err)
 	}
 	srv := httptest.NewServer((&Server{Store: m, Plataforma: fp, Encargos: fe}).Handler())
@@ -178,6 +184,11 @@ func TestEncargoTools(t *testing.T) {
 	if pv, _ := out["pueblo_vivo"].(map[string]any); pv == nil || pv["decision"] != float64(DecisionPuebloVivo) ||
 		!strings.Contains(pv["al_empezar"].(string), "la persona") || !strings.Contains(pv["al_entregar"].(string), "si falla") {
 		t.Fatalf("taken, pueblo_vivo = %v", out["pueblo_vivo"])
+	}
+
+	// And how the person will know it is done, with the mark each test takes.
+	if fr, _ := out["aceptacion"].([]any); len(fr) != 2 || fr[1].(map[string]any)["marca"] != "[encargo 1.3]" || fr[1].(map[string]any)["estado"] != "sin prueba" || out["como_probarlo"] == nil {
+		t.Fatalf("taken, aceptacion = %v", out["aceptacion"])
 	}
 
 	dos, _ := connect(t, srv.URL, tokens["dos"])
@@ -242,6 +253,16 @@ func TestEncargoTools(t *testing.T) {
 	if h, _ := out["historia"].([]any); msg != "" || len(h) == 0 || h[len(h)-1].(map[string]any)["rama"] != "carrito" {
 		t.Fatalf("avance = %v %q", out["historia"], msg)
 	}
+	// A phrase left to the person is one of the encargo's, with why.
+	entrega["a_mano"] = []map[string]any{{"frase": 2, "motivo": "llega a su teléfono"}}
+	if _, msg := call(t, uno, "encargo_entregar", entrega); !strings.Contains(msg, "no tiene la frase 2") {
+		t.Fatalf("left a phrase it does not have: %q", msg)
+	}
+	entrega["a_mano"] = []map[string]any{{"frase": 3, "motivo": ""}}
+	if _, msg := call(t, uno, "encargo_entregar", entrega); !strings.Contains(msg, "por qué ninguna prueba") {
+		t.Fatalf("left a phrase without why: %q", msg)
+	}
+	entrega["a_mano"] = []map[string]any{{"frase": 3, "motivo": "llega a su correo"}}
 	fp.choques = mapaDePrueba()
 	out, msg = call(t, uno, "encargo_entregar", entrega)
 	if msg != "" || out["estado"] != "entregado" {

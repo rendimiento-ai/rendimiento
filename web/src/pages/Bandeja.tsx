@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, session, type BandejaItem, type BandejaTope, type Pregon } from "../api";
+import { fichaDe } from "../components/encargos";
 import { ErrorBox, usePoll } from "../components/ui";
 import { EsqBandeja, EsqPregon, EsqRenglones } from "../components/esqueleto";
 import { Ir24 } from "../cotija/Entorno24";
@@ -48,6 +49,7 @@ function Tarjeta({ it, n, resultado, onIntegrar, onChange, busy, suyo }: {
 }) {
   const [devolver, setDevolver] = useState(false);
   const [nota, setNota] = useState("");
+  const [pregunta, setPregunta] = useState(false);
   const [err, setErr] = useState<unknown>();
   const conexion = useConexion();
   const enviar = () => {
@@ -68,6 +70,16 @@ function Tarjeta({ it, n, resultado, onIntegrar, onChange, busy, suyo }: {
         {it.summary ? <p className="bandeja-resumen">{it.summary}</p>
           : suyo && <p className="bandeja-resumen" title={t("Written by El Pregonero")}><Corneta /> {suyo}</p>}
         <Estado it={it} />
+        {!!it.unproven && it.encargo && <p className="bandeja-estado ojo">{tn(it.unproven, "One thing you asked for is not proven", "{n} things you asked for are not proven")} · <Link to={fichaDe(it.encargo)}>{t("See which")}</Link></p>}
+        {pregunta && (
+          <div className="et-confirma" role="alertdialog" aria-label={t("Merge it anyway?")}>
+            <strong>{t("Merge it anyway?")}</strong>
+            <div className="row">
+              <button className="primary" {...apagado(conexion, busy)} onClick={() => { setPregunta(false); onIntegrar(); }}>{t("Merge it anyway")}</button>
+              <button autoFocus onClick={() => setPregunta(false)}>{t("No, leave it")}</button>
+            </div>
+          </div>
+        )}
         {resultado && (resultado.ok
           ? <p className="bandeja-estado bien">✓ {t("Approved: it merges in a moment")}</p>
           : <p className="bandeja-estado mal">✕ {resultado.why}</p>)}
@@ -86,7 +98,7 @@ function Tarjeta({ it, n, resultado, onIntegrar, onChange, busy, suyo }: {
       </div>
       <div className="bandeja-botones">
         {it.merges
-          ? <button className="primary" {...apagado(conexion, busy || resultado?.ok === true)} onClick={onIntegrar}>{t("Merge")}</button>
+          ? <button className="primary" {...apagado(conexion, busy || resultado?.ok === true)} onClick={() => (it.unproven ? setPregunta(true) : onIntegrar())}>{t("Merge")}</button>
           : <Link className="btn" to={`/apps/${it.app}/abiertas`}>{t("Merge it on the forja")}</Link>}
         {it.encargo && !devolver ? <button onClick={() => setDevolver(true)}>{t("Send back")}</button> : null}
         <Link className="btn" to={`/apps/${it.app}/runs/${it.run}`}>{t("Detail")}</Link>
@@ -234,7 +246,9 @@ export function Bandeja() {
   const limpias = items.filter((it) => it.clean && it.merges);
   const renovate = items.filter((it) => it.renovate && it.clean && it.merges);
   const resto = items.filter((it) => !(it.renovate && it.clean && it.merges));
-  const hechas = limpias.filter((it) => resultados[clave(it)]?.ok).length;
+  // The ones with something unproven wait for a person to say yes to each.
+  const seguidas = limpias.filter((it) => !it.unproven);
+  const hechas = seguidas.filter((it) => resultados[clave(it)]?.ok).length;
   return (
     <Plaza24 lugar="integrar" linea={t("Compare what passed its tests with what will reach main.")}>
     <div className="bandeja">
@@ -254,10 +268,11 @@ export function Bandeja() {
             {items.length > limpias.length && <> · {tn(items.length - limpias.length, "one needs care", "{n} need care")}</>}
           </p>
           <div className="row">
-            <button className="primary grande" {...apagado(conexion, enOrden || hechas === limpias.length)} onClick={() => integrarVarias(limpias)}>
-              <G24 de="mezcla" /> {tn(limpias.length, "Merge the clean one", "Merge the {n} clean ones, in order")}
-            </button>
-            {(enOrden || hechas > 0) && <span className="small">{t("{n} of {total} approved", { n: hechas, total: limpias.length })}</span>}
+            {seguidas.length > 0 && <button className="primary grande" {...apagado(conexion, enOrden || hechas === seguidas.length)} onClick={() => integrarVarias(seguidas)}>
+              <G24 de="mezcla" /> {tn(seguidas.length, "Merge the clean one", "Merge the {n} clean ones, in order")}
+            </button>}
+            {(enOrden || hechas > 0) && <span className="small">{t("{n} of {total} approved", { n: hechas, total: seguidas.length })}</span>}
+            {seguidas.length < limpias.length && <span className="small">{tn(limpias.length - seguidas.length, "One has something unproven: merge it from its card", "{n} have something unproven: merge them from their cards")}</span>}
             <PorQueApagado />
           </div>
           <p className="small muted">{t("Each is approved in turn and merges once its pull request can; it stops at the first that does not go in.")}</p>

@@ -2,6 +2,7 @@ package platform
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -221,6 +222,31 @@ func TestPreviewRunsTheAppsTests(t *testing.T) {
 	if err := p.Store.CreateApp(ctx, app); err != nil {
 		t.Fatal(err)
 	}
+	// The encargo whose work is on the branch, and another one of the app
+	// that says nothing of it (Ruta 294).
+	pide := func(link string) store.Encargo {
+		t.Helper()
+		e, err := p.Store.CreateEncargo(ctx, store.Encargo{Title: "Repartir", App: app.Name, CreatedBy: "ana", Acceptance: store.Frases([]string{"abre", "paga"})})
+		if err != nil {
+			t.Fatal(err)
+		}
+		k, err := p.Store.CreateAgentKey(ctx, store.DefaultOrg, link, "h-"+link, store.RoleCollaborator, nil, "ana", time.Now().Add(time.Hour))
+		if err != nil {
+			t.Fatal(err)
+		}
+		c, err := p.Store.TakeCargo(ctx, k.ID, "repartir")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := p.Store.TakeEncargo(ctx, e.ID, k.ID, c.ID, link); err != nil {
+			t.Fatal(err)
+		}
+		if e, err = p.Store.DeliverEncargo(ctx, e.ID, k.ID, link, "listo", []string{"https://github.com/o/probadas/tree/" + link}); err != nil {
+			t.Fatal(err)
+		}
+		return e
+	}
+	suyo, otro := pide("con-pruebas"), pide("otra-rama")
 	var pr forja.Change
 	pr.Number, pr.State = 3, "open"
 	pr.Head.Ref, pr.Base.Ref = "con-pruebas", "main"
@@ -233,7 +259,8 @@ func TestPreviewRunsTheAppsTests(t *testing.T) {
 		ran, where = task, a.Name
 		defer close(done)
 		return store.ReleaseTask{Status: store.TaskSucceeded,
-			Log: "@@prueba\texpected\trepartir.spec.js › abre\n@@prueba\tunexpected\trepartir.spec.js › paga\n"}
+			Log: fmt.Sprintf("@@prueba\texpected\trepartir.spec.js › abre\n@@prueba\tunexpected\trepartir.spec.js › paga\n"+
+				"@@prueba\texpected\t[encargo %d.1] abre\n@@prueba\texpected\t[encargo %d.1] abre\n", suyo.ID, otro.ID)}
 	}
 	images := map[string]string{"web": "registry.example.lan:5000/probadas-web@sha256:1", "build:e2e": "registry.example.lan:5000/probadas-e2e@sha256:2"}
 	p.deployPreview(ctx, app, &store.Run{ID: 51, SHA: strings.Repeat("c", 40), Branch: "con-pruebas"}, *sp, images, false)
@@ -250,13 +277,29 @@ func TestPreviewRunsTheAppsTests(t *testing.T) {
 		fake.mu.Lock()
 		said := fake.said[1]
 		fake.mu.Unlock()
-		if strings.Contains(said, "**Tests:** 1 of 2 passed against this copy.") && strings.Contains(said, "- failed: repartir.spec.js › paga") {
+		if strings.Contains(said, "**Tests:** 3 of 4 passed against this copy.") && strings.Contains(said, "- failed: repartir.spec.js › paga") {
 			break
 		}
 		if time.Now().After(deadline) {
 			t.Fatalf("the comment says %q", said)
 		}
 		time.Sleep(100 * time.Millisecond)
+	}
+	for {
+		e, err := p.Store.Encargo(ctx, suyo.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if e.Acceptance[0].State == store.FrasePaso && e.Acceptance[0].RunID == 51 && e.Acceptance[1].State == store.FraseNada {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("its phrases %+v", e.Acceptance)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if e, err := p.Store.Encargo(ctx, otro.ID); err != nil || e.Acceptance[0].State != store.FraseNada {
+		t.Fatalf("another branch's copy spoke for it: %+v (%v)", e.Acceptance, err)
 	}
 }
 

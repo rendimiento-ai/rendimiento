@@ -136,9 +136,11 @@ Cada tema registra sus rutas en `internal/api/rutas_<tema>.go`, y `Server.Handle
 | PUT | `/api/members/{login}` | agrega a una persona por su cuenta de GitHub, o cambia su función (`role`: `guest`, `collaborator`, `admin`); solo administradores |
 | DELETE | `/api/members/{login}` | quita a una persona; el último administrador se queda |
 | GET | `/api/encargos` | los encargos abiertos, primero los que cambiaron más recientemente (`?all=1`: también los revisados y descartados; `?limit=`: cuántos, 100 si no se dice, hasta 1000; `?entregas=1`: uno entregado trae también `delivery`, su rama y su solicitud) |
-| POST | `/api/encargos` | pedirles algo a los agentes (`title`, `body`, `app`, `runId`) |
+| POST | `/api/encargos` | pedirles algo a los agentes (`title`, `body`, `app`, `runId`, y `acceptance`: cómo sabrá que quedó, hasta 8 frases) |
 | GET | `/api/encargos/{id}` | un encargo con su historia |
 | POST | `/api/encargos/{id}/review` | aceptar un encargo entregado (`accept: true`) o devolverlo con un `comment` |
+| POST | `/api/encargos/{id}/aceptacion` | cambiar cómo sabrá que quedó un encargo abierto (`phrases`); la que conserva sus palabras conserva su número y su prueba |
+| POST | `/api/encargos/{id}/aceptacion/{n}/vista` | decir que ya vio una frase que ninguna prueba comprueba (`seen`) |
 | POST | `/api/encargos/{id}/cancel` | descartar un encargo (`reason` opcional) |
 | POST | `/api/encargos/{id}/app` | de qué aplicación es un encargo pendiente que nadie tiene (`app`); colaboradores de esa aplicación |
 | POST | `/api/encargos/{id}/stop` | pedirle al agente de código que se detenga en el encargo que hace: lo devuelve con lo que hizo |

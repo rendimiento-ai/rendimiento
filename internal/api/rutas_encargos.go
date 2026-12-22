@@ -18,6 +18,9 @@ func (s *Server) rutasEncargos(r *rutas) {
 	r.auth(store.MemberCollaborator, "POST /api/encargos/cola/orden", s.reorderCola)
 	r.auth(store.MemberCollaborator, "POST /api/encargos/{id}/app", s.setEncargoApp)
 	r.auth(store.MemberCollaborator, "POST /api/encargos/{id}/categoria", s.setEncargoCategoria)
+	// How the person will know it is done (aceptacion.go).
+	r.auth(store.MemberCollaborator, "POST /api/encargos/{id}/aceptacion", s.setFrases)
+	r.auth(store.MemberCollaborator, "POST /api/encargos/{id}/aceptacion/{n}/vista", s.verFrase)
 	r.auth(store.MemberCollaborator, "POST /api/encargos/{id}/stop", s.stopEncargo)
 	r.auth(store.MemberCollaborator, "POST /api/encargos/{id}/actualizar", s.pedirActualizar)
 	// What the coding agent asks: a person answers, or passes it to their agent (preguntas.go).

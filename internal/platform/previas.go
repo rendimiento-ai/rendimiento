@@ -215,6 +215,7 @@ func (p *Platform) testPreview(ctx context.Context, app *store.App, run *store.R
 	}
 	say(previewTests(got))
 	p.recordCopyTests(ctx, app.ID, number, got)
+	p.recordFrases(ctx, app, run, number, got)
 	log.Info("preview tested", "run", run.ID, "tests", len(got))
 }
 

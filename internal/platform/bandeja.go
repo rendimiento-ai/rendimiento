@@ -85,13 +85,14 @@ func (p *Platform) bandejaDe(ctx context.Context, a *store.App) (*bandeja.App, b
 	if len(listas) == 0 {
 		return nil, tope, true
 	}
-	out := &bandeja.App{Name: a.Name, Merges: a.AutoMerge, Abiertas: ab, Files: map[string][]string{}, Summary: map[string]string{}, Titles: map[int64]string{}}
+	out := &bandeja.App{Name: a.Name, Merges: a.AutoMerge, Abiertas: ab, Files: map[string][]string{}, Summary: map[string]string{}, Titles: map[int64]string{}, Unproven: map[int64]int{}}
 	hayEncargos := false
 	for _, r := range listas {
 		if r.Encargo != 0 {
 			hayEncargos = true
 			if e, err := p.Store.Encargo(ctx, r.Encargo); err == nil && e.OrgID == a.OrgID {
 				out.Titles[r.Encargo] = e.Title
+				out.Unproven[r.Encargo] = e.FrasesPendientes()
 				if e.Result != "" {
 					out.Summary[r.Name] = bandeja.ResumenDeEncargo(e.Result, 280)
 				}

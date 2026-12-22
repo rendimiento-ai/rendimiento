@@ -22,6 +22,8 @@ type NewEncargo struct {
 	RunID *int64 `json:"runId"`
 	// Categoria is its main theme ("" leaves it to the estimator).
 	Categoria string `json:"categoria"`
+	// Acceptance is how the person will know it is done (aceptacion.go).
+	Acceptance []string `json:"acceptance"`
 }
 
 // EncargoEnLista is an encargo as the Ruta's list shows it: a delivered one
@@ -234,6 +236,10 @@ func (s *Server) createEncargo(w http.ResponseWriter, r *http.Request, login str
 		httpError(w, http.StatusBadRequest, "unknown category")
 		return
 	}
+	frases, ok := frasesDe(w, in.Acceptance)
+	if !ok {
+		return
+	}
 	var run *store.Run
 	if in.RunID != nil {
 		var err error
@@ -272,6 +278,12 @@ func (s *Server) createEncargo(w http.ResponseWriter, r *http.Request, login str
 				if strings.TrimSpace(in.Body) != "" {
 					note += "\n\n" + in.Body
 				}
+				for i, f := range frases {
+					if i == 0 {
+						note += "\n"
+					}
+					note += "\n- " + f
+				}
 				e, err := s.Store.NoteEncargo(r.Context(), open.ID, login, note)
 				if err != nil {
 					httpError(w, http.StatusInternalServerError, err.Error())
@@ -283,7 +295,7 @@ func (s *Server) createEncargo(w http.ResponseWriter, r *http.Request, login str
 			}
 		}
 	}
-	e, err := s.Store.CreateEncargo(r.Context(), store.Encargo{Title: in.Title, Body: in.Body, App: in.App, RunID: in.RunID, CreatedBy: login, OrgID: orgOf(r), Categoria: in.Categoria})
+	e, err := s.Store.CreateEncargo(r.Context(), store.Encargo{Title: in.Title, Body: in.Body, App: in.App, RunID: in.RunID, CreatedBy: login, OrgID: orgOf(r), Categoria: in.Categoria, Acceptance: store.Frases(frases)})
 	if err != nil {
 		httpError(w, http.StatusInternalServerError, err.Error())
 		return

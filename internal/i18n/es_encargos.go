@@ -2,7 +2,9 @@ package i18n
 
 var _ = textos("encargos", map[string]string{
 	"the title must be 1 to 200 characters, and the detail up to 20,000": "el título debe tener de 1 a 200 caracteres, y el detalle hasta 20,000",
-	"bad encargo id":  "número de encargo inválido",
+	"bad encargo id":    "número de encargo inválido",
+	"bad phrase number": "número de frase inválido",
+	"how you will know it is done takes up to 8 phrases of up to 200 characters each": "cómo sabrá que quedó lleva hasta 8 frases de hasta 200 caracteres cada una",
 	"no such encargo": "no existe ese encargo",
 	"the encargo is not in a state that allows this":                                         "el encargo no está en un estado que permita esto",
 	"say what is missing, for the agent that takes it next":                                  "diga qué falta, para el agente que lo tome después",
