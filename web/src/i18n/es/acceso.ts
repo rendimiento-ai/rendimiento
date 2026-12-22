@@ -12,7 +12,7 @@ export default {
   "Done, I saved it": "Listo, ya la guardé",
   "revoked": "revocada",
   "active": "activa",
-  "Agents connect to the Ruta over MCP with a key. A key is shown once, stored only as a hash, always expires, and can be revoked here at any time. Everything an agent does with it is recorded on the Cargos tab.": "Los agentes se conectan a la Ruta por MCP con una llave. Una llave se muestra una sola vez, se guarda solo como huella, siempre caduca y aquí se puede revocar en cualquier momento. Todo lo que hace un agente con ella queda anotado en la pestaña Cargos.",
+  "Agents connect to the Ruta over MCP with a key. A key is shown once, stored only as a hash, always expires, and can be revoked here at any time. Everything an agent does with it is recorded in the journal's Agents' sessions.": "Los agentes se conectan a la Ruta por MCP con una llave. Una llave se muestra una sola vez, se guarda solo como huella, siempre caduca y aquí se puede revocar en cualquier momento. Todo lo que hace un agente con ella queda anotado en las Sesiones de agentes del cuaderno.",
   "Expires": "Caduca",
   "Last used": "Último uso",
   "read and write": "lectura y escritura",

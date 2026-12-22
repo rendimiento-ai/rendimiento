@@ -28,6 +28,14 @@
   background: #f4eada;
   color: #6b5444;
 }
+:root[data-theme="night"] .infra24-cifra .mark24 {
+  background: var(--soft24);
+  color: var(--seco);
+}
+:root[data-theme="night"] .infra24-cifra .mark24.infra24-oro {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
 .infra24-espera {
   margin-top: 18px;
 }
@@ -138,6 +146,14 @@
 .infra24-agente {
   margin: 30px 0 0;
 }
+/* The line between servers: the page's own, by night too. */
+.infra24 .servidores {
+  --line: var(--line24);
+}
+/* The orange of a warning is too light for the words on it. */
+.infra24-agente .agente-infra-banda {
+  background: color-mix(in srgb, var(--c) 64%, #2b1b12);
+}
 
 .infra24-sello {
   display: inline-flex;
@@ -170,6 +186,10 @@
 .infra24-sello.run {
   background: #edf1fb;
   color: #23408e;
+}
+:root[data-theme="night"] .infra24-sello.run {
+  background: var(--soft24);
+  color: var(--seco);
 }
 
 .infra24-medidor > div:first-child {
@@ -560,7 +580,10 @@ a.infra24-renglon:hover {
 :root[data-theme="night"] .infra24-caja .nodos-tabla tr.este td {
   color: var(--link);
 }
-/* On a phone the table keeps its words whole and scrolls in its box. */
+:root[data-theme="night"] .infra24-caja :is(.nodos-tile span, .nodos-h3-icono) .icono {
+  color: color-mix(in srgb, var(--c) 50%, var(--text));
+}
+/* On a small screen the table keeps its words whole and scrolls in its box. */
 .infra24 .externos-tabla {
   min-width: 540px;
 }
@@ -691,6 +714,131 @@ a.infra24-renglon:hover {
   }
   .infra24-pliegue dd {
     margin-bottom: 8px;
+  }
+}
+/* On a phone: rows keep their mark at the side, and what leaves here is a list instead of a table cut by the edge. */
+@media (max-width: 560px) {
+  .infra24-renglon,
+  .pagina24 .infra24-pliegue > summary {
+    flex-wrap: nowrap;
+  }
+  .infra24-renglon > div {
+    min-width: 0;
+  }
+  .infra24-filtros {
+    flex: 1 1 100%;
+  }
+  .pagina24 .infra24-filtros select {
+    flex: 1 1 0;
+    width: 0;
+    padding-inline: 10px;
+  }
+  .infra24-pie {
+    padding: 12px 14px;
+  }
+  .infra24-cache,
+  .infra24-cache-pie,
+  .infra24-cache-ajuste {
+    padding-inline: 14px;
+  }
+  .infra24 .agente-infra-modos {
+    flex-direction: column;
+    width: 100%;
+    box-sizing: border-box;
+    border-radius: 14px;
+  }
+  .infra24 .agente-infra-modos label {
+    border-radius: 10px;
+  }
+  .infra24 .agente-infra-por {
+    justify-self: start;
+    white-space: normal;
+  }
+  .infra24 .card > .row.between + p {
+    margin-top: 10px !important;
+  }
+  .infra24 .servidores form label.stack {
+    display: grid;
+  }
+  .infra24 .servidores form label.row {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+  }
+  .infra24-caja .nodos-tile:last-child {
+    grid-column: 1 / -1;
+  }
+  .infra24 .externos-tabla {
+    display: block;
+    min-width: 0;
+  }
+  .infra24 .externos-tabla thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .infra24 .externos-tabla tbody {
+    display: block;
+  }
+  .infra24 .externos-tabla tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 10px;
+    padding: 12px 0;
+    border-top: 1px solid var(--line24);
+  }
+  .infra24 .externos-tabla td {
+    padding: 0;
+    border: 0;
+  }
+  .infra24 .externos > .table-wrap .externos-tabla td:nth-child(3) {
+    grid-area: 1 / 2;
+  }
+  .infra24 .externos-tabla td:is(:nth-child(2), :last-child) {
+    overflow-wrap: anywhere;
+  }
+  .infra24 .externos > .table-wrap .externos-tabla td:is(:nth-child(2), :last-child),
+  .infra24 .externos > .stack-sm .externos-tabla td:last-child {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 360px) {
+  .pagina24 .infra24-filtros select {
+    padding-inline: 6px 0;
+    font-size: 12px;
+  }
+  .infra24-fila {
+    grid-template-columns: 1.35fr 0.8fr 0.9fr 1fr;
+    gap: 6px;
+    padding-inline: 9px;
+  }
+  .infra24-renglon {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 6px 12px;
+  }
+  .infra24-fila .infra24-nota {
+    gap: 2px;
+    letter-spacing: -0.02em;
+  }
+  .infra24-renglon > svg:last-child {
+    grid-area: 1 / 3;
+  }
+  .infra24-renglon > .infra24-sello {
+    grid-area: 2 / 2;
+    justify-self: start;
+  }
+  /* The number beside says the same as the bar. */
+  .infra24-caja .nodos-tabla .nodos-barra-celda,
+  .infra24-caja .nodos-tabla thead th:has(.sr-only) {
+    display: none;
+  }
+  .infra24-caja .nodos-tabla :is(th, td) {
+    padding-inline: 3px;
+  }
+  .infra24-caja .nodos-tabla :is(th, td):last-child {
+    white-space: normal;
   }
 }
 @media (prefers-reduced-motion: no-preference) {

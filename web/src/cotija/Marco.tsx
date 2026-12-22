@@ -28,15 +28,19 @@ export interface Seccion {
   caption: string;
   icon: ReactNode;
   mark?: string;
+  /** What needs a look in there, said beside its name. */
+  aviso?: string;
 }
 
 export function Secciones24({ name, tabs, current }: { name: string; tabs: Seccion[]; current: string }) {
   const [open, setOpen] = useState(false);
-  const tile = ({ title, caption, icon, mark }: Seccion) => (
+  // Folded, the button only shows where one is: what needs a look in another section is said on it too.
+  const otra = tabs.find((x) => x.aviso && x.to !== current);
+  const tile = ({ title, caption, icon, mark, aviso }: Seccion) => (
     <>
       <i className={`mark24 ${mark ?? ""}`}>{icon}</i>
       <span>
-        <b>{title}</b>
+        <b>{title}{aviso && <em className="falta-app24" title={aviso} aria-label={aviso}>!</em>}</b>
         <small>{caption}</small>
       </span>
     </>
@@ -46,6 +50,7 @@ export function Secciones24({ name, tabs, current }: { name: string; tabs: Secci
       <button aria-expanded={open} onClick={() => setOpen(!open)}>
         {tile(tabs.find((x) => x.to === current) ?? tabs[0])}
         <strong>
+          {otra && <em className="falta-app24" title={`${otra.title}: ${otra.aviso}`} aria-label={`${otra.title}: ${otra.aviso}`}>!</em>}
           {t("Change")}
           <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
             <path d="m6 9 6 6 6-6" />
@@ -90,7 +95,7 @@ function useCuentas(environment: boolean) {
 }
 
 // The pages of La Plaza and of Accesos.
-const dePlaza = /^\/(problems|integrar|bitacora|mercado(\/.*)?|escribir|buzon|registro)$/;
+const dePlaza = /^\/(problems|seguridad|integrar|bitacora|mercado(\/.*)?|escribir|buzon|registro)$/;
 const deAccesos = /^\/(members|accesos\/permisos|environment\/llaves|cuentas)$/;
 
 // Where the Guide opens the book from each page: the tour's own section.
@@ -108,6 +113,11 @@ function GuideLink({ href }: { href: string }) {
       <span>{t("Guide")}</span>
     </a>
   );
+}
+
+/** The papel picado over the bar; with a family of colors chosen (data-tema), its band instead. */
+export function Guirnalda() {
+  return <div className="guirnalda24" aria-hidden="true"><div className="tema-franja"><span className="tema-sol" /></div></div>;
 }
 
 export function Marco({ actions, environment, inbox }: { actions: ReactNode; environment: boolean; inbox: boolean }) {
@@ -143,7 +153,7 @@ export function Marco({ actions, environment, inbox }: { actions: ReactNode; env
   );
   return (
     <header className="topbar marco24">
-      <div className="guirnalda24" aria-hidden="true" />
+      <Guirnalda />
       <div className="barra24">
         <Link className="marca24" to="/">
           {flor}rendimiento
@@ -193,8 +203,6 @@ export function Marco({ actions, environment, inbox }: { actions: ReactNode; env
                 <Link to="/infraestructura">{t("Nodes")}</Link>
                 <Link to="/infraestructura?parte=capacidad">{t("Capacity")}</Link>
                 <Link to="/infraestructura?parte=red">{t("Network and services")}</Link>
-                <Link to="/services">{t("Services")}</Link>
-                <Link to="/addons">{t("Add-ons")}</Link>
               </>,
             )}
           <Link to="/ruta" className={aqui === "ruta" ? "en24" : undefined}>
@@ -212,6 +220,7 @@ export function Marco({ actions, environment, inbox }: { actions: ReactNode; env
                   {abiertos > 0 && <span className="nav-count">{abiertos}</span>}
                 </Link>
               )}
+              <Link to="/seguridad">{t("Security")}</Link>
               <Link to="/integrar">{t("To merge")}</Link>
               {session.role !== "guest" && <Link to="/bitacora">{t("Bitácora")}</Link>}
               {session.mercado && <Link to="/mercado">{t("Market")}</Link>}
@@ -244,9 +253,4 @@ export function Marco({ actions, environment, inbox }: { actions: ReactNode; env
       </div>
     </header>
   );
-}
-
-/** Whether a page wears the Cotija v24 frame: the sections of Apps, Environment, Infrastructure, la Ruta, La Plaza and Accesos, with what opens inside them. */
-export function conMarco24(path: string): boolean {
-  return /^\/(new|ia|numeros|uso|senales|universe(\/.*)?|services(\/.*)?|infraestructura(\/.*)?|environment(\/.*)?|addons(\/.*)?|ruta)?$/.test(path) || dePlaza.test(path) || deAccesos.test(path);
 }

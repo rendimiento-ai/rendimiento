@@ -34,7 +34,7 @@ rendimiento quiere ser el plano de control por el que los agentes entregan softw
 
 ### La rama del agente de código {#the-agents-branch}
 
-**Protege.** El agente de código trabaja en la rama de su encargo (o en la de la ejecución que falló), nunca en la principal; su trabajo lo integra una persona, o la app misma cuando su ejecución pasó, si así lo dicen sus Ajustes.
+**Protege.** El agente de código trabaja en la rama de su encargo (o en la de la ejecución que falló), nunca en la principal; su trabajo lo integra una persona, o la app misma cuando su ejecución pasó, si así lo dice su Configuración.
 
 **No protege.** Eso es el código del agente, no un muro: escribe a través de la app de la forja (la GitHub App, por ejemplo), cuyo token sí podría empujar a la rama principal. Lo que lo impide es la protección de ramas de la forja, que le toca a quien instala ([abajo](#installer)).
 

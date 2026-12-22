@@ -282,7 +282,7 @@ function Directory({ data, error, reload, setData, measured }: State) {
         <>
           <div className="cuenta24">
             <h2 aria-live="polite">{tn(entries.length, "{shown} of {n} service", "{shown} of {n} services", { shown: shown.length })}</h2>
-            <button className="enlace-servicios24" onClick={clear}>{t("Clear filters")}</button>
+            {filtered && <button className="enlace-servicios24" onClick={clear}>{t("Clear filters")}</button>}
           </div>
           {shown.length === 0 && (
             <div className="panel24 vacio-servicios24">

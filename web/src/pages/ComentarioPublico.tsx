@@ -5,8 +5,7 @@
 import { useState } from "react";
 import { api, ApiError } from "../api";
 import { lang, t } from "../i18n";
-import { Cielo, Guardapolvo, MovimientoSwitch, TemaSwitch, Techo } from "../components/ambiente";
-import { LangSwitch, Logo } from "../components/marca";
+import { Entrada24, MarcoPublico } from "../cotija/Publico24";
 import { useConexion } from "../conexion";
 import { apagado, PorQueApagado } from "../components/conexion-aviso";
 import { BorradorGuardado, useBorrador } from "../components/borrador";
@@ -42,24 +41,9 @@ export function ComentarioPublico() {
   }
 
   return (
-    <div className="bienv">
-      <Cielo />
-      <Techo />
-      <header className="bienv-barra">
-        <a className="brand" href="/"><Logo /> <span className="brand-name">rendimiento</span></a>
-        <span className="spacer" />
-        <span className="bienv-ajustes">
-          <TemaSwitch />
-          <MovimientoSwitch />
-          <LangSwitch />
-        </span>
-      </header>
-      <main className="bienv-main">
-        <section className="bienv-seccion buzon" aria-labelledby="escribanos">
-          <h1 id="escribanos">{t("Write to us")}</h1>
-          <p className="bienv-entrada">
-            {t("An idea, something that did not work, a question: a person reads every comment and answers it by email, in their own words. It may take a few days.")}
-          </p>
+    <MarcoPublico nav={<a href="/">{t("Home")}</a>}>
+      <Entrada24 titulo={t("Write to us")} motivo="correo" flags={estado === "enviado" ? 2 : 1}
+        texto={t("An idea, something that did not work, a question: a person reads every comment and answers it by email, in their own words. It may take a few days.")}>
           {estado === "enviado" ? (
             <div className="buzon-carta" role="status">
               <h2>{t("Thank you: it is in the mailbox.")}</h2>
@@ -68,9 +52,9 @@ export function ComentarioPublico() {
             </div>
           ) : (
             <form className="buzon-carta" onSubmit={enviar}>
+              <h2 id="comentario">{t("Your comment")}</h2>
               <label>
-                <span>{t("Your comment")}</span>
-                <textarea value={texto} onChange={(e) => borrador.poner(e.target.value)} maxLength={MAX} rows={7} required
+                <textarea aria-labelledby="comentario" value={texto} onChange={(e) => borrador.poner(e.target.value)} maxLength={MAX} rows={7} required
                   placeholder={t("What would you like rendimiento to do, or what got in your way?")} />
                 <span className="small muted buzon-cuenta">{texto.length.toLocaleString(lang)} / {MAX.toLocaleString(lang)}</span>
                 <BorradorGuardado si={borrador.guardado} />
@@ -97,9 +81,7 @@ export function ComentarioPublico() {
               </p>
             </form>
           )}
-        </section>
-      </main>
-      <Guardapolvo />
-    </div>
+      </Entrada24>
+    </MarcoPublico>
   );
 }

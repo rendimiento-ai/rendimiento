@@ -1,25 +1,22 @@
 import { StrictMode, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, useLocation, Link, NavLink, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { api, ApiError, session, type SignInKind, type MemberRole, type Org } from "./api";
-import { MenuCuenta, OrgSwitch, memberRoleLabel } from "./components/cuenta";
+import { MenuCuenta } from "./components/cuenta";
 import { Buscador, type PaginaBuscable } from "./components/buscador";
 import { t } from "./i18n";
 import { Dashboard } from "./pages/Dashboard";
 import { PrimerosAdmins, Setup } from "./pages/Setup";
-import { ProblemsNavLink } from "./components/enlace-problemas";
 import { useUso } from "./uso";
-import { EnvironmentNavLink } from "./pages/Version";
 import { ComentarioPublico } from "./pages/ComentarioPublico";
-import { Cielo, Guardapolvo, MovimientoSwitch, TemaSwitch, Techo, type Sistema } from "./components/ambiente";
-import { BanderaSwitch, LangSwitch, Logo, Semilla } from "./components/marca";
+import { Cielo, Guardapolvo, MovimientoSwitch, TemaSwitch, type Sistema } from "./components/ambiente";
 import { Bienvenida, type BookLinks } from "./pages/Bienvenida";
 import { PedirAcceso, Pronto } from "./pages/Pronto";
 import { Sitio } from "./pages/Sitio";
 import { Entrar } from "./pages/Entrar";
 import { Avisos } from "./components/avisos";
 import { Campana } from "./components/campana";
-import { Dibujo, Hoja, useTelefono, type Altura } from "./components/navegacion";
+import { useTelefono } from "./components/navegacion";
 import { FallaFrontera, NoExiste, NoResponde, claseDe } from "./components/falla";
 import { Cargando } from "./components/cargando";
 import { perezosa } from "./components/perezosa";
@@ -29,7 +26,8 @@ import { Ayudante } from "./components/ayudante";
 import { olvidarGuardado, quienEs, registrarTrabajador } from "./trabajador/registro";
 import "./fuentes/fuentes.css";
 import "./styles.css";
-import { conMarco24, Marco } from "./cotija/Marco";
+import { Marco } from "./cotija/Marco";
+import { MarcoPublico } from "./cotija/Publico24";
 
 registrarTrabajador(); // the page opens without a connection, from what this browser kept
 
@@ -71,8 +69,6 @@ const Members = perezosa(() => import("./pages/Members").then((m) => m.Members))
 function Shell() {
   const [state, setState] = useState<{ login?: string; role?: MemberRole; org?: Org; operator?: boolean; demo?: boolean; cluster?: boolean; buzon?: boolean; sistema?: Sistema; configured?: boolean; book?: BookLinks; activity?: boolean; signIn?: SignIn[]; github?: boolean; contact?: string; productSite?: boolean; loading: boolean; sinRespuesta?: boolean }>({ loading: true });
   const telefono = useTelefono();
-  const v24 = conMarco24(useLocation().pathname);
-  const [altura, setAltura] = useState<Altura>(0);
   useUso(!!state.login);
 
   useEffect(() => {
@@ -105,7 +101,7 @@ function Shell() {
   }, []);
 
   if (state.loading) return <div className="center muted">{t("Loading…")}</div>;
-  if (state.sinRespuesta) return <main><NoResponde /></main>;
+  if (state.sinRespuesta) return <MarcoPublico><NoResponde /></MarcoPublico>;
 
   if (!state.configured) {
     return (
@@ -129,40 +125,7 @@ function Shell() {
     return <Bienvenida book={state.book ?? {}} activity={!!state.activity} signIn={state.signIn ?? []} github={state.github} />;
   }
 
-  // The pages and the account: in the top bar on a wide screen; on a phone,
-  // in the sheet that peeks from the bottom (components/navegacion).
   const salir = () => { olvidarGuardado(); api.logout().then(() => location.assign("/")); };
-  const paginas = (
-    <>
-      <NavLink to="/" end className="nav-link"><Dibujo de="apps" />{t("Apps")}</NavLink>
-      <NavLink to="/universe" className="nav-link"><Dibujo de="universo" />{t("Universe")}</NavLink>
-      <NavLink to="/numeros" className="nav-link"><Dibujo de="numeros" />{t("Numbers")}</NavLink>
-      {state.operator && state.cluster && <NavLink to="/services" className="nav-link"><Dibujo de="servicios" />{t("Services")}</NavLink>}
-      {state.operator && state.cluster && <NavLink to="/addons" className="nav-link"><Dibujo de="complementos" />{t("Add-ons")}</NavLink>}
-      {state.operator && (state.cluster || state.sistema?.modo === "local") && <EnvironmentNavLink dibujo={<Dibujo de="entorno" />} />}
-      {state.operator && state.cluster && <NavLink to="/infraestructura" className="nav-link"><Dibujo de="infraestructura" />{t("Infrastructure")}</NavLink>}
-      <NavLink to="/integrar" className="nav-link"><Dibujo de="integrar" />{t("To merge")}</NavLink>
-      <NavLink to="/ruta" className="nav-link"><Dibujo de="ruta" />{t("Ruta")}</NavLink>
-      {state.role && state.role !== "guest" && <NavLink to="/bitacora" className="nav-link"><Dibujo de="bitacora" />{t("Bitácora")}</NavLink>}
-      <NavLink to="/ia" className="nav-link"><Dibujo de="ia" />{t("AI")}</NavLink>
-      {state.operator && <ProblemsNavLink dibujo={<Dibujo de="problemas" />} />}
-      {state.buzon && <NavLink to="/buzon" className="nav-link"><Dibujo de="comentarios" />{t("Comments")}</NavLink>}
-    </>
-  );
-  const cuenta = (
-    <>
-      {state.role === "admin" && <Link to="/new" className="btn primary"><Semilla />{t("New app")}</Link>}
-      <OrgSwitch current={state.org} />
-      {state.demo
-        ? <span className="badge demo-badge" title={t("You are seeing a demo: you can look at everything, and change nothing.")}>{t("Read-only demo")}</span>
-        : <NavLink to="/members" className="nav-link small" title={t(memberRoleLabel[state.role ?? "guest"])}>{state.login}</NavLink>}
-      <TemaSwitch />
-      <MovimientoSwitch />
-      <LangSwitch />
-      <BanderaSwitch />
-      <button onClick={salir}>{t("Sign out")}</button>
-    </>
-  );
   // The same pages, by name, for the search; and a few more one can look for.
   const muestra = {
     servicios: !!(state.operator && state.cluster),
@@ -179,52 +142,28 @@ function Shell() {
     { to: "/integrar", nombre: t("To merge") },
     { to: "/ruta", nombre: t("Ruta") },
     ...(muestra.bitacora ? [{ to: "/bitacora", nombre: t("Bitácora") }] : []),
-    { to: "/ia", nombre: t("AI") },
+    { to: "/ia", nombre: t("AI agents") },
     ...(state.operator ? [{ to: "/problems", nombre: t("Problems") }] : []),
-    ...(state.buzon ? [{ to: "/buzon", nombre: t("Comments") }] : []),
+    { to: "/seguridad", nombre: t("Security") },
+    ...(state.buzon ? [{ to: "/buzon", nombre: t("The team's mailbox") }] : []),
     ...(state.role === "admin" ? [{ to: "/new", nombre: t("New app") }] : []),
     { to: "/members", nombre: t("Members") },
     { to: "/accesos/permisos", nombre: t("Permissions") },
-    { to: "/escribir", nombre: t("My comments") },
+    { to: "/escribir", nombre: t("Mail") },
   ];
 
   return (
     <>
       <Cielo />
-      {v24 ? <Marco environment={muestra.entorno} inbox={!!state.buzon} actions={<>
+      <Marco environment={muestra.entorno} inbox={!!state.buzon} actions={<>
         <Buscador paginas={buscables} telefono />
         {state.sistema?.modo === "local" && <BotonDormir operator={!!state.operator} telefono />}
         <Campana role={state.role} operator={state.operator} buzon={state.buzon} />
         {!telefono && <><TemaSwitch /><MovimientoSwitch /></>}
         <Ayudante />
         <MenuCuenta aspectoFuera={!telefono} login={state.login} role={state.role} org={state.org} demo={state.demo} salir={salir} />
-      </>} /> : <>
-      <Techo />
-      {/* On a wide screen two rows: the brand, the search in the middle of the bar, and the bell, New app and the
-          account's menu at the end; under them every page, centered. On a phone one short row, and the pages and the
-          account in the sheet. */}
-      <header className="topbar">
-        <div className="topbar-fila">
-          <Link to="/" className="brand"><Logo /> <span className="brand-name">rendimiento</span></Link>
-          {!telefono && <Buscador paginas={buscables} />}
-          <div className="topbar-acciones">
-            {telefono && <Buscador paginas={buscables} telefono />}
-            {/* Sleep is for rendimiento on a computer; a cluster stays awake (components/dormir). */}
-            {state.sistema?.modo === "local" && <BotonDormir operator={!!state.operator} telefono={telefono} />}
-            <Campana role={state.role} operator={state.operator} buzon={state.buzon} />
-            {telefono
-              ? <button type="button" className="topbar-yo" title={t("Your account and preferences")} onClick={() => setAltura(altura === 2 ? 0 : 2)}>{(state.login ?? "?").slice(0, 1)}<span className="sr-only">{t("Your account and preferences")}</span></button>
-              : <>
-                {state.role === "admin" && <Link to="/new" className="btn primary" title={t("New app")}><Semilla /><span className="nueva-app-texto">{t("New app")}</span></Link>}
-                <MenuCuenta login={state.login} role={state.role} org={state.org} demo={state.demo} salir={salir} />
-              </>}
-          </div>
-        </div>
-        {!telefono && <nav className="topbar-secciones" aria-label={t("Pages")}>{paginas}</nav>}
-      </header>
-      {telefono && <Hoja altura={altura} poner={setAltura} paginas={paginas} cuenta={cuenta} />}
-      </>}
-      <main className={v24 ? "pagina24" : undefined}>
+      </>} />
+      <main className="pagina24">
         <AvisoConexion />
         {state.sistema?.modo === "local" && <AvisoSueno operator={!!state.operator} />}
         <FallaFrontera version={state.sistema?.version} org={state.org?.name}>
@@ -272,10 +211,8 @@ function Shell() {
         </Suspense>
         </FallaFrontera>
       </main>
-      {!v24 && <Ayudante />}
       <Avisos />
       <Guardapolvo sistema={state.sistema} />
-      {!v24 && telefono && <div className="menu-hoja-espacio" />}
     </>
   );
 }

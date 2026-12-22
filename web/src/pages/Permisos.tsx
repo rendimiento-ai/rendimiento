@@ -60,7 +60,7 @@ export function Permisos() {
           <div ref={panel} className="abre-accesos24">
           <Hoja24 sobre={sujeto.kind === "mcp" ? t("A key of la Ruta") : t("Of the platform")} titulo={nombreSujeto(sujeto)}>
             <PermisosDe key={sujeto.id} sujeto={sujeto.id} />
-            <Ir24 a="/ia">{t("Rules by hour, app or person, on the AI page")}</Ir24>
+            <Ir24 a="/ia?tab=reglas">{t("Rules by hour, app or person, on the AI page")}</Ir24>
           </Hoja24>
           </div>
         )}

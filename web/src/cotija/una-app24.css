@@ -1,0 +1,597 @@
+/* The page of one app in Cotija v24 (AppPage, RunPage): its head, the sections of a tab, and what came from before
+   (cards, tables, the glance, the board, the steps of a run) dressed as the panels of v24, all inside .una-app24. */
+.cabeza-app24 .nombre-app24 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  margin: 8px 0 10px;
+}
+.pagina24 .cabeza-app24 .nombre-app24 h1 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.datos-app24 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  margin-top: 12px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.datos-app24 > * {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pagina24 .datos-app24 a {
+  color: var(--muted);
+}
+.falta-app24 {
+  display: inline-grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--bad);
+  color: #fff;
+  font: 900 11px/1 "Nunito Sans", sans-serif;
+  vertical-align: 1px;
+}
+.mark24.arena-app24 {
+  background: var(--sand24);
+  color: var(--muted);
+}
+
+/* The sections of a tab: tiles where each needs a word (Deliveries), a line of names where the name says it (Live). */
+.partes-app24 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 9px;
+  margin-bottom: 18px;
+}
+.pagina24 .partes-app24 a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 58px;
+  padding: 9px 12px;
+  border: 1px solid var(--line24);
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--text);
+  text-decoration: none;
+}
+.partes-app24 i {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+}
+.partes-app24 i svg {
+  width: 17px;
+  height: 17px;
+}
+.partes-app24 b {
+  display: block;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.partes-app24 small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.pagina24 .partes-app24 a:is(:hover, [aria-current]) {
+  border-color: var(--red24);
+  background: linear-gradient(90deg, var(--sand24), var(--card));
+}
+.partes-app24 a:is(:hover, [aria-current]) b {
+  color: var(--red24);
+}
+.partes-app24.envivo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.pagina24 .partes-app24.envivo a {
+  min-height: 44px;
+  padding: 8px 10px;
+  gap: 8px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: none;
+}
+.pagina24 .partes-app24.envivo a:is(:hover, [aria-current]) {
+  border-color: var(--red24);
+  color: var(--red24);
+}
+.acciones-app24 {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+/* What came from before, as panels. */
+.una-app24 .alert {
+  margin: 0 0 18px;
+}
+.pagina24 .una-app24 :is(.card, .dato, .vistazo-cabeza, .vistazo-col, .en-seco, .mesa-pedir, .mesa-grupo) {
+  border-radius: 18px;
+}
+.una-app24 .app-vista > :is(.card, .stack > .card),
+.una-app24 .card {
+  border: 1px solid var(--line24);
+  background: var(--card);
+  box-shadow: 0 3px 0 #663a1810;
+}
+.pagina24 .una-app24 :is(h2, h3) {
+  font-weight: 700;
+}
+.pagina24 .una-app24 h2 {
+  font-size: 24px;
+}
+.pagina24 .una-app24 h3 {
+  font-size: 20px;
+}
+.pagina24 .una-app24 .datos {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  margin: 0 0 20px;
+  padding: 18px 0;
+  border: 1px solid var(--line24);
+  border-radius: 18px;
+  background: var(--card);
+  box-shadow: 0 3px 0 #663a1810;
+}
+.pagina24 .una-app24 .dato {
+  min-width: 0;
+  padding: 2px 22px;
+  border: 0;
+  border-right: 1px solid var(--line24);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  transform: none;
+}
+.pagina24 .una-app24 .dato:last-child {
+  border-right: 0;
+}
+.una-app24 .dato b {
+  font: 800 21px/1.25 "Nunito Sans", sans-serif;
+}
+.una-app24 .dato:hover b {
+  color: var(--red24);
+}
+.una-app24 .dato small {
+  overflow-wrap: anywhere;
+}
+.una-app24 .table-wrap table th {
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0;
+  background: none;
+}
+.una-app24 .table-wrap :is(td, th) {
+  border-color: var(--line24);
+}
+
+/* The glance: its head and its three columns, each a panel. */
+.una-app24 .vistazo {
+  gap: 20px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.una-app24 :is(.vistazo-cabeza, .vistazo-col) {
+  padding: 22px;
+  border: 1px solid var(--line24);
+  background: var(--card);
+  box-shadow: 0 3px 0 #663a1810;
+}
+.una-app24 .vistazo-cabeza .flor-grande {
+  width: 110px;
+}
+.una-app24 .vistazo-columnas {
+  gap: 20px;
+}
+.una-app24 .vistazo-col h2 {
+  font: 700 24px/1.1 Fraunces, Georgia, serif;
+  letter-spacing: -0.035em;
+  text-transform: none;
+  color: var(--text);
+}
+.una-app24 .vistazo-col h3 {
+  font: 800 15px/1.3 "Nunito Sans", sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text);
+}
+.una-app24 :is(.vistazo-corre, .vistazo-paso) {
+  background: var(--surface-2);
+}
+.una-app24 .vistazo-pie {
+  border: 0;
+  padding: 0;
+}
+
+/* The board: what is asked for, and each group of lines. */
+.una-app24 :is(.mesa-pedir, .mesa-grupo) {
+  padding: 22px;
+  border: 1px solid var(--line24);
+  background: var(--card);
+  box-shadow: 0 3px 0 #663a1810;
+}
+.una-app24 .mesa-pedir > label b {
+  font: 700 24px/1.15 Fraunces, Georgia, serif;
+  letter-spacing: -0.035em;
+}
+@media (max-width: 1240px) {
+  .partes-app24 {
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  }
+}
+@media (max-width: 780px) {
+  .cabeza-app24 .pueblo24 {
+    margin-top: 8px;
+  }
+  .partes-app24:not(.envivo) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pagina24 .partes-app24:not(.envivo) a {
+    padding: 8px;
+    gap: 8px;
+  }
+  .acciones-app24 {
+    justify-content: flex-start;
+  }
+  .pagina24 .una-app24 .datos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 6px 0;
+  }
+  .pagina24 .una-app24 .dato {
+    padding: 12px 14px;
+  }
+  .pagina24 .una-app24 .dato:nth-child(2n) {
+    border-right: 0;
+  }
+  .pagina24 .una-app24 .dato:nth-child(n + 3) {
+    border-top: 1px solid var(--line24);
+  }
+  .una-app24 :is(.vistazo-cabeza, .vistazo-col, .mesa-pedir, .mesa-grupo) {
+    padding: 16px;
+  }
+}
+@media (min-width: 900px) {
+  .una-app24 .vistazo-col + .vistazo-col {
+    border-left: 1px solid var(--line24);
+    padding-left: 22px;
+  }
+}
+
+/* Settings: groups side by side, the wide ones across. */
+.ajustes-app24 {
+  columns: 2 420px;
+  column-gap: 20px;
+}
+.grupo-app24 {
+  break-inside: avoid;
+  gap: 12px;
+  margin-bottom: 26px;
+}
+.pagina24 .grupo-app24 > h2 {
+  margin: 0 0 2px;
+}
+.grupo-app24.ancho {
+  column-span: all;
+  margin-top: 8px;
+}
+.grupo-app24.peligro .card {
+  border-color: color-mix(in srgb, var(--bad) 45%, var(--line24));
+}
+
+/* The runs of an app: how to see them, and each group of branches in its panel. */
+.una-app24 .ramas-vista {
+  padding: 4px;
+  gap: 3px;
+  border-radius: 12px;
+  border-color: var(--line24);
+  background: var(--sand24);
+}
+.pagina24 .una-app24 .ramas-vista button {
+  min-height: 36px;
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 800;
+}
+.pagina24 .una-app24 .ramas-vista button[aria-pressed="true"] {
+  background: var(--card);
+  color: var(--red24);
+  box-shadow: 0 1px 3px #663a1826;
+}
+.una-app24 .ramas-buscar {
+  flex: 1 1 280px;
+  border-color: var(--line24);
+  border-radius: 10px;
+  background: var(--card);
+}
+.una-app24 .ramas-seccion {
+  margin-top: 18px;
+  border: 1px solid var(--line24);
+  border-radius: 18px;
+  background: var(--card);
+  box-shadow: 0 3px 0 #663a1810;
+  overflow: hidden;
+}
+.una-app24 .ramas-seccion-cabeza {
+  margin: 0;
+  padding: 20px 22px 16px;
+  border-color: var(--line24);
+}
+.una-app24 .ramas-parte {
+  margin: 0;
+}
+.una-app24 .ramas-parte > summary {
+  padding: 8px 22px;
+  border-bottom: 1px solid var(--line24);
+}
+.una-app24 .ramas-fila {
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid var(--line24);
+  border-radius: 0;
+  background: none;
+}
+.una-app24 .ramas-cabeza {
+  padding: 16px 22px;
+}
+.una-app24 .ramas-panel {
+  padding: 12px 22px 16px;
+  border-color: var(--line24);
+  background: var(--sand24);
+}
+.una-app24 :is(.ramas-seccion, .ramas-parte) > :last-child,
+.una-app24 .ramas-parte:last-child > .ramas-fila:last-child {
+  border-bottom: 0;
+}
+.pagina24 .una-app24 .rel-filters button {
+  border-radius: 30px;
+  font-size: 13px;
+  font-weight: 800;
+}
+.pagina24 .una-app24 .rel-filters button[aria-pressed="true"] {
+  background: #8f1a2d;
+  border-color: #8f1a2d;
+  color: #fff;
+}
+.pagina24 .una-app24 .rel-filters button[aria-pressed="true"] .muted {
+  color: inherit;
+}
+
+/* One run: what it is, its figures, and its steps on one scale, with the log under the step it is of. */
+.estado-app24 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin-bottom: 20px;
+  padding: 16px 22px;
+}
+.estado-app24 > div:first-child {
+  display: grid;
+  gap: 3px;
+}
+.corrida-app24 > .card {
+  margin-bottom: 20px;
+}
+.una-app24 .escalera {
+  padding: 20px 22px;
+}
+.una-app24 .escalera-peldanos {
+  gap: 7px;
+}
+.una-app24 .escalera-peldano {
+  padding: 7px 0 0;
+  border-top: 5px solid var(--line24);
+  border-radius: 0;
+  background: none;
+  font-weight: 800;
+}
+.una-app24 .escalera-peldano.on {
+  border-color: var(--ok);
+  background: none;
+  color: var(--ok);
+}
+.una-app24 .escalera-peldano.aqui {
+  outline: 0;
+  border-color: var(--anil);
+  color: var(--anil);
+}
+.una-app24 .ejecucion {
+  display: block;
+  margin: 0 0 20px;
+  padding: 0;
+  overflow: hidden;
+}
+
+.una-app24 .ejecucion > nav:first-child {
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid var(--line24);
+  border-radius: 0;
+  box-shadow: none;
+}
+.una-app24 .pasos {
+  max-width: none;
+  gap: 0;
+}
+.una-app24 .pasos-cab {
+  padding: 20px 22px;
+}
+.una-app24 .carrera,
+.una-app24 .carrera li {
+  display: block;
+}
+.una-app24 :is(.carrera-carril, .carrera-escala) {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 2.1fr) minmax(0, 1.4fr) minmax(0, 4.4fr) 118px 17px;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 8px 22px;
+}
+.una-app24 .carrera-escala {
+  padding-block: 0 8px;
+  font-weight: 700;
+}
+.carrera-escala > span:first-child {
+  grid-column: 1 / 3;
+}
+.carrera-escala > span:nth-child(4) {
+  text-align: right;
+}
+.una-app24 .carrera-horas {
+  display: flex;
+  justify-content: space-between;
+}
+.carrera-horas i {
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+.pagina24 .una-app24 .carrera-carril {
+  min-height: 52px;
+  border-top: 1px solid var(--line24);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.pagina24 .una-app24 .carrera-carril:is(:hover, .on) {
+  background: color-mix(in srgb, var(--sand24) 60%, transparent);
+}
+.una-app24 .carrera-nombre {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.una-app24 .carrera-nombre strong {
+  display: block;
+  font-weight: 800;
+}
+.una-app24 .carrera-lugar {
+  margin: 0;
+}
+.una-app24 .carrera-pista {
+  grid-column: auto;
+  height: 14px;
+  margin: 0;
+  border-radius: 0;
+  background: repeating-linear-gradient(90deg, var(--line24) 0 1px, transparent 1px 25%);
+}
+.una-app24 .carrera-tramo {
+  top: 0;
+  bottom: 0;
+  border-radius: 5px;
+}
+.una-app24 .carrera-tramo::after {
+  display: none;
+}
+.una-app24 .carrera-carril.vivo .carrera-tramo::before {
+  background: repeating-linear-gradient(-65deg, color-mix(in srgb, var(--card) 28%, transparent) 0 7px, transparent 7px 15px);
+  background-size: 200% 100%;
+}
+.carrera-carril > .glifo24 {
+  transition: rotate 0.15s;
+}
+.carrera-carril.on > .glifo24 {
+  rotate: 180deg;
+}
+.una-app24 .ejecucion-registro {
+  gap: 10px;
+  padding: 14px 22px 20px;
+  background: color-mix(in srgb, var(--sand24) 60%, transparent);
+}
+.una-app24 .ejecucion-registro .reg {
+  max-height: min(520px, 65vh);
+  min-height: 0;
+  border-radius: 12px;
+}
+.pagina24 .carrera-grupo > h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 14px 22px 10px;
+  border-top: 1px solid var(--line24);
+  background: var(--sand24);
+  font: 800 15px/1.3 "Nunito Sans", sans-serif;
+  letter-spacing: 0;
+}
+.una-app24 .hilos-caja {
+  padding: 6px 22px 18px;
+}
+@media (max-width: 780px) {
+  .una-app24 :is(.ramas-cabeza, .ramas-panel, .ramas-parte > summary, .ramas-seccion-cabeza, .pasos-cab, .estado-app24, .escalera) {
+    padding-inline: 16px;
+  }
+  .estado-app24 {
+    padding: 14px 16px;
+  }
+  .una-app24 .carrera-escala {
+    display: block;
+    padding: 0 16px 8px 50px;
+  }
+  .carrera-escala > span:not(.carrera-horas) {
+    display: none;
+  }
+  .una-app24 .carrera-carril {
+    grid-template-columns: 22px minmax(0, 1fr) auto 17px;
+    padding: 11px 16px;
+  }
+  .una-app24 .carrera-llegada {
+    grid-area: 1 / 3;
+  }
+  .carrera-carril > .glifo24 {
+    grid-area: 1 / 4;
+  }
+  .una-app24 :is(.carrera-lugar, .carrera-sin) {
+    grid-column: 2 / -1;
+  }
+  .carrera-sin:empty {
+    display: none;
+  }
+  .una-app24 .carrera-pista {
+    grid-column: 2 / -1;
+  }
+  .una-app24 .ejecucion-registro {
+    padding: 12px 16px 18px;
+  }
+  .una-app24 .hilos-caja {
+    padding-inline: 16px;
+  }
+}
+/* On a phone the parts of a tab are names in a line or two, not tiles: what the person came for is right under them. */
+@media (max-width: 560px) {
+  .pagina24 .partes-app24:not(.envivo) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+  .pagina24 .partes-app24:not(.envivo) a {
+    min-height: 44px;
+    padding: 5px 13px;
+    border-radius: 12px;
+  }
+  .partes-app24:not(.envivo) i,
+  .partes-app24 small {
+    display: none;
+  }
+}

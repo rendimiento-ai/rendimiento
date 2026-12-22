@@ -6,12 +6,11 @@
 // pages/Pronto.tsx), and those with access sign in at /entrar (Entrar.tsx). Every other installation shows the
 // welcome page of pages/Bienvenida.tsx.
 import { type ReactNode } from "react";
-import { Cielo, Guardapolvo, MovimientoSwitch, TemaSwitch, Techo } from "../components/ambiente";
-import { LangSwitch, Logo } from "../components/marca";
+import { MarcoPublico, Paseo24 } from "../cotija/Publico24";
 import { Colibri } from "../components/ayudante";
 import { lang, t } from "../i18n";
 import {
-  Abeja, Anillo, Candado, Carta, Choque, Estampa, FlorGrande, Florecita, IconoHoy, IconoNuevo, Llave, Lluvia, Matraz, Monarca, Petalos, Sello, type Nuevo,
+  Abeja, Anillo, Candado, Carta, Choque, Estampa, FlorGrande, Florecita, IconoHoy, IconoNuevo, Llave, Lluvia, Matraz, Monarca, Sello, type Nuevo,
 } from "../components/bienvenida-dibujos";
 import { Bando, Instalar, entradas, type BookLinks, type SignInOption } from "./Bienvenida";
 
@@ -29,22 +28,6 @@ export function conMarca(frase: string, marca: (parte: string) => ReactNode) {
 export function correo(contact: string, asunto: string, cuerpo?: string[]) {
   const q = `subject=${encodeURIComponent(asunto)}` + (cuerpo ? `&body=${encodeURIComponent(cuerpo.join("\n"))}` : "");
   return `mailto:${contact}?${q}`;
-}
-
-/** The top bar of the public pages: the brand (home), the sections, the switches and the page's own buttons. */
-export function BarraPublica({ nav, children }: { nav?: ReactNode; children?: ReactNode }) {
-  return (
-    <header className="bienv-barra">
-      <a className="brand" href="/"><Logo /> <span className="brand-name">rendimiento</span></a>
-      {nav ? <nav className="bv-nav" aria-label={t("Sections")}>{nav}</nav> : <span className="spacer" />}
-      <span className="bienv-ajustes">
-        <TemaSwitch />
-        <MovimientoSwitch />
-        <LangSwitch />
-      </span>
-      {children}
-    </header>
-  );
 }
 
 /** The road of one change, in a loop: each step lights up in turn, gets its tick, and the last one blooms. */
@@ -141,10 +124,7 @@ export function Sitio({ book, activity, signIn = [], github, contact }: { book: 
     [t("Pieces to install"), ["—", "1", t("4 to 6"), "1"]],
   ];
   return (
-    <div className="bienv">
-      <Cielo />
-      <Techo />
-      <BarraPublica nav={
+    <MarcoPublico nav={
         <>
           <a href="#que-hace">{t("What it does")}</a>
           <a href="#lo-nuevo">{t("What's new")}</a>
@@ -152,18 +132,13 @@ export function Sitio({ book, activity, signIn = [], github, contact }: { book: 
           <a href="#instalar">{t("Install")}</a>
           {libro && <a href={libro}>{t("Book")}</a>}
         </>
-      }>
-        {contact ? (
+      } acciones={contact ? (
           <span className="bv-botones">
             <a className="btn" href="/entrar">{t("Sign in")}</a>
             <a className="btn primary" href="/pronto">{t("Ask for access")}</a>
           </span>
-        ) : <a className="btn primary" href={formas[0]?.href ?? "/api/auth/login"}>{t("Sign in")}</a>}
-      </BarraPublica>
-
-      <main className="bienv-main">
-        <section className="bienv-heroe bv-heroe" aria-labelledby="titulo">
-          <Petalos />
+        ) : <a className="btn primary" href={formas[0]?.href ?? "/api/auth/login"}>{t("Sign in")}</a>}>
+        <section className="bienv-heroe bv-heroe portada-pu24" aria-labelledby="titulo">
           <div className="bv-heroe-texto">
             <span className="bv-antetitulo">{t("Self-hosted control plane for coding agents")}</span>
             <h1 id="titulo">
@@ -181,8 +156,10 @@ export function Sitio({ book, activity, signIn = [], github, contact }: { book: 
             </div>
             <p className="bv-nota">{t("Open source (Apache-2.0) · In Spanish and English · From one computer to a cluster")}</p>
           </div>
-          <Camino />
+          <Paseo24 motivo="monarcas" />
         </section>
+
+        <Camino />
 
         <section id="que-hace" className="bienv-seccion" aria-labelledby="h-como">
           <h2 id="h-como">{t("How an agent works here")}</h2>
@@ -310,8 +287,6 @@ export function Sitio({ book, activity, signIn = [], github, contact }: { book: 
             <p className="small muted">{t("An idea, or something that got in your way?")} <a href="https://rendimiento.ai/comentarios">{t("Write to us")}</a></p>
           </div>
         </section>
-      </main>
-      <Guardapolvo />
-    </div>
+    </MarcoPublico>
   );
 }

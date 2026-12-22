@@ -10,8 +10,9 @@ import { EsqBandeja, EsqCosa, EsqListaDetalle, EsqMosaico, EsqPortada, EsqPueblo
 const porRuta: [string[], () => ReactNode][] = [
   [["/"], () => <EsqMosaico codigo franja />],
   [["/numeros"], () => <EsqCosa codigo cuerpo="bloques" />],
-  [["/apps/:name/runs/:id"], () => <EsqCosa codigo volver acciones cuerpo="pasos" />],
-  [["/apps/:name", "/apps/:name/:tab"], () => <EsqCosa codigo flor datos={4} pestanas />],
+  [["/apps/:name/runs/:id"], () => <EsqCosa codigo flor cuerpo="pasos" />],
+  [["/apps/:name"], () => <EsqCosa codigo flor datos={4} pestanas />],
+  [["/apps/:name/:tab"], () => <EsqCosa codigo flor pestanas />],
   [["/universe"], () => <EsqPueblo codigo />],
   [["/environment"], () => <EsqCosa codigo acciones cuerpo="calle" />],
   [["/environment/llaves"], () => <EsqCosa codigo pestanas cuerpo="bloques" />],

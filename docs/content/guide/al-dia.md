@@ -10,7 +10,7 @@ When a run of a dependency update's pull request ends (a `renovate/` or `dependa
 - **What would change**: the files, with about how many lines added and taken out.
 - **Risk and cost**: low, medium or high, and what putting it up to date would cost with the platform's AI, priced as the [estimator](ai.md) prices an encargo.
 
-When the run passed and the notes ask nothing of the app, it says **No changes**, and the pull request can be merged as it is. The reports show on the app's **Caminos** tab, above its live copies, the latest of each update. A run made by the work on an update (its encargo's) gets no new report: the encargo answers for it.
+When the run passed and the notes ask nothing of the app, it says **No changes**, and the pull request can be merged as it is. The reports show on the app's **Roads** tab, above its live copies, the latest of each update. A run made by the work on an update (its encargo's) gets no new report: the encargo answers for it.
 
 ## The analysis and the decision {#the-analysis}
 
@@ -61,4 +61,4 @@ The work is the coding agent's, with [its permissions](ai.md); the report reads 
 | Writing it, and opening the encargo | `internal/agentes/al_dia.go` |
 | The reports and the choices | `internal/store/al_dia.go`, migration `0071_al_dia.sql` |
 | `GET /api/apps/{app}/al-dia`, `POST …/al-dia/{id}/poner`, `GET`/`PUT /api/ia/al-dia` | `internal/api/al_dia.go` |
-| The Caminos tab's reports and the AI page's card | `web/src/components/al-dia.tsx` |
+| The Roads tab's reports and the AI page's card | `web/src/components/al-dia.tsx` |

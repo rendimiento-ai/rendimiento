@@ -160,7 +160,7 @@ export function HoyAyuda({ ayuda }: { ayuda?: Ayuda[] }) {
   );
 }
 
-/** The quiet line at the foot: the week's visitors (to Numbers), yesterday's releases (opens the scoreboard), the Mercado. */
+/** The quiet line at the foot: the week's visitors (to Numbers), yesterday's releases (opens the scoreboard). */
 export function PieDelInicio({ board, abrirMarcador }: { board?: DayBoard; abrirMarcador: () => void }) {
   const { data: visitas } = usePoll(() => api.visitsSummary().catch(() => undefined), [], 300000);
   const v = visitas?.configured ? visitas : undefined;
@@ -173,9 +173,6 @@ export function PieDelInicio({ board, abrirMarcador }: { board?: DayBoard; abrir
         <button type="button" className="link" onClick={abrirMarcador}>
           {t("{n} of {total} releases healthy", { n: board.healthy, total: board.releases })} ▸
         </button>
-      )}
-      {session.operator && session.mercado && (
-        <Link to="/mercado" title={t("Pages without code for people who don't program live in the Mercado.")}>{t("Mercado")} ▸</Link>
       )}
     </nav>
   );

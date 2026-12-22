@@ -60,7 +60,7 @@ Los encargos que arreglan una actualización de dependencias que falló (los del
 El repositorio de rendimiento tiene su propio `renovate.json`, más estricto que la configuración compartida, porque una integración ahí hace una versión de la plataforma:
 
 - **De poco en poco:** a lo más 3 ramas abiertas, y 1 nueva por hora.
-- **Nada se integra solo:** una persona integra cada una, y la plataforma se actualiza solo desde Entorno → Actualizar.
+- **Nada se integra solo:** una persona integra cada una, y la plataforma se actualiza solo desde Entorno → Actualizaciones.
 - **Las actualizaciones mayores esperan** un sí en el tablero de dependencias (un issue que Renovate mantiene en el repositorio).
 - **Agrupadas:** los módulos de Go en una rama, los paquetes npm de la interfaz en otra.
 - **Los agentes de OpenTelemetry** que inyecta `observe` (`DefaultAgents` en `internal/render/observe.go`) se siguen con un patrón propio; una prueba revisa que los encuentre todos.

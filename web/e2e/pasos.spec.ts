@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "./vigia";
 
-// A run's steps, the race and the threads. The test server runs nothing,
+// A run's steps, the timeline, by node and the threads. The test server runs nothing,
 // so the run is the browser's own: three steps side by side, a deploy that
 // waits for them, a check that runs now and a notice still to come.
 const id = 990001;
@@ -31,12 +31,12 @@ async function abrir(page: Page) {
   await page.goto(`/apps/una-carrera/runs/${id}`);
 }
 
-test("a run's steps: the race, then the threads, and a step's log", async ({ page, problemas }, info) => {
+test("a run's steps: the timeline, by node, then the threads, and a step's log", async ({ page, problemas }, info) => {
   const es = info.project.name === "es";
   await abrir(page);
   const pasos = page.locator("section.pasos");
-  // The race first: a lane per step, the place it arrived in.
-  await expect(pasos.getByRole("button", { name: es ? "La carrera" : "The race" })).toHaveAttribute("aria-pressed", "true");
+  // The timeline first: a lane per step, the place it arrived in.
+  await expect(pasos.getByRole("button", { name: es ? "Cronología" : "Timeline" })).toHaveAttribute("aria-pressed", "true");
   await expect(pasos.locator(".carrera-carril")).toHaveCount(6);
   await expect(pasos.locator('.carrera-carril[aria-label^="web:build,"]')).toContainText(es ? "1.º" : "1st");
   await expect(pasos.locator(".carrera-carril.vivo")).toHaveCount(1);
@@ -45,8 +45,23 @@ test("a run's steps: the race, then the threads, and a step's log", async ({ pag
   await expect(lugar.locator(".carrera-nodo")).toHaveText(["node-aarm64", "node-bamd64"]);
   await expect(lugar).toHaveAttribute("title", es ? "Corrió en node-a (arm64) + node-b (amd64)" : "Ran on node-a (arm64) + node-b (amd64)");
 
+  // By node: what each machine did, the step built on two in both, and what waits last; the log opens once.
+  await pasos.getByRole("button", { name: es ? "Por nodo" : "By node" }).click();
+  await expect(pasos.locator(".carrera-grupo")).toHaveCount(3);
+  await expect(pasos.locator('.carrera-carril[aria-label^="api:build,"]')).toHaveCount(2);
+  await expect(page.locator(".ejecucion-registro")).toHaveCount(1);
+  // Touched under its second node, its log opens there; touched again, it closes.
+  const segundo = pasos.locator(".carrera-grupo", { has: page.locator(":scope > h3", { hasText: "node-b" }) });
+  const enB = segundo.locator('.carrera-carril[aria-label^="api:build,"]');
+  await enB.click();
+  await expect(segundo.locator(".ejecucion-registro")).toContainText("log of api:build");
+  await expect(enB).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator(".ejecucion-registro")).toHaveCount(1);
+  await enB.click();
+  await expect(page.locator(".ejecucion-registro")).toHaveCount(0);
+
   // The threads: three leave from the change, and three steps start at a knot.
-  await pasos.getByRole("button", { name: es ? "Los hilos" : "The threads" }).click();
+  await pasos.getByRole("button", { name: es ? "Hilos" : "Threads" }).click();
   await expect(pasos.locator("g.hilos-paso")).toHaveCount(6);
   await expect(pasos.locator(".hilos-nudo")).toHaveCount(3);
 
@@ -62,7 +77,7 @@ test("a run's steps: the race, then the threads, and a step's log", async ({ pag
   // The browser remembers the threads; on a phone only their box scrolls sideways.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
-  await expect(pasos.getByRole("button", { name: es ? "Los hilos" : "The threads" })).toHaveAttribute("aria-pressed", "true");
+  await expect(pasos.getByRole("button", { name: es ? "Hilos" : "Threads" })).toHaveAttribute("aria-pressed", "true");
   await expect(pasos.locator("g.hilos-paso")).toHaveCount(6);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   expect(problemas).toEqual([]);
@@ -129,7 +144,7 @@ test("a run's steps follow the live events: a finished step stops", async ({ pag
   expect(await carril("deploy").getAttribute("aria-label")).not.toBe(deployAntes);
 
   // The threads say the same: one thread running.
-  await pasos.getByRole("button", { name: es ? "Los hilos" : "The threads" }).click();
+  await pasos.getByRole("button", { name: es ? "Hilos" : "Threads" }).click();
   await expect(pasos.locator("g.hilos-paso")).toHaveCount(3);
   await expect(pasos.locator("g.hilos-paso.vivo")).toHaveCount(1);
   await expect(pasos.locator("g.hilos-paso.vivo")).toHaveAttribute("aria-label", /^deploy,/);

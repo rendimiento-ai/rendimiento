@@ -177,32 +177,7 @@ export function MovimientoSwitch() {
   );
 }
 
-// ---- the roof, the papel picado and the night sky ----
-
-const banderas = ["var(--grana)", "var(--cempasuchil)", "var(--anil)", "var(--rosa)", "var(--nopal)", "var(--maiz)"];
-
-/** Roof tiles and papel picado; at night every fourth flag is a farol. With a family of colors chosen
- *  (data-tema), its band shows instead (styles.css). */
-export function Techo() {
-  return (
-    <div className="techo" aria-hidden="true">
-      <div className="tema-franja"><span className="tema-sol" /></div>
-      <div className="techo-viga" />
-      <div className="techo-tejas" />
-      <div className="papel-picado">
-        {Array.from({ length: 14 }, (_, i) => (
-          <div key={i} className="hueco">
-            <span className={`bandera${i % 4 === 1 ? " cede" : ""}`}
-              style={{ background: banderas[i % banderas.length], animationDelay: `${(-i * 0.33).toFixed(2)}s` }}>
-              <i className="corte c1" /><i className="corte c2" /><i className="corte c3" />
-            </span>
-            {i % 4 === 1 && <span className="farol" style={{ animationDelay: `${(-i * 0.4).toFixed(2)}s` }}><i /></span>}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
+// ---- the night sky ----
 
 /** Stars and the moon behind everything; shown only at night. */
 export function Cielo() {
@@ -285,6 +260,8 @@ export function Flor({ estado, size = 56, label }: { estado: FlorEstado; size?: 
     </span>
   );
 }
+
+const banderas = ["var(--grana)", "var(--cempasuchil)", "var(--anil)", "var(--rosa)", "var(--nopal)", "var(--maiz)"];
 
 /** A burst of petals over the page, for a release that just went live. */
 export function LluviaDePetalos({ cuando }: { cuando: number }) {

@@ -28,7 +28,7 @@ What you are writing is the one thing kept for later: a comment to the team, the
 
 ## A new version {#a-new-version}
 
-When rendimiento was updated, the page says **There is a new version of rendimiento** with a **Reload** button, and loads it when you choose, never in the middle of what you are doing. After **Environment → Update** the page reloads into the new version by itself, as before.
+When rendimiento was updated, the page says **There is a new version of rendimiento** with a **Reload** button, and loads it when you choose, never in the middle of what you are doing. After an update from **Environment → Updates** the page reloads into the new version by itself, as before.
 
 ## Installing it on a phone {#installing-it-on-a-phone}
 

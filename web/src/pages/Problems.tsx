@@ -17,7 +17,6 @@ import { G24 } from "../cotija/Piezas24";
 import { Dato24, Hoja24, Plaza24 } from "../cotija/Plaza24";
 
 // The top bar's link lives apart, so the shell does not carry this page.
-export { ProblemsNavLink } from "../components/enlace-problemas";
 
 /** A problem still counts while it is not dismissed or fixed and happened recently. */
 function isOpen(p: Problem, openForHours: number) {

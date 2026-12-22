@@ -31,7 +31,7 @@ An environment is a name (a DNS label of up to 20 characters, never `pr-<n>` or 
 | `domain` | `<host>-<name>.<zone>` | The first service's domain there (`tienda.example.com` → `tienda-pruebas.example.com`). The other hosts take the name the same way. It must not be production's. |
 | `replicas` | 1 | Each service's replicas there (0–10). |
 | `size` | a quarter of production's requests | Each service's size there (`small`, `medium`, `large`). |
-| `server` | where the platform runs its apps | A [server of your own](servidores.md) it runs on, over SSH, as containers of its Docker: the server's name on the Environment page. |
+| `server` | where the platform runs its apps | A [server of your own](servidores.md) it runs on, over SSH, as containers of its Docker: the name you gave it under **Servers of your own**. |
 
 Up to three environments before production. An app with environments needs at least one service.
 

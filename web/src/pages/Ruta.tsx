@@ -404,7 +404,7 @@ function Vivido() {
 }
 
 /**
- * The Cargos tab: each agent's turns of work (purpose, handover, what is left) and, on request, every tool call.
+ * The journal's Agents' sessions: each agent's turns of work (purpose, handover, what is left) and, on request, every tool call.
  */
 function Cargos() {
   const { data, error } = usePoll(api.rutaActivity, [], 20000);
@@ -585,7 +585,7 @@ function Keys() {
   return (
     <>
       <CabezaSeccion id="llaves" />
-      <p className="sub">{t("Agents connect to the Ruta over MCP with a key. A key is shown once, stored only as a hash, always expires, and can be revoked here at any time. Everything an agent does with it is recorded on the Cargos tab.")}</p>
+      <p className="sub">{t("Agents connect to the Ruta over MCP with a key. A key is shown once, stored only as a hash, always expires, and can be revoked here at any time. Everything an agent does with it is recorded in the journal's Agents' sessions.")}</p>
       {created ? <Connect k={created} onClose={() => setCreated(undefined)} /> : <NewKey onCreated={(k) => { setCreated(k); reload(); }} />}
       <ErrorBox error={error} />
       <div className="tabla-ruta24"><table className="ruta-actions small" style={{ marginTop: 16 }}>

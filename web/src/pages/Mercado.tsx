@@ -4,12 +4,12 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ErrorBox, usePoll } from "../components/ui";
-import { api, session, timeAgo, type Pagina, type PaletaPagina, type Puesto, type TipoEnlace, type TipoPagina } from "../api";
+import { api, timeAgo, type Pagina, type PaletaPagina, type Puesto, type TipoEnlace, type TipoPagina } from "../api";
 import { t, tn } from "../i18n";
 import { marchita } from "./Dashboard";
 import { Esqueleto, Hueso } from "../components/esqueleto";
 import { Ficha24, Pliegue24 } from "../cotija/Entorno24";
-import { G24, Renglon24, Segmentos24, Volver24 } from "../cotija/Piezas24";
+import { G24, Segmentos24, Volver24 } from "../cotija/Piezas24";
 import { Hoja24, Plaza24 } from "../cotija/Plaza24";
 import { colorDeTipo, Puesto24 } from "../cotija/Puesto24";
 
@@ -108,9 +108,6 @@ export function Mercado() {
             </ul>
           )}
         </>
-      )}
-      {session.operator && session.cluster && (
-        <section className="hoja-plaza24 plegada-plaza24"><Renglon24 a="/addons" de="boxes" titulo={t("Add-ons of the platform")} sub={t("The services behind the apps.")} /></section>
       )}
     </Plaza24>
   );

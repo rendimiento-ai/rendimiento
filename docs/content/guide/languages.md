@@ -4,7 +4,7 @@ rendimiento speaks **English** and **Mexican Spanish** (es-MX).
 
 ## In the browser
 
-The account's menu (your name, at the right of the top bar; on a phone, the sheet at the bottom) has a language switch (**ES** / **EN**). What you choose is remembered in that browser. Dates and numbers follow the language too.
+The account's menu (your name, at the right of the top bar) has a language switch (**ES** / **EN**). What you choose is remembered in that browser. Dates and numbers follow the language too.
 
 Until you choose, the language is picked like this:
 

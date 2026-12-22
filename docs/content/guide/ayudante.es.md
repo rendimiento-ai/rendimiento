@@ -4,7 +4,7 @@ rendimiento tiene muchas páginas y ajustes. Su ayudante contesta preguntas sobr
 
 ## Preguntarle {#asking-it}
 
-Un botón redondo con el colibrí está abajo a la derecha en todas las páginas (en el teléfono, encima del menú de abajo). Abre un panel al lado de la página (una hoja desde abajo en el teléfono). Escriba la pregunta, o toque una de las rápidas.
+El botón con el colibrí está en la barra, en todas las páginas. Abre un panel al lado de la página (una hoja desde abajo en el teléfono). Escriba la pregunta, o toque una de las rápidas.
 
 - **Sabe dónde está usted.** La pregunta va con la página desde la que preguntó. En la página de una ejecución también lee la ejecución: su rama, su estado, los pasos que no pasaron y la explicación del diagnosticador, solo de una aplicación que usted puede ver.
 - **Contesta con enlaces.** Un enlace a una página de rendimiento la abre ahí mismo (y cierra la hoja en el teléfono); uno a una página de este libro se abre en otra pestaña. Solo enlaza a páginas que existen: la plataforma revisa cada enlace contra el mapa de sus páginas (con las aplicaciones que usted puede ver) y el índice del libro, y quita los demás.

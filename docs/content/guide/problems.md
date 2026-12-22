@@ -1,6 +1,6 @@
 # Problems
 
-When something goes wrong **inside rendimiento itself**, it shows up on the **Problems** page (in the top bar, with the number of open problems). Examples: a push whose `rendimiento.yaml` was rejected, an alert email that could not be sent, a DNS or GitHub call that failed, an add-on that would not sync.
+When something goes wrong **inside rendimiento itself**, it shows up on the **Problems** page (in The plaza, with the number of open problems). Examples: a push whose `rendimiento.yaml` was rejected, an alert email that could not be sent, a DNS or GitHub call that failed, an add-on that would not sync.
 
 Outages of your apps are not problems: they're on each app's [Reliability tab](reliability.md).
 
@@ -45,7 +45,7 @@ When a page of rendimiento cannot be shown, it says what happened, why it may ha
 
 - **This page does not exist**: an address no page has, or an app, run or request that is not there. It suggests an app with a close name when there is one, says which page you came from, and offers *Go to Apps* and *Back*.
 - **You have no access to this page**: it exists, but your account has no entry to it. It says which organization you are in.
-- **Something failed showing this page**: the interface itself failed. The top bar and menu stay; *Try again* draws the page again, and *Tell the team* opens [the page for writing to the team](comentarios.md) with the page and a short code already written.
+- **Something failed showing this page**: the interface itself failed. The bar stays; *Try again* draws the page again, and *Tell the team* opens [the page for writing to the team](comentarios.md) with the page and a short code already written.
 - **rendimiento does not answer**: your connection, or the platform updating (under a minute). It tries again every 5 seconds and comes back to the page when it answers.
 
 Each one shown is recorded here once, grouped by kind and page, with the page the person came from and the interface's version (and, for a page that failed, its error): *page not found*, *page refused: no access*, *a page failed to show*, *the UI could not reach rendimiento* (recorded once it answers again). Who saw it is not kept. A broken link shows here the same day: fix the link, or dismiss the problem.

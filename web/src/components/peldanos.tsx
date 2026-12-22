@@ -166,7 +166,7 @@ export function TablaPeldanos({ app, vista, onQuitar }: { app: App; vista?: Peld
       <p className="small muted" style={{ margin: 0 }}>
         {t("Each step runs from a rung of the branch and on every rung above it. A step above the branch's rung waits, and runs in the same run when the branch climbs. A step on request (mode: manual) never runs by itself: someone asks for it on a branch's run. Change it in rendimiento.yaml with")} <code>from:</code> {t("and")} <code>mode:</code>.
       </p>
-      <table className="abiertas-tabla peldanos-tabla">
+      <div className="table-wrap"><table className="abiertas-tabla peldanos-tabla">
         <thead>
           <tr>
             <th>{t("Step")}</th>
@@ -200,7 +200,7 @@ export function TablaPeldanos({ app, vista, onQuitar }: { app: App; vista?: Peld
             );
           })}
         </tbody>
-      </table>
+      </table></div>
     </div>
   );
 }
@@ -322,7 +322,7 @@ function Simulador({ name }: { name: string }) {
             {t("It would run {ran} of the {all} that every step takes.", { ran: duracion(sim.segCorre), all: duracion(sim.segTodo) })}
             {(sim.sinDatos ?? []).length > 0 && " " + t("No history yet for {steps}.", { steps: (sim.sinDatos ?? []).join(", ") })}
           </p>
-          <table className="abiertas-tabla">
+          <div className="table-wrap"><table className="abiertas-tabla">
             <thead><tr><th>{t("Step")}</th><th>{t("What it does")}</th><th>{t("Median")}</th></tr></thead>
             <tbody>
               {sim.filas.map((f) => (
@@ -337,7 +337,7 @@ function Simulador({ name }: { name: string }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </>
       )}
     </div>

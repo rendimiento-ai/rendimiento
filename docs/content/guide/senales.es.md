@@ -27,7 +27,7 @@ Un `POST https://rendimiento.ai/api/senales` por semana (unas horas antes o desp
 - Los conteos de `semana` son de los últimos siete días; `apps` y `agentes_con_llave` son cuántos hay ahora.
 - `personas` es un rango (`1-5`, `6-20`, `21-100`, `100+`), así que nunca se sabe el tamaño exacto de un equipo.
 
-Los operadores ven la próxima señal **tal como saldría** en **Miembros → Lo que rendimiento manda**.
+Los operadores ven la próxima señal **tal como saldría** en **Números → Señales de vida**.
 
 ## Qué nunca se manda {#what-never-goes}
 
@@ -35,7 +35,7 @@ Nombres de aplicaciones, repositorios, ramas o dominios; usuarios de GitHub, cor
 
 ## Apagarlas {#turning-them-off}
 
-- **Miembros → Lo que rendimiento manda → Apagar** (los operadores de la plataforma), o desde la campana, que se lo recuerda a los operadores hasta que uno de ellos dice **De acuerdo** (su renglón abre la página de Señales, con el interruptor).
+- **Números → Señales de vida → Apagar señales** (los operadores de la plataforma), o desde la campana, que se lo recuerda a los operadores hasta que uno de ellos dice **De acuerdo** (su renglón abre la página de Señales, con el interruptor).
 - `SENALES=off` en el entorno las apaga para siempre, diga lo que diga la página.
 
 ## Qué hace rendimiento.ai con ellas {#what-rendimiento-ai-does-with-them}

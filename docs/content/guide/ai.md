@@ -26,11 +26,11 @@ Spending is measured from the tokens each provider reports and the model's list 
 
 Some apps' code and logs should never reach a model outside this installation. Mark such an app **Its data does not leave** in its **Settings**, or with `ai: soloLocal: true` in its [`rendimiento.yaml`](spec.md#ai); either is enough. Then:
 
-- **Agent keys** say where their model runs: **outside** (Claude, ChatGPT, another company's model: the default, and every key made before this) or **internal** (a model running in this installation). Choose it when making the key, or change it on **Ruta → Keys**. A key of a model outside does not see the app: not in `apps_listar` (which names it under `solo_local`, so the agent knows why), not its runs, logs, entries, encargos or its code through git. It is told the app is seen only by agents with a local model.
+- **Agent keys** say where their model runs: **outside** (Claude, ChatGPT, another company's model: the default, and every key made before this) or **internal** (a model running in this installation). Choose it when making the key, or change it on **Ruta → Journal → Access keys**. A key of a model outside does not see the app: not in `apps_listar` (which names it under `solo_local`, so the agent knows why), not its runs, logs, entries, encargos or its code through git. It is told the app is seen only by agents with a local model.
 - **The platform's agents** that read it (the diagnostician, *al día*, the estimator, conversations about its entries) answer with the local model, whatever the organization or the agent chose. Without a local model (`AI_LOCAL_URL`) they do not run for it, and say why. The coding agent uses tools, which the local model does not, so it does not take the app's encargos and says so.
 - **Each agent's model:** on the AI page, each agent's drawer has **This agent's model**: the organization's, the local model, your key or the platform's. It changes which model thinks for that agent, never for an app whose data does not leave.
 
-**Environment → What leaves here** shows, under **What AI sees**, each agent's model and each active agent key with the apps it sees.
+**Infrastructure → Network and services** shows, in **What leaves here**, under **What AI sees**, each agent's model and each active agent key with the apps it sees.
 
 ## Escalating new failures {#escalating-new-failures}
 
@@ -48,7 +48,7 @@ The newest day is a **scoreboard**: four numbers that count up as the page opens
 
 ## The AI page {#the-ai-page}
 
-The page is in tabs, each one a single question; the address follows the tab (`/ia?tab=modelo`). Above, the town hangs a weaving for each agent that is on (up to three).
+The page (**AI agents**, under Apps) is in tabs, each one a single question; the address follows the tab (`/ia?tab=modelo`). Above, the town hangs a weaving for each agent that is on (up to three).
 
 - **Summary:** who answers now (and, if the chosen one cannot, why the local model answers instead), whether failed runs are explained and how many new failures went to a stronger model this month, what was spent of each cap, what the coding agent does by itself, and who changed it last. Under it, **What it asks of you**: permissions an agent asks for and questions the coding agent waits on (answered in the Ruta), or that the coding agent is off. Then **Try it**: ask a question and see who answered, the tokens, the cost and, if it fell back, why (collaborators).
 - **The model:** who answers, who answers new failures (and how many times a month), and the monthly cap. Each choice is a card that says what it costs and whether it can be used now (a missing key, a $0 allowance).

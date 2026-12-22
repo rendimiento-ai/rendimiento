@@ -286,7 +286,7 @@ export function NewApp() {
                 {sinGitHub && !conOtras && (
                   <div className="alert info">
                     {t("No forja is connected yet.")}{" "}
-                    <a href="/environment#forjas">{t("Connect GitHub, GitLab or Bitbucket in Environment")}</a>{t(", then reload this page.")}
+                    <a href="/environment?parte=conexiones#forjas">{t("Connect GitHub, GitLab or Bitbucket in Environment")}</a>{t(", then reload this page.")}
                   </div>
                 )}
                 {installs && !sinGitHub && installs.installations.length === 0 && installs.connectable.length === 0 && !session.appPrefix && (

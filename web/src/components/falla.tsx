@@ -11,6 +11,7 @@ import { api, ApiError } from "../api";
 import { ErrorBox } from "./ui";
 import { Dibujo } from "./navegacion";
 import { t } from "../i18n";
+import { Pueblo } from "../cotija/Pueblo";
 
 export type ClaseFalla = "not_found" | "forbidden" | "crashed" | "unreachable";
 
@@ -88,12 +89,20 @@ function FallaPagina({ clase, dibujo, titulo, porque, sabido, botones, codigo }:
 }) {
   return (
     <section className="falla-pagina" data-falla={clase} role={clase === "crashed" || clase === "unreachable" ? "alert" : undefined}>
+      <div className="hero24">
+        <h1>{titulo}</h1>
+        <p className="falla-porque">{porque}</p>
+        {/* The town with no flags up: nothing to celebrate here. */}
+        <Pueblo flags={0} />
+      </div>
+      <div className="card falla-que">
       {dibujo}
-      <h1>{titulo}</h1>
-      <p className="falla-porque">{porque}</p>
+      <div>
       {sabido.length > 0 && <ul className="falla-sabido">{sabido.map((s, i) => <li key={i}>{s}</li>)}</ul>}
       <div className="falla-botones">{botones}</div>
       <span className="falla-codigo">{codigo}</span>
+      </div>
+      </div>
     </section>
   );
 }

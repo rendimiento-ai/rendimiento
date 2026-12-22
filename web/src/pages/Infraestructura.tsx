@@ -331,7 +331,7 @@ function ParteCapacidad({ r, cap, ci, onSaved }: { r: EnvReport; cap?: CapacityV
       {almacen.length > 0 && (
         <Panel titulo={t("Storage and backups")}>
           {almacen.map((c) => (
-            <Link key={c.id} className="infra24-renglon" to="/environment">
+            <Link key={c.id} className="infra24-renglon" to="/environment?parte=respaldos">
               <Trazo de={c.id === "storage" ? "capas" : "disco"} />
               <div><h3>{c.name}</h3><p>{c.summary}</p></div>
               <SelloRevision c={c} />
@@ -365,7 +365,7 @@ function Red({ r }: { r: EnvReport }) {
             <details className="infra24-pliegue">
               <summary>{t("Outside")} · {tn(afuera.length, "{n} provider", "{n} providers")}</summary>
               {afuera.length > 0 ? lista(afuera) : <p>{t("Nothing external")}</p>}
-              <Link className="infra24-enlace" to="/environment">{t("Review the connections")}<Trazo de="ir" /></Link>
+              <Link className="infra24-enlace" to="/environment?parte=conexiones">{t("Review the connections")}<Trazo de="ir" /></Link>
             </details>
           </>
         )}

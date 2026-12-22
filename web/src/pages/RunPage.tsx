@@ -20,6 +20,9 @@ import { SoloAbrir } from "../components/solo-abrir";
 import { ProbadaCorriendo } from "../components/probada-corriendo";
 import { Fijadas } from "../components/fijadas";
 import { SeguridadDeCopia, SeguridadDeRun } from "../components/seguridad";
+import { Cifras24, G24, Volver24 } from "../cotija/Piezas24";
+import { Pueblo } from "../cotija/Pueblo";
+import "../cotija/una-app24.css";
 
 /** A run's page: why it failed, its steps with when each ran, live as they go, and the log of the step chosen. */
 export function RunPage() {
@@ -118,23 +121,41 @@ function RunDetail({ name, runId }: { name: string; runId: number }) {
 
   // The page is about the run: one that is not there, or not for this account, is a page of its own.
   if (error) return <Falla error={error} reintentar={() => { setError(undefined); setVuelta((v) => v + 1); }} />;
-  if (!run) return <EsqCosa volver acciones cuerpo="pasos" />;
+  if (!run) return <div className="una-app24"><EsqCosa flor cuerpo="pasos" /></div>;
   const step = run.steps?.find((s) => s.id === selected);
+  // One that failed before its first step says why below, once, and has no figures to carry its duration.
+  const sinPasos = !run.steps?.length && run.status === "failed" && !!run.message;
   const registro = esperaNodo(step ? logs[step.id] : undefined);
 
   return (
-    <>
-      <p className="small"><Link to={volverA}>{t("← {name} runs", { name })}</Link></p>
-      <div className="row between">
-        <div className="row">
+    <div className="ropa-pz24 una-app24 corrida-app24">
+      <div className="hero24 cabeza-app24">
+        <Volver24 a={volverA}>{t("{name} runs", { name })}</Volver24>
+        <div className="nombre-app24">
           <h1 data-listo="">{t("Run #{n}", { n: run.id })}</h1>
           {run.status === "succeeded" && run.dry?.failed
             ? <span className="badge warn" id="paso-con-aviso">{t("Passed, with a warning")}</span>
             : <RunBadge status={run.status} />}
         </div>
-        {(run.status === "running" || run.status === "queued") && (
-          <Cancelar id={run.id} />
-        )}
+        <p>{(!sinPasos && run.message) || (run.deploy ? t("It deploys if it passes.") : t("It only tests: it deploys nothing."))}</p>
+        <div className="datos-app24">
+          <span><G24 de="branch" />{app ? <Rama repo={app.repo} forja={app.forja} branch={run.branch} className="" /> : run.branch}</span>
+          <span><G24 de="commit" /><span className="mono">{run.sha.slice(0, 7)}</span></span>
+          <span>{timeAgo(run.createdAt)}</span>
+          {sinPasos && run.startedAt && <span><G24 de="reloj" />{duration(run.startedAt, run.finishedAt)}</span>}
+        </div>
+        {/* The kite flies while the run goes and when it passed; when it failed there is none. */}
+        <Pueblo motivo="papalote" flags={run.status === "failed" || run.status === "cancelled" ? 0 : 1} />
+      </div>
+      <div className="card estado-app24">
+        <div>
+          <strong>{t(run.event)}</strong>
+          <span className="small muted">
+            {run.deploy ? t("deploys on success") : t("build only")}
+            {!!run.retries && ` · ${tn(run.retries, "retried once", "retried {n} times")}`}
+          </span>
+        </div>
+        {(run.status === "running" || run.status === "queued") && <Cancelar id={run.id} />}
         {run.status === "failed" && (
           <div className="row" style={{ gap: 8 }}>
             <Retry run={run} app={app} onRetried={(r) => setRun((cur) => ({ ...cur, ...r }))} />
@@ -142,13 +163,6 @@ function RunDetail({ name, runId }: { name: string; runId: number }) {
           </div>
         )}
       </div>
-      <p className="sub">
-        <span className="mono">{run.sha.slice(0, 7)}</span> {t("on")} <strong>{app ? <Rama repo={app.repo} forja={app.forja} branch={run.branch} className="" /> : run.branch}</strong> · {t(run.event)}
-        {run.deploy ? ` · ${t("deploys on success")}` : ` · ${t("build only")}`} · {timeAgo(run.createdAt)}
-        {run.startedAt && ` · ${duration(run.startedAt, run.finishedAt)}`}
-        {run.message && ` · ${run.message}`}
-        {!!run.retries && ` · ${tn(run.retries, "retried once", "retried {n} times")}`}
-      </p>
       <AhorroLinea run={run} />
       <Escalera run={run} app={app} onChange={(r) => setRun((cur) => ({ ...cur, ...r }))} />
 
@@ -163,32 +177,32 @@ function RunDetail({ name, runId }: { name: string; runId: number }) {
         <ProbarIntegracion key={run.id} run={run} app={app} />}
 
       {run.steps?.length ? (
-        <div className="ejecucion">
-          <Pasos run={run} antes={antes} selected={selected} onSelect={(id) => { anotar("select_step"); setSelected(id); }} />
-          {step && (
-            <div className="ejecucion-registro">
-              <div className="row">
-                <strong>{step.id}</strong>
-                <RunBadge status={step.status} />
-                <span className="small muted">{duration(step.startedAt, step.finishedAt)}</span>
-                {(step.tries ?? 1) > 1 && <span className="badge">{t("try {n}", { n: step.tries! })}</span>}
-                {(run.stumbles?.[step.id] ?? 0) >= (run.flakyAfter ?? 3) && (
-                  <span className="badge warn" title={t("It failed and then passed on the same commit {n} times in 30 days: retrying hides it, fixing it does not.", { n: run.stumbles![step.id] })}>{t("flaky")}</span>
-                )}
-                {step.digest && <span className="mono small muted" title={step.digest}>{step.digest.slice(0, 19)}…</span>}
-                <span style={{ flex: 1 }} />
-                {firstError(logs[step.id]) >= 0 && (
-                  <button className="small" onClick={() => { follow.current = false; logRef.current?.querySelector(".err")?.scrollIntoView({ block: "center", behavior: "smooth" }); }}>{t("Jump to the error")}</button>
-                )}
-              </div>
-              {step.message && step.status !== "succeeded" && step.status !== "reused" && step.status !== "waiting" && <div className="alert">{step.message}</div>}
-              {step.status === "running" && registro.snapshot && <EsperaNodo snapshot={registro.snapshot} />}
-              <Registro text={registro.text} innerRef={logRef} onScroll={(near) => { follow.current = near; }}
-                empty={step.status === "waiting" ? step.message ?? t("It waits for a higher rung of the branch.") : step.status === "pending" ? t("Waiting to start…") : step.status === "skipped" ? t("Skipped.") : step.status === "reused" ? t("Nothing in this service changed, so it was not rebuilt: ") + (step.message ?? "") : t("No output yet.")} />
+        <div className="ejecucion card">
+          <CifrasRun run={run} />
+          <Pasos run={run} antes={antes} selected={selected} onSelect={(id) => { anotar("select_step"); setSelected((cur) => (cur === id ? "" : id)); }} registro={step && (
+          <div className="ejecucion-registro">
+            <div className="row">
+              <strong>{step.id}</strong>
+              <RunBadge status={step.status} />
+              <span className="small muted">{duration(step.startedAt, step.finishedAt)}</span>
+              {(step.tries ?? 1) > 1 && <span className="badge">{t("try {n}", { n: step.tries! })}</span>}
+              {(run.stumbles?.[step.id] ?? 0) >= (run.flakyAfter ?? 3) && (
+                <span className="badge warn" title={t("It failed and then passed on the same commit {n} times in 30 days: retrying hides it, fixing it does not.", { n: run.stumbles![step.id] })}>{t("flaky")}</span>
+              )}
+              {step.digest && <span className="mono small muted" title={step.digest}>{step.digest.slice(0, 19)}…</span>}
+              <span style={{ flex: 1 }} />
+              {firstError(logs[step.id]) >= 0 && (
+                <button className="small" onClick={() => { follow.current = false; logRef.current?.querySelector(".err")?.scrollIntoView({ block: "center", behavior: "smooth" }); }}>{t("Jump to the error")}</button>
+              )}
             </div>
-          )}
+            {step.message && step.status !== "succeeded" && step.status !== "reused" && step.status !== "waiting" && <div className="alert">{step.message}</div>}
+            {step.status === "running" && registro.snapshot && <EsperaNodo snapshot={registro.snapshot} />}
+            <Registro text={registro.text} innerRef={logRef} onScroll={(near) => { follow.current = near; }}
+              empty={step.status === "waiting" ? step.message ?? t("It waits for a higher rung of the branch.") : step.status === "pending" ? t("Waiting to start…") : step.status === "skipped" ? t("Skipped.") : step.status === "reused" ? t("Nothing in this service changed, so it was not rebuilt: ") + (step.message ?? "") : t("No output yet.")} />
+          </div>
+          )} />
         </div>
-      ) : run.status === "failed" && run.message ? (
+      ) : sinPasos ? (
         <div className="alert" role="alert">
           <strong>{t("Nothing was built.")}</strong> {run.message}
           <div className="small" style={{ marginTop: 6 }}>{t("Fix the file and push again; the app keeps running its current release.")}</div>
@@ -200,7 +214,32 @@ function RunDetail({ name, runId }: { name: string; runId: number }) {
       <SeguridadDeCopia run={run} app={app} name={name} onHecho={() => recargar()} />
       <SeguridadDeRun run={run} app={app} name={name} />
       <Fijadas run={run} app={app} name={name} />
-    </>
+    </div>
+  );
+}
+
+/** The run in four figures: how long, its steps done, how many went side by side and on how many nodes. */
+function CifrasRun({ run }: { run: Run }) {
+  const steps = run.steps ?? [];
+  const anda = run.status === "running";
+  const [, tic] = useState(0);
+  useEffect(() => {
+    if (!anda) return;
+    const id = setInterval(() => tic((n) => n + 1), 1000);
+    return () => clearInterval(id);
+  }, [anda]);
+  const corren = steps.filter((s) => s.status === "running");
+  // Each start against what was still running then: the most at once.
+  const T = (x?: string) => (x ? new Date(x).getTime() : Infinity);
+  const juntos = Math.max(0, ...steps.filter((s) => s.startedAt).map((s) => steps.filter((o) => o.startedAt && T(o.startedAt) <= T(s.startedAt) && T(o.finishedAt) > T(s.startedAt)).length));
+  const nodos = new Set((anda ? corren : steps).flatMap((s) => (s.lugares ?? []).map((l) => l.nodo)));
+  return (
+    <Cifras24 nombre={t("The run in figures")} cifras={[
+      { de: "reloj", color: "arena", nombre: t("Duration"), n: run.startedAt ? duration(run.startedAt, run.finishedAt) : "—" },
+      { de: "check", color: "nopal", nombre: t("Steps done"), n: t("{n} of {total}", { n: steps.filter((s) => s.status === "succeeded" || s.status === "reused").length, total: steps.length }) },
+      { de: "paralelo", color: "anil", nombre: t("Side by side"), n: anda ? t("{n} now", { n: corren.length }) : t("up to {n}", { n: juntos }) },
+      { de: "server", color: "maiz", nombre: anda ? t("Active nodes") : t("Nodes"), n: nodos.size || "—" },
+    ]} />
   );
 }
 
@@ -274,6 +313,8 @@ function firstError(text?: string) {
 
 /** A step's log with line numbers, its error lines marked and its groups as headings. */
 function Registro({ text, empty, innerRef, onScroll }: { text?: string; empty: string; innerRef: React.RefObject<HTMLDivElement | null>; onScroll: (nearBottom: boolean) => void }) {
+  // Another view of the steps mounts the log again: it opens at its end, as it does the first time.
+  useEffect(() => { if (innerRef.current) innerRef.current.scrollTop = innerRef.current.scrollHeight; }, []);
   const lines = formatLog(text).replace(/\n$/, "").split("\n");
   return (
     <div className="reg" role="log" aria-label={t("Step log")} ref={innerRef}

@@ -60,10 +60,10 @@ flowchart LR
 | Publicar un cambio | construye solo lo que cambió, ejecuta las pruebas, marca la confirmación en GitHub y despliega sin interrupciones | [Construcciones](guide/builds.md) |
 | Deshacer una versión | revierte a cualquier versión anterior (las imágenes quedan fijadas por su huella) | [Aplicaciones](guide/apps.md#rollback) |
 | Usar una base de datos | `needs: [postgres]` ejecuta una para la aplicación e inyecta `DATABASE_URL` | [Necesidades](guide/needs.md) |
-| Llamar a otro servicio | la [pestaña Servicios](guide/needs.md#the-services-catalog) muestra cada servicio, su dirección y un fragmento listo para pegar | [Necesidades](guide/needs.md) |
-| Instalar programas en el clúster | la pestaña Complementos instala paquetes de Helm o manifiestos desde git, muestra cada cambio antes de aplicarlo y puede asumir el control de lo que ya está en ejecución | [Complementos](guide/addons.md) |
+| Llamar a otro servicio | la [página Servicios](guide/needs.md#the-services-catalog) muestra cada servicio, su dirección y un fragmento listo para pegar | [Necesidades](guide/needs.md) |
+| Instalar programas en el clúster | la página Complementos instala paquetes de Helm o manifiestos desde git, muestra cada cambio antes de aplicarlo y puede asumir el control de lo que ya está en ejecución | [Complementos](guide/addons.md) |
 | Mantener las dependencias al día | el complemento Renovate abre solicitudes de actualización que rendimiento construye y comprueba | [Renovate](guide/renovate.md) |
-| Saber si el clúster está sano | la pestaña Entorno comprueba cada dependencia y cada nodo | [Recorrido](start/tour.md#environment) |
+| Saber si el clúster está sano | la página Entorno comprueba cada dependencia y cada nodo | [Recorrido](start/tour.md#environment) |
 
 !!! note "Este libro es parte del código"
     Vive en [`docs/`](https://github.com/rendimiento-ai/rendimiento/tree/main/docs) del repositorio y lo despliega rendimiento mismo, a partir de su propio `rendimiento.yaml`, en la red doméstica (su dirección está en la página Servicios). Si cambia el código, cambie el libro en la misma solicitud de incorporación. El código, el libro y las bibliotecas están bajo la [Licencia Apache 2.0](https://github.com/rendimiento-ai/rendimiento/blob/main/LICENSE). El [mapa del código](reference/code-map.md) se vuelve a generar a partir del código en cada construcción, así que nunca está desactualizado.
