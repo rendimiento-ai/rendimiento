@@ -3,3 +3,5 @@
 - **An app's page:** six tabs; the Work board has its own, and Settings is grouped.
 - **On a phone:** the log, the use of the interface, the bitácora's filters, the problems' figures and an app's sections take much less room, and nothing is cut at the side.
 - **Links in their place:** Security has a place in The plaza and in the search; the señales de vida and the use of the interface live only under Numbers, no longer in Members too; Infrastructure lists only its own pages (Services is under Apps, Add-ons under Environment); the search calls each page what the menu calls it.
+- **Environment, Infrastructure, Services and the market on a phone:** add-ons, market stalls and letters are compact rows, «What leaves here» is a list instead of a table cut by the edge, and the «new» mark never pushes the bar to another row. Storage and connections in Infrastructure open their own section of Environment.
+- **An app's header:** it says what happens: paused, a version on its way in, or a library whose last run failed. On a phone the folded sections say when another one needs a look.

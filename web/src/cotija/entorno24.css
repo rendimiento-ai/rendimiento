@@ -928,6 +928,132 @@
     flex: 1 1 130px;
   }
 }
+/* On a phone: rows keep their mark at the side, and the workshop's cards say the same in half the height. */
+@media (max-width: 560px) {
+  .pagina24 .renglon-entorno24,
+  .pagina24 .pliegue-entorno24 > summary {
+    flex-wrap: nowrap;
+  }
+  .renglon-entorno24 > div,
+  .pliegue-entorno24 > summary > :first-child {
+    min-width: 0;
+    flex: 1;
+  }
+  .aviso-entorno24 > .ir-entorno24 {
+    margin-left: 35px;
+  }
+  .pagina24 .filtros-entorno24 button {
+    text-align: center;
+    justify-content: center;
+  }
+  .datos-entorno24 dd small {
+    text-wrap: balance;
+  }
+  .hoja-entorno24 .field,
+  .hoja-entorno24 .field input {
+    width: 100%;
+    max-width: none !important;
+    box-sizing: border-box;
+  }
+  :is(.caja-entorno24, .dentro-entorno24) .env-check {
+    padding: 12px 0;
+    border-radius: 0;
+  }
+  .caja-entorno24 > .env-check:first-child {
+    padding-top: 0;
+  }
+  :is(.caja-entorno24, .dentro-entorno24) .env-check > .row:has(.abre-entorno24:only-child) {
+    flex-wrap: nowrap;
+  }
+  :is(.caja-entorno24, .dentro-entorno24) .env-check > .row > .row:first-child {
+    flex: 1 1 200px;
+    flex-direction: row-reverse;
+    justify-content: space-between;
+  }
+  :is(.caja-entorno24, .dentro-entorno24) .env-check > .row > .row:last-child:empty {
+    display: none;
+  }
+  .cartas-entorno24 {
+    gap: 12px;
+  }
+  .pagina24 .carta-entorno24 {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 2px 12px;
+    padding: 14px;
+  }
+  .carta-entorno24 > .fila-entorno24 {
+    display: contents;
+  }
+  .carta-entorno24 > .fila-entorno24 > :first-child {
+    grid-area: 1 / 1 / 3 / 2;
+  }
+  .carta-entorno24 > .fila-entorno24 > :last-child {
+    grid-area: 3 / 3;
+    margin-top: 8px;
+  }
+  .pagina24 .carta-entorno24 h3 {
+    grid-area: 1 / 2 / 2 / 4;
+    margin: 0;
+    font-size: 20px;
+  }
+  .carta-entorno24 p {
+    grid-area: 2 / 2 / 3 / 4;
+    margin: 0;
+    font-size: 14px;
+  }
+  .carta-entorno24 b {
+    grid-area: 3 / 1 / 4 / 3;
+    margin-top: 8px;
+    padding: 0;
+  }
+}
+@media (max-width: 360px) {
+  :is(.caja-entorno24, .dentro-entorno24) .env-check > .row > .row:first-child {
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    gap: 6px !important;
+  }
+  .datos-entorno24 > div {
+    grid-template-columns: 98px minmax(0, 1fr);
+  }
+  .pagina24 .renglon-entorno24,
+  .pagina24 .pliegue-entorno24 > summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .pagina24 .renglon-entorno24 {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .renglon-entorno24 > :last-child {
+    grid-area: 1 / 3;
+  }
+  .pliegue-entorno24 > summary::after {
+    grid-area: 1 / 2;
+  }
+  .renglon-entorno24 > .ficha-entorno24 {
+    grid-area: 2 / 2;
+    justify-self: start;
+  }
+  .pliegue-entorno24 > summary > .ficha-entorno24 {
+    grid-area: 2 / 1;
+    justify-self: start;
+  }
+  .conexion-entorno24 + .ficha-entorno24 {
+    margin-left: 48px;
+  }
+  .aviso-entorno24 > .mas-entorno24 {
+    margin-left: 35px;
+  }
+  .carta-entorno24 > .fila-entorno24 > :last-child {
+    grid-area: 3 / 2 / 4 / 4;
+    justify-self: start;
+  }
+  .carta-entorno24 b {
+    grid-area: 4 / 2 / 5 / 4;
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-motion="off"]) .colibri-entorno24 {
     animation: colibri-entorno24 7s ease-in-out infinite;

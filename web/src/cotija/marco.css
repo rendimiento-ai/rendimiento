@@ -523,6 +523,25 @@
 .grupos24 .nav-count {
   margin-left: 3px;
 }
+/* No room for it beside the name: it rides on the name's corner, and the bar keeps its rows. */
+@media (max-width: 360px), (min-width: 781px) and (max-width: 1400px) {
+  .grupos24 > a,
+  .grupos24 > .grupo24 > button {
+    position: relative;
+  }
+  .grupos24 > a > .nav-count,
+  .grupos24 > .grupo24 > button > .nav-count {
+    position: absolute;
+    top: -4px;
+    right: -2px;
+    margin: 0;
+    min-width: 15px;
+    height: 15px;
+    padding: 0 4px;
+    font-size: 9.5px;
+    line-height: 15px;
+  }
+}
 .grupo24 > div a:has(.nav-count) {
   display: flex;
   align-items: center;
