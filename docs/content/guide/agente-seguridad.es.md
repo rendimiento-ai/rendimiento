@@ -51,4 +51,4 @@ Una aplicación cuya versión no pasa su verificación pasa sola a otro agente, 
 
 ## La página {#the-page}
 
-**Seguridad** (`/seguridad`) lista primero los avisos abiertos: cada uno con su gravedad, el paquete y las versiones afectadas, su identificador y sus alias, la versión que lo arregla, sus aplicaciones con sus estados, y los botones. Un administrador puede descartar un aviso diciendo por qué no aplica (**No aplica**); la razón se guarda con quién y cuándo. **Mostrar las de los últimos 30 días** agrega las cerradas.
+**Seguridad** (`/seguridad`, en La Plaza) lista primero los avisos abiertos: cada uno con su gravedad, el paquete y las versiones afectadas, su identificador y sus alias, la versión que lo arregla, sus aplicaciones con sus estados, y los botones. Un administrador puede descartar un aviso diciendo por qué no aplica (**No aplica**); la razón se guarda con quién y cuándo. **Mostrar las de los últimos 30 días** agrega las cerradas.

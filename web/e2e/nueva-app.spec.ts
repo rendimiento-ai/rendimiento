@@ -48,7 +48,7 @@ for (const ejemplo of ejemplos) {
         // examples took five minutes). A link only the first tab has is
         // opened by its address, and so is the open tab's own: it turns
         // into the section last seen in it.
-        const enlace = page.locator(`main a[href="${href}"]:not(.app-pestana.on):visible`).first();
+        const enlace = page.locator(`main a[href="${href}"]:not([aria-current]):visible`).first();
         if (await enlace.count()) await enlace.click();
         else await page.goto(href);
         await expect(page).toHaveURL(new RegExp(`${href.replace(/[?.]/g, "\\$&")}$`));

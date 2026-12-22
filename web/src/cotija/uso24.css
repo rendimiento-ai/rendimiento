@@ -152,26 +152,37 @@
     margin-right: 0;
   }
 }
+/* On a phone each page is its name and, under it, its three figures in one line. */
 @media (max-width: 740px) {
   .tiempos24 .met-tabla tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px 10px;
+    padding: 10px 0;
+    margin: 0;
     background: none;
     border: 0;
+    border-bottom: 1px solid var(--line24);
     border-radius: 0;
-    margin-bottom: 14px;
   }
   .tiempos24 .met-tabla td {
-    display: flex;
-    justify-content: space-between;
-    padding: 6px 0;
-    border-bottom: 1px solid var(--line24);
+    display: block;
+    padding: 0;
+    border: 0;
     font-size: 14px;
-    text-align: right;
+    text-align: left;
   }
   .tiempos24 .met-tabla td:first-child {
+    grid-column: 1 / -1;
     font-weight: 700;
   }
+  .tiempos24 .met-tabla td:first-child::before {
+    content: none;
+  }
   .tiempos24 .met-tabla td::before {
+    display: block;
     font: inherit;
+    font-size: 12px;
     font-weight: 400;
     color: var(--muted);
   }

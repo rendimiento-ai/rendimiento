@@ -5,12 +5,11 @@
 // and the page asks for the username and password (encargo 113): they go to the server once and are never kept.
 import { useState } from "react";
 import { ssoApi, type FactorStep } from "../api";
-import { Cielo, Guardapolvo, Techo } from "../components/ambiente";
-import { Colibri } from "../components/ayudante";
 import { PasoFactor } from "../components/segundoFactor";
 import { t } from "../i18n";
 import { entradas, type BookLinks, type SignInOption } from "./Bienvenida";
-import { BarraPublica, conMarca, libroDe } from "./Sitio";
+import { conMarca, libroDe } from "./Sitio";
+import { Entrada24, MarcoPublico } from "../cotija/Publico24";
 
 /** The username and password form of an LDAP directory, and its second factor when it asks for one. */
 function ConDirectorio({ id, name }: { id: number; name: string }) {
@@ -53,17 +52,12 @@ export function Entrar({ book, signIn = [], github, contact, productSite }: { bo
   const sinFactor = signIn.find((g) => g.forja === "oidc" && String(g.id) === params.get("sin-factor"));
   const libro = libroDe(book);
   return (
-    <div className="bienv">
-      <Cielo />
-      <Techo />
-      <BarraPublica nav={<><a href="/">{t("Home")}</a>{libro && <a href={libro}>{t("Book")}</a>}</>}>
-        {productSite && contact && <a className="btn primary" href="/pronto">{t("Ask for access")}</a>}
-      </BarraPublica>
-      <main className="bienv-main bv-entrar">
-        <section className="bv-entrar-tarjeta" aria-labelledby="titulo">
-          <span className="bv-entrar-dibujo" aria-hidden="true"><Colibri size={56} /></span>
-          <h1 id="titulo">{t("Sign in to rendimiento")}</h1>
-          <p className="muted">{t("Only for people who already have access to this installation. Sign in with the account you were added with.")}</p>
+    <MarcoPublico nav={<><a href="/">{t("Home")}</a>{libro && <a href={libro}>{t("Book")}</a>}</>}
+      acciones={productSite && contact && <a className="btn primary" href="/pronto">{t("Ask for access")}</a>}>
+      <Entrada24 volver titulo={t("Sign in to rendimiento")} motivo="llaves" flags={sinFactor ? 1 : 2}
+        texto={t("Only for people who already have access to this installation. Sign in with the account you were added with.")}
+        extra={productSite && <p className="muted">{conMarca(t("Want it on your own hardware? *Install it free*"), (parte) => <a href="/#instalar">{parte}</a>)}</p>}>
+          {!ldap && <h2>{t("Choose how to come in")}</h2>}
           {sinFactor && <div className="bv-entrar-ldap stack" role="alert">
             <h2>{t("Your second factor is missing")}</h2>
             <p className="small">{t("{name} let you in without a second factor, and this installation requires one. Set one up in your account there and try again, or ask whoever runs {name} for help.", { name: sinFactor.host })}</p>
@@ -73,7 +67,7 @@ export function Entrar({ book, signIn = [], github, contact, productSite }: { bo
             {formas.filter((f) => f.key !== `ldap-${ldap?.id}`).map((f, i) => <a key={f.key} className={`btn big${i === 0 && !ldap ? " primary" : ""}`} href={f.href}>{f.label}</a>)}
           </div>
           <div className="bv-entrar-sin">
-            <h2>{t("Don't have access yet?")}</h2>
+            <h3>{t("Don't have access yet?")}</h3>
             {productSite ? (
               <>
                 <p className="muted">{contact
@@ -88,10 +82,7 @@ export function Entrar({ book, signIn = [], github, contact, productSite }: { bo
               </>
             )}
           </div>
-        </section>
-        {productSite && <p className="bv-entrar-pie muted">{conMarca(t("Want it on your own hardware? *Install it free*"), (parte) => <a href="/#instalar">{parte}</a>)}</p>}
-      </main>
-      <Guardapolvo />
-    </div>
+      </Entrada24>
+    </MarcoPublico>
   );
 }

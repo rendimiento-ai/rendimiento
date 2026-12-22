@@ -189,7 +189,8 @@ export function AppPage() {
         <div className={`alert ${app.status.phase === "Error" || app.status.phase === "Degraded" ? "" : "info"}`}>{app.status.message}</div>
       )}
       <VerificationBanner name={name} />
-      <AvisoProteccion name={name} branch={app.defaultBranch} />
+      {/* In full on Today; elsewhere one line that opens, so that each tab starts with its own. */}
+      <AvisoProteccion key={tab === "" ? "hoy" : "otra"} name={name} branch={app.defaultBranch} plegado={tab !== ""} />
       <AppProblems name={name} />
       {tab === "" && <Datos app={app} />}
       <div className="app-vista" key={tab}>

@@ -1,5 +1,4 @@
 import { cloneElement, useState, type ReactElement, type SVGProps } from "react";
-import { Link } from "react-router-dom";
 import { api, session, timeAgo, type PaginaUso, type UsoView } from "../api";
 import { lang, t, tn } from "../i18n";
 import { iconos } from "../cotija/Arte";
@@ -277,7 +276,6 @@ export function UsoPage() {
               {iconos.activity}
             </button>
           </section>
-          <p className="small muted tambien24">{t("Also in")} <Link to="/members">{t("Members")}</Link>{" · "}<Link to="/senales">{t("Señales de vida")}</Link></p>
         </>
       )}
     </div>

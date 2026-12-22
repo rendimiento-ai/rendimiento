@@ -19,7 +19,7 @@ test("missing members never expose another account's role, and setup removal can
   await page.goto("/cuentas#factor");
   await expect(page.locator("#factor")).toBeInViewport();
   await page.goto("/instalacion");
-  await expect(page.locator(".acceso-llave")).toHaveCSS("animation-name", "none");
+  await expect(page.locator("main .flotante").first()).toHaveCSS("animation-name", "none");
   let prompt = "";
   page.once("dialog", async dialog => { prompt = dialog.message(); await dialog.dismiss(); });
   await page.locator(".setup-admins li").filter({ hasText: "luis" }).getByRole("button").click();

@@ -42,7 +42,7 @@ test("the welcome offers the connected forjas, and always a way in", async ({ pa
     expect(await acciones.evaluateAll((els) => els.map((el) => el.getAttribute("href")))).toEqual(c.ve);
     // The closing section offers the same, and the top bar's Sign in goes to the first one.
     await expect(page.locator(".bienv-cierre a.btn[href^='/api/auth/']")).toHaveCount(c.ve.length);
-    await expect(page.locator(".bienv-barra a.btn.primary")).toHaveAttribute("href", c.ve[0]);
+    await expect(page.locator(".marco24 a.btn.primary")).toHaveAttribute("href", c.ve[0]);
   }
   expect(problemas).toEqual([]);
 });
@@ -56,8 +56,8 @@ test("on the product site, the welcome asks for access and invites teams to writ
     await r.fulfill({ response: res, json: { ...(await res.json()), configured: true, github: true, signIn: [], contact: "hola@example.com", productSite: true } });
   });
   await page.goto("/");
-  await expect(page.locator(".bienv-barra a.btn.primary")).toHaveAttribute("href", "/pronto");
-  await expect(page.locator(".bienv-barra a.btn[href='/entrar']")).toBeVisible();
+  await expect(page.locator(".marco24 a.btn.primary")).toHaveAttribute("href", "/pronto");
+  await expect(page.locator(".marco24 a.btn[href='/entrar']")).toBeVisible();
   await expect(page.locator(".bienv-cierre a[href^='mailto:hola@example.com']")).toHaveCount(1);
   await page.goto("/entrar");
   const formas = page.locator(".bv-entrar-formas a.btn[href^='/api/auth/']");
@@ -96,7 +96,7 @@ test("on an installation of one's own, signing in without access only says whom 
     await r.fulfill({ response: res, json: { ...(await res.json()), configured: true, github: true, signIn: [], contact: "hola@example.com" } });
   });
   await page.goto("/");
-  await expect(page.locator(".bienv-barra a[href='/pronto']")).toHaveCount(0);
+  await expect(page.locator(".marco24 a[href='/pronto']")).toHaveCount(0);
   await expect(page.locator(".bv-camino")).toHaveCount(0);
   await context.addCookies([{ name: "sin_acceso", value: "ana%40gitlab.com", url: new URL("/pronto", baseURL).href }]);
   await page.goto("/pronto?sin-acceso");

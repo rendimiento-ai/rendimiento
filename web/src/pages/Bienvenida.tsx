@@ -5,8 +5,8 @@
 // product site (rendimiento.ai, PRODUCT_SITE) shows its own (pages/Sitio.tsx),
 // which borrows the bando and the install scenes from here.
 import { useEffect, useState } from "react";
-import { Cielo, Guardapolvo, MovimientoSwitch, TemaSwitch, Techo } from "../components/ambiente";
-import { LangSwitch, Logo } from "../components/marca";
+import { Logo } from "../components/marca";
+import { MarcoPublico, Paseo24 } from "../cotija/Publico24";
 import { api, timeAgo, type PublicActivity } from "../api";
 import { usePoll } from "../components/ui";
 import { Esqueleto, Hueso } from "../components/esqueleto";
@@ -153,23 +153,10 @@ export function Bienvenida({ book, activity, signIn = [], github }: { book: Book
     { color: "var(--teja)", titulo: t("In Spanish and English"), texto: t("Every page, message and email, by day and by night.") },
   ];
   return (
-    <div className="bienv">
-      <Cielo />
-      <Techo />
-      <header className="bienv-barra">
-        <span className="brand"><Logo /> <span className="brand-name">rendimiento</span></span>
-        <span className="spacer" />
-        <span className="bienv-ajustes">
-          <TemaSwitch />
-          <MovimientoSwitch />
-          <LangSwitch />
-        </span>
-        <a className="btn primary" href={formas[0]?.href ?? "/api/auth/login"}>{t("Sign in")}</a>
-      </header>
-
-      <main className="bienv-main">
-        <section className="bienv-heroe dicc" aria-labelledby="rendir">
-          <div className="dicc-texto">
+    <MarcoPublico nav={<><a href="#como">{t("How it works")}</a><a href="#instalar">{t("Install")}</a>{libro && <a href={libro}>{t("Book")}</a>}</>}
+      acciones={<a className="btn primary" href={formas[0]?.href ?? "/api/auth/login"}>{t("Sign in")}</a>}>
+        <section className="bienv-heroe portada-pu24" aria-labelledby="rendir">
+          <div>
             <div className="dicc-cabeza">
               <h1 id="rendir" lang="es">ren·dir</h1>
               <span className="dicc-fon" lang="es">/ren.ˈdiɾ/</span>
@@ -178,6 +165,16 @@ export function Bienvenida({ book, activity, signIn = [], github }: { book: Book
             <p className="bienv-entrada">
               <b>{t("Make your code yield.")}</b> {t("Connect a GitHub, GitLab or Bitbucket repository and press deploy: rendimiento tests it, builds it and gives it a live HTTPS address. Every push after that is a new release, checked, and ready to roll back.")}
             </p>
+            <div className="bienv-acciones">
+              {botones}
+              {libro && <a className="btn big" href={libro}>{t("Read the book")}</a>}
+            </div>
+          </div>
+          <Paseo24 motivo="monarcas" />
+        </section>
+
+        <section className="bienv-seccion dicc card" aria-label={t("The senses of rendir")}>
+          <div className="dicc-texto">
             <div className="dicc-acepciones" role="group" aria-label={t("The senses of rendir")}>
               {acepciones.map((a, i) => (
                 <button key={a.n} className={`acepcion${sentido === a.n ? " on" : ""}`} aria-pressed={sentido === a.n} style={{ ["--d" as string]: `${i * 150}ms` }}
@@ -194,15 +191,11 @@ export function Bienvenida({ book, activity, signIn = [], github }: { book: Book
             <p className="dicc-pie">
               <b lang="es">rendimiento</b> · {t("what something yields: its performance. Here, what your code yields.")}
             </p>
-            <div className="bienv-acciones">
-              {botones}
-              {libro && <a className="btn big" href={libro}>{t("Read the book")}</a>}
-            </div>
           </div>
           <div className="dicc-dibujo"><Ilustracion n={sentido} /></div>
         </section>
 
-        <section className="bienv-seccion">
+        <section id="como" className="bienv-seccion">
           <h2>{t("How it works")}</h2>
           <ol className="bienv-pasos">
             {pasos.map((p, i) => (
@@ -261,9 +254,7 @@ export function Bienvenida({ book, activity, signIn = [], github }: { book: Book
           </div>
           <p className="small muted">{t("An idea, or something that got in your way?")} <a href="https://rendimiento.ai/comentarios">{t("Write to us")}</a></p>
         </section>
-      </main>
-      <Guardapolvo />
-    </div>
+    </MarcoPublico>
   );
 }
 

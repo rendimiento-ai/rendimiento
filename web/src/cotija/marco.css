@@ -33,6 +33,10 @@
   height: 20px;
   background: url("./papel.svg") left top / 94px 18px repeat-x;
 }
+:root[data-tema] .guirnalda24 {
+  height: auto;
+  background: none;
+}
 .barra24,
 .marca24,
 .acciones24,
@@ -326,6 +330,13 @@
   .grupos24 svg {
     width: 14px;
     height: 14px;
+  }
+  /* Four pages (nobody's operator) fit in one row without their drawings. */
+  .marco24 .grupos24:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(4, auto);
+  }
+  .grupos24:has(> :nth-child(4):last-child) svg {
+    display: none;
   }
   .grupos24 {
     position: relative;

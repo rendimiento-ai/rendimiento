@@ -317,3 +317,15 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/* A permission's three modes in a line of their own on a phone: their words whole. */
+@media (max-width: 560px) {
+  .accesos24 .permisos-fila:not(.cabeza) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .accesos24 .permisos-modo button {
+    padding: 0 6px;
+    justify-content: center;
+    text-align: center;
+    white-space: nowrap;
+  }
+}

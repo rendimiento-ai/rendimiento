@@ -1,0 +1,5 @@
+- **The look:** every page now wears the Cotija design: an app's page, a run's page, Security, and the public ones (the presentation, sign in, ask for access, setup, a public comment). The old bar and the phone's sheet are gone: one bar for all.
+- **A run's page:** its steps as a timeline, by node or as threads, and a step's log opens right under its lane.
+- **An app's page:** six tabs; the Work board has its own, and Settings is grouped.
+- **On a phone:** the log, the use of the interface, the bitácora's filters, the problems' figures and an app's sections take much less room, and nothing is cut at the side.
+- **Links in their place:** Security has a place in The plaza and in the search; the señales de vida and the use of the interface live only under Numbers, no longer in Members too; Infrastructure lists only its own pages (Services is under Apps, Add-ons under Environment); the search calls each page what the menu calls it.

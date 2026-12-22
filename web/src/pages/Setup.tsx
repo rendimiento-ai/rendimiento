@@ -1,4 +1,3 @@
-import { CabeceraAcceso } from "../components/accesos";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, forjasApi, type Forja, type InstallState, type Member } from "../api";
@@ -6,6 +5,7 @@ import { ErrorBox } from "../components/ui";
 import { EsqRenglones } from "../components/esqueleto";
 import { forjaDeLogin, forjaName, forjaSello, forjasDeEntrada, loginEn, type ForjaDeEntrada } from "../forja";
 import { t } from "../i18n";
+import { Entrada24, MarcoPublico } from "../cotija/Publico24";
 
 const pasos = [
   t("The setup token"),
@@ -13,17 +13,17 @@ const pasos = [
   t("Who administers"),
 ];
 
-/** The three steps on the left: done, at hand, or waiting; the second says which forja was connected. */
+/** The three steps, over the one at hand: done, at hand, or waiting; the second says which forja was connected. */
 function Pasos({ actual, conectada }: { actual: number; conectada?: string }) {
   return (
-    <aside className="ld-lista">
+    <ol className="etapas-pu24">
       {pasos.map((p, i) => (
-        <div key={p} className={`ld-item setup-paso${i === actual ? " on" : ""}${i < actual ? " hecho" : ""}`} aria-current={i === actual ? "step" : undefined}>
+        <li key={p} className={`setup-paso${i === actual ? " on" : ""}${i < actual ? " hecho" : ""}`} aria-current={i === actual ? "step" : undefined}>
           <span className="setup-num" aria-hidden="true">{i < actual ? "✓" : i + 1}</span>
-          <span className="ld-nombre">{i === 1 && conectada && i < actual ? t("{forja} connected", { forja: conectada }) : p}</span>
-        </div>
+          <span>{i === 1 && conectada && i < actual ? t("{forja} connected", { forja: conectada }) : p}</span>
+        </li>
       ))}
-    </aside>
+    </ol>
   );
 }
 
@@ -46,26 +46,25 @@ export function Setup() {
   const install = status?.install;
   const actual = !install?.session ? 0 : install.github ? 2 : 1;
   return (
-    <main className="setup">
-      <h1>{t("Set up rendimiento.ai")}</h1>
-      <p className="sub" style={{ marginBottom: 0 }}>{t("One-time step: connect where your code lives, so rendimiento reads your repos, runs CI on every push and opens change requests, and say who administers it.")}</p>
-      <ErrorBox error={err} />
-      <div className="lista-detalle">
+    <MarcoPublico>
+      {/* A sunflower blooms with each step done. */}
+      <Entrada24 titulo={t("Set up rendimiento.ai")} motivo="girasoles" flags={actual + 1} texto={t("One-time step: connect where your code lives, so rendimiento reads your repos, runs CI on every push and opens change requests, and say who administers it.")}>
+        <ErrorBox error={err} />
         <Pasos actual={actual} conectada={install?.github ? "GitHub" : undefined} />
-        <section className="ld-detalle">
+        <section className="setup-panel">
           {!status && err === undefined && <EsqRenglones n={6} />}
           {(status || err !== undefined) && actual === 0 && <PasoFicha command={status?.tokenCommand ?? ""} onDone={load} />}
           {actual === 1 && install && <PasoForja install={install} />}
           {actual === 2 && (
             <div className="stack">
-              <h3 className="ld-h3">{t("Who administers")}</h3>
+              <h2 className="ld-h3">{t("Who administers")}</h2>
               <p style={{ margin: 0 }}>{t("The GitHub App is ready. Sign in with GitHub: you come in first, as administrator, and then add the others.")}</p>
               <div className="setup-pie"><a className="btn primary big" href="/api/auth/login">{t("Sign in with GitHub")}</a></div>
             </div>
           )}
         </section>
-      </div>
-    </main>
+      </Entrada24>
+    </MarcoPublico>
   );
 }
 
@@ -96,7 +95,7 @@ function PasoFicha({ command, onDone }: { command: string; onDone: () => void })
   useEffect(() => { if (token.trim()) enviar(token); }, []);
   return (
     <form className="stack" onSubmit={send}>
-      <h3 className="ld-h3">{t("1. The setup token")}</h3>
+      <h2 className="ld-h3">{t("1. The setup token")}</h2>
       <p style={{ margin: "0 0 8px" }}>{t("Paste the setup token. Get it with:")}</p>
       <pre className="file">{command || "…"}</pre>
       <label className="field">
@@ -111,10 +110,10 @@ function PasoFicha({ command, onDone }: { command: string; onDone: () => void })
 }
 
 const opciones: { forja: Forja; text: string }[] = [
-  { forja: "github", text: "The GitHub App is created with one click (its manifest)." },
-  { forja: "gitlab", text: "gitlab.com or your own, with an OAuth application of your group." },
-  { forja: "bitbucket", text: "Bitbucket Cloud, with an OAuth consumer of your workspace." },
-  { forja: "forgejo", text: "Your own Forgejo or Gitea, with an OAuth2 application." },
+  { forja: "github", text: t("The GitHub App is created with one click (its manifest).") },
+  { forja: "gitlab", text: t("gitlab.com or your own, with an OAuth application of your group.") },
+  { forja: "bitbucket", text: t("Bitbucket Cloud, with an OAuth consumer of your workspace.") },
+  { forja: "forgejo", text: t("Your own Forgejo or Gitea, with an OAuth2 application.") },
 ];
 
 /** Step 2: where the code lives, one card per forja; the one chosen shows what it needs. */
@@ -124,7 +123,7 @@ function PasoForja({ install }: { install: InstallState }) {
   const [forja, setForja] = useState<Forja>(pedida && opciones.some((o) => o.forja === pedida) && puede(pedida) ? pedida : "github");
   return (
     <div className="stack">
-      <h3 className="ld-h3">{t("Where does your code live?")}</h3>
+      <h2 className="ld-h3">{t("Where does your code live?")}</h2>
       <p style={{ margin: 0 }}>{t("Pick one to start. The first administrators come in with it; you can connect the others later from Environment.")}</p>
       <div className="roles-elegir" role="radiogroup" aria-label={t("Where your code lives")}>
         {opciones.map((o) => (
@@ -134,7 +133,7 @@ function PasoForja({ install }: { install: InstallState }) {
               <span className={`forja-sello ${o.forja}`} aria-hidden="true">{forjaSello(o.forja)}</span>
               <strong>{forjaName(o.forja)}</strong>
             </span>
-            <span className="small muted">{puede(o.forja) ? t(o.text) : t("This platform cannot connect it.")}</span>
+            <span className="small muted">{puede(o.forja) ? o.text : t("This platform cannot connect it.")}</span>
           </button>
         ))}
       </div>
@@ -305,14 +304,11 @@ export function PrimerosAdmins({ me }: { me: string }) {
   const fjHosts = forjas.filter((x) => x.forja === "forgejo").map((x) => x.host);
   const mia = forjaDeLogin(me, fjHosts);
   return (
-    <main className="setup acceso-admins">
-      <CabeceraAcceso title={t("The first administrators")}>
-        <p>{t("You come in first, with the account you just authorized. Add the other administrators now or later, in Members.")}</p>
-      </CabeceraAcceso>
-      <div className="lista-detalle">
+    <Entrada24 titulo={t("The first administrators")} motivo="girasoles"
+      texto={t("You come in first, with the account you just authorized. Add the other administrators now or later, in Members.")}>
         <Pasos actual={2} conectada={forjas.find((x) => x.forja === mia)?.label ?? forjaName(mia)} />
-        <section className="ld-detalle">
-          <h3 className="ld-h3">{t("Who administers")}</h3>
+        <section className="setup-panel">
+          <h2 className="ld-h3">{t("Who administers")}</h2>
           {!members && !err && <EsqRenglones n={2} />}
           <ul className="setup-admins">
             {admins.map((m) => (
@@ -347,7 +343,6 @@ export function PrimerosAdmins({ me }: { me: string }) {
               <p style={{ margin: "2px 0 0" }}>{t("The setup token is still the key: without it nobody can pick a forja or become an administrator.")}</p></div>
           </div>
         </section>
-      </div>
-    </main>
+    </Entrada24>
   );
 }

@@ -28,4 +28,7 @@ export default {
   "{n} now": "{n} ahora",
   "up to {n}": "hasta {n}",
   "Active nodes": "Nodos activos",
+  "Choose how to come in": "Elija cómo entrar",
+  "{n} vulnerability to look at": "{n} vulnerabilidad por revisar",
+  "{n} vulnerabilities to look at": "{n} vulnerabilidades por revisar",
 } satisfies Record<string, string>;

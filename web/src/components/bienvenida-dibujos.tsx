@@ -261,15 +261,3 @@ export function Lluvia({ n = 14 }: { n?: number }) {
     </div>
   );
 }
-
-/** A few petals that float around the top of the page. */
-export function Petalos() {
-  const donde: { pos: Record<string, string>; color: string; d: string }[] = [
-    { pos: { left: "8px", top: "150px" }, color: "var(--cempasuchil)", d: "0s" },
-    { pos: { left: "47%", top: "18px" }, color: "var(--rosa)", d: "-1.2s" },
-    { pos: { right: "18px", top: "30px" }, color: "var(--cempasuchil-2)", d: "-2s" },
-    { pos: { left: "42%", bottom: "26px" }, color: "var(--maiz)", d: "-.6s" },
-    { pos: { right: "34%", bottom: "8px" }, color: "var(--cempasuchil)", d: "-2.6s" },
-  ];
-  return <>{donde.map((p, i) => <i key={i} className="bv-petalo" aria-hidden="true" style={{ ...p.pos, background: p.color, animationDelay: p.d }} />)}</>;
-}

@@ -43,6 +43,9 @@ export default {
   "How each one is written": "Cómo se escribe cada quien",
   "GitHub: ana. GitLab: ana@gitlab.com or ana@git.example.com. Bitbucket: ana@bitbucket.org. Forgejo or Gitea: ana@git.example.lan.": "GitHub: ana. GitLab: ana@gitlab.com o ana@git.example.com. Bitbucket: ana@bitbucket.org. Forgejo o Gitea: ana@git.example.lan.",
   // Forgejo or Gitea of one's own (Ruta 112).
+  "The GitHub App is created with one click (its manifest).": "La aplicación de GitHub se crea con un clic (con su manifiesto).",
+  "gitlab.com or your own, with an OAuth application of your group.": "gitlab.com o el suyo propio, con una aplicación OAuth de su grupo.",
+  "Bitbucket Cloud, with an OAuth consumer of your workspace.": "Bitbucket Cloud, con un consumidor OAuth de su espacio de trabajo.",
   "Your own Forgejo or Gitea, with an OAuth2 application.": "Su propio Forgejo o Gitea, con una aplicación OAuth2.",
   "On Forgejo or Gitea: Settings → Applications → Create a new OAuth2 application": "En Forgejo o Gitea: Configuración → Aplicaciones → Crear una nueva aplicación OAuth2",
   "Confidential client: yes. Create it with the account rendimiento will act as; it needs to administer the repositories.": "Cliente confidencial: sí. Créela con la cuenta con la que va a actuar rendimiento; esa cuenta tiene que administrar los repositorios.",

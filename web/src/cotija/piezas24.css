@@ -443,3 +443,12 @@
     flex: 1 1 auto;
   }
 }
+@media (max-width: 440px) {
+  .pagina24 .segmentos-pz24 button {
+    padding: 7px 6px;
+    gap: 6px;
+  }
+  .segmentos-pz24:has(> :nth-child(3)) .glifo24 {
+    display: none;
+  }
+}

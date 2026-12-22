@@ -1091,7 +1091,13 @@
   .ropa-plaza24 .registro-filtros > label:nth-child(5) {
     grid-column: 1 / -1;
   }
+  /* A line of the log in two: when, level, process and app; under them, what it says. */
   .ropa-plaza24 .registro-tabla .registro-fila {
+    display: grid;
+    grid-template-columns: auto auto auto minmax(0, 1fr);
+    align-items: center;
+    padding: 9px 12px;
+    gap: 5px 10px;
     margin: 0;
     border: 0;
     border-top: 1px solid var(--line24);
@@ -1100,23 +1106,39 @@
     box-shadow: none;
   }
   .ropa-plaza24 .registro-tabla .registro-fila td {
-    padding: 8px 14px;
+    display: block;
+    padding: 0;
     border: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ropa-plaza24 .registro-tabla .registro-fila td.registro-mensaje {
+    white-space: normal;
+    grid-column: 1 / -1;
   }
 }
 @media (max-width: 560px) {
   .puestos-plaza24,
   .buzon-plaza24,
   .plaza-filtros-audit {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .plaza-filtros-audit > :nth-child(3) {
+    grid-column: 1 / -1;
   }
   .plaza-filtros-audit > .pildora:nth-last-child(2) {
     grid-column: auto;
     justify-self: stretch;
   }
   .datos-plaza24 {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
+    gap: 8px;
+  }
+  .dato-plaza24 {
+    padding-left: 8px;
+  }
+  .dato-plaza24 strong {
+    font-size: 17px;
   }
   .ropa-plaza24 .bandeja-tarjeta {
     grid-template-columns: minmax(0, 1fr);
@@ -1135,5 +1157,29 @@
     flex-direction: column;
     align-items: flex-start;
     padding: 12px;
+  }
+}
+/* What repairs itself, on a phone: the message and its button; under them, where it comes from and what it closed. */
+@media (max-width: 560px) {
+  .ropa-plaza24 .se-reparan-tabla thead {
+    display: none;
+  }
+  .ropa-plaza24 .se-reparan-tabla tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 2px 10px;
+    padding: 9px 0;
+    border-top: 1px solid var(--line24);
+  }
+  .ropa-plaza24 .se-reparan-tabla td {
+    padding: 0;
+    border: 0;
+  }
+  .ropa-plaza24 .se-reparan-tabla td:first-child {
+    grid-column: 1 / 3;
+  }
+  .ropa-plaza24 .se-reparan-tabla td:last-child {
+    grid-area: 1 / 3 / 3 / 4;
   }
 }

@@ -10,11 +10,8 @@ test("every page in the menu opens", async ({ page, problemas }) => {
     await expect(page.locator("main h1").first()).toBeVisible();
     return page.locator(enlaces).evaluateAll((as) => [...new Set(as.map((a) => a.getAttribute("href") ?? ""))].filter((h) => h.startsWith("/")));
   };
-  // The frame of Apps leads to every page the bar of the others leads to, and to some more.
-  const barra = await menu("/seguridad", "header.topbar a.nav-link, header.topbar a.btn");
   const enlaces = await menu("/", "header.topbar nav a, .secciones24 a");
-  expect(barra.length).toBeGreaterThan(3);
-  expect(enlaces).toEqual(expect.arrayContaining(barra));
+  expect(enlaces.length).toBeGreaterThan(10);
   for (const href of enlaces) {
     await test.step(href, async () => {
       await page.goto(href);
@@ -63,76 +60,22 @@ test("the bell's panel fits a phone's screen", async ({ page, problemas }) => {
   expect(problemas).toEqual([]);
 });
 
-// On a phone the menu is a sheet that always peeks from the bottom, with
-// the pages and their drawings: nothing hides behind a button. Its handle
-// raises it to every page, then to the account; a page's link lowers it.
-// The top bar is one short row, and nothing is wider than the screen.
-test("on a phone the menu is a sheet that peeks from the bottom", async ({ page, problemas }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/seguridad");
-  expect((await page.locator("header.topbar").boundingBox())!.height, "one short row").toBeLessThan(70);
-  await expect(page.locator("header.topbar a.nav-link")).toHaveCount(0);
-  const hoja = page.locator(".menu-hoja");
-  const enlaces = hoja.locator(".menu-hoja-paginas a.nav-link");
-  await expect(enlaces.first()).toBeVisible();
-  await expect(enlaces.first().locator("svg.dibujo")).toBeVisible();
-  const asomada = (await hoja.boundingBox())!;
-  expect(asomada.height, "it peeks").toBeLessThan(130);
-  expect(asomada.y + asomada.height).toBeGreaterThan(840);
-  await hoja.locator(".menu-hoja-agarradera").click();
-  await expect(hoja).toHaveAttribute("data-altura", "1");
-  await hoja.locator(".menu-hoja-agarradera").click();
-  await expect(hoja).toHaveAttribute("data-altura", "2");
-  await expect(hoja.locator(".menu-hoja-cuenta button").last()).toBeInViewport(); // Sign out
-  await hoja.locator(".menu-hoja-paginas a.nav-link[href='/integrar']").click();
-  // That page wears the Cotija v24 frame, without the sheet; back, it peeks again.
-  await expect(hoja).toHaveCount(0);
-  await page.goBack();
-  await expect(hoja, "a page's link lowers it").toHaveAttribute("data-altura", "0");
-  // Dragging it up with a finger raises it; dragging it down lowers it.
-  await page.waitForTimeout(500); // the sheet has finished lowering
-  const caja = (await hoja.boundingBox())!;
-  const arrastra = async (desde: number, hasta: number) => {
-    const x = caja.x + caja.width / 2;
-    await hoja.dispatchEvent("pointerdown", { pointerId: 7, pointerType: "touch", button: 0, clientX: x, clientY: desde, bubbles: true });
-    for (const y of [desde + (hasta - desde) / 3, desde + ((hasta - desde) * 2) / 3, hasta]) {
-      await hoja.dispatchEvent("pointermove", { pointerId: 7, pointerType: "touch", clientX: x, clientY: y, bubbles: true });
-    }
-    await hoja.dispatchEvent("pointerup", { pointerId: 7, pointerType: "touch", clientX: x, clientY: hasta, bubbles: true });
-  };
-  await arrastra(caja.y + 40, caja.y - 30);
-  await expect(hoja, "dragged up").toHaveAttribute("data-altura", "1");
-  await page.waitForTimeout(500);
-  await arrastra(700, 800);
-  await expect(hoja, "dragged down").toHaveAttribute("data-altura", "0");
-  await page.locator("button.topbar-yo").click();
-  await expect(hoja).toHaveAttribute("data-altura", "2");
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-  expect(problemas).toEqual([]);
-});
-
-// On a wide screen each page's name has its drawing beside it.
-test("the top bar's pages have their drawings", async ({ page, problemas }) => {
-  await page.goto("/seguridad");
-  const enlaces = page.locator("header.topbar a.nav-link:has(svg.dibujo)");
-  await expect(enlaces.first()).toBeVisible(); // count() does not wait for the page to load
-  expect(await enlaces.count()).toBeGreaterThan(3);
-  await expect(page.locator(".menu-hoja")).toHaveCount(0);
-  expect(problemas).toEqual([]);
-});
-
-// The operators see what the señales would send, exactly, and turn them
-// off; the notice on the Apps page goes once seen.
+// The operators see what the señales would send, exactly, and turn them off.
 test("the señales: what goes, and the switch", async ({ page, problemas }, info) => {
-  await page.goto("/members");
+  await page.goto("/senales");
   const seccion = page.locator("#senales");
   await expect(seccion.locator("pre")).toContainText('"modo": "local"');
   await expect(seccion.locator("pre")).not.toContainText("prueba"); // no person's name
   const es = info.project.name === "es";
-  await seccion.getByRole("button", { name: es ? "Apagar" : "Turn off" }).click();
-  await expect(seccion).toContainText(es ? "Apagadas aquí" : "Turned off here");
-  await seccion.getByRole("button", { name: es ? "Encender" : "Turn on" }).click();
-  await expect(seccion.getByRole("button", { name: es ? "Apagar" : "Turn off" })).toBeVisible();
+  const apagar = seccion.getByRole("button", { name: es ? "Apagar señales" : "Turn the señales off" });
+  await apagar.click();
+  await expect(seccion).toContainText(es ? "Desactivadas" : "Señales off");
+  await seccion.getByRole("button", { name: es ? "Encender señales" : "Turn the señales on" }).click();
+  await expect(apagar).toBeVisible();
+  // They live there only: Members is about people.
+  await page.goto("/members");
+  await expect(page.locator("main .persona-accesos24").first()).toBeVisible();
+  await expect(page.locator("#senales, main a[href='/uso']")).toHaveCount(0);
   expect(problemas).toEqual([]);
 });
 
@@ -146,7 +89,7 @@ test("the señales page", async ({ page, problemas }, info) => {
   expect(problemas).toEqual([]);
 });
 
-// The colors beside the day/night switch, in the account's menu: a family
+// The colors beside the day/night switch, in the bar: a family
 // and a mode, chosen apart, both kept through a reload; the classic papel
 // picado takes the family away.
 test("the colors and the day/night mode are kept", async ({ page, problemas }, info) => {
@@ -154,16 +97,16 @@ test("the colors and the day/night mode are kept", async ({ page, problemas }, i
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/seguridad");
   const raiz = page.locator("html");
-  const cuenta = page.locator("header.topbar button.cuenta-boton");
-  const boton = page.locator("#menu-cuenta button.tema-boton");
-  await cuenta.click();
+  const boton = page.locator(".acciones24 button.tema-boton");
+  const guirnalda = page.locator(".guirnalda24");
+  await expect(guirnalda).not.toHaveCSS("background-image", "none");
   await boton.click();
   await expect(boton).toHaveAttribute("aria-expanded", "true");
   await page.locator(".tema-panel").getByRole("button", { name: "Sierra" }).click();
   await expect(raiz).toHaveAttribute("data-tema", "sierra");
   await expect(page.locator(".tema-panel")).toBeHidden();
   await expect(page.locator(".tema-franja")).toBeVisible(); // the family's band, in place of the papel picado
-  await expect(page.locator(".papel-picado")).toBeHidden();
+  await expect(guirnalda).toHaveCSS("background-image", "none");
 
   await page.getByRole("button", { name: es ? "Cambiar a la noche" : "Switch to night" }).click();
   await expect(raiz).toHaveAttribute("data-theme", "night");
@@ -174,19 +117,18 @@ test("the colors and the day/night mode are kept", async ({ page, problemas }, i
   await expect(raiz).toHaveAttribute("data-theme", "night");
   await expect(raiz).toHaveAttribute("data-tema", "sierra");
 
-  // Escape closes the list without choosing, and the menu stays; then the classic one.
-  await cuenta.click();
+  // Escape closes the list without choosing; then the classic one.
   await boton.click();
   await expect(page.locator(".tema-panel")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.locator(".tema-panel")).toBeHidden();
-  await expect(page.locator("#menu-cuenta")).toBeVisible();
   await expect(raiz).toHaveAttribute("data-tema", "sierra");
   await boton.click();
   await page.locator(".tema-panel").getByRole("button", { name: "Papel picado" }).click();
   await expect(raiz).not.toHaveAttribute("data-tema", /.*/);
   await expect(raiz).toHaveAttribute("data-theme", "night");
-  await expect(page.locator(".papel-picado")).toBeVisible();
+  await expect(guirnalda).not.toHaveCSS("background-image", "none");
+  await expect(page.locator(".tema-franja")).toBeHidden();
   expect(problemas).toEqual([]);
 });
 

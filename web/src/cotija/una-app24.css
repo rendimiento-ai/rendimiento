@@ -577,3 +577,21 @@
     padding-inline: 16px;
   }
 }
+/* On a phone the parts of a tab are names in a line or two, not tiles: what the person came for is right under them. */
+@media (max-width: 560px) {
+  .pagina24 .partes-app24:not(.envivo) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+  .pagina24 .partes-app24:not(.envivo) a {
+    min-height: 44px;
+    padding: 5px 13px;
+    border-radius: 12px;
+  }
+  .partes-app24:not(.envivo) i,
+  .partes-app24 small {
+    display: none;
+  }
+}

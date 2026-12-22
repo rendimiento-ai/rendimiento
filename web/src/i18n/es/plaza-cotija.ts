@@ -101,4 +101,5 @@ export default {
   "See actions in the Bitácora": "Ver acciones en la Bitácora",
   "The platform keeps 30 days of lines.": "La plataforma conserva 30 días de líneas.",
   "Problems, grouped": "Ver problemas agrupados",
+  "Vulnerabilities, and who fixes them": "Vulnerabilidades y quién las arregla",
 } satisfies Record<string, string>;

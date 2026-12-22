@@ -1,6 +1,6 @@
 # A tour of the UI
 
-The dashboard is at **https://rendimiento.example.com**. You sign in with GitHub; only [members](../guide/members.md) get in, each with a role. The top bar has two rows: the search, the bell, **New app** and your account above; every page below ([The top bar](#top-bar)).
+The dashboard is at **https://rendimiento.example.com**. You sign in with GitHub; only [members](../guide/members.md) get in, each with a role. The bar has every page, in groups ([The top bar](#top-bar)).
 
 ```mermaid
 flowchart TB
@@ -9,6 +9,7 @@ flowchart TB
     top --> svc[Services /services]
     top --> add[Add-ons /addons]
     top --> env[Environment /environment]
+    top --> seg[Security /seguridad]
     top --> infra[Infrastructure /infraestructura] --> nodo[Node page /infraestructura/nodos/:name]
     top --> new[New app /new]
     apps --> app[App page /apps/:name]
@@ -25,14 +26,23 @@ The band at the foot of every page says which rendimiento answers, for anyone si
 
 ## The top bar {#top-bar}
 
-On a wide screen, the first row has the brand, the **search**, the bell, **New app** (administrators) and your **account** (your initial and login). The second row has every page you can open, each with its drawing: Apps, Universe, [Numbers](#numbers), Services and Add-ons (operators, on a cluster), Environment, [Infrastructure](#infrastructure) (operators, on a cluster), Ruta, Bitácora (not guests), AI, Problems with how many are open (operators) and Comments.
+The same bar is on every page. Its groups open a short list of their pages; the one you are in is lit:
+
+- **Apps**: Apps, New app, AI agents, Universe, Services (operators, on a cluster) and [Numbers](#numbers), which holds the use of the interface and the señales de vida too.
+- **Environment** (operators): its state, updates, [add-ons](#add-ons), connections, backups and settings.
+- **[Infrastructure](#infrastructure)** (operators, on a cluster): nodes, capacity, network and services.
+- **Ruta**: what waits for your word, the encargos, the agents and the journal.
+- **The plaza**: Problems, with how many are open (operators), [Security](../guide/agente-seguridad.md), To merge, Bitácora (not guests), Market, Mail and the technical log (operators).
+- **Access**: Members, Permissions, Keys and your accounts.
+
+After them come the **Guide** (the page of this book about where you are), the search, the bell, day or night, the colors, the movement, the hummingbird that answers questions, and your account. Under each page's title are the sections of its group.
 
 - **The search** finds, as you type, apps by their name or repository, runs by their number or branch (among the last ones of your apps, or any number you type), pages by their name, every **setting and place** of rendimiento by any word for it (*keys*, *Cloudflare* or *mail* find Environment → Keys, *capacity* or *memory* the Capacity), each with a **Book** link to its page of the book, and the **book's sections** by their heading, which open the book there in another tab; in your language and with or without accents. Press **/** on any page to go to it (not while writing in a box), the arrows to move, **Enter** to open the first result, **Escape** to empty it and close it. The Apps page also has a box of its own, which filters its cards.
 - **Your account's menu** has who you are (it opens Members), the **organization** (a list when you belong to more than one), the **theme** (day or night, the family of colors and the movement), the **language** and the flag, **My comments** (what you wrote to the team, and its answers) and **Sign out**. Escape or a click outside closes it; the arrows move between its rows.
 
-On a phone the bar is one short row: the brand, a search button that opens the box over the top of the screen, the bell and your initial. The pages and the account are in the sheet that peeks from the bottom.
+On a phone the groups are one or two short rows under the brand, the sections open from **Change**, and the theme and the movement are in your account's menu.
 
-The pages of Apps (Apps, New app, AI agents, Universe, Services and Numbers) and [Infrastructure](#infrastructure) wear the new bar, with the same in another place: the pages in groups (Apps, Environment, Infrastructure, Ruta, The plaza with how many problems are open, Access), and then the Guide, the search, the bell, day or night, the colors, the movement, the hummingbird and your account. Under the title, the sections of Apps, or those of Infrastructure. On a phone the groups are two short rows under the brand, the sections open from **Change**, and the theme and the movement are in your account's menu.
+Whoever has not signed in sees a shorter bar on the public pages (the presentation, sign in, ask for access, setup, a public comment), with the town below it.
 
 ## Apps
 
@@ -69,7 +79,7 @@ Four steps, in a bar at the top, with the step's card and, beside it, a seedbed 
 
 ## The app page
 
-Its sections go in five tabs, each a single question (an address of each section still opens it, under its tab): **Today** (*At a glance*, or the *Work board* for whoever chose the technical side first), **Deliveries** (*Runs*, *Roads*, *Releases*: it opens on Runs, and then on the section last seen on this device; a **!** on it when the last run failed), **Running live** (*Services*, *Reliability*, *Visits*), the **Notebook** and **Settings**. On a phone the five fit one row. Back from a run, its list comes back with the same filter and at the same place.
+Its sections go in six tabs, each a single question (an address of each section still opens it, under its tab): **Today** (*At a glance*, with the app's figures), the **Work board** (which opens first for whoever chose the technical side), **Deliveries** (*Runs*, *Roads*, *Open branches*, *Merging*, *Releases*: it opens on Runs, and then on the section last seen on this device; it says so when the last run failed), **Running live** (*Services*, *Reliability*, *Visits*), the **Notebook** and **Settings**. On a phone they open from **Change**. The scene on top follows the tab, and an app that does not answer has its lanterns out. Back from a run, its list comes back with the same filter and at the same place.
 
 **At a glance**
 :   What most people need, opened first. Its head, the width of the card: a cempasúchil that is open and breathing while the app runs, draws its petals in when it is slow or fails now and then, and withers when it does not answer (a green bud before its first release); a hummingbird flies by while an agent works on the app. Beside it, its state in a word, a sentence from [the day's summary](../guide/ai.md#the-days-summary), the addresses where the app answers (each a link), how fast it answers, how many changes the week had and the share of the week it was online, and the buttons **Build now** (not for guests) and **See runs**. Below, three columns, side by side on a wide screen and one under another on a phone. **Now**: each run going on for the app, with its branch, its steps as bars, the step it is on and for how long, and a link to it (or one quiet line when nothing runs); then **Waiting for you**: a publication that failed, and the work board's *Your turn* lines (a pull request that passed or failed, a conflict, work of agents waiting for review), each a door to the board. **This week**: one dot per day (green, amber when it was slow, red when it did not answer for a while) with a line on the worst day, and its visits of the last seven days as bars, with the visitors and how they compare with the week before. **The latest** is its diary: runs, releases and encargos with the time, and the day it was born; under it, while its numbers are missing (no uptime checks yet, visits off, no preview copies), cards with the steps that bring them, each leaving when it is done. Branch names here and on the other tabs are links to the branch on GitHub. **See the details** goes to the work board; **Show me the technical side first** makes the work board open first on this device. With movement off, the flower, the bird and the bars hold still.
@@ -84,7 +94,7 @@ Its sections go in five tabs, each a single question (an address of each section
 :   Every CI run, [by branch](../guide/builds.md#runs-by-branch) first: one row per branch with the state of its last run and its runs as dots, what is your turn first (to review, what failed, to merge), then what runs or waits, and the merged ones folded. Open a branch for its last run's steps, its runs and its next step. **All runs** is the flat list (commit, branch, status, duration), with filters by [kind of branch](../guide/builds.md#kinds-of-branch): the main branch, with a pull request, fixes, features, releases, dependencies, other branches. A search finds a branch, an encargo or a pull request in both. **Run** starts a build of the default branch by hand. Under the list, **which nodes its steps run on**: one row per node with its steps, failures and the minutes a test and a build take there in the last 7 days, and **what stands out**, from the figures only (no AI): a step that fails on one node and passes on the others (with its runs), a step that takes three times as long or more on one node, and a node where nothing failed.
 
 **Run page**
-:   The run's steps, two ways (the switch on the steps remembers your choice in this browser): **the race**, every step a runner in its lane across the run's time, with the place it arrived in, how long it took and the node it ran on (with its architecture; an image built for two shows the node of each half), a dotted stretch before the ones that waited; or **the threads**, the run as a weaving, where a thread leaves from the change for every step that waits for nobody, each as long as its step took, and a step that waits for others starts at the knot of their threads. While the run goes, the bars and threads of the running steps grow and shine, a finished one stops where it arrived, and a faint dashed mark shows where each step finished the last time a run of the same kind passed. The page catches up by itself when the connection drops or the phone puts it to sleep. Tap a step for its live log, its duration and, for builds, the image digest and the BuildKit daemon that built it. Reused steps show which release they came from.
+:   On top, how it goes, its branch and commit, and four figures: how long it took, the steps done, how many ran at once and the nodes at work. Below, its steps, three ways (the switch remembers your choice in this browser): the **Timeline**, every step in its lane across the run's time, with the place it arrived in, how long it took and the node it ran on (with its architecture; an image built for two shows the node of each half), a dotted stretch before the ones that waited; **By node**, the same steps under the node each ran on; or the **Threads**, the run as a weaving, where a thread leaves from the change for every step that waits for nobody, each as long as its step took, and a step that waits for others starts at the knot of their threads. While the run goes, the bars and threads of the running steps grow and shine, a finished one stops where it arrived, and a faint dashed mark shows where each step finished the last time a run of the same kind passed. The page catches up by itself when the connection drops or the phone puts it to sleep. Tap a step and its live log opens right under its lane (tap it again to close it), with its duration and, for builds, the image digest and the BuildKit daemon that built it. Reused steps show which release they came from.
 
 **Releases**
 :   Every release with its commit and images; **Roll back** to any of them.
