@@ -110,13 +110,18 @@ test("the search finds an app, a page and a run; / opens it", async ({ page, pro
   try {
     await expect(corrida).toBeVisible({ timeout: 8000 });
   } catch {
-    // It failed here now and then (runs 1823, 1842, 1907, 1920), only in this step: say what the search showed, then
-    // close it and open it again, which reads the runs again.
-    console.log(`search without the run: url=${page.url()} focused=${await caja.evaluate((e) => e === document.activeElement)} box=«${await caja.inputValue()}» panel=«${await page.locator("header.topbar .buscador").innerText()}»`);
-    await caja.fill("");
-    await caja.press("Escape");
+    // It failed here now and then (runs 1823, 1842, 1907, 1920, 3069), only in this step: say what the search showed,
+    // then close it and open it again, which reads the runs again. /bitacora wears the Cotija v24 frame, whose search
+    // is a button with a box only while it is open: the box may be gone (run 3069 waited two minutes for it here), so
+    // nothing below waits for it before "/" opens the search again.
+    const hay = await caja.count();
+    const visto = hay ? `focused=${await caja.evaluate((e) => e === document.activeElement)} box=«${await caja.inputValue()}»` : "no box (the search is closed)";
+    console.log(`search without the run: url=${page.url()} ${visto} panel=«${await page.locator("header.topbar .buscador").first().innerText({ timeout: 1000 }).catch(() => "")}»`);
+    if (hay) await caja.fill("");
+    await page.keyboard.press("Escape");
     await page.locator("main h1").first().click();
     await page.keyboard.press("/");
+    await expect(caja).toBeFocused();
     await caja.fill("rama-busc");
     await expect(corrida).toBeVisible();
   }
