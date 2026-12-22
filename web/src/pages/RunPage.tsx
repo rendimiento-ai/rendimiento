@@ -123,6 +123,8 @@ function RunDetail({ name, runId }: { name: string; runId: number }) {
   if (error) return <Falla error={error} reintentar={() => { setError(undefined); setVuelta((v) => v + 1); }} />;
   if (!run) return <div className="una-app24"><EsqCosa flor cuerpo="pasos" /></div>;
   const step = run.steps?.find((s) => s.id === selected);
+  // One that failed before its first step says why below, once, and has no figures to carry its duration.
+  const sinPasos = !run.steps?.length && run.status === "failed" && !!run.message;
   const registro = esperaNodo(step ? logs[step.id] : undefined);
 
   return (
@@ -135,11 +137,12 @@ function RunDetail({ name, runId }: { name: string; runId: number }) {
             ? <span className="badge warn" id="paso-con-aviso">{t("Passed, with a warning")}</span>
             : <RunBadge status={run.status} />}
         </div>
-        <p>{run.message || (run.deploy ? t("It deploys if it passes.") : t("It only tests: it deploys nothing."))}</p>
+        <p>{(!sinPasos && run.message) || (run.deploy ? t("It deploys if it passes.") : t("It only tests: it deploys nothing."))}</p>
         <div className="datos-app24">
           <span><G24 de="branch" />{app ? <Rama repo={app.repo} forja={app.forja} branch={run.branch} className="" /> : run.branch}</span>
           <span><G24 de="commit" /><span className="mono">{run.sha.slice(0, 7)}</span></span>
           <span>{timeAgo(run.createdAt)}</span>
+          {sinPasos && run.startedAt && <span><G24 de="reloj" />{duration(run.startedAt, run.finishedAt)}</span>}
         </div>
         {/* The kite flies while the run goes and when it passed; when it failed there is none. */}
         <Pueblo motivo="papalote" flags={run.status === "failed" || run.status === "cancelled" ? 0 : 1} />
@@ -199,7 +202,7 @@ function RunDetail({ name, runId }: { name: string; runId: number }) {
           </div>
           )} />
         </div>
-      ) : run.status === "failed" && run.message ? (
+      ) : sinPasos ? (
         <div className="alert" role="alert">
           <strong>{t("Nothing was built.")}</strong> {run.message}
           <div className="small" style={{ marginTop: 6 }}>{t("Fix the file and push again; the app keeps running its current release.")}</div>
@@ -310,6 +313,8 @@ function firstError(text?: string) {
 
 /** A step's log with line numbers, its error lines marked and its groups as headings. */
 function Registro({ text, empty, innerRef, onScroll }: { text?: string; empty: string; innerRef: React.RefObject<HTMLDivElement | null>; onScroll: (nearBottom: boolean) => void }) {
+  // Another view of the steps mounts the log again: it opens at its end, as it does the first time.
+  useEffect(() => { if (innerRef.current) innerRef.current.scrollTop = innerRef.current.scrollHeight; }, []);
   const lines = formatLog(text).replace(/\n$/, "").split("\n");
   return (
     <div className="reg" role="log" aria-label={t("Step log")} ref={innerRef}

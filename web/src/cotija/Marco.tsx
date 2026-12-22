@@ -34,6 +34,8 @@ export interface Seccion {
 
 export function Secciones24({ name, tabs, current }: { name: string; tabs: Seccion[]; current: string }) {
   const [open, setOpen] = useState(false);
+  // Folded, the button only shows where one is: what needs a look in another section is said on it too.
+  const otra = tabs.find((x) => x.aviso && x.to !== current);
   const tile = ({ title, caption, icon, mark, aviso }: Seccion) => (
     <>
       <i className={`mark24 ${mark ?? ""}`}>{icon}</i>
@@ -48,6 +50,7 @@ export function Secciones24({ name, tabs, current }: { name: string; tabs: Secci
       <button aria-expanded={open} onClick={() => setOpen(!open)}>
         {tile(tabs.find((x) => x.to === current) ?? tabs[0])}
         <strong>
+          {otra && <em className="falta-app24" title={`${otra.title}: ${otra.aviso}`} aria-label={`${otra.title}: ${otra.aviso}`}>!</em>}
           {t("Change")}
           <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
             <path d="m6 9 6 6 6-6" />

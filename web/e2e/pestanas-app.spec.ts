@@ -56,3 +56,34 @@ test("an app's page in six tabs, with their sections", async ({ page, problemas 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   expect(problemas).toEqual([]);
 });
+
+// What the header says is what happens: an app that is paused, or whose version is coming in, does not «answer»; and on
+// a phone the folded button says that something in another section needs a look.
+test("an app's header says how it is, and the folded sections say what needs a look", async ({ page, problemas }, info) => {
+  const es = info.project.name === "es";
+  const app = await unaApp(page, info.project.name);
+  let status: object = {}, lastRun: object | undefined, spec: object = {};
+  await page.route(`**/api/apps/${app}`, async (r) => {
+    const res = await r.fetch();
+    const a = await res.json();
+    r.fulfill({ response: res, json: { ...a, down: [], lastRun, spec: { ...a.spec, ...spec }, status: { ...a.status, release: 7, ...status } } });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const dice = page.locator(".cabeza-app24 > p");
+  const boton = page.getByRole("navigation", { name: es ? "Partes de la aplicación" : "Parts of the app" }).getByRole("button");
+  status = { phase: "Healthy" };
+  await page.goto(`/apps/${app}/settings`);
+  await expect(dice).toHaveText(es ? "Está publicada y sus servicios responden." : "It is live, and its services answer.");
+  await expect(boton.locator(".falta-app24")).toHaveCount(0);
+
+  status = { phase: "Progressing" };
+  lastRun = { id: 990201, status: "failed", branch: "main", createdAt: new Date().toISOString() };
+  await page.reload();
+  await expect(dice).toHaveText(es ? "Una versión está entrando." : "A version is on its way in.");
+  await expect(boton.locator(".falta-app24")).toHaveAttribute("title", es ? "Entregas: La última ejecución falló" : "Deliveries: The last run failed");
+
+  status = { phase: "Suspended" };
+  await page.reload();
+  await expect(dice).toHaveText(es ? "Está en pausa: nada de ella corre hasta que alguien la reanude." : "It is paused: nothing of it runs until someone resumes it.");
+  expect(problemas).toEqual([]);
+});

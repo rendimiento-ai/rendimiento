@@ -128,8 +128,8 @@ export function SeguridadPage() {
   const abiertos = (data ?? []).filter((a) => a.estado === "abierto" || a.estado === "mandado");
   const otros = (data ?? []).filter((a) => a.estado !== "abierto" && a.estado !== "mandado");
   return (
-    // Both shields up while nothing is open.
-    <Plaza24 lugar="seguridad" flags={data && abiertos.length > 0 ? 1 : 2}
+    // Both shields up only once it is known that nothing is open.
+    <Plaza24 lugar="seguridad" flags={data && abiertos.length === 0 ? 2 : 1}
       linea={data && (abiertos.length ? tn(abiertos.length, "{n} vulnerability to look at", "{n} vulnerabilities to look at") : t("No vulnerability affects your apps."))}>
       <div className="seguridad-page" data-listo={data ? "" : undefined}>
       <p className="card muted small">

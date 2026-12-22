@@ -85,6 +85,6 @@ Los pods de las construcciones pueden llegar al DNS, a BuildKit, a internet y, d
 
 ## Comprobarlo {#checking-it}
 
-Con los espejos llenos, cierre internet al espacio de las construcciones (quite la regla `ipBlock` de `isolate-builds`, o use [`deploy/nada-externo`](sin-nada-externo.md#checking-it)) y corra una aplicación: pasa desde casa. **Probar qué sale**, en la página Entorno, muestra internet cerrado, y Lo que sale de aquí muestra cada espejo como local.
+Con los espejos llenos, cierre internet al espacio de las construcciones (quite la regla `ipBlock` de `isolate-builds`, o use [`deploy/nada-externo`](sin-nada-externo.md#checking-it)) y corra una aplicación: pasa desde casa. **Probar qué sale**, en **Infraestructura → Red y servicios**, muestra internet cerrado, y Lo que sale de aquí muestra cada espejo como local.
 
 Los pasos de Go de rendimiento mismo (`hack/ci-test.sh`) miran primero su espejo: si no contesta lo dicen en una línea y bajan de `proxy.golang.org`, y si contesta el proxy público queda detrás de él ante cualquier error, así que un espejo que falla a la mitad no tumba una ejecución. Ponga `GO_SOLO_ESPEJO=1` en el `env` de un paso para dejar el espejo solo. También vuelven a bajar un módulo que una descarga cortada dejó a medias en su caché guardada (un `.zip` sin su `.ziphash`), en vez de fallar en cada ejecución con «module X found, but does not contain package X».

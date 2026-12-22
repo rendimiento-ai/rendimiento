@@ -69,7 +69,7 @@ func (s *Server) serveGit(w http.ResponseWriter, r *http.Request) {
 	k, ok := s.gitLlave(r)
 	if !ok {
 		w.Header().Set("WWW-Authenticate", `Basic realm="rendimiento (agent key as the password)"`)
-		http.Error(w, "rendimiento: an agent key is the password (Ruta → Keys)", http.StatusUnauthorized)
+		http.Error(w, "rendimiento: an agent key is the password (Ruta → Journal → Access keys)", http.StatusUnauthorized)
 		return
 	}
 	if s.Git == nil || s.Plataforma == nil {

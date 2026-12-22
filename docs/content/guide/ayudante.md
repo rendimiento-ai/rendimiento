@@ -4,7 +4,7 @@ rendimiento has many pages and settings. Its helper answers questions about them
 
 ## Asking it {#asking-it}
 
-A round button with the hummingbird sits at the bottom right of every page (on a phone, above the bottom menu). It opens a panel beside the page (a sheet from below on a phone). Write the question, or tap one of the quick ones.
+The button with the hummingbird is in the bar, on every page. It opens a panel beside the page (a sheet from below on a phone). Write the question, or tap one of the quick ones.
 
 - **It knows where you are.** The question goes with the page you asked from. On a run's page it also reads the run: its branch, its status, the steps that did not pass and the diagnostician's explanation, only for an app you may see.
 - **It answers with links.** A link to a page of rendimiento opens it there (and closes the sheet on a phone); a link to a page of this book opens in a new tab. It only links to pages that exist: the platform checks each link against the map of its pages (with the apps you may see) and the book's contents, and drops the rest.

@@ -17,7 +17,7 @@ A comment from an installation goes the way the [señales de vida](senales.md) g
 
 ## What the team sees {#what-the-team-sees}
 
-Where comments are received (`SENALES_RECIBIR=1`, rendimiento.ai), the platform's operators get **Comments** (`/buzon`), with the count in the bell:
+Where comments are received (`SENALES_RECIBIR=1`, rendimiento.ai), the platform's operators get **The team's mailbox** (`/buzon`, in The plaza), with the count in the bell:
 
 - **To review, Answered, Dismissed:** each comment with where it came from and, for the form, the email.
 - **What the AI made of it:** its class (*It exists already*, *New*, *Something fails*, *Nonsense*), a one-line summary, the book pages, Ruta entries and earlier comments it matches, and the earlier comment that asks the same thing. The count of a group (*3 people ask this*) is the evidence of demand.

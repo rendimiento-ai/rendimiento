@@ -1,6 +1,6 @@
 # La libreta: lo que se pidió para cada aplicación
 
-Cada aplicación tiene una pestaña **Libreta**, junto a Caminos: la lista de lo que se pidió para esa aplicación, y si ya se hizo. Es una vista, no una segunda memoria. Cada renglón sale de algo que ya existe, y la [Ruta](ruta.md) sigue siendo el único lugar donde se escribe y se decide.
+Cada aplicación tiene una pestaña **Libreta**: la lista de lo que se pidió para esa aplicación, y si ya se hizo. Es una vista, no una segunda memoria. Cada renglón sale de algo que ya existe, y la [Ruta](ruta.md) sigue siendo el único lugar donde se escribe y se decide.
 
 ## De dónde sale cada renglón {#where-each-line-comes-from}
 

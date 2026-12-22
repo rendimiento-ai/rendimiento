@@ -31,7 +31,7 @@ Un ambiente es un nombre (una etiqueta DNS de hasta 20 caracteres, nunca `pr-<n>
 | `domain` | `<host>-<nombre>.<zona>` | El dominio del primer servicio ahí (`tienda.example.com` → `tienda-pruebas.example.com`). Los demás hosts toman el nombre igual. No puede ser el de producción. |
 | `replicas` | 1 | Las réplicas de cada servicio ahí (0–10). |
 | `size` | la cuarta parte de lo que pide producción | El tamaño de cada servicio ahí (`small`, `medium`, `large`). |
-| `server` | donde la plataforma corre sus aplicaciones | Un [servidor propio](servidores.md) donde corre, por SSH, como contenedores de su Docker: el nombre del servidor en la página Entorno. |
+| `server` | donde la plataforma corre sus aplicaciones | Un [servidor propio](servidores.md) donde corre, por SSH, como contenedores de su Docker: el nombre que usted le dio en **Servidores propios**. |
 
 Hasta tres ambientes antes de producción. Una aplicación con ambientes necesita al menos un servicio.
 
@@ -39,7 +39,7 @@ Hasta tres ambientes antes de producción. Una aplicación con ambientes necesit
 
 Cada ambiente es una copia duradera de la aplicación, como la [copia de una solicitud](../future/previews.md): su propio objeto App y espacio de nombres, `<app>-<ambiente>` (`tienda-pruebas`), o sus propios contenedores en una computadora, en `http://<app>-<ambiente>.localhost`. Cada servicio corre una vez salvo que `replicas` diga otra cosa, sin trabajos programados, sin puertos de la red local, sin GPU y con su propia base de datos y caché, vacías.
 
-Sus secretos son suyos: por cada secreto `X` que lee la aplicación, el ambiente recibe el `X-<ambiente>` de la aplicación (`pagos-pruebas`), nunca el `X` de producción. Guárdelos en **Ajustes → Secretos** de la aplicación con ese nombre; sin él, el ambiente corre sin `X`. En un clúster, un cambio llega al ambiente de inmediato.
+Sus secretos son suyos: por cada secreto `X` que lee la aplicación, el ambiente recibe el `X-<ambiente>` de la aplicación (`pagos-pruebas`), nunca el `X` de producción. Guárdelos en **Configuración → Secretos** de la aplicación con ese nombre; sin él, el ambiente corre sin `X`. En un clúster, un cambio llega al ambiente de inmediato.
 
 Las tareas de despliegue, las pruebas de navegador de la aplicación y la verificación después de desplegar corren solo en producción, por ahora.
 

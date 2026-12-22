@@ -15,7 +15,7 @@ flowchart TB
     apps --> app[App page /apps/:name]
     app --> gl[At a glance]
     app --> mesa[Work board /apps/:name/mesa]
-    app --> ov[Overview /apps/:name/overview]
+    app --> ov[Services /apps/:name/overview]
     app --> runs[Runs] --> run[Run page /apps/:name/runs/:id]
     app --> rel[Releases]
     app --> set[Settings]
@@ -28,17 +28,17 @@ The band at the foot of every page says which rendimiento answers, for anyone si
 
 The same bar is on every page. Its groups open a short list of their pages; the one you are in is lit:
 
-- **Apps**: Apps, New app, AI agents, Universe, Services (operators, on a cluster) and [Numbers](#numbers), which holds the use of the interface and the señales de vida too.
+- **Apps**: My apps, New app, AI agents, Universe, Services (operators, on a cluster) and [Numbers](#numbers), which holds the use of the interface and the señales de vida too.
 - **Environment** (operators): its state, updates, [add-ons](#add-ons), connections, backups and settings.
 - **[Infrastructure](#infrastructure)** (operators, on a cluster): nodes, capacity, network and services.
 - **Ruta**: what waits for your word, the encargos, the agents and the journal.
 - **The plaza**: Problems, with how many are open (operators), [Security](../guide/agente-seguridad.md), To merge, Bitácora (not guests), Market, Mail and the technical log (operators).
-- **Access**: Members, Permissions, Keys and your accounts.
+- **Access and accounts**: Members, Permissions, Keys and your accounts.
 
 After them come the **Guide** (the page of this book about where you are), the search, the bell, day or night, the colors, the movement, the hummingbird that answers questions, and your account. Under each page's title are the sections of its group.
 
 - **The search** finds, as you type, apps by their name or repository, runs by their number or branch (among the last ones of your apps, or any number you type), pages by their name, every **setting and place** of rendimiento by any word for it (*keys*, *Cloudflare* or *mail* find Environment → Keys, *capacity* or *memory* the Capacity), each with a **Book** link to its page of the book, and the **book's sections** by their heading, which open the book there in another tab; in your language and with or without accents. Press **/** on any page to go to it (not while writing in a box), the arrows to move, **Enter** to open the first result, **Escape** to empty it and close it. The Apps page also has a box of its own, which filters its cards.
-- **Your account's menu** has who you are (it opens Members), the **organization** (a list when you belong to more than one), the **theme** (day or night, the family of colors and the movement), the **language** and the flag, **My comments** (what you wrote to the team, and its answers) and **Sign out**. Escape or a click outside closes it; the arrows move between its rows.
+- **Your account's menu** has who you are (it opens Members), the **organization** (a list when you belong to more than one), the **theme** (day or night, the family of colors and the movement), the **language** and the flag, **Your accounts** (how you sign in), **My comments** (what you wrote to the team, and its answers) and **Sign out**. Escape or a click outside closes it; the arrows move between its rows.
 
 On a phone the groups are one or two short rows under the brand, the sections open from **Change**, and the theme and the movement are in your account's menu.
 
@@ -104,20 +104,20 @@ Its sections go in six tabs, each a single question (an address of each section 
 
 ## Services
 
-Every Service in the cluster, as a list on the left in three groups:
+Every Service in the cluster, a card each, in three groups:
 
 - **Your apps & add-ons**: what rendimiento deploys;
 - **Elsewhere in the cluster**: deployed by ArgoCD, Helm or `kubectl`;
 - **Cluster internals**: ingress, certificates, storage, CI.
 
-Within each group, services are sorted by what they do: Databases, Caches & queues, AI, Storage, Monitoring & analytics, Web & APIs, Developer tools, Platform, each with a dot for whether it is ready. The search looks across every group. Choose a service and the right side shows **where it comes from** (app, repository folder, image, ArgoCD app or Helm release), **what it exposes** (ports, public URLs, LAN address, health check, endpoints), **how to connect** (addresses and a `rendimiento.yaml` snippet to copy) and **who uses it** (found from other workloads' environment variables).
+Within each group, services are sorted by what they do: Databases, Caches & queues, AI, Storage, Monitoring & analytics, Web & APIs, Developer tools, Platform, and each card says how many of its pods are ready. The search looks across every group. Open a card and its page shows **where it comes from** (app, repository folder, image, ArgoCD app or Helm release), **what it exposes** (ports, public URLs, LAN address, health check, endpoints), **how to connect** (addresses and a `rendimiento.yaml` snippet to copy) and **who uses it** (found from other workloads' environment variables).
 
 ## Add-ons
 
-A list on the left, with a search box across all of it, and the add-on chosen on the right.
+A card for each add-on, with a search box and filters; a card opens its page.
 
-- **Needs attention** and **Installed**: each installed add-on with its phase (*In sync*, *Changes waiting*, *Review needed*, *Error*, *Suspended*) and source (those in *Error*, *Review needed* or *Changes waiting* come first, under *Needs attention*). Choosing one shows what a sync would change, object by object with diffs; its Helm hooks and their recent runs; and buttons to **Sync**, **Suspend**, **Edit definition**, **Stop managing** or **Uninstall**.
-- **Add from the catalog**: Longhorn, Hajimari, Uptime Kuma, CloudNativePG, *any Helm chart* or *manifests from a git folder*; choosing one opens its short form, with a YAML box to override any chart value. Installing commits a file to the gitops repository.
+- **Installed**: each installed add-on with its phase (*In sync*, *Changes waiting*, *Review needed*, *Error*, *Suspended*) and source (those in *Error*, *Review needed* or *Changes waiting* come first, and **Needs review** finds them). Choosing one shows what a sync would change, object by object with diffs; its Helm hooks and their recent runs; and buttons to **Sync**, **Suspend**, **Edit definition**, **Stop managing** or **Uninstall**.
+- **In the catalog**: Longhorn, Hajimari, Uptime Kuma, CloudNativePG, *any Helm chart* or *manifests from a git folder*; choosing one opens its short form, with a YAML box to override any chart value. Installing commits a file to the gitops repository.
 - **Built in**: Renovate, with its schedule, repositories, configuration and run history.
 
 ## Environment

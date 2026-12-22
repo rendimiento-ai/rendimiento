@@ -24,7 +24,7 @@ func (s *Server) llmsTxt(w http.ResponseWriter, _ *http.Request) {
 ## Connecting (MCP)
 
 - Endpoint: %[1]s/mcp (MCP over streamable HTTP)
-- Auth: "Authorization: Bearer <agent key>". A person creates the key in the UI (Ruta → Keys); never ask for one in a chat.
+- Auth: "Authorization: Bearer <agent key>". A person creates the key in the UI (Ruta → Journal → Access keys); never ask for one in a chat.
 - On connect, the server sends its rules. Start with the tool ruta_inicio.
 
 ## Roles

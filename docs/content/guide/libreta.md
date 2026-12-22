@@ -1,6 +1,6 @@
 # The libreta: what was asked for each app
 
-Each app has a **Libreta** tab, beside Roads: the list of what was asked for that app, and whether it is done. It is a view, not a second memory. Every line comes from somewhere that already exists, and the [Ruta](ruta.md) stays the one place where things are written and decided.
+Each app has a **Notebook** tab (its *libreta*): the list of what was asked for that app, and whether it is done. It is a view, not a second memory. Every line comes from somewhere that already exists, and the [Ruta](ruta.md) stays the one place where things are written and decided.
 
 ## Where each line comes from {#where-each-line-comes-from}
 

@@ -15,7 +15,7 @@ flowchart TB
     apps --> app[Página de la aplicación /apps/:name]
     app --> gl[De un vistazo]
     app --> mesa[Mesa de trabajo /apps/:name/mesa]
-    app --> ov[Resumen /apps/:name/overview]
+    app --> ov[Servicios /apps/:name/overview]
     app --> runs[Ejecuciones] --> run[Página de la ejecución /apps/:name/runs/:id]
     app --> rel[Versiones]
     app --> set[Configuración]
@@ -38,7 +38,7 @@ La misma barra está en todas las páginas. Cada grupo abre una lista corta de s
 Después vienen la **Guía** (la página de este libro sobre el lugar en que está), el buscador, la campana, el día o la noche, los colores, el movimiento, el colibrí que contesta preguntas y su cuenta. Bajo el título de cada página están las secciones de su grupo.
 
 - **El buscador** encuentra, mientras escribe, aplicaciones por su nombre o su repositorio, ejecuciones por su número o su rama (entre las últimas de sus aplicaciones, o cualquier número que escriba) páginas por su nombre, cada **ajuste y lugar** de rendimiento por cualquier palabra para él (*llaves*, *Cloudflare* o *correo* encuentran Entorno → Llaves; *capacidad* o *memoria*, la Capacidad), cada uno con un enlace **Libro** a su página del libro, y las **secciones del libro** por su título, que abren el libro ahí en otra pestaña; en su idioma y con o sin acentos. Pulse **/** en cualquier página para ir a él (no mientras escribe en una caja), las flechas para moverse, **Intro** para abrir el primer resultado y **Escape** para vaciarlo y cerrarlo. La página Aplicaciones tiene además su propia caja, que filtra sus tarjetas.
-- **El menú de su cuenta** tiene quién es usted (abre Miembros), la **organización** (una lista cuando pertenece a más de una), el **tema** (día o noche, la familia de colores y el movimiento), el **idioma** y la bandera, **Mis comentarios** (lo que le escribió al equipo y sus respuestas) y **Cerrar sesión**. Escape o un clic afuera lo cierra; las flechas se mueven entre sus renglones.
+- **El menú de su cuenta** tiene quién es usted (abre Miembros), la **organización** (una lista cuando pertenece a más de una), el **tema** (día o noche, la familia de colores y el movimiento), el **idioma** y la bandera, **Sus cuentas** (cómo entra), **Mis comentarios** (lo que le escribió al equipo y sus respuestas) y **Cerrar sesión**. Escape o un clic afuera lo cierra; las flechas se mueven entre sus renglones.
 
 En un teléfono los grupos son uno o dos renglones cortos bajo la marca, las secciones se abren con **Cambiar**, y el tema y el movimiento están en el menú de su cuenta.
 
@@ -104,20 +104,20 @@ Sus secciones van en seis pestañas, cada una una sola pregunta (la dirección d
 
 ## Servicios {#services}
 
-Cada Service del clúster, en una lista a la izquierda con tres grupos:
+Cada Service del clúster, con una tarjeta, en tres grupos:
 
 - **Sus aplicaciones y complementos**: lo que despliega rendimiento;
 - **En otras partes del clúster**: desplegado con ArgoCD, Helm o `kubectl`;
 - **Interior del clúster**: entrada, certificados, almacenamiento, integración continua.
 
-Dentro de cada grupo, los servicios se ordenan por lo que hacen: Bases de datos, Cachés y colas, IA, Almacenamiento, Monitoreo y analítica, Web y API, Herramientas de desarrollo, Plataforma, cada uno con un punto que dice si está listo. La búsqueda abarca todos los grupos. Elija un servicio y a la derecha verá **de dónde viene** (aplicación, carpeta del repositorio, imagen, aplicación de ArgoCD o instalación de Helm), **qué expone** (puertos, URL públicas, dirección en la red local, comprobación de estado, rutas), **cómo conectarse** (direcciones y un fragmento de `rendimiento.yaml` para copiar) y **quién lo usa** (encontrado en las variables de entorno de otras cargas de trabajo).
+Dentro de cada grupo, los servicios se ordenan por lo que hacen: Bases de datos, Cachés y colas, IA, Almacenamiento, Monitoreo y analítica, Web y API, Herramientas de desarrollo, Plataforma, y cada tarjeta dice cuántos de sus pods están listos. La búsqueda abarca todos los grupos. Abra una tarjeta y en su página verá **de dónde viene** (aplicación, carpeta del repositorio, imagen, aplicación de ArgoCD o instalación de Helm), **qué expone** (puertos, URL públicas, dirección en la red local, comprobación de estado, rutas), **cómo conectarse** (direcciones y un fragmento de `rendimiento.yaml` para copiar) y **quién lo usa** (encontrado en las variables de entorno de otras cargas de trabajo).
 
 ## Complementos {#add-ons}
 
-Una lista a la izquierda, con una caja de búsqueda sobre toda ella, y el complemento elegido a la derecha.
+Una tarjeta por complemento, con una caja de búsqueda y filtros; cada tarjeta abre su página.
 
-- **Pide atención** e **Instalados**: cada complemento instalado con su fase (*Sincronizado*, *Cambios pendientes*, *Requiere revisión*, *Error*, *Suspendido*) y su origen (los que están en *Error*, *Requiere revisión* o *Cambios pendientes* van primero, en *Pide atención*). Al elegir uno se ve lo que cambiaría una sincronización, objeto por objeto con sus diferencias; sus ganchos de Helm y sus ejecuciones recientes; y los botones para **Sincronizar**, **Suspender**, **Editar la definición**, **Dejar de administrar** o **Desinstalar**.
-- **Agregar desde el catálogo**: Longhorn, Hajimari, Uptime Kuma, CloudNativePG, *cualquier paquete de Helm* o *manifiestos desde una carpeta de git*; al elegir uno se abre su formulario corto, con una caja de YAML para sobrescribir cualquier valor del paquete. Instalar confirma un archivo en el repositorio de gitops.
+- **Instalados**: cada complemento instalado con su fase (*Sincronizado*, *Cambios pendientes*, *Requiere revisión*, *Error*, *Suspendido*) y su origen (los que están en *Error*, *Requiere revisión* o *Cambios pendientes* van primero, y **Pendientes** los encuentra). Al elegir uno se ve lo que cambiaría una sincronización, objeto por objeto con sus diferencias; sus ganchos de Helm y sus ejecuciones recientes; y los botones para **Sincronizar**, **Suspender**, **Editar la definición**, **Dejar de administrar** o **Desinstalar**.
+- **Disponibles**: Longhorn, Hajimari, Uptime Kuma, CloudNativePG, *cualquier paquete de Helm* o *manifiestos desde una carpeta de git*; al elegir uno se abre su formulario corto, con una caja de YAML para sobrescribir cualquier valor del paquete. Instalar confirma un archivo en el repositorio de gitops.
 - **Integrados**: Renovate, con su programación, sus repositorios, su configuración y su historial de ejecuciones.
 
 ## Entorno {#environment}

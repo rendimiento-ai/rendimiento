@@ -149,6 +149,7 @@ function porNodos(steps: Step[]): [string, Step[]][] {
  * says where the step finished the last time the run passed.
  */
 function Carrera({ run, antes, selected, onSelect, registro, porNodo }: Vista & { porNodo?: boolean }) {
+  const [tocado, setTocado] = useState<string>(); // the node whose lane was touched last
   const steps = run.steps ?? [];
   const now = Date.now();
   const vivo = andando(run);
@@ -169,7 +170,7 @@ function Carrera({ run, antes, selected, onSelect, registro, porNodo }: Vista & 
     .filter((s) => s.startedAt && s.finishedAt && s.status !== "running")
     .sort((a, b) => ms(a.finishedAt)! - ms(b.finishedAt)!)
     .map((s) => s.id);
-  const carril = (s: Step, abre: boolean) => {
+  const carril = (s: Step, abre: boolean, grupo: string) => {
     const c = color(s, steps.indexOf(s));
     const a = ms(s.startedAt), b = ms(s.finishedAt) ?? now;
     const x = a !== undefined ? pct(a) : 0;
@@ -180,9 +181,9 @@ function Carrera({ run, antes, selected, onSelect, registro, porNodo }: Vista & 
     const on = s.id === selected;
     return (
       <li key={s.id} className={on && abre ? "abierto" : undefined}>
-        <button type="button" className={`carrera-carril${on ? " on" : ""}${s.status === "running" ? " vivo" : ""} es-${s.status}`}
+        <button type="button" className={`carrera-carril${on && abre ? " on" : ""}${s.status === "running" ? " vivo" : ""} es-${s.status}`}
           style={{ ["--c" as string]: c, ["--d" as string]: `${steps.indexOf(s) * 50}ms` }}
-          onClick={() => onSelect(s.id)} aria-current={on} aria-label={nombre(s)}>
+          onClick={() => { setTocado(grupo); if (!on || abre) onSelect(s.id); }} aria-current={on} aria-expanded={on && abre} aria-label={nombre(s)}>
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><Icono s={s} c={c} /></svg>
           <span className="carrera-nombre">
             <strong>{s.id}</strong>{" "}
@@ -209,8 +210,10 @@ function Carrera({ run, antes, selected, onSelect, registro, porNodo }: Vista & 
       </li>
     );
   };
-  // A step built on two nodes shows in both, and its log opens under the first.
-  const abiertos = new Set<string>();
+  // A step built on two nodes shows in both, and its log opens where it was touched; chosen elsewhere, under the first.
+  const grupos = porNodo ? porNodos(steps) : [];
+  const suyo = grupos.filter(([, suyos]) => suyos.some((s) => s.id === selected)).map(([n]) => n);
+  const abierto = tocado !== undefined && suyo.includes(tocado) ? tocado : suyo[0];
   return (
     <>
       <div className="carrera-escala small muted" aria-hidden="true">
@@ -218,10 +221,10 @@ function Carrera({ run, antes, selected, onSelect, registro, porNodo }: Vista & 
         <span className="carrera-horas">{[0, .25, .5, .75, 1].map((k) => <i key={k}>{reloj((t1 - t0) * k)}</i>)}</span>
         <span>{t("Duration")}</span>
       </div>
-      {!porNodo ? <ol className="carrera">{steps.map((s) => carril(s, true))}</ol> : porNodos(steps).map(([n, suyos]) => (
+      {!porNodo ? <ol className="carrera">{steps.map((s) => carril(s, true, ""))}</ol> : grupos.map(([n, suyos]) => (
         <section key={n} className="carrera-grupo" aria-label={n || t("No node yet")}>
           <h3><G24 de="server" />{n || t("No node yet")} <span className="small muted">{tn(suyos.length, "{n} step", "{n} steps")}</span></h3>
-          <ol className="carrera">{suyos.map((s) => { const abre = !abiertos.has(s.id); abiertos.add(s.id); return carril(s, abre); })}</ol>
+          <ol className="carrera">{suyos.map((s) => carril(s, n === abierto, n))}</ol>
         </section>
       ))}
     </>
@@ -288,7 +291,7 @@ function Hilos({ run, antes, selected, onSelect }: Vista) {
           return (
             <g key={s.id} className={`hilos-paso${on ? " on" : ""}${corre ? " vivo" : ""}${corto ? " corto" : ""}`}
               style={{ ["--c" as string]: c, ["--d" as string]: `${i * 70}ms` }}
-              role="button" tabIndex={0} aria-label={nombre(s)} aria-current={on}
+              role="button" tabIndex={0} aria-label={nombre(s)} aria-current={on} aria-expanded={on}
               onPointerDown={toque} onClick={() => onSelect(s.id)} onKeyDown={tecla(s.id)}>
               <rect className="hilos-toque" x={h.x0 - 4} y={h.y - FILA / 2 - 4} width={Math.max(h.x1 - h.x0 + 70, s.id.length * 7.2 + 12)} height={FILA} rx={10} />
               {on && <path className="hilos-elegido" d={`M${h.x0} ${h.y}H${h.x1}`} />}

@@ -62,7 +62,8 @@ A single-page app in `web/`: **React 19**, **TypeScript**, **Vite**, **react-rou
 
 | File | Role |
 |---|---|
-| `src/main.tsx` | Routes, top bar, sign-in gate |
+| `src/main.tsx` | Routes, sign-in gate |
+| `src/cotija/Marco.tsx` | The bar with its groups, and the sections under each page's title |
 | `src/api/` | Every API call and response type, one file per area; `index.ts` joins them |
 | `src/components/ui.tsx` | Shared pieces: badges, `usePoll` (load and refresh), `Switch`, the resource tree |
 | `src/pages/*.tsx` | One file per page: Dashboard, NewApp, AppPage, RunPage, Services, Universe, Addons, Installed (add-on list, catalog, detail), Mercado, Ruta, Problems, Environment, Version, Setup |

@@ -487,7 +487,7 @@ func (s *Server) appFor(ctx context.Context, k store.AgentKey, name string) (*st
 // errSoloLocal is what an external key is told of an app whose data does
 // not leave (encargo 120).
 func errSoloLocal(app string) error {
-	return fmt.Errorf("%s solo la ven agentes con modelo local: los datos de esta aplicación no salen, y esta llave es de un modelo externo. Si su modelo corre en esta instalación, pida que marquen su llave como «modelo interno» (Ruta → Llaves)", app)
+	return fmt.Errorf("%s solo la ven agentes con modelo local: los datos de esta aplicación no salen, y esta llave es de un modelo externo. Si su modelo corre en esta instalación, pida que marquen su llave como «modelo interno» (Ruta → Cuaderno → Llaves de acceso)", app)
 }
 
 // runFor finds a run of an app the key may use.

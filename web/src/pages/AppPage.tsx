@@ -135,6 +135,16 @@ export function AppPage() {
 
   const caida = (app.down?.length ?? 0) > 0 || app.status.phase === "Error" || app.status.phase === "Degraded";
   const lib = isLibrary(app.spec);
+  const falloUltima = app.lastRun?.status === "failed";
+  // What the header says, in the order that matters: a library has nothing running, so its last run speaks for it.
+  const comoVa = lib ? (falloUltima ? t("A library, and its last run failed.") : t("A library: tested on every push"))
+    : !app.status.release ? t("A bud: not live yet")
+    : (app.down?.length ?? 0) > 0 ? t("Withered: {checks}", { checks: app.down!.join(", ") })
+    : caida ? t("Something in it needs a look.")
+    : app.status.phase === "Suspended" ? t("It is paused: nothing of it runs until someone resumes it.")
+    : app.status.phase === "Progressing" ? t("A version is on its way in.")
+    : t("It is live, and its services answer.");
+  const callada = caida || app.status.phase === "Suspended" || (lib ? falloUltima : !app.status.release);
   const site = (app.status.services ?? []).map((x) => x.url ?? x.lanURL).find((u): u is string => !!u);
   // A tab opens the section last seen in it; an app whose person chose the technical side opens on the work board.
   const direccion = (g: (typeof grupos)[number]) => {
@@ -151,18 +161,18 @@ export function AppPage() {
           <h1 data-listo="">{app.name}</h1>
           <PhaseBadge status={app.status} library={lib} />
         </div>
-        <p>{lib ? t("A library: tested on every push") : !app.status.release ? t("A bud: not live yet") : (app.down?.length ?? 0) > 0 ? t("Withered: {checks}", { checks: app.down!.join(", ") }) : caida ? t("Something in it needs a look.") : t("It is live, and its services answer.")}</p>
+        <p>{comoVa}</p>
         <div className="datos-app24">
           <a href={repoURL(app)} target="_blank" rel="noreferrer"><G24 de="branch" />{app.repo}</a>
           {app.status.release ? <span><G24 de="package" />{t("release #{n}", { n: app.status.release })}</span> : null}
         </div>
         {/* The scene says how it goes: an app that does not answer has no music, and its lanterns are out. */}
-        <Pueblo motivo={grupo.motivo} flags={(grupo.motivo === "serenata" || grupo.motivo === "faroles") && (caida || (!lib && !app.status.release)) ? 0 : 5} />
+        <Pueblo motivo={grupo.motivo} flags={(grupo.motivo === "serenata" || grupo.motivo === "faroles") && callada ? 0 : 5} />
       </div>
       <div className="secciones-pz24">
         <Secciones24 name={t("Parts of the app")} current={direccion(grupo)} tabs={grupos.map((g) => ({
           to: direccion(g), title: t(g.label), caption: t(g.caption), icon: <G24 de={g.icon} />, mark: g.mark,
-          aviso: g.id === "entregas" && app.lastRun?.status === "failed" ? t("The last run failed") : undefined,
+          aviso: g.id === "entregas" && falloUltima ? t("The last run failed") : undefined,
         }))} />
       </div>
       {grupo.secciones.length > 1 && (

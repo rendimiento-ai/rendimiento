@@ -41,7 +41,7 @@ kubectl apply -k deploy/nada-externo
 
 or use it as the base of your own overlay. Whatever the mode missed then fails instead of leaving. If your Kubernetes API answers on a public address (some clouds), add an `ipBlock` for it to the policy first, or the platform cannot start. Only what leaves is closed: people and webhooks still reach the platform.
 
-**Test what gets out** on the Environment page runs its pod in the builds' namespace, which keeps its own policy: it says what builds can reach, not the platform.
+**Test what gets out**, in **Infrastructure → Network and services**, runs its pod in the builds' namespace, which keeps its own policy: it says what builds can reach, not the platform.
 
 ## Not covered yet {#not-covered}
 

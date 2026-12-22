@@ -50,6 +50,15 @@ test("a run's steps: the timeline, by node, then the threads, and a step's log",
   await expect(pasos.locator(".carrera-grupo")).toHaveCount(3);
   await expect(pasos.locator('.carrera-carril[aria-label^="api:build,"]')).toHaveCount(2);
   await expect(page.locator(".ejecucion-registro")).toHaveCount(1);
+  // Touched under its second node, its log opens there; touched again, it closes.
+  const segundo = pasos.locator(".carrera-grupo", { has: page.locator(":scope > h3", { hasText: "node-b" }) });
+  const enB = segundo.locator('.carrera-carril[aria-label^="api:build,"]');
+  await enB.click();
+  await expect(segundo.locator(".ejecucion-registro")).toContainText("log of api:build");
+  await expect(enB).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator(".ejecucion-registro")).toHaveCount(1);
+  await enB.click();
+  await expect(page.locator(".ejecucion-registro")).toHaveCount(0);
 
   // The threads: three leave from the change, and three steps start at a knot.
   await pasos.getByRole("button", { name: es ? "Hilos" : "Threads" }).click();

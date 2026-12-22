@@ -41,7 +41,7 @@ kubectl apply -k deploy/nada-externo
 
 o úselo como base de su propia capa. Lo que el modo haya dejado pasar falla en vez de salir. Si la API de Kubernetes contesta en una dirección pública (algunas nubes), agréguele antes un `ipBlock` a la política, o la plataforma no arranca. Solo se cierra lo que sale: las personas y los avisos web siguen llegando a la plataforma.
 
-**Probar qué sale**, en la página Entorno, corre su pod en el espacio de las construcciones, que conserva su propia política: dice a qué llegan las construcciones, no la plataforma.
+**Probar qué sale**, en **Infraestructura → Red y servicios**, corre su pod en el espacio de las construcciones, que conserva su propia política: dice a qué llegan las construcciones, no la plataforma.
 
 ## Lo que todavía no cubre {#not-covered}
 
