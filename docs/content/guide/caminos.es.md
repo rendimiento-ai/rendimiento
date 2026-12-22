@@ -45,11 +45,21 @@ Caminos dibuja dos semanas, así que una rama que espera más que eso sale del m
 |---|---|
 | **Rama** | su nombre y su solicitud, si tiene (*borrador*, *de un fork*) |
 | **Última ejecución** | pasó o falló, con su número y los pasos que fallaron |
-| **Contra la principal** | *al día*, o *atrás desde* el día en que salió (la principal avanzó después); *choca* cuando su solicitud no se integra limpia |
+| **Contra la principal** | cuántos días lleva la rama y cuántas confirmaciones avanzó la principal: *al día*, *se está quedando* desde los 2 días o *vieja* desde los 7, con lo que hay que hacer; *choca* cuando su solicitud no se integra limpia |
 | **Encargo** | el encargo para el que se hizo, por su nombre (`feature/encargo-59-…`) |
 | **Se movió** | su última ejecución o, sin ejecuciones, cuándo se abrió su solicitud; tras 30 días sin moverse está **dormida** |
 
-Los filtros muestran todas, las **listas para integrar** (su última ejecución pasó, no choca y no está dormida), las **que tienen solicitud** y las **dormidas**. Las actualizaciones de dependencias (Renovate) se esconden si no las pide. Primero van las que llevan más tiempo quietas; puede invertir el orden. Una rama cuyas confirmaciones ya están todas en la principal no sale: solo espera que la borren.
+Los filtros muestran todas, las que están **por mover** (se están quedando o ya son viejas), las **listas para integrar** (su última ejecución pasó, no choca y no está dormida), las **que tienen solicitud** y las **dormidas**. Las actualizaciones de dependencias (Renovate, Dependabot) se esconden si no las pide. Primero van las que llevan más tiempo quietas; puede invertir el orden. Una rama cuyas confirmaciones ya están todas en la principal no sale: solo espera que la borren.
+
+### Una rama que espera {#waiting}
+
+Entre más espera una rama, más choca. Sus días cuentan desde su primera ejecución o su solicitud, lo que haya sido antes, y traerle la principal no los reinicia. Desde los 2 días, si la principal avanzó, *se está quedando*; desde los 7 es *vieja*, esté al día o no. El aviso de arriba las cuenta.
+
+**Traer main y probar** le ahorra hacerlo a mano. Primero pregunta; luego agrega a la rama una confirmación con lo nuevo de la principal y empieza una ejecución. Nunca integra la rama a la principal ni reescribe su historia, pero quien trabaje en ella tendrá que hacer `git pull` antes de seguir. Un sí dado a la confirmación anterior no vale para la nueva. Si la aplicación integra sola, puede integrar la rama cuando pase.
+
+Si los dos lados chocan, la rama queda como estaba y la página dice en qué archivos y los comandos para resolverlo en su computadora. En GitHub la mezcla es la de git. En otras forjas, un archivo que los dos lados editaron cuenta como choque, salvo que ambos solo le hayan agregado líneas.
+
+El botón es para colaboradores. No sale en la rama de un *fork*, en una actualización de dependencias, en una que está en la cola de integración ni en una en la que trabaja un agente: ahí el agente lee el mismo aviso en su encargo (`encargo_leer`) y usted lo ve en su fila, en **Encargos**.
 
 ## Integración {#merging}
 

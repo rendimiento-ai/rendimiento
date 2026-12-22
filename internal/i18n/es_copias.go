@@ -1,6 +1,16 @@
 package i18n
 
 var _ = textos("copias", map[string]string{
+	"the branch moved meanwhile: look at it again and decide":                  "la rama se movió mientras tanto: véala otra vez y decida",
+	"%s is not a branch to bring %s into":                                      "a la rama %s no se le trae %s",
+	"the tool that made this branch updates it by itself":                      "la herramienta que hizo esta rama la actualiza sola",
+	"an agent has this branch: bringing %s in is its job":                      "un agente tiene esta rama: a él le toca traer %s",
+	"the branch is in the integration queue, which tests it with %s by itself": "la rama está en la cola de integración, que la prueba con %s por su cuenta",
+	"the branch is not in the repository any more":                             "la rama ya no está en el repositorio",
+	"the branch already has everything in %s":                                  "la rama ya tiene todo lo de %s",
+	"too many files changed to do it from here: bring %s in with git":          "cambiaron demasiados archivos para hacerlo desde aquí: traiga %s con git",
+	"both sides changed %s":                                                    "los dos lados cambiaron %s",
+	"say which branch, and the commit you saw":                                 "diga qué rama, y la confirmación que vio",
 	"Live at %s": "En vivo en %s",
 	"**Tests:** not run, the copy did not become healthy: %s.": "**Pruebas:** no corrieron, la copia no quedó sana: %s.",
 	"**Tests:** not run, this run has no image of %s.":         "**Pruebas:** no corrieron, esta ejecución no tiene la imagen de %s.",

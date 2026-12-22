@@ -4,19 +4,22 @@
 // ready, showed nowhere.
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { api, timeAgo, type Abierta, type App, type IntegrationTurn } from "../api";
+import { api, timeAgo, type Abierta, type App, type IntegrationTurn, type Traido } from "../api";
 import { branchURL, forjaOf, newPullURL, pullLabel, pullURL } from "../forja";
 import { locale, t, tn } from "../i18n";
 import { ErrorBox, usePoll } from "./ui";
 import { EsqTabla } from "./esqueleto";
-import { TablaChoques } from "./choques";
+import { archivos, TablaChoques } from "./choques";
+import { useConexion } from "../conexion";
+import { apagado } from "./conexion-aviso";
 import { ColaLinea, colaDe } from "./cola-integra";
 
-type Filtro = "todas" | "listas" | "conpr" | "dormidas";
+type Filtro = "todas" | "mover" | "listas" | "conpr" | "dormidas";
 type Orden = "viejas" | "recientes";
 
 const FILTROS: { id: Filtro; label: string }[] = [
   { id: "todas", label: "All open" },
+  { id: "mover", label: "To move" },
   { id: "listas", label: "Ready to merge now" },
   { id: "conpr", label: "With a pull request" },
   { id: "dormidas", label: "Dormant" },
@@ -25,8 +28,11 @@ const FILTROS: { id: Filtro; label: string }[] = [
 /** Ready: its last run passed, it does not conflict, and it is not dormant. */
 export const lista = (r: Abierta) => r.run?.status === "succeeded" && r.conflicts !== true && !r.dormant;
 
+/** It waited too long: days open while the default branch moved on, or a week. */
+export const porMover = (r: Abierta) => r.state === "quedando" || r.state === "vieja";
+
 const cumple = (f: Filtro) => (r: Abierta) =>
-  f === "listas" ? lista(r) : f === "conpr" ? !!r.pr : f === "dormidas" ? !!r.dormant : true;
+  f === "mover" ? porMover(r) :   f === "listas" ? lista(r) : f === "conpr" ? !!r.pr : f === "dormidas" ? !!r.dormant : true;
 
 const RUN: Record<string, { cls: string; label: string }> = {
   succeeded: { cls: "ok", label: "Passed" },
@@ -51,8 +57,8 @@ function guardar(k: string, v: string) {
 }
 
 export function AbiertasTab({ app }: { app: App }) {
-  const { data, error } = usePoll(() => api.abiertas(app.name), [app.name], 60000);
-  const [filtro, setFiltro] = useState<Filtro>(() => leer("filtro", "todas", ["todas", "listas", "conpr", "dormidas"] as const));
+  const { data, error, reload } = usePoll(() => api.abiertas(app.name), [app.name], 60000);
+  const [filtro, setFiltro] = useState<Filtro>(() => leer("filtro", "todas", ["todas", "mover", "listas", "conpr", "dormidas"] as const));
   const [orden, setOrden] = useState<Orden>(() => leer("orden", "viejas", ["viejas", "recientes"] as const));
   const [renovate, setRenovate] = useState(() => leer("renovate", "no", ["si", "no"] as const) === "si");
   const elegir = (f: Filtro) => { setFiltro(f); guardar("filtro", f); };
@@ -66,6 +72,7 @@ export function AbiertasTab({ app }: { app: App }) {
   }, [visibles, filtro, orden]);
   const nRenovate = ramas.filter((r) => r.renovate).length;
   const gitlab = forjaOf(app) === "gitlab";
+  const viejas = visibles.filter((r) => r.state === "vieja").length, quedando = visibles.filter((r) => r.state === "quedando").length;
 
   if (error) return <ErrorBox error={error} />;
   if (!data) return <EsqTabla filas={5} columnas={5} />;
@@ -78,6 +85,15 @@ export function AbiertasTab({ app }: { app: App }) {
         <div className="empty">{t("Nothing is open: every branch is in {branch}.", { branch: data.defaultBranch })}</div>
       ) : (
         <>
+          {viejas + quedando > 0 && (
+            <p className="aviso-abiertas" role="status">
+              <strong>{tn(viejas + quedando, "1 branch needs to move", "{n} branches need to move")}: {[
+                viejas > 0 && tn(viejas, "1 is old already", "{n} are old already"),
+                quedando > 0 && tn(quedando, "1 is falling behind", "{n} are falling behind"),
+              ].filter(Boolean).join(t(" and "))}.</strong>{" "}
+              {t("The longer a branch waits, the harder it is to get it into {branch}.", { branch: data.defaultBranch })}
+            </p>
+          )}
           <div className="rel-filters" role="group" aria-label={t("Which open branches to show")}>
             {FILTROS.map((f) => (
               <button key={f.id} type="button" aria-pressed={filtro === f.id} onClick={() => elegir(f.id)}>
@@ -87,7 +103,7 @@ export function AbiertasTab({ app }: { app: App }) {
             {nRenovate > 0 && (
               <label>
                 <input type="checkbox" checked={renovate} onChange={(e) => { setRenovate(e.target.checked); guardar("renovate", e.target.checked ? "si" : "no"); }} />
-                {t("Show Renovate ({n})", { n: nRenovate })}
+                {t("Show dependency updates ({n})", { n: nRenovate })}
               </label>
             )}
             <label>
@@ -102,7 +118,7 @@ export function AbiertasTab({ app }: { app: App }) {
             <div className="empty">{t("No open branch matches these filters.")}</div>
           ) : (
             <div className="table-wrap">
-              <table className="abiertas-tabla">
+              <table className="abiertas-tabla abiertas-ramas">
                 <thead>
                   <tr>
                     <th scope="col">{t("Branch")}</th>
@@ -114,7 +130,7 @@ export function AbiertasTab({ app }: { app: App }) {
                 </thead>
                 <tbody>
                   {shown.map((r) => <Fila key={`${r.fork ? "fork:" : ""}${r.name}#${r.pr ?? ""}`} app={app} r={r} gitlab={gitlab}
-                    cola={r.fork ? undefined : colaDe(data.cola, r.pr, r.sha)} defaultBranch={data.defaultBranch} />)}
+                    cola={r.fork ? undefined : colaDe(data.cola, r.pr, r.sha)} defaultBranch={data.defaultBranch} onTraido={reload} />)}
                 </tbody>
               </table>
             </div>
@@ -126,7 +142,7 @@ export function AbiertasTab({ app }: { app: App }) {
   );
 }
 
-function Fila({ app, r, gitlab, cola, defaultBranch }: { app: App; r: Abierta; gitlab: boolean; cola?: IntegrationTurn; defaultBranch: string }) {
+function Fila({ app, r, gitlab, cola, defaultBranch, onTraido }: { app: App; r: Abierta; gitlab: boolean; cola?: IntegrationTurn; defaultBranch: string; onTraido: () => void }) {
   const run = r.run ? RUN[r.run.status] ?? { cls: "", label: r.run.status } : null;
   return (
     <tr className={r.dormant ? "abierta-dormida" : undefined}>
@@ -138,10 +154,10 @@ function Fila({ app, r, gitlab, cola, defaultBranch }: { app: App; r: Abierta; g
           {r.title && <> · {r.title}</>}
           {r.draft && <> · {t("draft")}</>}
           {r.fork && <> · {t("from a fork")}</>}
-          {r.renovate && <> · Renovate</>}
+          {r.renovate && <> · {r.name.startsWith("renovate/") ? "Renovate" : t("dependencies")}</>}
         </div>
       </td>
-      <td>
+      <td data-de={t("Last run")}>
         {r.run && run ? (
           <>
             <Link className={`badge ${run.cls}`} to={`/apps/${app.name}/runs/${r.run.id}`}>{t(run.label)} · {t("run #{id}", { id: r.run.id })}</Link>
@@ -150,17 +166,103 @@ function Fila({ app, r, gitlab, cola, defaultBranch }: { app: App; r: Abierta; g
         ) : <span className="muted">{t("No runs yet")}</span>}
         {cola && <ColaLinea app={app.name} branch={defaultBranch} c={cola} />}
       </td>
-      <td>
-        {!r.base ? <span className="muted">—</span> : r.behind ? t("Behind since {date}", { date: fmtDay.format(new Date(r.base.at)) }) : t("Up to date")}
-        {r.conflicts === true && <div><span className="badge bad">{t("Conflicts")}</span></div>}
-        {r.conflicts === false && <div className="small muted">{t("No conflicts")}</div>}
+      <td className="abierta-contra" data-de={t("Against {branch}", { branch: defaultBranch })}>
+        <div className="abierta-sellos">
+          {r.state === "vieja" ? <span className="badge warn">{t("Old")}</span> : r.state === "quedando" ? <span className="badge warn">{t("Falling behind")}</span>
+            : r.base && !r.behind ? <span className="badge ok">{t("Up to date")}</span> : null}
+          {r.conflicts === true && <span className="badge bad">{t("Conflicts")}</span>}
+          {r.conflicts === false && <span className="small muted">{t("No conflicts")}</span>}
+        </div>
+        <div>{edad(r, defaultBranch)}</div>
+        {r.agent && r.behind && <div className="small muted">{t("An agent has it: bringing {branch} in is its job.", { branch: defaultBranch })}</div>}
+        <TraerMain app={app} r={r} main={defaultBranch} enCola={!!cola && cola.state !== "failed"} onTraido={onTraido} />
       </td>
-      <td>{r.encargo ? t("Encargo {n}", { n: r.encargo }) : <span className="muted">—</span>}</td>
-      <td>
+      <td data-de={t("Encargo")} className={r.encargo ? undefined : "abierta-nada"}>{r.encargo ? t("Encargo {n}", { n: r.encargo }) : <span className="muted">—</span>}</td>
+      <td data-de={t("Moved")}>
         <time dateTime={r.moved} title={new Date(r.moved).toLocaleString(locale)}>{timeAgo(r.moved)}</time>
         {r.dormant && <div><span className="badge warn">{t("dormant")}</span></div>}
       </td>
     </tr>
+  );
+}
+
+/** How long the branch has been open, how far the default one moved on, and what to do about it. */
+function edad(r: Abierta, main: string): string {
+  const n = r.days ?? 0;
+  if (!r.since) return !r.base ? "—" : r.behind ? t("Behind since {date}", { date: fmtDay.format(new Date(r.base.at)) }) : "";
+  const v = { n, branch: main, m: r.base?.behind ?? 0 };
+  if (!porMover(r)) {
+    if (n === 0) return t("It began today.");
+    return tn(n, "It has been open for 1 day.", "It has been open for {n} days.");
+  }
+  if (!r.behind) return r.base ? t("This branch has been open for {n} days and has the latest of {branch}: merge it.", v) : t("This branch has been open for {n} days: merge it, or close it if it is not needed any more.", v);
+  const dice = r.base?.behind === undefined ? t("This branch has been open for {n} days and {branch} has moved on", v)
+    : tn(r.base.behind, "This branch has been open for {n} days and {branch} moved on by 1 commit", "This branch has been open for {n} days and {branch} moved on by {m} commits", v);
+  const que = r.conflicts === true ? t("bring {branch} in and resolve the conflict.", v) : t("merge it, or bring {branch} in.", v);
+  return `${dice}: ${que}${r.state === "vieja" ? " " + t("If it is not needed any more, close it.") : ""}`;
+}
+
+/**
+ * «Bring main in and test»: it asks first, because it writes a merge commit on a branch that may be someone else's. A
+ * conflict leaves the branch as it was and says in which files, with the commands to resolve it.
+ */
+function TraerMain({ app, r, main, enCola, onTraido }: { app: App; r: Abierta; main: string; enCola: boolean; onTraido: () => void }) {
+  const conexion = useConexion();
+  const [paso, setPaso] = useState<"" | "pregunta" | "va">("");
+  const [err, setErr] = useState<unknown>();
+  const [fue, setFue] = useState<Traido>();
+  const puede = !!r.bring && !enCola && (porMover(r) || r.conflicts === true) && (app.role === "collaborator" || app.role === "admin");
+  const traer = () => {
+    setPaso("va");
+    setErr(undefined);
+    api.traerMain(app.name, r.name, r.sha).then((x) => { setFue(x); setPaso(""); if (!x.conflicts) onTraido(); }, (e) => { setErr(e); setPaso(""); });
+  };
+  if (fue?.conflicts) {
+    return (
+      <div className="abierta-traer" role="status">
+        <p>{t("{main} could not be brought into {branch}: both sides changed {files}. The branch is as it was.", { main, branch: r.name, files: archivos(fue.conflicts) })}</p>
+        <p className="small muted">{t("Resolve it on your computer:")}</p>
+        <pre className="small">{`git switch ${r.name}\ngit pull\ngit fetch origin\ngit merge origin/${main}`}</pre>
+      </div>
+    );
+  }
+  if (fue?.sha) {
+    return (
+      <p className="abierta-traer" role="status">
+        {t("The branch has the latest of {main} now, in commit {sha}.", { main, sha: fue.sha.slice(0, 7) })}{" "}
+        {fue.run ? <Link to={`/apps/${app.name}/runs/${fue.run}`}>{t("Run #{n} is testing it", { n: fue.run })}</Link> : t("No run started for it: start one from Runs.")}
+      </p>
+    );
+  }
+  if (!puede) return <ErrorBox error={err} />;
+  if (!paso) {
+    return (
+      <>
+        <button type="button" className="small" {...apagado(conexion, false)} onClick={() => setPaso("pregunta")}>{t("Bring {main} in and test", { main })}</button>
+        <ErrorBox error={err} />
+      </>
+    );
+  }
+  return (
+    <div className="abierta-traer" role="group" aria-label={t("Bring {main} into {branch}?", { main, branch: r.name })}>
+      <p><strong>{t("Bring {main} into {branch}?", { main, branch: r.name })}</strong></p>
+      <p className="small">{t("rendimiento adds a commit to the branch with what is new in {main} and tests it. It does not merge the branch or delete anything. Whoever works on it has to run git pull before going on.", { main })}
+        {app.autoMerge && !!r.pr && <> {t("If it passes, this app may merge it by itself.")}</>}</p>
+      <div className="row" style={{ gap: 8 }}>
+        <button type="button" className="small primary" autoFocus {...apagado(conexion, paso === "va")} onClick={traer}>{paso === "va" ? t("Bringing it…") : t("Bring it and test")}</button>
+        <button type="button" className="small" disabled={paso === "va"} onClick={() => setPaso("")}>{t("Cancel")}</button>
+      </div>
+    </div>
+  );
+}
+
+/** On an encargo's row: its branch waited days while main moved on. */
+export function AtrasoLinea({ a }: { a: { dias: number; behind?: number } }) {
+  return (
+    <p className="atraso-encargo small">
+      {a.behind === undefined ? t("Its branch has been open for {n} days and main has moved on: main has to be brought in.", { n: a.dias })
+        : tn(a.behind, "Its branch has been open for {n} days and main moved on by 1 commit: main has to be brought in.", "Its branch has been open for {n} days and main moved on by {m} commits: main has to be brought in.", { n: a.dias, m: a.behind })}
+    </p>
   );
 }
 

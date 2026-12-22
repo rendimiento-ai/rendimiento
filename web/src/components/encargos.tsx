@@ -11,6 +11,7 @@ import { ErrorBox, usePoll } from "./ui";
 import { t, tn } from "../i18n";
 import { TextoConFormato } from "./texto";
 import { Comentarios } from "./comentarios";
+import { AtrasoLinea } from "./abiertas-tab";
 import { ChoquesFila } from "./choques";
 import { ColaLinea } from "./cola-integra";
 import { EstimateBar } from "./boleta";
@@ -343,6 +344,7 @@ export function EncargoCard({ e, cola, onChange, chosen, onChoose, comentarios }
       {e.status === "delivered" && e.delivery && <Entrega d={e.delivery} />}
       {e.status === "delivered" && <PuebloVivo momento="revisar" />}
       {e.status === "delivered" && e.delivery?.choques && <ChoquesFila c={e.delivery.choques} onChange={onChange} />}
+      {e.atraso && !e.delivery?.cola && !e.delivery?.choques?.main?.length && <AtrasoLinea a={e.atraso} />}
       {e.app && e.delivery?.cola && <ColaLinea app={e.app} branch="main" c={e.delivery.cola} />}
       {e.comment && pending && <p className="small"><strong>{t("Sent back:")}</strong> {e.comment}</p>}
       {e.question && <p className="small"><strong>{t("The coding agent asks:")}</strong> {e.question.question} <Link to={fichaDe(e.id)}>{t("Answer it")}</Link></p>}

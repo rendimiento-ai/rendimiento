@@ -59,6 +59,9 @@ type PullRequest struct {
 type Fork struct {
 	SHA string    `json:"sha"`
 	At  time.Time `json:"at"`
+	// Behind is how many commits the default branch has that the branch does
+	// not (nil: the forja does not say).
+	Behind *int `json:"behind,omitempty"`
 }
 
 // Source answers what only GitHub knows.

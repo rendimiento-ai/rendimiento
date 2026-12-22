@@ -2,6 +2,7 @@ package github
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"net/http"
@@ -18,12 +19,49 @@ func (h *Holder) CreateIntegrationCandidate(ctx context.Context, installation in
 	if err != nil {
 		return "", err
 	}
-	return c.createIntegrationCandidate(ctx, repo, branch, base, head)
+	return c.createIntegrationCandidate(ctx, repo, branch, base, head, "Test the integration candidate")
+}
+
+// MergeInto merges other into a branch that is at head (forja.BranchMerger).
+func (h *Holder) MergeInto(ctx context.Context, installation int64, repo, branch, head, other, message string) (string, error) {
+	c, err := h.client(installation)
+	if err != nil {
+		return "", err
+	}
+	return c.mergeInto(ctx, repo, branch, head, other, message)
+}
+
+// mergeInto makes the merge on a temporary branch that starts at head, then
+// moves the branch forward to it without force: GitHub refuses when the
+// branch has a commit the merge does not.
+func (c *Client) mergeInto(ctx context.Context, repo, branch, head, other, message string) (string, error) {
+	var suffix [8]byte
+	if _, err := rand.Read(suffix[:]); err != nil {
+		return "", err
+	}
+	side := fmt.Sprintf("rendimiento-integracion/0-%x", suffix)
+	sha, err := c.createIntegrationCandidate(ctx, repo, side, head, other, message)
+	if err != nil {
+		return "", err
+	}
+	err = c.do(ctx, http.MethodPatch, "/repos/"+repo+"/git/refs/heads/"+branch, map[string]any{"sha": sha, "force": false}, nil)
+	if err != nil {
+		if now, e := c.BranchSHA(ctx, repo, branch); e == nil && now != head {
+			err = fmt.Errorf("%w: %s is at %s", forja.ErrMoved, branch, now)
+		}
+	}
+	clean, cancel := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
+	defer cancel()
+	cleanup := c.DeleteBranch(clean, repo, side)
+	if err != nil {
+		return "", errors.Join(err, cleanup)
+	}
+	return sha, nil // a temporary branch left behind changes nothing of the merge
 }
 
 // createIntegrationCandidate creates a fresh ref and uses GitHub's native
 // three-way merge. It never updates an existing branch.
-func (c *Client) createIntegrationCandidate(ctx context.Context, repo, branch, base, head string) (string, error) {
+func (c *Client) createIntegrationCandidate(ctx context.Context, repo, branch, base, head, message string) (string, error) {
 	if !forja.ReservedIntegrationBranch(branch) || !integrationSHA.MatchString(base) || !integrationSHA.MatchString(head) || base == head {
 		return "", errors.New("invalid integration candidate refs")
 	}
@@ -36,7 +74,7 @@ func (c *Client) createIntegrationCandidate(ctx context.Context, repo, branch, b
 		Parents []struct{ SHA string }
 	}
 	err := c.do(ctx, http.MethodPost, path+"/merges", map[string]string{
-		"base": branch, "head": head, "commit_message": "Test the integration candidate",
+		"base": branch, "head": head, "commit_message": message,
 	}, &candidate)
 	if err == nil && (!integrationSHA.MatchString(candidate.SHA) || candidate.SHA == base || candidate.SHA == head ||
 		len(candidate.Parents) != 2 || candidate.Parents[0].SHA != base || candidate.Parents[1].SHA != head) {

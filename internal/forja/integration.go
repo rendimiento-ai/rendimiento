@@ -2,7 +2,9 @@ package forja
 
 import (
 	"context"
+	"errors"
 	"regexp"
+	"time"
 )
 
 // ReservedIntegrationBranch recognizes branches owned by the integration
@@ -15,6 +17,24 @@ func ReservedIntegrationBranch(branch string) bool { return integrationBranch.Ma
 // candidate from two exact commits on a new temporary branch.
 type IntegrationMerger interface {
 	CreateIntegrationCandidate(ctx context.Context, installation int64, repo, branch, base, head string) (string, error)
+}
+
+// ErrMoved is a branch that has a newer commit than the one asked for.
+var ErrMoved = errors.New("the branch moved")
+
+// BranchMerger is the optional capability to merge a commit into a branch as
+// git would (three-way), and only while the branch is still at head: ErrMoved
+// when it is not, ErrConflict when both sides conflict. In both the branch is
+// as it was.
+type BranchMerger interface {
+	MergeInto(ctx context.Context, installation int64, repo, branch, head, other, message string) (string, error)
+}
+
+// Counter is the optional capability to say, with where head left base, how
+// many commits base has that head does not: how far the default branch moved
+// on while a branch waited (Ruta 295).
+type Counter interface {
+	MergeBaseBehind(ctx context.Context, installation int64, repo, base, head string) (sha string, at time.Time, behind int, err error)
 }
 
 // TreeReader is the optional capability to say which tree (the exact files,

@@ -1,0 +1,3 @@
+- **Open branches:** each branch says how many days it has been open and how many commits the default branch moved on. From 2 days it is *falling behind* and from 7 it is *old*, with what to do; a notice counts them and **To move** filters them. An encargo's row, and `encargo_leer` for agents, say the same.
+- **Open branches:** **Bring main in and test** adds a merge commit with what is new in the default branch and runs it, after asking. A conflict leaves the branch as it was and names the files. It needs the collaborator role.
+- **Open branches:** branches already merged by squash and the integration queue's temporary ones are no longer listed, and Dependabot's are hidden with Renovate's. On a phone each branch is a card.

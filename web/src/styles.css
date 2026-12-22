@@ -4247,6 +4247,31 @@ a.et-insignia:hover { text-decoration: none; filter: brightness(.97); }
 .abiertas-tabla .badge { white-space: nowrap; text-decoration: none; }
 .abiertas-tabla td > div { margin-top: 4px; }
 .abiertas-tabla tr.abierta-dormida .abierta-rama code { opacity: .75; }
+.abiertas-ramas .abierta-contra { min-width: 260px; max-width: 420px; }
+.abiertas-ramas .abierta-contra > button { margin-top: 8px; min-height: 40px; }
+.abierta-sellos { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.abierta-sellos:empty { display: none; }
+.abierta-traer { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.abierta-traer p { margin: 0 0 8px; }
+.abierta-traer pre { margin: 0; padding: 10px; overflow-x: auto; border-radius: 8px; background: var(--bg); }
+.abierta-traer button { min-height: 40px; }
+p.abierta-traer { margin-bottom: 0; }
+.atraso-encargo { margin: 6px 0 0; font-weight: 700; color: var(--warn); }
+/* On a phone each branch is a card: the table had to be dragged to the side to read whether it was behind. */
+@media (max-width: 760px) {
+  .abiertas-ramas, .abiertas-ramas tbody { display: block; }
+  .abiertas-ramas thead { display: none; }
+  .abiertas-ramas tr { display: flex; flex-direction: column; gap: 8px; padding: 14px 0; border-top: 1px solid var(--border); }
+  .abiertas-ramas tbody tr:first-child { border-top: 0; }
+  .abiertas-ramas td { display: block; padding: 0 12px; border: 0; }
+  .abiertas-ramas .abierta-rama, .abiertas-ramas .abierta-contra { min-width: 0; max-width: none; }
+  .abiertas-ramas .abierta-contra { order: 1; }
+  .abiertas-ramas .abierta-contra > button { width: 100%; min-height: 44px; }
+  .abiertas-ramas td[data-de]:nth-last-child(-n+2) { order: 3; }
+  .abiertas-ramas td[data-de]:nth-last-child(-n+2)::before { content: attr(data-de) ": "; color: var(--muted); font-size: 13px; }
+  .abiertas-ramas td[data-de]:nth-last-child(-n+2) > div { display: inline-block; margin: 0 0 0 8px; }
+  .abiertas-ramas .abierta-nada { display: none; }
+}
 .aviso-abiertas { margin: 0 0 12px; padding: 10px 14px; border-radius: var(--radius); background: var(--warn-bg); color: var(--text); border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent); }
 
 /* The inbox «Para integrar» (pages/Bandeja.tsx, Ruta 272): the lotería's beans for the order, each app with its

@@ -21,14 +21,23 @@ export interface Abierta {
   draft?: boolean;
   fork?: boolean; // its pull request comes from another repository
   renovate?: boolean;
-  base?: { sha: string; at: string }; // where it left the default branch
+  base?: { sha: string; at: string; behind?: number }; // where it left the default branch, and how many commits that one has since (absent: the forja does not say)
   behind?: boolean; // the default branch moved since
   conflicts?: boolean; // absent: not known
   encargo?: number;
   run?: AbiertaRun;
   moved: string;
   dormant?: boolean;
+  since?: string; // its first run or its pull request, whichever came first
+  days?: number;
+  /** By its age: up to date, falling behind (2 days and the default branch moved) or old (7 days). */
+  state?: "al-dia" | "quedando" | "vieja";
+  agent?: boolean; // an agent has its encargo now
+  bring?: boolean; // rendimiento may bring the default branch in when a person asks
 }
+
+/** What came of bringing the default branch in: the merge commit and its run, or the files where both conflict. */
+export interface Traido { sha?: string; run?: number; conflicts?: string[] }
 
 /** Everything still open in an app's repository, the longest still first. */
 export interface Abiertas {
@@ -166,6 +175,8 @@ export interface BranchKinds {
 export default {
   caminos: (app: string) => request<Caminos>("GET", `/api/apps/${app}/caminos`),
   abiertas: (app: string) => request<Abiertas>("GET", `/api/apps/${app}/abiertas`),
+  /** Merges the default branch into an open one and tests it; sha is the commit the person saw. */
+  traerMain: (app: string, branch: string, sha: string) => request<Traido>("POST", `/api/apps/${app}/abiertas/traer`, { branch, sha }),
   copias: (app: string) => request<Copias>("GET", `/api/apps/${app}/copias`),
   /** Makes the copy again with its branch's last commit whose run passed (restarts it when that is the one it runs). */
   rehacerCopia: (app: string, pull: number) => request<{ run: number; restarted?: boolean }>("POST", `/api/apps/${app}/copias/${pull}/rehacer`),

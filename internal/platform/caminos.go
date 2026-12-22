@@ -128,12 +128,19 @@ func (g *ghSource) MergeBase(ctx context.Context, base, head string) (caminos.Fo
 		}
 		c.mu.Unlock()
 	}
-	sha, at, err := g.f.MergeBase(ctx, g.inst, g.repo, base, head)
+	f := caminos.Fork{}
+	var err error
+	if c, ok := g.f.(forja.Counter); ok {
+		n := 0
+		f.SHA, f.At, n, err = c.MergeBaseBehind(ctx, g.inst, g.repo, base, head)
+		f.Behind = &n
+	} else {
+		f.SHA, f.At, err = g.f.MergeBase(ctx, g.inst, g.repo, base, head)
+	}
 	if err != nil {
 		return caminos.Fork{}, err
 	}
-	f := caminos.Fork{SHA: sha, At: at}
-	if fixed && sha != "" {
+	if fixed && f.SHA != "" {
 		c.mu.Lock()
 		if c.bases == nil || len(c.bases) > 20000 {
 			c.bases = map[string]caminos.Fork{}

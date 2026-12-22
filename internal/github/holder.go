@@ -228,6 +228,16 @@ func (h *Holder) MergeBase(ctx context.Context, installation int64, repo, base, 
 	return c.MergeBase(ctx, repo, base, head)
 }
 
+// MergeBaseBehind is MergeBase with how many commits base has that head does
+// not (forja.Counter).
+func (h *Holder) MergeBaseBehind(ctx context.Context, installation int64, repo, base, head string) (string, time.Time, int, error) {
+	c, err := h.client(installation)
+	if err != nil {
+		return "", time.Time{}, 0, err
+	}
+	return c.MergeBaseBehind(ctx, repo, base, head)
+}
+
 // FirstParent returns a commit's first parent.
 func (h *Holder) FirstParent(ctx context.Context, installation int64, repo, sha string) (string, error) {
 	c, err := h.client(installation)

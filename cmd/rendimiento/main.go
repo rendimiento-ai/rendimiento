@@ -1391,6 +1391,19 @@ func (m plataformaMCP) Choques(ctx context.Context, a *store.App) (choques.Mapa,
 	return m.p.Choques(ctx, a, 10*time.Second)
 }
 
+// Atraso is how late an encargo's branch is (ruta.Atrasador).
+func (m plataformaMCP) Atraso(ctx context.Context, a *store.App, encargo int64) string {
+	t, ok := m.p.Atrasos(ctx, a)[encargo]
+	if !ok {
+		return ""
+	}
+	avance := a.DefaultBranch + " avanzó"
+	if t.Behind != nil {
+		avance = fmt.Sprintf("%s avanzó %d confirmaciones", a.DefaultBranch, *t.Behind)
+	}
+	return fmt.Sprintf("la rama %s lleva %d días y %s: tráigale %s y vuelva a probarla antes de seguir", t.Rama, t.Dias, avance, a.DefaultBranch)
+}
+
 // Vueltas are the numbers of the app's Merging section (ruta.Medidor,
 // encargo 183).
 func (m plataformaMCP) Vueltas(ctx context.Context, a *store.App) (vueltas.Medida, error) {

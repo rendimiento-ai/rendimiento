@@ -1,5 +1,6 @@
 # The routes of copias (rutas_copias.go); TestRutas says what each word means.
 GET /api/apps/{app}/abiertas org guest
+POST /api/apps/{app}/abiertas/traer org collaborator
 GET /api/apps/{app}/branch-kinds org guest
 GET /api/apps/{app}/caminos org guest
 GET /api/apps/{app}/choques org guest
