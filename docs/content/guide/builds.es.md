@@ -199,6 +199,18 @@ Cómo calcula:
 - **La duración se compara solo en el mismo tipo de nodo** (el `node.kubernetes.io/instance-type` de la nube; sin él, el mismo nodo). Dos ejecuciones seguidas más lentas cuentan solo si al paso también le faltó turno de procesador; si solo tardó más, no es falta de procesador.
 - Nunca pasa del nodo más grande que puede recibir el paso.
 
+## Una imagen base que todavía no sale para su clúster {#base-image-architecture}
+
+A veces, la versión nueva de una imagen pública sale primero para un procesador y horas después para los demás. Una actualización que se pasa a ella en ese rato no se puede construir en un clúster de la otra arquitectura (tarjetas arm64, por ejemplo).
+
+Antes de construir, rendimiento lee los Dockerfile de las imágenes que va a construir y le pregunta al registro para qué arquitecturas existe cada imagen base: las de las líneas `FROM` que usa la imagen final y las imágenes de las que copia. Cuando a una le falta la del clúster:
+
+- La ejecución se detiene antes de construir. Su paso queda *esperando* y dice qué imagen, qué arquitectura, y el archivo y la línea que la nombran.
+- **Se vuelve a revisar cada 30 minutos**, y la misma ejecución corre otra vez por sí sola cuando la imagen ya está, aunque ya se haya reintentado dos veces. Con un [espejo de imágenes](../environment/espejos.md#images), una etiqueta que el espejo ya guarda se vuelve a ver después de un día.
+- Deja de esperar a los 7 días, o cuando su rama tiene un commit o una ejecución más nuevos. Para seguir de una vez, use una versión anterior de la imagen.
+
+Si el registro no contesta, pide contraseña o limita las consultas, la construcción empieza como siempre y su registro dice qué pasa. Lo mismo ocurre si la imagen sale de una variable sin valor en el Dockerfile, o si la construye Railpack. Con `NADA_EXTERNO=1` solo se pregunta a los espejos y registros de su propia red.
+
 ## Leer una construcción fallida {#reading-a-failed-build}
 
 Cuando abre otra ejecución, la selección del paso, los registros y la revisión de seguridad corresponden a esa ejecución. Si falla la consulta de seguridad, pulse **Intentar de nuevo** para repetirla sin iniciar otra construcción. Si no hay una revisión registrada, se desconoce el resultado. Solo una revisión terminada puede indicar que no se encontró nada.
@@ -208,6 +220,13 @@ La página de la ejecución muestra el registro de cada paso. En las construccio
 ## Reintentar lo que falló {#retrying-what-failed}
 
 A veces un paso falla por el clúster y no por el código: un entorno de pruebas que se pasó de tiempo con el clúster cargado, una prueba de navegador que se quedó sin tiempo. **Reintentar lo que falló**, en la página de una ejecución que falló, vuelve a correr en la **misma ejecución** solo los pasos que fallaron y los que se saltaron por eso; los que pasaron conservan su resultado, y una construcción conserva su imagen, así que nada se vuelve a construir. Si pasa, la ejecución termina como si hubiera pasado a la primera: en una rama, su comprobación de GitHub se pone verde y la integración por sí sola la toma; en la rama principal, la versión se hace con las imágenes ya construidas.
+
+Dos tropiezos del clúster no necesitan a nadie: rendimiento vuelve a correr el paso **por su cuenta**, una vez, en la misma ejecución, con una línea `moved: …` en su registro que dice por qué.
+
+- **Su caché dejó de responder:** el volumen detrás de `/cache` se desconectó a medio paso (`input/output error` en `/cache`, el `EIO` de npm, o un programa que muere por `SIGBUS`), como pasa cuando el almacenamiento es demasiado lento con mucha carga. El paso corre otra vez con otra de sus cachés, o sin ninguna, y en otro nodo si lo hay. Una tarea que lee secretos se queda como fallida: quizá ya publicó algo, y eso lo decide una persona.
+- **Su nodo no pudo llegar al repositorio:** la descarga se intenta tres veces, y luego el paso va a otro nodo si lo hay.
+
+Cada uno es también un aviso en la página de [Problemas](problems.md), con el nodo y el volumen: un paso que pasa a la segunda no esconde un disco o una red que hay que revisar. Todo lo demás que falla espera a una persona:
 
 - **Quién:** los colaboradores, en una rama. Una ejecución de la rama principal despliega, así que solo la reintentan los administradores de la aplicación, y solo la última de esa rama (una anterior desplegaría un commit más viejo). Los agentes reintentan ejecuciones de ramas con `ejecucion_reintentar`, nunca de la principal. Cada reintento queda en la bitácora.
 - **Dos veces como máximo** por ejecución; después, envíe un commit o constrúyala otra vez.

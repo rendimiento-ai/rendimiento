@@ -9,8 +9,10 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/actualizar"
 	"github.com/rendimiento-ai/rendimiento/internal/agentes"
 	"github.com/rendimiento-ai/rendimiento/internal/api"
+	"github.com/rendimiento-ai/rendimiento/internal/espejos"
 	"github.com/rendimiento-ai/rendimiento/internal/externos"
 	gh "github.com/rendimiento-ai/rendimiento/internal/github"
+	"github.com/rendimiento-ai/rendimiento/internal/imagen"
 	"github.com/rendimiento-ai/rendimiento/internal/osv"
 	"github.com/rendimiento-ai/rendimiento/internal/senales"
 )
@@ -66,6 +68,25 @@ func avisosOSV(ctx context.Context, g *externos.Guardia, st osv.EspejoStore) age
 		return osv.EnCasa(&osv.Espejo{Store: st})
 	}
 	return &osv.Client{URL: url}
+}
+
+// imagenBase is how the platform asks whether a base image was published
+// for an architecture before it builds from it (Ruta 204): the image's
+// mirror when there is one, else its registry. In the mode «nothing
+// external» only a mirror or a registry of this installation is asked; an
+// image outside is not looked at, and its build starts as it is.
+func imagenBase(g *externos.Guardia, insecure bool, e espejos.Espejos) func(ctx context.Context, image, arch string) (bool, error) {
+	l := imagen.Nuevo(insecure)
+	l.Espejos = e.Imagenes
+	if g.Activa() {
+		l.Permite = func(ctx context.Context, address string) error {
+			if r := g.Revisar(ctx, "imagenes-base", address, "ESPEJO_IMAGENES"); r != nil {
+				return r
+			}
+			return nil
+		}
+	}
+	return l.Tiene
 }
 
 // avisosEnCasa says whether the advisories come from the mirror at home.

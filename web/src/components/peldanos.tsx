@@ -34,7 +34,8 @@ export function Escalera({ run, app, onChange }: { run: Run; app?: App; onChange
   for (const s of run.steps ?? []) {
     if (s.status !== "waiting") continue;
     if (s.aPedido) aPedido.push(s.id);
-    else if (s.desde) esperan.set(s.desde, [...(esperan.get(s.desde) ?? []), s.id]);
+    // One of a rung already reached waits for something else (its base image): its own line says it.
+    else if (s.desde && s.desde > p) esperan.set(s.desde, [...(esperan.get(s.desde) ?? []), s.id]);
   }
   const puede = !!onChange && (app?.role === "collaborator" || app?.role === "admin") && run.status === "succeeded";
   const hacer = (que: string, f: () => Promise<Run>) => {

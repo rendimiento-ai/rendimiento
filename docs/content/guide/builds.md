@@ -199,6 +199,18 @@ How it reckons:
 - **Time is compared only on the same kind of node** (the cloud's `node.kubernetes.io/instance-type`; without one, the same node). Two slower runs in a row count only if the step was also short of processor time; slower alone is not for lack of processor.
 - It never goes past the largest node that may take the step.
 
+## A base image not published for your cluster yet {#base-image-architecture}
+
+A new version of a public image is sometimes published for one processor first and for the others hours later. An update that moves to it in between cannot be built on a cluster of the other architecture (arm64 boards, say).
+
+Before a run builds anything, rendimiento reads the Dockerfiles of the images it will build and asks the registry which architectures each base image has: those of the `FROM` lines the final image uses, and the images it copies from. When one lacks the cluster's:
+
+- The run stops before building. Its step shows *waiting* and says which image, which architecture, and the file and line that name it.
+- **It is looked at again every 30 minutes**, and the same run goes again by itself once the image is there, even if it was already retried twice. With an [image mirror](../environment/espejos.md#images), a tag the mirror already keeps is seen again after a day.
+- It stops waiting after 7 days, or when its branch has a newer commit or run. To go on now, use an earlier version of the image.
+
+When the registry does not answer, wants a password or limits how often it is asked, the build starts as always, and its log says what happens. So does one whose image comes from a variable with no value in the Dockerfile, and one Railpack builds. With `NADA_EXTERNO=1` only the mirrors and registries of your own network are asked.
+
 ## Reading a failed build
 
 When you open a different run, its step selection, logs and security review start fresh. If the review cannot be loaded, choose **Try again** to read it again without starting a build. A run without a recorded review has no verdict. Only a completed review can report that nothing was found.
@@ -208,6 +220,13 @@ The run page shows each step's log. For builds, BuildKit's output shows each Doc
 ## Retrying what failed {#retrying-what-failed}
 
 Sometimes a step fails for the cluster, not for the code: a test environment that timed out under load, a browser test that ran out of time. **Retry what failed**, on the page of a failed run, runs again in the **same run** only the steps that failed and those skipped because of them; the steps that passed keep their result, and a build keeps its image, so nothing is rebuilt. When it passes, the run ends as if it had passed the first time: on a branch its GitHub check turns green and merging by itself takes it; on the main branch the release is made with the images already built.
+
+Two of the cluster's stumbles need nobody: rendimiento runs the step again **by itself**, once, in the same run, with a line `moved: …` in its log that says why.
+
+- **Its cache stopped answering:** the volume behind `/cache` was cut off mid-step (`input/output error` in `/cache`, npm's `EIO`, or a program that dies of `SIGBUS`), which storage too slow under load does. The step runs again with another of its caches, or without one, and on another node when there is one. A task that reads secrets is left failed: it may have already published something, and a person decides.
+- **Its node could not reach the repository:** the clone is tried three times, and then the step goes to another node when there is one.
+
+Each one is also a warning on the [Problems](problems.md) page, with the node and the volume: a step that passes the second time does not hide a disk or a network that needs a look. Everything else that fails waits for a person:
 
 - **Who:** collaborators on a branch. A run of the main branch deploys, so only the app's administrators retry it, and only the branch's latest run (an older one would deploy an older commit). Agents retry runs of branches with `ejecucion_reintentar`, never the main branch's. Each retry is in the bitácora.
 - **At most twice** per run; after that, push a commit or build it again.

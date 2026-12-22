@@ -5,9 +5,11 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"hash/fnv"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"path"
@@ -131,6 +133,10 @@ type KubeExecutor struct {
 	// (buildkitFor). In memory is enough: one worker runs the steps.
 	cargaMu sync.Mutex
 	carga   map[string]int
+
+	// Log, when set, gets a warning for each step run again because the
+	// cluster stumbled under it (tropiezos.go): the Problems page shows it.
+	Log *slog.Logger
 }
 
 // DefaultCaches is how many caches a test keeps unless the Environment page
@@ -233,13 +239,24 @@ func (k *KubeExecutor) Execute(ctx context.Context, runID string, src Source, st
 		otra.Started = res.Started
 		return otra
 	}
+	// Its cache's disk or its node's network failed under it, not its
+	// command: once more, elsewhere (tropiezos.go).
+	if res.Status == StatusFailed && ctx.Err() == nil && step.seRepite(res.tropiezo) {
+		return k.otraVez(ctx, runID, src, step, w, res)
+	}
 	return res
 }
 
 func (k *KubeExecutor) ejecutar(ctx context.Context, runID string, src Source, step Step, w io.Writer) StepResult {
 	k.defaults()
 	res := StepResult{Started: time.Now()}
+	corrida := ctx
 	fail := func(format string, a ...any) StepResult {
+		// Stopped from outside, whatever it was doing then: "timed out after
+		// 45m0s" was read as a step that hung, seconds after it started.
+		if errors.Is(corrida.Err(), context.Canceled) {
+			format, a = "stopped before it ended: another step of the run failed, or the run was cancelled", nil
+		}
 		res.Status, res.Message, res.Finished = StatusFailed, fmt.Sprintf(format, a...), time.Now()
 		fmt.Fprintln(w, "rendimiento: "+res.Message)
 		return res
@@ -318,7 +335,9 @@ func (k *KubeExecutor) ejecutar(ctx context.Context, runID string, src Source, s
 		// The test takes the first of its caches that no other run's test has.
 		slots := k.caches()
 		slot, free := k.freeCache(ctx, name, step, slots)
-		if !free {
+		if !free && !step.quedaCache(slots) {
+			fmt.Fprintf(w, "rendimiento: this test keeps no other cache; it runs without one\n")
+		} else if !free {
 			// Other runs' tests have them all (each a volume one node at a time,
 			// like Longhorn's ReadWriteOnce). With a cache, a test takes minutes;
 			// without, everything compiles again, many times longer: wait for one
@@ -347,6 +366,7 @@ func (k *KubeExecutor) ejecutar(ctx context.Context, runID string, src Source, s
 		withoutCache(pod)
 	}
 	evitarNodos(pod, step.evitar)
+	k.lejosDe(ctx, pod, step.mejorNo)
 	// A test with no cache volume to keep may go to a node «a ratos», when
 	// all its images run there.
 	if step.Kind == KindTest && (!step.Cache || noCache) && k.aRatos(ctx, pod) {
@@ -465,6 +485,7 @@ func (k *KubeExecutor) ejecutar(ctx context.Context, runID string, src Source, s
 	// it starts. Before it, the clone and the wait share StartWait.
 	created := time.Now()
 	workCtx := startCtx
+	var oyeClone, oyePaso *oido
 	for i, container := range containers {
 		if err := k.waitStarted(workCtx, name, container); err != nil {
 			if workCtx == startCtx && startCtx.Err() != nil {
@@ -482,7 +503,16 @@ func (k *KubeExecutor) ejecutar(ctx context.Context, runID string, src Source, s
 			defer cancelWork()
 		}
 		fmt.Fprintf(w, "::group::%s\n", container)
-		if err := k.streamLogs(workCtx, name, container, w); err != nil && workCtx.Err() == nil {
+		salida := w
+		switch {
+		case container == "clone":
+			oyeClone = &oido{w: w, busca: sinRed}
+			salida = oyeClone
+		case container == "step" && conCache(pod):
+			oyePaso = &oido{w: w, busca: discoCaido}
+			salida = oyePaso
+		}
+		if err := k.streamLogs(workCtx, name, container, salida); err != nil && workCtx.Err() == nil {
 			fmt.Fprintf(w, "rendimiento: log stream interrupted: %v\n", err)
 		}
 		fmt.Fprintln(w, "::endgroup::")
@@ -521,6 +551,12 @@ func (k *KubeExecutor) ejecutar(ctx context.Context, runID string, src Source, s
 		}
 		if seApagoBajo(final) && k.esARatos(ctx, final.Spec.NodeName) {
 			res.seApago = final.Spec.NodeName
+		}
+		if t := tropezo(final, oyeClone, oyePaso); t != "" {
+			res.tropiezo, res.enNodo, res.ranura = t, final.Spec.NodeName, step.CacheSlot
+			if t == tropiezoCache {
+				res.volumen = cacheName(step)
+			}
 		}
 		return fail("step failed: %s", terminationSummary(final))
 	}
@@ -600,7 +636,18 @@ if [ -n "${GIT_TOKEN:-}" ]; then
   esac
   git config http.extraHeader "Authorization: basic $(printf '%s' "$cred" | base64 | tr -d '\n')"
 fi
-git fetch -q --depth 1 origin "$REF"
+# A network that hiccups gets three tries; any other error is final.
+i=1
+while :; do
+  rc=0
+  git fetch -q --depth 1 origin "$REF" 2>/workspace/clone.err || rc=$?
+  cat /workspace/clone.err >&2
+  [ "$rc" -ne 0 ] || break
+  if [ "$i" -ge 3 ] || ! grep -qiE '` + redCaida + `' /workspace/clone.err; then exit "$rc"; fi
+  echo "the repository did not answer (try $i of 3); again in $((i * 5))s"
+  sleep "$((i * 5))"
+  i=$((i + 1))
+done
 git checkout -q FETCH_HEAD
 echo "checked out $(git rev-parse HEAD)"
 `
@@ -1215,6 +1262,9 @@ var cacheInUseWait = 10 * time.Minute
 // picked; the cluster's pods still count, for tests from before a restart.
 func (k *KubeExecutor) freeCache(ctx context.Context, pod string, step Step, slots int) (int, bool) {
 	for i := 0; i < slots; i++ {
+		if slices.Contains(step.sinCaches, i) {
+			continue
+		}
 		step.CacheSlot = i
 		cache := cacheName(step)
 		if !k.apartarCache(cache, pod) {
@@ -1227,6 +1277,17 @@ func (k *KubeExecutor) freeCache(ctx context.Context, pod string, step Step, slo
 		return i, true
 	}
 	return 0, false
+}
+
+// quedaCache says whether the step may use any of its caches: a second try
+// stays off the one that failed under the first.
+func (s Step) quedaCache(slots int) bool {
+	for i := 0; i < slots; i++ {
+		if !slices.Contains(s.sinCaches, i) {
+			return true
+		}
+	}
+	return false
 }
 
 // apartarCache sets a cache volume aside for pod; false when another step

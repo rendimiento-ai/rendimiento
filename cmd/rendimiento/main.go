@@ -555,6 +555,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 		CacheSize:         os.Getenv("TEST_CACHE_SIZE"),
 		// The images it asks before a test goes to a node «a ratos» (decision 196).
 		Registry: p.Config.Registry,
+		Log:      log.With("component", "ci"),
 	}
 	// The taquilla reads nodes and pods from informers, not a LIST of the
 	// whole cluster per look (encargo 61; needs watch on nodes).
@@ -590,6 +591,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	// The cluster's package mirrors (ESPEJO_*, encargo 114): every step gets them.
 	mirrors := espejos.DeEntorno(os.Getenv)
 	p.Runner.Espejos = mirrors
+	p.ImagenBase = imagenBase(nada, executor.InsecureRegistry, mirrors)
 	// What the platform builds and releases is signed (encargo 117).
 	p.Firmas = firmasDe(ctx, log, kube, ns, executor.InsecureRegistry)
 	// A free slot goes first to a deploy's step, then to the step with the

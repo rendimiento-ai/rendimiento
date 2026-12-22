@@ -1,6 +1,8 @@
 // Package imagen reads what an image says about itself in the registry:
 // the ENV its Dockerfile set, so the platform can add to a variable the
-// image already uses instead of replacing it.
+// image already uses instead of replacing it; and the architectures it was
+// published for, so a build whose base image lacks one says so before it
+// starts (Bases reads a Dockerfile's base images).
 package imagen
 
 import (
@@ -35,9 +37,16 @@ type Lector struct {
 	// Arch is the architecture whose manifest is read from an index
 	// (runtime.GOARCH when empty): its ENV is what the pods there see.
 	Arch string
+	// Espejos are the image mirrors, by the registry they stand in for
+	// (ESPEJO_IMAGENES): Tiene asks them, as BuildKit does.
+	Espejos map[string]string
+	// Permite says whether Tiene may ask at an address (nil: any): the
+	// mode «nothing external» refuses the ones outside.
+	Permite func(ctx context.Context, address string) error
 
 	mu    sync.Mutex
 	visto map[string]leido
+	archs map[string]vista // "<arch> <image>" → whether it has it
 	ahora func() time.Time
 }
 
@@ -272,6 +281,9 @@ func partir(image string) (host, repo, ref string, err error) {
 		host = "registry-1.docker.io"
 	}
 	if r, d, isDigest := strings.Cut(rest, "@"); isDigest {
+		if i := strings.LastIndex(r, ":"); i > 0 && !strings.Contains(r[i:], "/") {
+			r = r[:i] // name:tag@digest: the digest says it all
+		}
 		return host, r, d, nil
 	}
 	if i := strings.LastIndex(rest, ":"); i > 0 && !strings.Contains(rest[i:], "/") {

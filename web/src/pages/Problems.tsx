@@ -120,6 +120,14 @@ const hints: Record<string, Hint> = {
     what: () => t("rendimiento could not ask GitHub which files changed since the last release, so it built every part of the app instead of only the changed ones."),
     todo: () => t("Nothing: the build only took longer."),
   },
+  "a step's cache stopped answering; the step ran again": {
+    what: () => t("The disk that keeps a step's cache was cut off while the step ran, so the step failed for that and not for the code. rendimiento ran it again by itself, once, with another cache and on another node if there was one. The technical detail names the step, the node and the volume."),
+    todo: () => t("Once, nothing. If it repeats, look at that volume and at the disk of that node: storage that takes too long to answer under load does this."),
+  },
+  "a node could not reach the repository; the step ran again on another": {
+    what: () => t("A step's node could not download the repository after three tries, so rendimiento ran the step again by itself, once, on another node if there was one. The technical detail names the node."),
+    todo: () => t("If it is always the same node, look at its network and its DNS. If it is every node, the git server or your connection was down."),
+  },
   "login refused": {
     what: () => t("Someone signed in with a GitHub account that is not a member here. Their login is in the technical detail."),
     todo: () => t("If you know them, add them on the Members page; if not, there is nothing to do."),

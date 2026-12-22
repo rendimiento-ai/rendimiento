@@ -200,6 +200,11 @@ for log in "${failed[@]}"; do
   # errors, panics and timeouts are there).
   echo "== failures in $(basename "$log" .log) packages"
   awk '/^=== RUN/ && index($3, "/") == 0 { buf = "" } { buf = buf $0 "\n" } /^--- FAIL/ { printf "%s", buf; buf = "" }' "$log"
+  # A program that crashed (Go's compiler, when the cache's disk stops
+  # answering) says why in its first lines, and pages of its state follow:
+  # the tail alone left the cause out (runs 3047 and 3069). The platform
+  # reads these lines too, to run the step again elsewhere.
+  grep -m 5 -E 'SIGBUS|SIGSEGV|unexpected fault address|^fatal error: |input/output error|read-only file system|signal: (bus error|killed)' "$log" || true
   tail -40 "$log"
 done
 echo '== slowest tests'
