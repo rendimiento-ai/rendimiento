@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { LoQueCorre } from "../components/lo-que-corre";
 import { addonsApi, api, appSecretNames, duration, isLibrary, session, subscribe, timeAgo, universeApi, type App, type AppAccess, type AutoEncargo, type BranchKind, type DesvioCampo, type GitOpsForma, type GitOpsMode, type GitOpsVista, type LugarGitOps, type MemberRole, type PasoAmbiente, type PlanGit, type Release, type ReleasePolicy, type ReleaseSignature, type ReleaseTask, type ReleaseTest, type RenovateGitVista, type Run } from "../api";
@@ -22,7 +22,7 @@ import { AppProblems } from "./Problems";
 import { Falla, NoExiste } from "../components/falla";
 import { ArbolGit, FormaCampos, lugaresLimpios, PromoverGit, SolicitudesGit } from "../components/gitops-formas";
 import { outsideWhy } from "../components/barda";
-import { Flor, LluviaDePetalos } from "../components/ambiente";
+import { LluviaDePetalos } from "../components/ambiente";
 import { t, tn } from "../i18n";
 import { EsqBloques, EsqCosa, Esqueleto, Hueso } from "../components/esqueleto";
 import { useConexion } from "../conexion";
@@ -34,6 +34,10 @@ import { NodosDeLaApp } from "../components/nodos";
 import { matchesRun, PorRama } from "../components/por-rama";
 import { AvisoProteccion, RepositorioProteccion } from "../components/proteccion";
 import { SeguridadApp } from "../components/seguridad";
+import { Secciones24 } from "../cotija/Marco";
+import { G24, Loza24, Volver24, type Glifo24 } from "../cotija/Piezas24";
+import { Pueblo, type Motivo } from "../cotija/Pueblo";
+import "../cotija/una-app24.css";
 
 // The app's sections, each at its own address (/apps/<name>/<id>), so every link that ever pointed at one still does.
 const tabs = [
@@ -53,17 +57,31 @@ const tabs = [
 type Seccion = (typeof tabs)[number]["id"];
 
 /**
- * The five tabs over those sections (decision 194): Today (the glance or the work board), Deliveries (runs, roads,
- * open branches, merging, releases), Live (services, reliability, visits), the notebook and settings. A tab with sections opens the one last
- * seen in it on this device (Deliveries opens on Runs the first time), and each section is noted in the interface's use.
+ * The six tabs over those sections (decision 194, with the work board on its own as Cotija v24 draws it): Today (the
+ * glance), the work board, Deliveries (runs, roads, open branches, merging, releases), Live (services, reliability,
+ * visits), the notebook and settings. A tab with sections opens the one last seen in it on this device (Deliveries
+ * opens on Runs the first time), and each section is noted in the interface's use. Over each, the town has its own
+ * scene: `motivo`.
  */
-const grupos: { id: string; label: string; icon: string; secciones: Seccion[] }[] = [
-  { id: "hoy", label: "Today", icon: "M3 18.5h18M6.5 18.5a5.5 5.5 0 0 1 11 0M12 6.5V4M6.3 9.8 4.6 8.1M17.7 9.8l1.7-1.7", secciones: ["", "mesa"] },
-  { id: "entregas", label: "Deliveries", icon: "M6 3v12a3 3 0 0 0 3 3h9M6 9h6a3 3 0 0 1 3 3v6", secciones: ["runs", "caminos", "abiertas", "integracion", "releases"] },
-  { id: "envivo", label: "Running live", icon: "M2.5 10.5 12 4l9.5 6.5M5.5 9.5v11h13v-11M10 20.5v-4a2 2 0 0 1 4 0v4", secciones: ["overview", "reliability", "visits"] },
-  { id: "libreta", label: "Notebook", icon: "M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6zM6 3v18M10 8h6M10 12h6M10 16h3", secciones: ["libreta"] },
-  { id: "ajustes", label: "Settings", icon: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z", secciones: ["settings"] },
+const grupos: { id: string; label: string; caption: string; icon: Glifo24; mark: string; motivo: Motivo; secciones: Seccion[] }[] = [
+  { id: "hoy", label: "Today", caption: "How the app is doing", icon: "sun", mark: "maiz-pz24", motivo: "serenata", secciones: [""] },
+  { id: "mesa", label: "Work board", caption: "Branches and encargos", icon: "tablero", mark: "nopal-pz24", motivo: "telares", secciones: ["mesa"] },
+  { id: "entregas", label: "Deliveries", caption: "Tests and deployments", icon: "box", mark: "orbit", motivo: "papalote", secciones: ["runs", "caminos", "abiertas", "integracion", "releases"] },
+  { id: "envivo", label: "Running live", caption: "Metrics and services", icon: "activity", mark: "nopal-pz24", motivo: "faroles", secciones: ["overview", "reliability", "visits"] },
+  { id: "libreta", label: "Notebook", caption: "Notes about this app", icon: "libreta", mark: "bot", motivo: "rollos", secciones: ["libreta"] },
+  { id: "ajustes", label: "Settings", caption: "How it is set up", icon: "gear", mark: "arena-app24", motivo: "engranes", secciones: ["settings"] },
 ];
+/** What each section of a tab is for, under its name, and its drawing. */
+const partes: Partial<Record<Seccion, { de: Glifo24; color: "maiz" | "anil" | "nopal" | "rosa" | "teja"; caption?: string }>> = {
+  runs: { de: "play", color: "nopal", caption: "What ran and how it went" },
+  caminos: { de: "caminos", color: "anil", caption: "Each branch, step by step" },
+  abiertas: { de: "pull", color: "rosa", caption: "Changes to review" },
+  integracion: { de: "mezcla", color: "teja", caption: "Conflicts and turns" },
+  releases: { de: "package", color: "maiz", caption: "Which one is live" },
+  overview: { de: "server", color: "nopal" },
+  reliability: { de: "activity", color: "anil" },
+  visits: { de: "ojo", color: "rosa" },
+};
 const grupoDe = (sec: string) => grupos.find((g) => (g.secciones as string[]).includes(sec)) ?? grupos[0];
 
 /** How each section is noted in the interface's use (uso.ts): only its name. */
@@ -83,12 +101,14 @@ function recordar(grupo: string, sec: string) {
 
 
 /**
- * An app's page, in tabs: the glance, the work board, overview, runs, roads (its branches as caminos), its libreta (what was asked for it and whether it is done), releases, reliability, visits and settings. It refreshes as runs and releases happen.
+ * An app's page, in tabs: the glance, the work board, services, runs, roads (its branches as caminos), its libreta (what was asked for it and whether it is done), releases, reliability, visits and settings. It refreshes as runs and releases happen.
  */
 export function AppPage() {
   const { name = "", tab: asked = "" } = useParams();
   // Whoever asked for the technical side first lands on the work board instead of the glance.
-  const tab = asked === "" && tecnicoPrimero() ? "mesa" : asked;
+  // The tab of the glance says so in its address (?vistazo), so it still opens it.
+  const [params] = useSearchParams();
+  const tab = asked === "" && tecnicoPrimero() && !params.has("vistazo") ? "mesa" : asked;
   const { data: app, error, reload } = usePoll(() => api.app(name), [name], 5000);
   // The first release while the page is open: the bud opens, and petals fall.
   const [lluvia, setLluvia] = useState(0);
@@ -111,65 +131,67 @@ export function AppPage() {
   // The page is about the app: one that is not there, or not for this account, is a page of its own.
   if (error) return <Falla error={error} reintentar={reload} />;
   if (asked && !tabs.some((tb) => tb.id === asked)) return <NoExiste />;
-  if (!app) return <EsqCosa flor datos={4} pestanas vistazo={tab === ""} />;
+  if (!app) return <div className="una-app24"><EsqCosa flor datos={tab === "" ? 4 : 0} pestanas vistazo={tab === ""} /></div>;
 
   const caida = (app.down?.length ?? 0) > 0 || app.status.phase === "Error" || app.status.phase === "Degraded";
   const lib = isLibrary(app.spec);
   const site = (app.status.services ?? []).map((x) => x.url ?? x.lanURL).find((u): u is string => !!u);
+  // A tab opens the section last seen in it; an app whose person chose the technical side opens on the work board.
+  const direccion = (g: (typeof grupos)[number]) => {
+    const ultima = ultimaDe(g.id);
+    const sec = ultima && g.secciones.includes(ultima) ? ultima : g.secciones[0];
+    return `/apps/${name}${sec ? "/" + sec : tecnicoPrimero() ? "?vistazo=1" : ""}`;
+  };
   return (
-    <>
+    <div className="ropa-pz24 una-app24">
       <LluviaDePetalos cuando={lluvia} />
-      <div className="app-cabeza">
-        <Flor estado={lib ? (app.lastRun?.status === "failed" ? "marchita" : app.lastRun?.status === "succeeded" ? "viva" : "brote") : !app.status.release ? "brote" : caida ? "marchita" : "viva"} size={64}
-          label={lib ? t("A library: tested on every push") : !app.status.release ? t("A bud: not live yet") : (app.down?.length ?? 0) > 0 ? t("Withered: {checks}", { checks: app.down!.join(", ") }) : caida ? t("Withered flower") : t("Blooming flower")} />
-        <div className="app-titulo">
+      <div className="hero24 cabeza-app24">
+        <Volver24 a="/">{t("Apps")}</Volver24>
+        <div className="nombre-app24">
           <h1 data-listo="">{app.name}</h1>
-          <div className="row small muted">
-            <PhaseBadge status={app.status} library={lib} />
-            <a href={repoURL(app)} target="_blank" rel="noreferrer">{app.repo}</a>
-            {app.status.release ? <span>· {t("release #{n}", { n: app.status.release })}</span> : null}
-          </div>
+          <PhaseBadge status={app.status} library={lib} />
         </div>
-        {/* On the glance its own head carries the site and the buttons. */}
-        {tab !== "" && (
-          <div className="row">
-            {site && <a className="btn-link" href={site} target="_blank" rel="noreferrer">{t("Open the site ↗")}</a>}
-            {puedeConstruir(app) && <BuildNow name={name} main={app.defaultBranch} onDone={reload} />}
-          </div>
-        )}
+        <p>{lib ? t("A library: tested on every push") : !app.status.release ? t("A bud: not live yet") : (app.down?.length ?? 0) > 0 ? t("Withered: {checks}", { checks: app.down!.join(", ") }) : caida ? t("Something in it needs a look.") : t("It is live, and its services answer.")}</p>
+        <div className="datos-app24">
+          <a href={repoURL(app)} target="_blank" rel="noreferrer"><G24 de="branch" />{app.repo}</a>
+          {app.status.release ? <span><G24 de="package" />{t("release #{n}", { n: app.status.release })}</span> : null}
+        </div>
+        {/* The scene says how it goes: an app that does not answer has no music, and its lanterns are out. */}
+        <Pueblo motivo={grupo.motivo} flags={(grupo.motivo === "serenata" || grupo.motivo === "faroles") && (caida || (!lib && !app.status.release)) ? 0 : 5} />
       </div>
-      {app.status.message && app.status.phase !== "Healthy" && (
-        <div className={`alert ${app.status.phase === "Error" || app.status.phase === "Degraded" ? "" : "info"}`} style={{ marginTop: 12 }}>{app.status.message}</div>
-      )}
-      <VerificationBanner name={name} />
-      <AvisoProteccion name={name} branch={app.defaultBranch} />
-      <AppProblems name={name} />
-      <Datos app={app} />
-      <nav className="app-pestanas" aria-label={t("Parts of the app")}>
-        {grupos.map((g) => {
-          const on = g.id === grupo.id;
-          // A tab opens the section last seen in it; Today follows the technical-first choice (the glance or the board).
-          const sec = g.id === "hoy" ? (tecnicoPrimero() ? "mesa" : "") : (g.secciones as string[]).includes(ultimaDe(g.id) ?? "-") ? ultimaDe(g.id)! : g.secciones[0];
-          const fallo = g.id === "entregas" && app.lastRun?.status === "failed";
-          return (
-            <Link key={g.id} to={`/apps/${name}${sec ? "/" + sec : ""}`} className={`app-pestana${on ? " on" : ""}`} aria-current={on ? "page" : undefined}>
-              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d={g.icon} /></svg>
-              <span>{t(g.label)}</span>
-              {fallo && <span className="app-pestana-aviso" title={t("The last run failed")} aria-label={t("The last run failed")}>!</span>}
-            </Link>
-          );
-        })}
-      </nav>
+      <div className="secciones-pz24">
+        <Secciones24 name={t("Parts of the app")} current={direccion(grupo)} tabs={grupos.map((g) => ({
+          to: direccion(g), title: t(g.label), caption: t(g.caption), icon: <G24 de={g.icon} />, mark: g.mark,
+          aviso: g.id === "entregas" && app.lastRun?.status === "failed" ? t("The last run failed") : undefined,
+        }))} />
+      </div>
       {grupo.secciones.length > 1 && (
-        <nav className="app-secciones" aria-label={t(grupo.label)}>
+        <nav className={`partes-app24 ${grupo.id}`} aria-label={t(grupo.label)}>
           {grupo.secciones.map((sec) => {
-            const tb = tabs.find((x) => x.id === sec)!;
+            const p = partes[sec]!;
             return (
-              <Link key={sec} to={`/apps/${name}${sec ? "/" + sec : ""}`} className={`app-seccion${tab === sec ? " on" : ""}`} aria-current={tab === sec ? "page" : undefined}>{t(tb.label)}</Link>
+              <Link key={sec} to={`/apps/${name}/${sec}`} aria-current={tab === sec ? "page" : undefined}>
+                {p.caption ? <Loza24 de={p.de} color={p.color} /> : <G24 de={p.de} />}
+                <span><b>{t(tabs.find((x) => x.id === sec)!.label)}</b>{p.caption && <small>{t(p.caption)}</small>}</span>
+              </Link>
             );
           })}
         </nav>
       )}
+      {/* On the glance its own head carries the site and the buttons. */}
+      {tab !== "" && (site || puedeConstruir(app)) && (
+        <div className="acciones-app24">
+          {site && <a className="btn" href={site} target="_blank" rel="noreferrer">{t("Open the site ↗")}</a>}
+          {puedeConstruir(app) && <BuildNow name={name} main={app.defaultBranch} onDone={reload} />}
+        </div>
+      )}
+      {app.status.message && app.status.phase !== "Healthy" && (
+        <div className={`alert ${app.status.phase === "Error" || app.status.phase === "Degraded" ? "" : "info"}`}>{app.status.message}</div>
+      )}
+      <VerificationBanner name={name} />
+      <AvisoProteccion name={name} branch={app.defaultBranch} />
+      <AppProblems name={name} />
+      {tab === "" && <Datos app={app} />}
       <div className="app-vista" key={tab}>
       {tab === "" && <Vistazo app={app} onBuilt={reload} />}
       {tab === "mesa" && <MesaTab app={app} />}
@@ -186,7 +208,7 @@ export function AppPage() {
       {tab === "visits" && <VisitsTab app={app} />}
       {tab === "settings" && <Settings name={name} app={app} secrets={appSecretNames(app.spec)} />}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -1421,36 +1443,40 @@ function ReleaseTests({ tests }: { tests: ReleaseTest[] }) {
 function Settings({ name, app, secrets }: { name: string; app: App; secrets: string[] }) {
   const nav = useNavigate();
   return (
-    <div className="stack">
-      <h2 style={{ marginTop: 0 }}>{t("Repository")}</h2>
-      <div className="card proteccion-repo">
-        <div className="row between"><span className="muted">{t("Repository")}</span><a href={repoURL(app)} target="_blank" rel="noreferrer">{app.repo}</a></div>
-        <div className="row between"><span className="muted">{t("Default branch")}</span><code>{app.defaultBranch}</code></div>
-        <RepositorioProteccion name={name} />
-      </div>
-      <h2>{t("Rungs")}</h2>
-      <PeldanosAjustes name={name} app={app} />
-      <h2>{t("Merging")}</h2>
-      <AutoMergeSetting app={app} />
-      <SoloLocalSetting app={app} />
-      <h2>{t("Encargos")}</h2>
-      <AutoEncargoSetting app={app} />
-      <h2>{t("Configuration in git")}</h2>
-      <GitOpsSetting app={app} />
-      {session.role === "admin" && <><h2>{t("Who enters")}</h2><WhoEnters name={name} /></>}
-      <h2>{t("Secrets")}</h2>
-      {secrets.length === 0 && <p className="muted">{t("This app declares no secrets. Add names under")} <code>secrets:</code> {t("in rendimiento.yaml.")}</p>}
-      {secrets.length > 0 && app.spec.previews && <p className="small muted" style={{ margin: 0 }}>{t("Each secret has a preview variant below it: the values this app's copies use under the same name, never production's. A copy goes without a secret whose preview variant is not set.")}</p>}
-      {secrets.map((s) => (
-        <div key={s} className="stack">
-          <SecretForm app={name} secret={s} />
-          {app.spec.previews && <SecretForm app={name} secret={s} preview />}
+    <div className="ajustes-app24">
+      <Grupo titulo={t("Repository")}>
+        <div className="card proteccion-repo">
+          <div className="row between"><span className="muted">{t("Repository")}</span><a href={repoURL(app)} target="_blank" rel="noreferrer">{app.repo}</a></div>
+          <div className="row between"><span className="muted">{t("Default branch")}</span><code>{app.defaultBranch}</code></div>
+          <RepositorioProteccion name={name} />
         </div>
-      ))}
-      <h2>{t("Danger zone")}</h2>
-      <DangerZone name={name} onGone={() => nav("/")} />
+      </Grupo>
+      <Grupo titulo={t("Merging")}>
+        <AutoMergeSetting app={app} />
+        <SoloLocalSetting app={app} />
+      </Grupo>
+      <Grupo titulo={t("Encargos")}><AutoEncargoSetting app={app} /></Grupo>
+      {session.role === "admin" && <Grupo titulo={t("Who enters")}><WhoEnters name={name} /></Grupo>}
+      <Grupo titulo={t("Secrets")}>
+        {secrets.length === 0 && <div className="card"><span className="muted">{t("This app declares no secrets. Add names under")} <code>secrets:</code> {t("in rendimiento.yaml.")}</span></div>}
+        {secrets.length > 0 && app.spec.previews && <p className="small muted" style={{ margin: 0 }}>{t("Each secret has a preview variant below it: the values this app's copies use under the same name, never production's. A copy goes without a secret whose preview variant is not set.")}</p>}
+        {secrets.map((s) => (
+          <div key={s} className="stack">
+            <SecretForm app={name} secret={s} />
+            {app.spec.previews && <SecretForm app={name} secret={s} preview />}
+          </div>
+        ))}
+      </Grupo>
+      <Grupo titulo={t("Configuration in git")} ancho><GitOpsSetting app={app} /></Grupo>
+      <Grupo titulo={t("Rungs")} ancho><PeldanosAjustes name={name} app={app} /></Grupo>
+      <Grupo titulo={t("Danger zone")} ancho peligro><DangerZone name={name} onGone={() => nav("/")} /></Grupo>
     </div>
   );
+}
+
+/** Settings about the same, under their name: side by side where there is room, or the page's width (`ancho`). */
+function Grupo({ titulo, ancho, peligro, children }: { titulo: string; ancho?: boolean; peligro?: boolean; children: ReactNode }) {
+  return <section className={`stack grupo-app24${ancho ? " ancho" : ""}${peligro ? " peligro" : ""}`} aria-label={titulo}><h2>{titulo}</h2>{children}</section>;
 }
 
 /**

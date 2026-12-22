@@ -1,20 +1,23 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { duration, type Run, type Step } from "../api";
-import { t } from "../i18n";
+import { t, tn } from "../i18n";
 import { statusText } from "./ui";
 import { FILA, tejer, totalSegundos } from "./tejido";
+import { G24, Segmentos24 } from "../cotija/Piezas24";
 
 /**
- * A run's steps, shown one of two ways (the person picks, and the browser remembers it):
- * «the race», each step a runner in its lane across the run's time, with the place it arrived in; or «the threads»,
- * the run as a weaving, where a step that waits for others starts at the knot of their threads.
+ * A run's steps, shown one of three ways (the person picks, and the browser remembers it): the timeline, each step in
+ * its lane across the run's time, with the place it finished in; the same lanes by node, what each machine did; or the
+ * threads, the run as a weaving, where a step that waits for others starts at the knot of their threads. The log of the
+ * step chosen (`registro`) opens under its lane, or under the weaving.
  */
-type Tema = "carrera" | "hilos";
+type Tema = "carrera" | "nodos" | "hilos";
 const CLAVE = "rendimiento.pasos.tema";
 
 function temaGuardado(): Tema {
   try {
-    return localStorage.getItem(CLAVE) === "hilos" ? "hilos" : "carrera";
+    const x = localStorage.getItem(CLAVE);
+    return x === "hilos" || x === "nodos" ? x : "carrera";
   } catch {
     return "carrera";
   }
@@ -94,7 +97,7 @@ function Icono({ s, c, r = 10, x = 12, y = 12 }: { s: Step; c: string; r?: numbe
   );
 }
 
-export function Pasos({ run, antes, selected, onSelect }: { run: Run; antes?: Run; selected?: string; onSelect: (id: string) => void }) {
+export function Pasos({ run, antes, selected, onSelect, registro }: Vista) {
   const [tema, setTema] = useState<Tema>(temaGuardado);
   const elegir = (x: Tema) => {
     setTema(x);
@@ -112,26 +115,40 @@ export function Pasos({ run, antes, selected, onSelect }: { run: Run; antes?: Ru
   return (
     <section className={`pasos pasos-${tema}`} aria-label={t("Steps")}>
       <div className="pasos-cab">
-        <strong>{t("Steps")}</strong>
-        <div className="pasos-tema" role="group" aria-label={t("How to show the steps")}>
-          <button type="button" aria-pressed={tema === "carrera"} onClick={() => elegir("carrera")}>{t("The race")}</button>
-          <button type="button" aria-pressed={tema === "hilos"} onClick={() => elegir("hilos")}>{t("The threads")}</button>
-        </div>
+        <h2>{t("How it runs")}</h2>
+        <Segmentos24 nombre={t("How to show the steps")} valor={tema} poner={elegir} opciones={[
+          { id: "carrera", texto: t("Timeline"), de: "cronologia" }, { id: "nodos", texto: t("By node"), de: "server" }, { id: "hilos", texto: t("Threads"), de: "network" },
+        ]} />
       </div>
-      {tema === "carrera" ? <Carrera run={run} antes={antes} selected={selected} onSelect={onSelect} /> : <Hilos run={run} antes={antes} selected={selected} onSelect={onSelect} />}
+      {tema === "hilos"
+        ? <><Hilos run={run} antes={antes} selected={selected} onSelect={onSelect} />{registro}</>
+        : <Carrera run={run} antes={antes} selected={selected} onSelect={onSelect} registro={registro} porNodo={tema === "nodos"} />}
     </section>
   );
 }
 
-type Vista = { run: Run; antes?: Run; selected?: string; onSelect: (id: string) => void };
+type Vista = { run: Run; antes?: Run; selected?: string; onSelect: (id: string) => void; registro?: ReactNode };
+
+/** A time on the scale: 0:00, 3:20, 1:02:00. */
+function reloj(x: number): string {
+  const s = Math.round(x / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+  return `${h ? `${h}:${String(m).padStart(2, "0")}` : m}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/** The steps of each node, in the order the nodes came in; what has no node yet goes last. */
+function porNodos(steps: Step[]): [string, Step[]][] {
+  const m = new Map<string, Step[]>();
+  for (const s of steps) for (const n of s.lugares?.length ? s.lugares.map((l) => l.nodo) : [""]) m.set(n, [...(m.get(n) ?? []), s]);
+  return [...m.entries()].sort(([a], [b]) => Number(a === "") - Number(b === ""));
+}
 
 /**
- * The race: every step in its lane, the lane the run's whole time. Its bar goes from when it started to when it
+ * The timeline: every step in its lane, the lane the run's whole time. Its bar goes from when it started to when it
  * finished (or now), a dotted stretch before it when it waited; at the right, the place it arrived in and how long it took.
  * While the run goes, a running bar shines and its head beats, a finished one stops where it arrived, and a faint mark
  * says where the step finished the last time the run passed.
  */
-function Carrera({ run, antes, selected, onSelect }: Vista) {
+function Carrera({ run, antes, selected, onSelect, registro, porNodo }: Vista & { porNodo?: boolean }) {
   const steps = run.steps ?? [];
   const now = Date.now();
   const vivo = andando(run);
@@ -152,50 +169,61 @@ function Carrera({ run, antes, selected, onSelect }: Vista) {
     .filter((s) => s.startedAt && s.finishedAt && s.status !== "running")
     .sort((a, b) => ms(a.finishedAt)! - ms(b.finishedAt)!)
     .map((s) => s.id);
+  const carril = (s: Step, abre: boolean) => {
+    const c = color(s, steps.indexOf(s));
+    const a = ms(s.startedAt), b = ms(s.finishedAt) ?? now;
+    const x = a !== undefined ? pct(a) : 0;
+    const w = a !== undefined ? Math.max(1.5, Math.min(pct(b) - x, 100 - x)) : 0;
+    const espero = a !== undefined && (s.dependsOn.length > 0 || a - t0 >= 1000);
+    const puesto = llegada.indexOf(s.id);
+    const m = vivo ? marca(s) : undefined;
+    const on = s.id === selected;
+    return (
+      <li key={s.id} className={on && abre ? "abierto" : undefined}>
+        <button type="button" className={`carrera-carril${on ? " on" : ""}${s.status === "running" ? " vivo" : ""} es-${s.status}`}
+          style={{ ["--c" as string]: c, ["--d" as string]: `${steps.indexOf(s) * 50}ms` }}
+          onClick={() => onSelect(s.id)} aria-current={on} aria-label={nombre(s)}>
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><Icono s={s} c={c} /></svg>
+          <span className="carrera-nombre">
+            <strong>{s.id}</strong>{" "}
+            <span className="small muted">{t(s.kind)}{s.dependsOn.length > 0 ? ` · ${t("after {steps}", { steps: s.dependsOn.join(", ") })}` : ""}</span>
+          </span>
+          {s.lugares && s.lugares.length > 0
+            ? (
+              <span className="carrera-lugar small" title={t("Ran on {where}", { where: dondeCorrio(s) })}>
+                {s.lugares.map((l, j) => <span key={j} className={`carrera-nodo${l.arch && l.arch !== s.lugares![0].arch ? " otra" : ""}`}>{l.nodo}{l.arch && <em>{l.arch}</em>}</span>)}
+              </span>
+            ) : <span className="carrera-sin small muted">{s.startedAt ? "" : statusText(s.status)}</span>}
+          <span className="carrera-pista" aria-hidden="true">
+            {espero && <span className="carrera-espera" style={{ width: `${x}%` }} />}
+            {m !== undefined && <span className="carrera-antes" style={{ left: `${Math.min(100, pct(m))}%` }} />}
+            {a !== undefined && s.status !== "skipped" && <span className="carrera-tramo" style={{ left: `${x}%`, width: `${w}%` }} />}
+          </span>
+          <span className="carrera-llegada small muted" aria-hidden="true">
+            {puesto >= 0 && <>{lugar(puesto + 1)} · </>}
+            <b>{s.startedAt ? duration(s.startedAt, s.finishedAt) : "—"}</b>
+          </span>
+          <G24 de="baja" />
+        </button>
+        {on && abre && registro}
+      </li>
+    );
+  };
+  // A step built on two nodes shows in both, and its log opens under the first.
+  const abiertos = new Set<string>();
   return (
     <>
-      <ol className="carrera">
-        {steps.map((s, i) => {
-          const c = color(s, i);
-          const a = ms(s.startedAt), b = ms(s.finishedAt) ?? now;
-          const x = a !== undefined ? pct(a) : 0;
-          const w = a !== undefined ? Math.max(1.5, Math.min(pct(b) - x, 100 - x)) : 0;
-          const espero = a !== undefined && (s.dependsOn.length > 0 || a - t0 >= 1000);
-          const puesto = llegada.indexOf(s.id);
-          const m = vivo ? marca(s) : undefined;
-          return (
-            <li key={s.id}>
-              <button type="button" className={`carrera-carril${s.id === selected ? " on" : ""}${s.status === "running" ? " vivo" : ""} es-${s.status}`}
-                style={{ ["--c" as string]: c, ["--d" as string]: `${i * 50}ms` }}
-                onClick={() => onSelect(s.id)} aria-current={s.id === selected} aria-label={nombre(s)}>
-                <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><Icono s={s} c={c} /></svg>
-                <span className="carrera-nombre">
-                  <strong>{s.id}</strong>{" "}
-                  <span className="small muted">{t(s.kind)}{s.dependsOn.length > 0 ? ` · ${t("after {steps}", { steps: s.dependsOn.join(", ") })}` : ""}</span>
-                  {s.lugares && s.lugares.length > 0 && (
-                    <span className="carrera-lugar small" title={t("Ran on {where}", { where: dondeCorrio(s) })}>
-                      {s.lugares.map((l, j) => <span key={j} className={`carrera-nodo${l.arch && l.arch !== s.lugares![0].arch ? " otra" : ""}`}>{l.nodo}{l.arch && <em>{l.arch}</em>}</span>)}
-                    </span>
-                  )}
-                </span>
-                <span className="carrera-llegada small muted" aria-hidden="true">
-                  {puesto >= 0 && <><b>{lugar(puesto + 1)}</b> · </>}
-                  {s.startedAt ? duration(s.startedAt, s.finishedAt) : ""}
-                </span>
-                <span className="carrera-pista" aria-hidden="true">
-                  {espero && <span className="carrera-espera" style={{ width: `${x}%` }} />}
-                  {m !== undefined && <span className="carrera-antes" style={{ left: `${Math.min(100, pct(m))}%` }} />}
-                  {a !== undefined && s.status !== "skipped" && <span className="carrera-tramo" style={{ left: `${x}%`, width: `${w}%` }} />}
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ol>
       <div className="carrera-escala small muted" aria-hidden="true">
-        <span>{duration(new Date(t0).toISOString(), new Date(t0).toISOString())}</span>
-        <span>{duration(new Date(t0).toISOString(), new Date(t1).toISOString())}</span>
+        <span>{t("Step")}</span><span>{t("Node")}</span>
+        <span className="carrera-horas">{[0, .25, .5, .75, 1].map((k) => <i key={k}>{reloj((t1 - t0) * k)}</i>)}</span>
+        <span>{t("Duration")}</span>
       </div>
+      {!porNodo ? <ol className="carrera">{steps.map((s) => carril(s, true))}</ol> : porNodos(steps).map(([n, suyos]) => (
+        <section key={n} className="carrera-grupo" aria-label={n || t("No node yet")}>
+          <h3><G24 de="server" />{n || t("No node yet")} <span className="small muted">{tn(suyos.length, "{n} step", "{n} steps")}</span></h3>
+          <ol className="carrera">{suyos.map((s) => { const abre = !abiertos.has(s.id); abiertos.add(s.id); return carril(s, abre); })}</ol>
+        </section>
+      ))}
     </>
   );
 }

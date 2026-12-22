@@ -28,15 +28,17 @@ export interface Seccion {
   caption: string;
   icon: ReactNode;
   mark?: string;
+  /** What needs a look in there, said beside its name. */
+  aviso?: string;
 }
 
 export function Secciones24({ name, tabs, current }: { name: string; tabs: Seccion[]; current: string }) {
   const [open, setOpen] = useState(false);
-  const tile = ({ title, caption, icon, mark }: Seccion) => (
+  const tile = ({ title, caption, icon, mark, aviso }: Seccion) => (
     <>
       <i className={`mark24 ${mark ?? ""}`}>{icon}</i>
       <span>
-        <b>{title}</b>
+        <b>{title}{aviso && <em className="falta-app24" title={aviso} aria-label={aviso}>!</em>}</b>
         <small>{caption}</small>
       </span>
     </>
@@ -248,5 +250,5 @@ export function Marco({ actions, environment, inbox }: { actions: ReactNode; env
 
 /** Whether a page wears the Cotija v24 frame: the sections of Apps, Environment, Infrastructure, la Ruta, La Plaza and Accesos, with what opens inside them. */
 export function conMarco24(path: string): boolean {
-  return /^\/(new|ia|numeros|uso|senales|universe(\/.*)?|services(\/.*)?|infraestructura(\/.*)?|environment(\/.*)?|addons(\/.*)?|ruta)?$/.test(path) || dePlaza.test(path) || deAccesos.test(path);
+  return /^\/(apps\/.+|seguridad|new|ia|numeros|uso|senales|universe(\/.*)?|services(\/.*)?|infraestructura(\/.*)?|environment(\/.*)?|addons(\/.*)?|ruta)?$/.test(path) || dePlaza.test(path) || deAccesos.test(path);
 }

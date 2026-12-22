@@ -757,7 +757,7 @@ const Paisaje = memo(function Paisaje() {
  *  (Servicios, Mercado). In La Plaza: its two street lamps lit (Problemas), envelopes (Para integrar, Buzón), scrolls
  *  (Bitácora, Registro) and a letter with wings (Escribir). In Accesos: people, shields, keys and padlocks. */
 export type Motivo = "banderines" | "monarcas" | "faroles" | "globos" | "girasoles" | "telares" | "estrellas" | "puestos"
-  | "lamparas" | "cartas" | "rollos" | "correo" | "gente" | "escudos" | "llaves" | "candados";
+  | "lamparas" | "cartas" | "rollos" | "correo" | "gente" | "escudos" | "llaves" | "candados" | "serenata" | "papalote" | "engranes";
 
 /** Where each monarch flies (x, y, size): the first, big one beside the town, the rest over it. */
 const vuelos = [[10,100,.96],[345,134,.5],[465,106,.5],[176,74,.5],[420,62,.46],[92,72,.44],[522,74,.44],[262,40,.44]];
@@ -902,6 +902,34 @@ flotantes.candados = {
     <rect x="-22" y="-6" width="44" height="33" rx="7" fill="#ffca57" stroke="#774532" strokeWidth="3" />
     <circle cy="6" r="5" fill="#6b3c28" /><path d="M0 6v11" stroke="#6b3c28" strokeWidth="5" />
   </>,
+};
+
+// An app that runs has music: the notes rise from beside the man of the hat.
+flotantes.serenata = {
+  en: [[12,78,16,.93],[58,88,15,.8],[97,102,1,.67],[123,122,-15,.53],[190,146,-17,.4]],
+  dibujo: (i) => <g fill={["#d83c58","#f7b733","#4e6bad","#ef8037","#00897e"][i]}>
+    <ellipse cx="-6" cy="9" rx="7" ry="5" transform="rotate(-21 -6 9)" /><path d="M-2 9v-24l17-3V3h-3v-14L1-9V9Z" /><ellipse cx="9" cy="4" rx="6" ry="4" transform="rotate(-21 9 4)" />
+  </g>,
+};
+// Something is in the air: the kite a run flies, with its string down to the square.
+flotantes.papalote = {
+  en: [[24,92,-6,.9]],
+  dibujo: () => <>
+    <path stroke="#935c45" fill="none" strokeWidth="1.35" d="M0 0Q34 57 180 92" />
+    <path fill="none" stroke="#bd5151" strokeWidth="1.8" d="M0 33 8.7 35 7.2 40 3.1 45 3 50 10.3 55 22.2 60 32.4 65 35.6 70 32.6 75 29.1 80 31.3 85 40.6 90" />
+    {[[7,40,27],[10,55,8],[36,70,-18],[31,85,-28]].map(([x,y,a],k) => <path key={k} fill={tonos[k]} d="M-6-4 6 4V-4L-6 4Z" transform={`translate(${x} ${y}) rotate(${a})`} />)}
+    <g stroke="#743a34" strokeWidth="1.3" strokeLinejoin="round">
+      <path fill="#e63858" d="M0-31 28-5 0 34-28-5Z" /><path fill="#ffb130" d="M0-31V34L-28-5Z" /><path fill="#178f8a" d="M-28-5H28L0 34Z" />
+      <path d="M0-31V34M-28-5H28" stroke="#fff1b8" /><path d="m0-17 11 12-11 15-11-15Z" fill="#fff2bc" /><circle cy="-5" r="5" fill="#e36038" />
+    </g>
+  </>,
+};
+flotantes.engranes = {
+  en: [[70,89,20,.94],[440,89,-20,.7]],
+  dibujo: (i) => <g fill={tonos[i]} stroke="#663a29" strokeWidth="1.5">
+    {[0,45,90,135,180,225,270,315].map((a) => <rect key={a} transform={`rotate(${a})`} x="-4" y="-20" width="8" height="11" rx="2" />)}
+    <circle r="15" /><circle r="8" fill="#fff1cb" /><path fill="#ed9537" d="M0-7 6 0 0 7-6 0Z" />
+  </g>,
 };
 
 /** One for each thing the page counts, up to the places it has. */
