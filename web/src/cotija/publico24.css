@@ -248,6 +248,7 @@
 }
 .publico24 .bienv-letrero {
   display: grid;
+  align-items: stretch;
   width: auto;
 }
 .publico24 .bienv-letrero::before,
@@ -383,12 +384,27 @@
     display: flex;
     flex: 1 1 0;
     flex-wrap: nowrap;
+    justify-content: flex-start;
     min-width: 0;
     overflow-x: auto;
     scrollbar-width: none;
   }
+  .publico24 .marco24 .grupos24 > a {
+    flex: none;
+    width: auto;
+    padding-inline: 7px;
+  }
   .publico24 .marco24 :is(.btn, .bv-botones) {
     order: 4;
+  }
+  .publico24 .barra24:has(:is(.btn, .bv-botones))::before {
+    content: "";
+    order: 2;
+    flex: 1 0 100%;
+  }
+  /* Only «Home» and no button: the brand already goes there. */
+  .publico24 .barra24:not(:has(:is(.btn, .bv-botones))) .grupos24:has(> :only-child) {
+    display: none;
   }
   .publico24 .marco24 .bv-botones .primary {
     display: none;
@@ -416,4 +432,8 @@
   .ajustes-pu24 .icon-btn[aria-pressed] {
     display: none;
   }
+}
+/* The dictionary's numbers and its «Here:», in the color the red takes by night. */
+.publico24 .dicc :is(.dicc-aqui b, .acepcion-num) {
+  color: var(--red24);
 }
