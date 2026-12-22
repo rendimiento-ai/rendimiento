@@ -148,3 +148,63 @@ func TestBuildPartial(t *testing.T) {
 		t.Fatalf("got %+v", got)
 	}
 }
+
+// How long each branch has been open, what the list says of it, and which
+// branches are not a person's to move (Ruta 363).
+func TestEdades(t *testing.T) {
+	now := time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC)
+	ago := func(days int) time.Time { return now.Add(-time.Duration(days)*24*time.Hour - time.Hour) }
+	n := 40
+	behind := caminos.Fork{SHA: "m1", At: ago(20), Behind: &n}
+	current := caminos.Fork{SHA: "m9", At: ago(0)}
+	f := &fake{
+		branches: []forja.Branch{
+			branch("main", "m9"), branch("nueva", "a1"), branch("quedando", "a2"), branch("quieta", "a3"), branch("vieja", "a4"),
+			branch("vieja-al-dia", "a5"), branch("sin-fecha", "a6"), branch("de-agente", "a7"), branch("dependabot/npm/x", "a8"),
+			branch("aplastada", "a9"), branch("reusada", "b1"), branch("rendimiento-integracion/7-0123456789abcdef", "b2"),
+		},
+		bases: map[string]caminos.Fork{"a1": behind, "a2": behind, "a3": current, "a4": behind, "a5": current, "a6": behind, "a7": behind, "a8": behind, "a9": behind, "b1": behind, "b2": behind},
+		pulls: []forja.Change{pull(5, "vieja", "a4", "org/app", "persona", ago(9))},
+	}
+	last := map[string]Run{}
+	for _, b := range f.branches {
+		last[b.Name] = Run{ID: 1, SHA: b.Commit.SHA, Status: "succeeded", At: ago(0)}
+	}
+	got, err := Build(context.Background(), f, Input{
+		Repo: "org/app", DefaultBranch: "main", LastRuns: last, Now: now,
+		Since: map[string]time.Time{
+			"nueva": ago(1), "quedando": ago(2), "quieta": ago(6), "vieja": ago(3), "vieja-al-dia": ago(7), "de-agente": ago(8),
+			"dependabot/npm/x": ago(9), "aplastada": ago(9), "reusada": ago(1),
+		},
+		Merged: func(b, sha string) bool { return b == "aplastada" && sha == "a9" || b == "reusada" && sha == "otro" },
+		Agent:  func(b string) bool { return b == "de-agente" },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]struct {
+		state string
+		days  int
+		bring bool
+	}{
+		"nueva": {Fresh, 1, true}, "quedando": {Falling, 2, true}, "quieta": {Fresh, 6, false},
+		"vieja":        {Old, 9, true}, // its pull request came before its first run
+		"vieja-al-dia": {Old, 7, false}, "sin-fecha": {"", 0, true}, "de-agente": {Old, 8, false},
+		"dependabot/npm/x": {Old, 9, false}, "reusada": {Fresh, 1, true},
+	}
+	if len(got.Ramas) != len(want) {
+		t.Errorf("%d branches, want %d: %+v", len(got.Ramas), len(want), got.Ramas)
+	}
+	for _, r := range got.Ramas {
+		w, ok := want[r.Name]
+		if !ok || r.State != w.state || r.Days != w.days || r.Bring != w.bring {
+			t.Errorf("%s = %q, %d days, bring %v; want %+v (listed: %v)", r.Name, r.State, r.Days, r.Bring, w, ok)
+		}
+		if r.Name == "quedando" && (r.Base.Behind == nil || *r.Base.Behind != 40) {
+			t.Errorf("how far main moved on = %v", r.Base.Behind)
+		}
+		if r.Renovate != (r.Name == "dependabot/npm/x") {
+			t.Errorf("%s: dependencies = %v", r.Name, r.Renovate)
+		}
+	}
+}

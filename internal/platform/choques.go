@@ -49,7 +49,7 @@ func (p *Platform) resolveConflict(ctx context.Context, app *store.App, run *sto
 		return "", juntados{}, nil, err
 	}
 	if !ok1 || !ok2 {
-		return "", juntados{}, nil, fmt.Errorf("too many files changed to merge without git")
+		return "", juntados{}, nil, errMuchosArchivos
 	}
 	mine := map[string]bool{}
 	for _, f := range ours {
@@ -120,6 +120,9 @@ func (p *Platform) resolveConflict(ctx context.Context, app *store.App, run *sto
 	return sha, joined, nil, err
 }
 
+// errMuchosArchivos: the forja does not list every file that changed.
+var errMuchosArchivos = errors.New("too many files changed to merge without git")
+
 // juntados are the files of a conflict rendimiento resolved, by how.
 type juntados struct {
 	lineas   []string // both sides only added lines
@@ -128,13 +131,16 @@ type juntados struct {
 
 // commit is the message of the commit that resolves the conflict.
 func (j juntados) commit(main, branch string) string {
+	if len(j.lineas)+len(j.sintaxis) == 0 {
+		return fmt.Sprintf("Merge %s into %s\n", main, branch) // no file changed on both sides
+	}
 	why := "both sides only added lines"
 	if len(j.sintaxis) > 0 {
 		why = "conflict resolved by rendimiento"
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "Merge %s into %s: %s\n", main, branch, why)
-	if len(j.lineas) > 0 || len(j.sintaxis) == 0 {
+	if len(j.lineas) > 0 {
 		fmt.Fprintf(&b, "\nrendimiento joined both sides, %s's lines first, in:\n- %s\n", main, strings.Join(j.lineas, "\n- "))
 	}
 	if len(j.sintaxis) > 0 {

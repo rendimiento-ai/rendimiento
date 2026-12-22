@@ -29,6 +29,9 @@ type NewEncargo struct {
 type EncargoEnLista struct {
 	store.Encargo
 	Delivery *EncargoDelivery `json:"delivery,omitempty"`
+	// Atraso is how late its branch is, when it waited too long while the
+	// default one moved on (Ruta 363).
+	Atraso *platform.Atraso `json:"atraso,omitempty"`
 }
 
 // EncargoDelivery is the branch of a delivered encargo and its pull request:
@@ -144,6 +147,29 @@ func (s *Server) entregas(r *http.Request, list []EncargoEnLista) {
 		}
 	}
 	s.colaDeEncargos(r, list)
+	s.atrasos(r, list)
+}
+
+// atrasos says, of each encargo an agent has or handed over, how late its
+// branch is, as the app's list of open branches last said: it waits for no
+// forja, and a list not built yet is there the next time the page asks.
+func (s *Server) atrasos(r *http.Request, list []EncargoEnLista) {
+	porApp := map[string]map[int64]platform.Atraso{}
+	for i, e := range list {
+		if e.App == "" || (e.Status != store.EncargoTaken && e.Status != store.EncargoWaiting && e.Status != store.EncargoDelivered) {
+			continue
+		}
+		m, ok := porApp[e.App]
+		if !ok {
+			if a, err := s.Store.GetApp(r.Context(), e.App); err == nil && a.OrgID == orgOf(r) {
+				m = s.Platform.Atrasos(r.Context(), a)
+			}
+			porApp[e.App] = m
+		}
+		if t, ok := m[e.ID]; ok {
+			list[i].Atraso = &t
+		}
+	}
 }
 
 // colaDeEncargos says, of each delivered or reviewed encargo whose branch is

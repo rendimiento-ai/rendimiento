@@ -45,11 +45,21 @@ Roads draws two weeks, so a branch that waits longer than that leaves the map wh
 |---|---|
 | **Branch** | its name and its pull request, if it has one (*draft*, *from a fork*) |
 | **Last run** | passed or failed, with its number and the steps that failed |
-| **Against the default branch** | *up to date*, or *behind since* the day it left (the default branch moved after that); *conflicts* when its pull request does not merge cleanly |
+| **Against the default branch** | how many days the branch has been open and how many commits the default branch moved on: *up to date*, *falling behind* after 2 days or *old* after 7, with what to do; *conflicts* when its pull request does not merge cleanly |
 | **Encargo** | the encargo it was made for, from its name (`feature/encargo-59-…`) |
 | **Moved** | its last run or, without runs, when its pull request was opened; after 30 days without moving it is **dormant** |
 
-The filters show all, those **ready to merge** (last run passed, no conflicts, not dormant), those **with a pull request** and the **dormant** ones. Dependency updates (Renovate) are hidden unless you ask for them. The longest still come first; you can turn the order around. A branch whose commits are all in the default branch already is not listed: it only waits to be deleted.
+The filters show all, those **to move** (falling behind or old), those **ready to merge** (last run passed, no conflicts, not dormant), those **with a pull request** and the **dormant** ones. Dependency updates (Renovate, Dependabot) are hidden unless you ask for them. The longest still come first; you can turn the order around. A branch whose commits are all in the default branch already is not listed: it only waits to be deleted.
+
+### A branch that waits {#waiting}
+
+The longer a branch waits, the more it conflicts. Its days count from its first run or its pull request, whichever came first, and bringing the default branch in does not start them again. After 2 days with the default branch moving on it is *falling behind*; after 7 it is *old*, up to date or not. The notice on top counts them.
+
+**Bring main in and test** saves you doing it by hand. It asks first, then adds a merge commit to the branch with what is new in the default one and starts a run. It never merges the branch into the default one or rewrites its history, but whoever works on it has to run `git pull` before going on. A yes given to the commit before does not count for the new one. If the app merges by itself, it may merge the branch once it passes.
+
+If both sides conflict, the branch stays as it was, and the page says in which files and the commands to resolve it on your computer. On GitHub the merge is git's own. On other forjas a file both sides edited counts as a conflict unless both only added lines to it.
+
+The button is for collaborators. It is not shown on a fork's branch, on a dependency update, on one in the integration queue, or on one an agent is working on: there, the agent reads the same warning in its encargo (`encargo_leer`) and in **Encargos** you see it on its row.
 
 ## Merging {#merging}
 

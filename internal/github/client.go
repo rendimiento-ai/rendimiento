@@ -540,7 +540,15 @@ func (c *Client) RecentPullRequests(ctx context.Context, repo string) ([]PullInf
 // MergeBase is the best common ancestor of two commits or branches, with
 // its commit time.
 func (c *Client) MergeBase(ctx context.Context, repo, base, head string) (sha string, at time.Time, err error) {
+	sha, at, _, err = c.MergeBaseBehind(ctx, repo, base, head)
+	return sha, at, err
+}
+
+// MergeBaseBehind is MergeBase with how many commits base has that head does
+// not: GitHub says both in one answer.
+func (c *Client) MergeBaseBehind(ctx context.Context, repo, base, head string) (sha string, at time.Time, behind int, err error) {
 	var out struct {
+		Behind    int `json:"behind_by"`
 		MergeBase struct {
 			SHA    string `json:"sha"`
 			Commit struct {
@@ -552,9 +560,9 @@ func (c *Client) MergeBase(ctx context.Context, repo, base, head string) (sha st
 	}
 	// per_page=1: only the merge base is needed, not the files.
 	if err := c.do(ctx, http.MethodGet, "/repos/"+repo+"/compare/"+url.PathEscape(base)+"..."+url.PathEscape(head)+"?per_page=1", nil, &out); err != nil {
-		return "", time.Time{}, err
+		return "", time.Time{}, 0, err
 	}
-	return out.MergeBase.SHA, out.MergeBase.Commit.Committer.Date, nil
+	return out.MergeBase.SHA, out.MergeBase.Commit.Committer.Date, out.Behind, nil
 }
 
 // FirstParent returns a commit's first parent ("" for a root commit).
@@ -657,7 +665,7 @@ func (c *Client) commitOn(ctx context.Context, repo, branch, want, other, messag
 		return "", err
 	}
 	if want != "" && head != want {
-		return "", fmt.Errorf("%s moved to %s while it was being merged", branch, head)
+		return "", fmt.Errorf("%w: %s moved to %s while it was being merged", forja.ErrConflict, branch, head)
 	}
 	var parent struct {
 		Tree struct {

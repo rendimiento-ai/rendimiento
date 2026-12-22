@@ -22,6 +22,22 @@ import (
 // dormant.
 const DormantDays = 30
 
+// How old a branch gets before the list says so (Ruta 363): after BehindDays
+// with the default branch moving on it is falling behind, after OldDays it
+// is old. The same for every app, for now.
+const (
+	BehindDays = 2
+	OldDays    = 7
+)
+
+// The states of an open branch by its age ("" when its age is not known, or
+// it is dormant).
+const (
+	Fresh   = "al-dia"
+	Falling = "quedando"
+	Old     = "vieja"
+)
+
 // parallel is how many questions are asked of the forja at once.
 const parallel = 6
 
@@ -67,7 +83,22 @@ type Rama struct {
 	Run       *Run      `json:"run,omitempty"`
 	Moved     time.Time `json:"moved"`
 	Dormant   bool      `json:"dormant,omitempty"`
+	// Since is when it began: its first run or its pull request, whichever
+	// came first (nil: neither). Bringing the default branch in does not
+	// start it again.
+	Since *time.Time `json:"since,omitempty"`
+	Days  int        `json:"days,omitempty"`
+	State string     `json:"state,omitempty"`
+	// Agent: an agent has its encargo now, so bringing the default branch in
+	// is its job.
+	Agent bool `json:"agent,omitempty"`
+	// Bring: rendimiento may bring the default branch into it when a person
+	// asks (one in the integration queue is told apart when it is asked).
+	Bring bool `json:"bring,omitempty"`
 }
+
+// Late says whether the branch waited long enough to say so.
+func (r Rama) Late() bool { return r.State == Falling || r.State == Old }
 
 // Abiertas is everything open in an app's repository, the longest still
 // first.
@@ -90,7 +121,15 @@ type Input struct {
 	LastRuns map[string]Run
 	// Encargo is the encargo a branch was made for (0 for none).
 	Encargo func(branch string) int64
-	Now     time.Time
+	// Since is when each branch first ran, since it was last merged.
+	Since map[string]time.Time
+	// Merged says whether a branch was merged at that commit: one squashed
+	// and not deleted is not open, though its commits are not in the default
+	// branch.
+	Merged func(branch, sha string) bool
+	// Agent says whether an agent has the branch's encargo now.
+	Agent func(branch string) bool
+	Now   time.Time
 }
 
 // Build lists what is open. Only the branch list is required: when it fails
@@ -137,6 +176,12 @@ func Build(ctx context.Context, src Source, in Input) (*Abiertas, error) {
 			continue
 		}
 		seen[b.Name] = true
+		if forja.ReservedIntegrationBranch(b.Name) {
+			continue // the integration queue's own, for one test
+		}
+		if _, open := byBranch[b.Name]; !open && in.Merged != nil && in.Merged(b.Name, b.Commit.SHA) {
+			continue
+		}
 		r := &Rama{Name: b.Name, SHA: b.Commit.SHA}
 		if p, ok := byBranch[b.Name]; ok {
 			withPull(r, p)
@@ -205,8 +250,14 @@ func Build(ctx context.Context, src Source, in Input) (*Abiertas, error) {
 		if in.Encargo != nil {
 			r.Encargo = in.Encargo(r.Name)
 		}
-		r.Renovate = r.Renovate || strings.HasPrefix(r.Name, "renovate/")
+		r.Renovate = r.Renovate || strings.HasPrefix(r.Name, "renovate/") || strings.HasPrefix(r.Name, "dependabot/")
 		r.Dormant = !r.Moved.IsZero() && in.Now.Sub(r.Moved) > DormantDays*24*time.Hour
+		if at, ok := in.Since[r.Name]; ok && !r.Fork && (r.Since == nil || at.Before(*r.Since)) {
+			r.Since = &at
+		}
+		r.age(in.Now)
+		r.Agent = in.Agent != nil && !r.Fork && in.Agent(r.Name)
+		r.Bring = r.Behind && !r.Fork && !r.Renovate && !r.Agent
 		out.Ramas = append(out.Ramas, *r)
 	}
 	sort.SliceStable(out.Ramas, func(i, j int) bool {
@@ -228,8 +279,29 @@ func withPull(r *Rama, p forja.Change) {
 	if p.CreatedAt.After(r.Moved) {
 		r.Moved = p.CreatedAt
 	}
+	if !p.CreatedAt.IsZero() {
+		at := p.CreatedAt
+		r.Since = &at
+	}
 	login := strings.ToLower(p.User.Login)
-	r.Renovate = strings.Contains(login, "renovate")
+	r.Renovate = strings.Contains(login, "renovate") || strings.Contains(login, "dependabot")
+}
+
+// age works out how long the branch has been open and what that says of it.
+func (r *Rama) age(now time.Time) {
+	if r.Since == nil {
+		return
+	}
+	r.Days = max(0, int(now.Sub(*r.Since)/(24*time.Hour)))
+	switch {
+	case r.Dormant:
+	case r.Days >= OldDays:
+		r.State = Old
+	case r.Days >= BehindDays && r.Behind:
+		r.State = Falling
+	default:
+		r.State = Fresh
+	}
 }
 
 // isFork reports whether a pull request's branch lives in another

@@ -101,6 +101,9 @@ type EncargoOut struct {
 	// otros encargos listos de su aplicación choca y en qué archivos, y su
 	// turno para integrarlo (en encargo_leer y encargo_entregar).
 	Choques *ChoquesOut `json:"choques,omitempty"`
+	// Atraso: si su rama lleva días esperando y main avanzó, cuántos y qué
+	// hacer (en encargo_leer).
+	Atraso string `json:"atraso,omitempty"`
 	// PuebloVivo, in encargo_tomar and encargo_leer of an open encargo: the
 	// two questions of decision 319 to answer when starting and when
 	// delivering (Ruta 320).
@@ -274,6 +277,7 @@ func (s *Server) encargoLeer(ctx context.Context, k store.AgentKey, in encargoIn
 	}
 	out := encargoOut(e, true)
 	out.Choques = s.choquesDe(ctx, k, e)
+	out.Atraso = s.atrasoDe(ctx, k, e)
 	out.PuebloVivo = puebloVivo(e)
 	out.Comentarios, err = s.hiloEncargo(ctx, k, e.ID)
 	return out, err

@@ -47,6 +47,10 @@ func (g *gitChoques) commit(sha, parent string, change map[string]string) {
 	g.commits[sha] = commitChoques{parent: parent, files: files}
 }
 
+func (g *gitChoques) OpenPulls(context.Context, int64, string) ([]forja.Change, error) {
+	return nil, nil
+}
+
 func (g *gitChoques) point(branch, sha string) {
 	g.mu.Lock()
 	defer g.mu.Unlock()

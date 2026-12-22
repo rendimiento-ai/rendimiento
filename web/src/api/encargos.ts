@@ -100,6 +100,8 @@ export interface Encargo {
   categoria: Categoria | "";
   /** Delivered, in the list: the branch of its work and its pull request (api.EncargoDelivery). */
   delivery?: EncargoDelivery;
+  /** In the list: how late its branch is, when it waited days while the default one moved on. */
+  atraso?: { rama: string; dias: number; behind?: number; vieja?: boolean };
   createdAt: string;
   updatedAt: string;
   log?: EncargoLog[];
