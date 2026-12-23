@@ -21,6 +21,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/rendimiento-ai/rendimiento/internal/certificado"
 	"github.com/rendimiento-ai/rendimiento/internal/destino"
 	"github.com/rendimiento-ai/rendimiento/internal/gitops"
 	. "github.com/rendimiento-ai/rendimiento/internal/i18n" //nolint:revive // M marks messages for people
@@ -215,8 +216,12 @@ func (p *Platform) adopcionesVivas(ctx context.Context, app *store.App, v *Corre
 		fuera["/"+destino.TipoContenedor+"/"+s.Nombre] = true
 	}
 	leidos := map[string]bool{}
+	sinLeer := map[string]bool{} // a kind that could not be read says nothing of its objects
 	for _, a := range v.Ambientes {
 		leidos[a.Ambiente] = true
+		for _, s := range a.SinLeer {
+			sinLeer[a.Ambiente+"/"+s.Tipo] = true
+		}
 	}
 	for _, cs := range v.Servidores {
 		if cs.Error != "" {
@@ -231,7 +236,7 @@ func (p *Platform) adopcionesVivas(ctx context.Context, app *store.App, v *Corre
 	}
 	var out []store.Adopcion
 	for _, a := range as {
-		visto := (a.Ambiente == "" && v.Donde == "computer") || leidos[a.Ambiente]
+		visto := (a.Ambiente == "" && v.Donde == "computer") || (leidos[a.Ambiente] && !sinLeer[a.Ambiente+"/"+a.Tipo])
 		if visto && !fuera[a.Ambiente+"/"+a.Tipo+"/"+a.Nombre] {
 			if err := p.Store.TerminarAdopcion(ctx, a.ID); err != nil {
 				p.Log.Warn("lo que corre: forgetting an adoption", "app", app.Name, "err", err)
@@ -609,15 +614,14 @@ func sinVacios(ss []string) []string {
 
 // The cluster's certificate (Ruta 299): k3s issues it for a year. Seen
 // from inside the cluster, the API server's certificate expires with the
-// administrator's kubeconfig, so its date is the warning.
+// administrator's kubeconfig, so its date is the warning. Environment
+// reads the same one; when to warn is internal/certificado's.
 var (
-	certMu      sync.Mutex
-	certVisto   time.Time
-	certVence   time.Time
-	certLeer    = certificadoDelServidor
-	certDura    = time.Hour
-	certAviso   = 90 * 24 * time.Hour
-	certUrgente = 30 * 24 * time.Hour
+	certMu    sync.Mutex
+	certVisto time.Time
+	certVence time.Time
+	certLeer  = certificadoDelServidor
+	certDura  = time.Hour
 )
 
 // certificadoDelServidor reads when the API server's certificate expires,
@@ -659,15 +663,8 @@ func (p *Platform) avisoCertificado(ctx context.Context, k destino.Kubernetes) *
 	if vence.IsZero() {
 		return nil
 	}
-	falta := time.Until(vence)
-	a := &AvisoCorre{Tipo: AvisoCertificado, Nivel: "ok", Vence: &vence, Dias: int(falta.Hours() / 24), K3s: k.EsK3s(ctx)}
-	switch {
-	case falta < certUrgente:
-		a.Nivel = "urgente"
-	case falta < certAviso:
-		a.Nivel = "atencion"
-	}
-	return a
+	now, k3s := time.Now(), k.EsK3s(ctx)
+	return &AvisoCorre{Tipo: AvisoCertificado, Nivel: certificado.Nivel(k3s, vence, now), Vence: &vence, Dias: certificado.Dias(vence, now), K3s: k3s}
 }
 
 // CorreTexto is what runs where the app deploys and git does not
@@ -697,7 +694,7 @@ func (v *CorreVista) Texto(app string) string {
 			fmt.Fprintf(&b, "; its pods ask for %s CPU (%d%% of the cluster) and %s memory (%d%%)", a.Uso.CPU, a.Uso.PctCPU, a.Uso.Memoria, a.Uso.PctMemoria)
 		}
 		b.WriteString("\n")
-		if len(a.Ajenos) == 0 {
+		if len(a.Ajenos) == 0 && len(a.SinLeer) == 0 {
 			b.WriteString("- nothing outside git\n")
 		}
 		for _, x := range a.Ajenos {
@@ -713,8 +710,12 @@ func (v *CorreVista) Texto(app string) string {
 			}
 			b.WriteString("\n")
 		}
-		for _, n := range a.Notas {
-			fmt.Fprintf(&b, "  (%s)\n", n)
+		for _, s := range a.SinLeer {
+			if s.Permiso {
+				fmt.Fprintf(&b, "- not known: %s objects (the cluster does not let rendimiento list them; an administrator applies the platform's permissions again with make deploy, or helm upgrade with the chart)\n", s.Tipo)
+				continue
+			}
+			fmt.Fprintf(&b, "- not known: %s objects (%s)\n", s.Tipo, s.Error)
 		}
 	}
 	for _, s := range v.Sueltos {
@@ -754,7 +755,7 @@ func (v *CorreVista) Texto(app string) string {
 		case AvisoCertificado:
 			fmt.Fprintf(&b, "- the cluster's certificate expires on %s, in %d days", a.Vence.UTC().Format("2006-01-02"), a.Dias)
 			if a.K3s {
-				b.WriteString(" (k3s: restarting k3s renews it within 90 days of expiry)")
+				b.WriteString(" (k3s: restarting k3s renews it with less than 120 days left, 90 before its May 2025 releases)")
 			}
 			b.WriteString("\n")
 		}
