@@ -1,0 +1,1 @@
+- **Runs:** the four rungs («Every push», «In review», «Ready to integrate», «On main») show only on a run where a step waits for one of them or runs on request. In an app whose steps all run on every push they never filled in, and looked like something was missing.
