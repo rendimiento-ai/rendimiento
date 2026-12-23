@@ -1646,6 +1646,10 @@ body { background-image: var(--bg-image); background-attachment: fixed; min-heig
 .copias-meta, .copias-pruebas { overflow-wrap: anywhere; }
 .copias-pruebas { font-size: 14px; }
 .copias-mal { color: var(--bad); }
+.copias-velocidad { overflow-wrap: anywhere; }
+.copias-velocidad ul { margin: 2px 0; padding-left: 18px; }
+.copias-velocidad .lenta { font-weight: 600; }
+.copias-velocidad .lenta .muted { font-weight: 400; }
 .copias-acciones { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 4px; }
 .copias-acciones .et-boton { min-height: 44px; }
 .copias-acciones .et-menu { margin-left: auto; }

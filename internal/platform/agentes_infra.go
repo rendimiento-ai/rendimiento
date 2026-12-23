@@ -119,6 +119,15 @@ func (a AgentInfra) CopiasTexto(ctx context.Context, app *store.App) (string, er
 				fmt.Fprintf(&b, ", failed: %s", strings.Join(c.Tests.Failed, ", "))
 			}
 		}
+		if c.Speed != nil {
+			for _, m := range c.Speed.Paths {
+				fmt.Fprintf(&b, "; speed (only informs) of %s: %s, %s, default branch %s to %s in %d measurements, %d of %d failed",
+					m.Path, m.State, fmtTarda(m.P50), fmtTarda(m.From), fmtTarda(m.To), m.Main, m.Errors, m.Samples)
+			}
+			if c.Speed.Note != "" {
+				fmt.Fprintf(&b, "; speed not measured: %s", c.Speed.Note)
+			}
+		}
 		if c.Dry != nil {
 			fmt.Fprintf(&b, "; checks en seco: %d of %d", c.Dry.Passed, c.Dry.Total)
 			if len(c.Dry.Names) > 0 {

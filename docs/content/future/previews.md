@@ -48,6 +48,24 @@ Redis (`needs: [redis]`) is always empty. Volumes are not copied. Secrets are th
 
 A branch that changes the app runs its checks with `dryRun: true` (its smoke tests, its own tests) **en seco** against its copy, so a dependency update is tried against the branch itself before anyone merges it ([dry runs against a copy](../guide/tasks.md#dry-runs-against-a-copy)): the pull request's copy once it runs the branch's commit, or, when the branch has no pull request yet, a **short copy** made only for those checks (`<app>-seco-<run>`, at `seco-<run>` where a pull request's has `pr-<number>`) and deleted when they end. A short copy follows the same rules as a pull request's (a quarter of the resources, a database of its own, never production's data) and counts toward `max`, but it never makes another copy go: with no room it is not made, and the run says why. The sweep deletes one its run left behind (the platform restarted meanwhile) after two hours. A failure there only warns. An app without previews runs nothing en seco on such a branch; its run's page links here, to turn them on. A dependency update always gets its short copy, even with no checks en seco, and must come up on it before it is merged: see [Tested running](../guide/renovate.md#tested-running).
 
+## How long it takes {#speed}
+
+An app can name up to 5 of its paths, and each pull request's copy says how long they take beside the default branch:
+
+```yaml
+previews:
+  speed: [/, "/api/prices?page=1"]
+```
+
+**It only informs.** Nothing here stops a run or a merge, and there is no setting for that. A measurement that fails says why on the copy's card, and changes nothing else.
+
+- **What is asked.** After the app's own tests, each path gets 30 requests (and 3 before them, which do not count), two at a time, for a minute at most in all. Those numbers are fixed. Only `GET`, and only to the copy's own services inside the cluster: never to production nor to another address. A redirect is not followed; it counts as an error, so name the final path. A path that needs signing in answers with an error too.
+- **The default branch, the same way.** After a pull request's copy, rendimiento makes a short copy of the published release, runs its tests, measures the same paths and deletes it. It does so after each measured push until it has 5 measurements, then once an hour at most. It is made only while the app has fewer copies than `max`; with no room, the card says so. A branch's checks en seco do not count it.
+- **When it says «slower».** The cluster varies by itself, so the default branch is shown as a range: the least and the most its typical time (the median) was in its last 10 measurements of the last 14 days. A branch is slower only when it is past the slowest of them by more than they differ among themselves (and by more than 5 ms). With fewer than 5 measurements the card says it cannot be known yet.
+- **Where.** On the copy's card in the [Roads tab](../guide/caminos.md#live-copies) and in the pull request's comment: «/api/prices takes 180 ms; on main, between 90 and 120 ms». When one is slower, look at what the branch changed there; the next push measures it again.
+
+Each measurement is kept for 90 days: the path, half of its answers' time (p50), 95 of 100 answers' (p95), the errors, the requests, the pull request, the commit and the time. On a computer nothing is measured.
+
 ## When they are deleted {#when-deleted}
 
 - On **closing or merging** the pull request, at once (the namespace and the DNS record).
