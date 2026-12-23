@@ -1,0 +1,1 @@
+- **Mirrors:** the Maven mirror add-on (Reposilite) really points at Maven Central now. Its settings were in a place the chart does not read, so a mirror installed until now starts, looks healthy and answers 404 to every package. If you installed it, open the add-on, use its new default values and apply it again before setting `ESPEJO_MAVEN`.
