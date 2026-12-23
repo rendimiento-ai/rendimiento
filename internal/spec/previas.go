@@ -3,6 +3,7 @@ package spec
 import (
 	"fmt"
 	"math"
+	"net/url"
 	"strings"
 )
 
@@ -21,6 +22,11 @@ type Previews struct {
 	// Max is how many copies the app keeps at once (default 3, up to 5): a
 	// new one replaces the one idle longest.
 	Max int `json:"max,omitempty"`
+	// Speed is the paths (GET) whose time is measured in each copy after the
+	// app's own tests, and compared with the default branch's, measured the
+	// same way. It only informs. How many requests are made is fixed.
+	// +kubebuilder:validation:MaxItems=5
+	Speed []string `json:"speed,omitempty"`
 }
 
 // The data a preview starts with.
@@ -35,7 +41,33 @@ const (
 	PreviewMaxKeep  = 30
 	PreviewCopies   = 3
 	PreviewMaxCopy  = 5
+	PreviewMaxSpeed = 5   // the paths of previews.speed
+	previewSpeedLen = 200 // the longest one
 )
+
+// SpeedPaths are the paths whose time is measured in a copy (none: it is
+// not measured).
+func (p *Previews) SpeedPaths() []string {
+	if p == nil {
+		return nil
+	}
+	return p.Speed
+}
+
+// speedPath says whether path is one of the copy's own: a path from its
+// root, never an address, which would send the requests somewhere else.
+func speedPath(path string) bool {
+	if !strings.HasPrefix(path, "/") || strings.HasPrefix(path, "//") || len(path) > previewSpeedLen || strings.ContainsAny(path, "\\#") {
+		return false
+	}
+	for _, r := range path {
+		if r <= ' ' || r == 0x7f {
+			return false
+		}
+	}
+	u, err := url.ParseRequestURI(path)
+	return err == nil && u.Host == "" && u.Scheme == ""
+}
 
 // KeepDays is how many days a copy lives without a push.
 func (p *Previews) KeepDays() int {
@@ -81,6 +113,18 @@ func (p *Previews) validate(s *Spec) []error {
 	}
 	if p.Max != 0 && (p.Max < 1 || p.Max > PreviewMaxCopy) {
 		errs = append(errs, fmt.Errorf("previews.max must be 1 to %d copies", PreviewMaxCopy))
+	}
+	if len(p.Speed) > PreviewMaxSpeed {
+		errs = append(errs, fmt.Errorf("previews.speed takes up to %d paths", PreviewMaxSpeed))
+	}
+	seen := map[string]bool{}
+	for _, path := range p.Speed {
+		if !speedPath(path) {
+			errs = append(errs, fmt.Errorf("previews.speed %q must be a path of the app, like /api/prices: it starts with / and has no address, spaces or #", path))
+		} else if seen[path] {
+			errs = append(errs, fmt.Errorf("previews.speed has %s twice", path))
+		}
+		seen[path] = true
 	}
 	// A copy answers at its domain's pr-<number> host in a cluster, and at
 	// <app>-pr-<number>.localhost on a computer, where apps rarely have a

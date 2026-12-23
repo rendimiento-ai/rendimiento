@@ -90,6 +90,7 @@ export interface Previews {
   seed?: string; // the task that loads sample data, with data: seed
   keep?: number; // days without a push, 1 to 30 (7)
   max?: number; // copies at once, 1 to 5 (3)
+  speed?: string[]; // up to 5 paths (GET) whose time is measured in each copy; it only informs
 }
 
 /** The app's own browser tests, run against each release once live (spec.Tests). */
