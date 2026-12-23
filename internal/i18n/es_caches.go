@@ -15,4 +15,12 @@ var _ = textos("caches", map[string]string{
 	"the maintenance pod did not end within %s":                                                              "el pod de mantenimiento no terminó en %s",
 	"could not tell which caches are in use: %s":                                                             "no se pudo saber qué cachés están en uso: %s",
 	"BuildKit did not say what its cache holds":                                                              "BuildKit no dijo qué guarda su caché",
+	"the limit is from 1 to 100000 GiB, or empty for none":                                                   "el límite va de 1 a 100000 GiB, o vacío para no tener ninguno",
+	"there is no BuildKit daemon with that name":                                                             "no hay un demonio de BuildKit con ese nombre",
+	"the cache was measured again since you looked: look at it again":                                        "la caché se volvió a medir desde que la vio: revísela otra vez",
+	"there is nothing to clean in that daemon's cache":                                                       "no hay nada que limpiar en la caché de ese demonio",
+	"that BuildKit daemon is building now: ask again when it ends":                                           "ese demonio de BuildKit está construyendo ahora: pídalo otra vez cuando termine",
+	"that BuildKit daemon does not answer now":                                                               "ese demonio de BuildKit no responde ahora",
+	"could not tell whether that BuildKit daemon is building: %s":                                            "no se pudo saber si ese demonio de BuildKit está construyendo: %s",
+	"the clocks do not agree: nothing was removed":                                                           "los relojes no coinciden: no se borró nada",
 })

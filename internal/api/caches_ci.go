@@ -27,10 +27,14 @@ type CachesDelCluster interface {
 	Nodos(ctx context.Context) ([]corev1.Node, error)
 	CachesEnUso(ctx context.Context) (map[string]bool, error)
 	VolumenesCache(ctx context.Context) ([]pipeline.VolumenCache, error)
+	BuildkitOcupados(ctx context.Context) (map[string]bool, error)
 }
 
 // maxCachesPorLimpieza is how many one cleaning may name.
 const maxCachesPorLimpieza = 200
+
+// maxTopeGiB is the largest limit the maintenance takes.
+const maxTopeGiB = 100000
 
 // CacheView is a cache in a node's list.
 type CacheView struct {
@@ -71,6 +75,10 @@ type BuildkitView struct {
 	pipeline.UsoBuildkit
 	MedidaAt *time.Time `json:"medidaAt,omitempty"`
 	Error    string     `json:"error,omitempty"`
+	// Ocupado: it builds now, so nothing of it is cleaned.
+	Ocupado bool `json:"ocupado"`
+	// Abierta: a measure or a cleaning of it is asked or going.
+	Abierta string `json:"abierta,omitempty"`
 }
 
 // CachesView is all of it.
@@ -80,7 +88,9 @@ type CachesView struct {
 	Nodos     []CachesNodoView        `json:"nodos"`
 	Volumenes []pipeline.VolumenCache `json:"volumenes"`
 	Buildkit  []BuildkitView          `json:"buildkit"`
-	Tareas    []store.TareaCaches     `json:"tareas"`
+	// BuildkitHoras is how lately used what a cleaning of BuildKit leaves is.
+	BuildkitHoras int                 `json:"buildkitHoras"`
+	Tareas        []store.TareaCaches `json:"tareas"`
 }
 
 const pisoPct = int(pipeline.DiscoMinimo * 100)
@@ -88,7 +98,7 @@ const pisoPct = int(pipeline.DiscoMinimo * 100)
 // vistaCaches reads all of it. Without a word from the cluster about which
 // caches are in use, every one counts as in use.
 func (s *Server) vistaCaches(ctx context.Context) (CachesView, error) {
-	v := CachesView{PisoPct: pisoPct, Nodos: []CachesNodoView{}, Volumenes: []pipeline.VolumenCache{}, Buildkit: []BuildkitView{}, Tareas: []store.TareaCaches{}}
+	v := CachesView{PisoPct: pisoPct, BuildkitHoras: int(pipeline.BuildkitReciente.Hours()), Nodos: []CachesNodoView{}, Volumenes: []pipeline.VolumenCache{}, Buildkit: []BuildkitView{}, Tareas: []store.TareaCaches{}}
 	var err error
 	if v.Ajuste, err = s.Store.GetAjusteCaches(ctx); err != nil {
 		return v, err
@@ -105,7 +115,12 @@ func (s *Server) vistaCaches(ctx context.Context) (CachesView, error) {
 		de[m.Clave] = m
 		if d, ok := strings.CutPrefix(m.Clave, platform.ClaveCachesBuildkit); ok {
 			b := BuildkitView{Demonio: d, Nodo: m.Nodo, MedidaAt: m.MedidaAt, Error: m.Error}
-			_ = json.Unmarshal(m.Datos, &b.UsoBuildkit)
+			b.UsoBuildkit, _ = platform.LeerMedidaBuildkit(m)
+			for _, t := range v.Tareas {
+				if t.Demonio == d && (t.Estado == store.CachesPedida || t.Estado == store.CachesEnCurso) {
+					b.Abierta = t.Que
+				}
+			}
 			v.Buildkit = append(v.Buildkit, b)
 		}
 	}
@@ -119,6 +134,10 @@ func (s *Server) vistaCaches(ctx context.Context) (CachesView, error) {
 	uso, errUso := s.Caches.CachesEnUso(ctx)
 	if vs, err := s.Caches.VolumenesCache(ctx); err == nil {
 		v.Volumenes = vs
+	}
+	ocupados, errOcupados := s.Caches.BuildkitOcupados(ctx)
+	for i := range v.Buildkit {
+		v.Buildkit[i].Ocupado = errOcupados != nil || ocupados[v.Buildkit[i].Demonio]
 	}
 	motivos := s.motivosDeNodos()
 	now := time.Now()
@@ -134,7 +153,7 @@ func (s *Server) vistaCaches(ctx context.Context) (CachesView, error) {
 		if medido && x.Guarda {
 			x.Error = m.Error
 			if md, ok := platform.LeerMedidaNodo(m); ok {
-				x.deMedida(md, m.MedidaAt, uso, errUso != nil, v.Ajuste.MetaPct, now)
+				x.deMedida(md, m.MedidaAt, uso, errUso != nil, v.Ajuste, now)
 			}
 		}
 		for _, t := range v.Tareas {
@@ -148,7 +167,7 @@ func (s *Server) vistaCaches(ctx context.Context) (CachesView, error) {
 }
 
 // deMedida fills the node's view from its last measure.
-func (x *CachesNodoView) deMedida(md platform.MedidaNodo, at *time.Time, uso map[string]bool, noSeSabe bool, meta int, now time.Time) {
+func (x *CachesNodoView) deMedida(md platform.MedidaNodo, at *time.Time, uso map[string]bool, noSeSabe bool, aj store.AjusteCaches, now time.Time) {
 	x.MedidaAt, x.Total, x.Libre = at, md.Total, md.Libre
 	x.Restos, x.Ajenas, x.AjenasBytes = md.Restos, md.Ajenas, md.AjenasBytes
 	if x.LibrePct == nil {
@@ -157,7 +176,7 @@ func (x *CachesNodoView) deMedida(md platform.MedidaNodo, at *time.Time, uso map
 	}
 	var plan []platform.CarpetaCI
 	if !noSeSabe {
-		plan = platform.PlanCaches(md, uso, meta, now)
+		plan = platform.PlanCaches(md, uso, aj.MetaPct, aj.Tope(), now)
 	}
 	x.Recuperable = md.Restos
 	for _, c := range md.Carpetas {
@@ -210,6 +229,10 @@ func (s *Server) putCachesCI(w http.ResponseWriter, r *http.Request, login strin
 		httpError(w, http.StatusBadRequest, "the cleaning starts at 15% free or more, and its target is at least 3 points over that and 60% at most")
 		return
 	}
+	if in.TopeGiB != nil && (*in.TopeGiB < 1 || *in.TopeGiB > maxTopeGiB) {
+		httpError(w, http.StatusBadRequest, "the limit is from 1 to 100000 GiB, or empty for none")
+		return
+	}
 	if err := s.Store.SaveAjusteCaches(r.Context(), in, login); err != nil {
 		httpError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -217,7 +240,10 @@ func (s *Server) putCachesCI(w http.ResponseWriter, r *http.Request, login strin
 	anotarDetalle(r, "encendido", in.Encendido)
 	anotarDetalle(r, "meta", in.MetaPct)
 	anotarDetalle(r, "disparo", in.DisparoPct)
-	s.Log.Info("the CI caches' maintenance changed", "on", in.Encendido, "target", in.MetaPct, "trigger", in.DisparoPct, "by", login)
+	if in.TopeGiB != nil {
+		anotarDetalle(r, "tope_gib", *in.TopeGiB)
+	}
+	s.Log.Info("the CI caches' maintenance changed", "on", in.Encendido, "target", in.MetaPct, "trigger", in.DisparoPct, "limitBytes", in.Tope(), "by", login)
 	s.escribirCaches(w, r)
 }
 
@@ -307,6 +333,74 @@ func (s *Server) limpiarCachesCI(w http.ResponseWriter, r *http.Request, login s
 	}
 	anotarDetalle(r, "caches", nombres)
 	s.pedirCaches(w, r, store.TareaCaches{Nodo: nodo, Que: store.CachesLimpiar, Por: login, Caches: raw, Estado: store.CachesPedida})
+}
+
+// demonioMedido is the path's BuildKit daemon as it was last measured; else
+// it answers why not.
+func (s *Server) demonioMedido(w http.ResponseWriter, r *http.Request) (store.MedidaCI, bool) {
+	if s.Caches == nil {
+		httpError(w, http.StatusServiceUnavailable, "this platform does not see its cluster's caches")
+		return store.MedidaCI{}, false
+	}
+	medidas, err := s.Store.MedidasCaches(r.Context())
+	if err != nil {
+		httpError(w, http.StatusInternalServerError, err.Error())
+		return store.MedidaCI{}, false
+	}
+	i := slices.IndexFunc(medidas, func(m store.MedidaCI) bool { return m.Clave == platform.ClaveCachesBuildkit+r.PathValue("daemon") })
+	if i < 0 {
+		httpError(w, http.StatusNotFound, "there is no BuildKit daemon with that name")
+		return store.MedidaCI{}, false
+	}
+	return medidas[i], true
+}
+
+// medirBuildkit asks for a measure of a daemon's cache now.
+func (s *Server) medirBuildkit(w http.ResponseWriter, r *http.Request, login string) {
+	if m, ok := s.demonioMedido(w, r); ok {
+		s.pedirCaches(w, r, store.TareaCaches{Nodo: m.Nodo, Demonio: r.PathValue("daemon"), Que: store.CachesMedir, Por: login, Estado: store.CachesPedida})
+	}
+}
+
+// limpiarBuildkit asks to prune a daemon's cache, as the person saw it
+// ({"medidaAt": "…"}): what was used after that, or in the day before it,
+// stays, so no more goes than what the page said.
+func (s *Server) limpiarBuildkit(w http.ResponseWriter, r *http.Request, login string) {
+	m, ok := s.demonioMedido(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		MedidaAt time.Time `json:"medidaAt"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	uso, medido := platform.LeerMedidaBuildkit(m)
+	if !medido || !m.MedidaAt.Equal(in.MedidaAt) {
+		httpError(w, http.StatusConflict, "the cache was measured again since you looked: look at it again")
+		return
+	}
+	if uso.Limpiable == 0 {
+		httpError(w, http.StatusConflict, "there is nothing to clean in that daemon's cache")
+		return
+	}
+	ocupados, err := s.Caches.BuildkitOcupados(r.Context())
+	if err != nil {
+		httpError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	demonio := r.PathValue("daemon")
+	if ocupados[demonio] {
+		httpError(w, http.StatusConflict, "that BuildKit daemon is building now: ask again when it ends")
+		return
+	}
+	raw, err := json.Marshal(pipeline.PodaBuildkit{Antes: in.MedidaAt.Add(-pipeline.BuildkitReciente)})
+	if err != nil {
+		httpError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	s.pedirCaches(w, r, store.TareaCaches{Nodo: m.Nodo, Demonio: demonio, Que: store.CachesLimpiar, Por: login, Caches: raw, Estado: store.CachesPedida})
 }
 
 func (s *Server) pedirCaches(w http.ResponseWriter, r *http.Request, t store.TareaCaches) {
