@@ -43,11 +43,14 @@ type Item struct {
 	// Title is its encargo's, its pull request's, or else the branch.
 	Title string `json:"title"`
 	// Summary is what it changes, in words ("" when nothing says).
-	Summary  string `json:"summary,omitempty"`
-	Encargo  int64  `json:"encargo,omitempty"`
-	Renovate bool   `json:"renovate,omitempty"`
-	PR       int    `json:"pr,omitempty"`
-	Run      int64  `json:"run"`
+	Summary string `json:"summary,omitempty"`
+	Encargo int64  `json:"encargo,omitempty"`
+	// Unproven is how many of the things its encargo asked for are not
+	// proven: merging it marks the encargo reviewed, so the inbox asks.
+	Unproven int   `json:"unproven,omitempty"`
+	Renovate bool  `json:"renovate,omitempty"`
+	PR       int   `json:"pr,omitempty"`
+	Run      int64 `json:"run"`
 	// Toca is what it touches (Toca*); empty when its files are not known.
 	Toca []string `json:"toca"`
 	// Main are the files where it conflicts with the default branch, and
@@ -95,6 +98,8 @@ type App struct {
 	Summary map[string]string
 	// Titles are its encargos' titles, by number.
 	Titles map[int64]string
+	// Unproven are how many phrases of each encargo are not proven.
+	Unproven map[int64]int
 }
 
 // Listas are an app's branches ready to merge: the last run passed on the
@@ -123,7 +128,7 @@ func Build(apps []App) Bandeja {
 	var all []ordered
 	for _, a := range apps {
 		for _, r := range Listas(a.Abiertas) {
-			it := Item{App: a.Name, Branch: r.Name, SHA: r.SHA, Encargo: r.Encargo, Renovate: r.Renovate, PR: r.PR, Run: r.Run.ID, Merges: a.Merges, Moved: r.Moved}
+			it := Item{App: a.Name, Branch: r.Name, SHA: r.SHA, Encargo: r.Encargo, Renovate: r.Renovate, PR: r.PR, Run: r.Run.ID, Merges: a.Merges, Moved: r.Moved, Unproven: a.Unproven[r.Encargo]}
 			it.Title = r.Title
 			if t := a.Titles[r.Encargo]; t != "" {
 				it.Title = t

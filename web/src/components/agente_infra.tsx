@@ -4,6 +4,7 @@
  * with whose yes. Its rules know labels any cluster has, never a node's name.
  */
 import { useEffect, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { infraApi, session, timeAgo, type AgenteInfra, type HallazgoInfra, type HechoInfra, type ModoInfra } from "../api";
 import { ErrorBox, usePoll } from "./ui";
 import { locale, t, tn } from "../i18n";
@@ -48,6 +49,11 @@ export function tituloHallazgo(h: Pick<HallazgoInfra, "tipo" | "nodo" | "datos">
   }
 }
 
+/** What a person can do about a disk running out of room. */
+export const queHacerDisco = () => t("On the node's page, remove CI caches or clean BuildKit's; or turn on the maintenance that does it by itself.");
+/** Where they do it. */
+export const paginaDisco = (h: Pick<HallazgoInfra, "nodo">) => `/infraestructura/nodos/${encodeURIComponent(h.nodo)}#caches`;
+
 /** Why it matters, in a sentence. */
 export function porQue(h: HallazgoInfra): string {
   const d = h.datos;
@@ -57,6 +63,7 @@ export function porQue(h: HallazgoInfra): string {
     case "nodo":
       return t("Its pods are not running there; what can moves to other nodes after a few minutes. Check that it is on and that its kubelet runs.");
     case "disco":
+      if (d.aviso !== undefined) return t("Its disk is filling up. Under 15 % free the kubelet starts deleting images, and a node «a ratos» takes no more tests with a cache.");
       return t("Under 15 % free the kubelet starts deleting images, and the builds there lose their warm cache.");
     case "memoria":
       return d.veces !== undefined
@@ -72,6 +79,7 @@ function loVio(h: HallazgoInfra): string | undefined {
   const d = h.datos;
   if (h.tipo === "demonio") return d.razon ? t("It saw: the pod {pod} is {reason}.", { pod: String(d.pod), reason: String(d.razon) }) : t("It saw: the pod {pod} is not ready.", { pod: String(d.pod) });
   if (h.tipo === "presion") return t("It saw: {list}.", { list: (d.presion as string[] | undefined ?? []).join(", ") });
+  if (h.tipo === "disco" && d.aviso !== undefined) return t("It saw: {pct} % free; it warns under {aviso} %. {what}", { pct: num(d.librePct), aviso: num(d.aviso), what: queHacerDisco() });
   if (h.tipo === "disco") return t("It saw: {pct} % free. Free space there: prune BuildKit's cache, or remove what is no longer used.", { pct: num(d.librePct) });
   if (h.tipo === "memoria") return t("It saw: {used} GB used of {total}.", { used: fmt(d.usadaGB), total: fmt(d.totalGB) });
   return undefined;
@@ -213,6 +221,17 @@ function Tarjeta({ h, modo, puede, busy, onHacer, onNoAhora }: {
         </>
       );
     }
+  }
+  if (h.tipo === "disco") {
+    pie = (
+      <>
+        {aparte && <span className="small muted">{t("Set aside by {who} until {when}.", { who: h.noAhoraPor ?? "", when: new Date(h.noAhoraHasta!).toLocaleString(locale, { weekday: "short", hour: "2-digit", minute: "2-digit" }) })}</span>}
+        <div className="agente-infra-botones">
+          <Link className="btn pildora" to={paginaDisco(h)}>{t("See its disk and caches")}</Link>
+          {puede && !aparte && <button className="pildora" disabled={!!busy} onClick={onNoAhora}>{t("Not now")}</button>}
+        </div>
+      </>
+    );
   }
   return (
     <article className="agente-infra-tarjeta" style={{ ["--c" as string]: e.color }}>

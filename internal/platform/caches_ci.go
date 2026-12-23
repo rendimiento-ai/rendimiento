@@ -23,7 +23,9 @@ import (
 // whether or not there are tests: it measures each node's caches and each
 // BuildKit daemon's, does what a person asks on the page, and, once turned
 // on, removes the least used caches of a node under the trigger until it
-// has the target free.
+// has the target free. A daemon's own cache goes the same way, through the
+// daemon (Ruta 367): with its node short of room once the node's caches went,
+// or over the limit in GiB, and never while it builds.
 //
 // It runs in the process that holds the run queue's lock, the one whose
 // steps set caches aside: so a cache is never removed under a step.
@@ -86,11 +88,15 @@ type CachesCI struct {
 		QuitarMantenedores(ctx context.Context) error
 		DemoniosBuildkit(ctx context.Context) []pipeline.DemonioBuildkit
 		MedirBuildkit(ctx context.Context, addr string) (pipeline.UsoBuildkit, error)
+		BuildkitOcupados(ctx context.Context) (map[string]bool, error)
+		PodarBuildkit(ctx context.Context, addr string, p pipeline.PodaBuildkit) (pipeline.PodaHecha, error)
 	}
-	// Disco is the share of a node's disk free now, when the metrics say.
-	Disco func(nodo string) (float64, bool)
-	Log   *slog.Logger
-	Now   func() time.Time // time.Now when nil
+	// Disco is the share of a node's disk free now, and DiscoTotal its size,
+	// when the metrics say.
+	Disco      func(nodo string) (float64, bool)
+	DiscoTotal func(nodo string) (int64, bool)
+	Log        *slog.Logger
+	Now        func() time.Time // time.Now when nil
 }
 
 func (c *CachesCI) now() time.Time {
@@ -149,34 +155,111 @@ func (c *CachesCI) Vuelta(ctx context.Context) error {
 		de[m.Clave] = m
 	}
 	var errs []error
+	repuestos := map[string]bool{} // got to the target with their own caches
 	for _, n := range nodos {
 		if !pipeline.NodoListo(n) || pipeline.PresionDisco(n) {
 			continue // off, or its kubelet takes no pod: nothing can look there
 		}
 		m := de[ClaveCachesNodo+n.Name]
 		bajo := c.bajo(n.Name, m, aj.DisparoPct)
-		if c.toca(m, bajo) {
+		if c.toca(m, bajo || (aj.Encendido && pasado(m, aj.Tope()))) {
 			if err := c.medir(ctx, n.Name); err != nil {
 				errs = append(errs, err)
 				continue
 			}
-			if m, err = c.medidaDe(ctx, n.Name); err != nil {
+			if m, err = c.medidaDe(ctx, ClaveCachesNodo+n.Name); err != nil {
 				errs = append(errs, err)
 				continue
 			}
 			bajo = c.bajo(n.Name, m, aj.DisparoPct)
 		}
-		if aj.Encendido && bajo {
-			errs = append(errs, c.sola(ctx, n.Name, m, aj))
+		if aj.Encendido && (bajo || pasado(m, aj.Tope())) {
+			errs = append(errs, c.sola(ctx, n.Name, m, aj, bajo))
+			if m, err = c.medidaDe(ctx, ClaveCachesNodo+n.Name); err != nil {
+				errs = append(errs, err)
+				continue
+			}
+			if md, ok := LeerMedidaNodo(m); ok && c.now().Sub(*m.MedidaAt) < cachesFresca && md.Libre*100 >= md.Total*int64(aj.MetaPct) {
+				repuestos[n.Name] = true
+			}
 		}
+		de[m.Clave] = m
 	}
 	for _, d := range c.Cluster.DemoniosBuildkit(ctx) {
-		if clave := ClaveCachesBuildkit + d.Nombre; c.toca(de[clave], false) {
-			uso, err := c.Cluster.MedirBuildkit(ctx, d.Addr)
-			errs = append(errs, c.guardar(ctx, clave, d.Nodo, uso, err))
-		}
+		errs = append(errs, c.demonio(ctx, d, de, aj, repuestos[d.Nodo]))
 	}
 	return errors.Join(errs...)
+}
+
+// demonio measures a BuildKit daemon's cache when it is due, and with the
+// maintenance on prunes it when it is over the limit or its node's disk is
+// under the trigger.
+func (c *CachesCI) demonio(ctx context.Context, d pipeline.DemonioBuildkit, de map[string]store.MedidaCI, aj store.AjusteCaches, repuesto bool) error {
+	m := de[ClaveCachesBuildkit+d.Nombre]
+	var libre int64
+	if n := de[ClaveCachesNodo+d.Nodo]; aj.Encendido && d.Nodo != "" && !repuesto && c.bajo(d.Nodo, n, aj.DisparoPct) {
+		libre = c.discoTotal(d.Nodo, n) * int64(aj.MetaPct) / 100
+	}
+	falta := func() bool {
+		uso, ok := LeerMedidaBuildkit(m)
+		return aj.Encendido && ok && (libre > 0 || (aj.Tope() > 0 && uso.Total > aj.Tope()))
+	}
+	_, ok := LeerMedidaBuildkit(m)
+	if c.toca(m, falta()) || (!ok && m.Error == "") {
+		if err := c.medirDemonio(ctx, d); err != nil {
+			return err
+		}
+		var err error
+		if m, err = c.medidaDe(ctx, ClaveCachesBuildkit+d.Nombre); err != nil {
+			return err
+		}
+	}
+	if !falta() {
+		return nil
+	}
+	return c.podarSola(ctx, d, m, pipeline.PodaBuildkit{Antes: c.now().Add(-pipeline.BuildkitReciente), TopeBytes: aj.Tope(), LibreBytes: libre})
+}
+
+// discoTotal is the size of a node's disk, by the metrics or its last
+// measure; 0 when neither knows.
+func (c *CachesCI) discoTotal(nodo string, m store.MedidaCI) int64 {
+	if c.DiscoTotal != nil {
+		if t, ok := c.DiscoTotal(nodo); ok {
+			return t
+		}
+	}
+	md, _ := LeerMedidaNodo(m)
+	return md.Total
+}
+
+// pasado says whether a node's CI caches took more than tope at its last
+// measure (0: no limit).
+func pasado(m store.MedidaCI, tope int64) bool {
+	md, ok := LeerMedidaNodo(m)
+	return ok && tope > 0 && md.ocupan() > tope
+}
+
+// ocupan is what the node's CI caches take.
+func (m MedidaNodo) ocupan() int64 {
+	var n int64
+	for _, f := range m.Carpetas {
+		n += f.Bytes
+	}
+	return n
+}
+
+// LeerMedidaBuildkit is a daemon's kept measure, false when it has none, or
+// one of a version that did not say what a prune would remove.
+func LeerMedidaBuildkit(m store.MedidaCI) (pipeline.UsoBuildkit, bool) {
+	var u struct {
+		pipeline.UsoBuildkit
+		Limpiable *int64 `json:"limpiable"`
+	}
+	if m.MedidaAt == nil || json.Unmarshal(m.Datos, &u) != nil || u.Limpiable == nil {
+		return pipeline.UsoBuildkit{}, false
+	}
+	u.UsoBuildkit.Limpiable = *u.Limpiable
+	return u.UsoBuildkit, true
 }
 
 // toca says whether a measure is due: never made, old, or not so new with
@@ -217,13 +300,13 @@ func LeerMedidaNodo(m store.MedidaCI) (MedidaNodo, bool) {
 	return md, true
 }
 
-func (c *CachesCI) medidaDe(ctx context.Context, nodo string) (store.MedidaCI, error) {
+func (c *CachesCI) medidaDe(ctx context.Context, clave string) (store.MedidaCI, error) {
 	all, err := c.Store.MedidasCaches(ctx)
 	if err != nil {
 		return store.MedidaCI{}, err
 	}
 	for _, m := range all {
-		if m.Clave == ClaveCachesNodo+nodo {
+		if m.Clave == clave {
 			return m, nil
 		}
 	}
@@ -257,6 +340,12 @@ func (c *CachesCI) medir(ctx context.Context, nodo string) error {
 	return c.guardar(ctx, ClaveCachesNodo+nodo, nodo, md, err)
 }
 
+// medirDemonio measures a daemon's cache and keeps it.
+func (c *CachesCI) medirDemonio(ctx context.Context, d pipeline.DemonioBuildkit) error {
+	uso, err := c.Cluster.MedirBuildkit(ctx, d.Addr)
+	return c.guardar(ctx, ClaveCachesBuildkit+d.Nombre, d.Nodo, uso, err)
+}
+
 // deQuien puts each cache's app and step beside it: the names the steps
 // that ran lately make, never read backwards from the folder's.
 func deQuien(carpetas []pipeline.CarpetaCache, pasos []store.PasoDeApp) []CarpetaCI {
@@ -278,11 +367,14 @@ func deQuien(carpetas []pipeline.CarpetaCache, pasos []store.PasoDeApp) []Carpet
 }
 
 // PlanCaches are the caches to remove for a node to get back to metaPct of
-// its disk free, the least used first and no more than it takes: not one in
-// use, nor one used in the last hour. Short of the target when they are not
-// enough.
-func PlanCaches(m MedidaNodo, enUso map[string]bool, metaPct int, now time.Time) []CarpetaCI {
+// its disk free, and its caches to tope bytes (0: no limit), the least used
+// first and no more than it takes: not one in use, nor one used in the last
+// hour. Short of the target when they are not enough.
+func PlanCaches(m MedidaNodo, enUso map[string]bool, metaPct int, tope int64, now time.Time) []CarpetaCI {
 	falta := m.Total*int64(metaPct)/100 - m.Libre - m.Restos
+	if tope > 0 {
+		falta = max(falta, m.ocupan()-tope)
+	}
 	orden := slices.Clone(m.Carpetas)
 	slices.SortStableFunc(orden, func(a, b CarpetaCI) int { return a.Usada.Compare(b.Usada) })
 	out := []CarpetaCI{}
@@ -299,26 +391,43 @@ func PlanCaches(m MedidaNodo, enUso map[string]bool, metaPct int, now time.Time)
 	return out
 }
 
-// sola is the maintenance's own cleaning of a node under the trigger.
-func (c *CachesCI) sola(ctx context.Context, nodo string, m store.MedidaCI, aj store.AjusteCaches) error {
+// descansa says whether the maintenance cleaned there less than
+// cachesDescanso ago: a node's caches (demonio ""), or a daemon's.
+func (c *CachesCI) descansa(ctx context.Context, nodo, demonio string) (bool, error) {
+	ultimas, err := c.Store.TareasCaches(ctx, 100)
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(ultimas, func(t store.TareaCaches) bool {
+		return t.Sola && t.Que == store.CachesLimpiar && t.Demonio == demonio && (demonio != "" || t.Nodo == nodo) && c.now().Sub(t.PedidaAt) < cachesDescanso
+	}), nil
+}
+
+// sola is the maintenance's own cleaning of a node under the trigger (bajo),
+// or whose caches are over the limit.
+func (c *CachesCI) sola(ctx context.Context, nodo string, m store.MedidaCI, aj store.AjusteCaches, bajo bool) error {
 	md, ok := LeerMedidaNodo(m)
 	if !ok || c.now().Sub(*m.MedidaAt) >= cachesFresca {
 		return nil // the last measure failed: nothing is removed on an old one
 	}
-	ultimas, err := c.Store.TareasCaches(ctx, 100)
-	if err != nil {
+	if ya, err := c.descansa(ctx, nodo, ""); err != nil || ya {
 		return err
-	}
-	for _, t := range ultimas {
-		if t.Nodo == nodo && t.Sola && t.Que == store.CachesLimpiar && c.now().Sub(t.PedidaAt) < cachesDescanso {
-			return nil
-		}
 	}
 	uso, err := c.Cluster.CachesEnUso(ctx)
 	if err != nil {
 		return err
 	}
-	plan := PlanCaches(md, uso, aj.MetaPct, c.now())
+	metaPct := aj.MetaPct
+	if !bajo {
+		metaPct = 0 // only the limit
+	}
+	// The pod stops once the disk has this free; with the limit to reach
+	// too, all of the plan goes.
+	meta := md.Total * int64(metaPct) / 100
+	if pasado(m, aj.Tope()) {
+		meta = 0
+	}
+	plan := PlanCaches(md, uso, metaPct, aj.Tope(), c.now())
 	if len(plan) == 0 && md.Restos == 0 {
 		return nil // nothing of CI's to let go: the page says so
 	}
@@ -331,7 +440,7 @@ func (c *CachesCI) sola(ctx context.Context, nodo string, m store.MedidaCI, aj s
 		return err
 	}
 	t, err := c.Store.PedirTareaCaches(ctx, store.TareaCaches{Nodo: nodo, Que: store.CachesLimpiar, Sola: true, Por: "rendimiento", Caches: raw,
-		MetaBytes: md.Total * int64(aj.MetaPct) / 100, Estado: store.CachesEnCurso})
+		MetaBytes: meta, Estado: store.CachesEnCurso})
 	if errors.Is(err, store.ErrTareaCachesAbierta) {
 		return nil
 	}
@@ -342,8 +451,93 @@ func (c *CachesCI) sola(ctx context.Context, nodo string, m store.MedidaCI, aj s
 	return nil
 }
 
+// podarSola is the maintenance's own prune of a daemon: on a fresh measure,
+// with something to remove, once an hour, and not while it builds (it looks
+// again on the next round).
+func (c *CachesCI) podarSola(ctx context.Context, d pipeline.DemonioBuildkit, m store.MedidaCI, p pipeline.PodaBuildkit) error {
+	uso, ok := LeerMedidaBuildkit(m)
+	if !ok || uso.Limpiable == 0 || c.now().Sub(*m.MedidaAt) >= cachesFresca {
+		return nil
+	}
+	if ya, err := c.descansa(ctx, d.Nodo, d.Nombre); err != nil || ya {
+		return err
+	}
+	ocupados, err := c.Cluster.BuildkitOcupados(ctx)
+	if err != nil || ocupados[d.Nombre] {
+		return err
+	}
+	raw, err := json.Marshal(p)
+	if err != nil {
+		return err
+	}
+	t, err := c.Store.PedirTareaCaches(ctx, store.TareaCaches{Nodo: d.Nodo, Demonio: d.Nombre, Que: store.CachesLimpiar, Sola: true, Por: "rendimiento", Caches: raw, Estado: store.CachesEnCurso})
+	if errors.Is(err, store.ErrTareaCachesAbierta) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	c.podar(ctx, d, t)
+	return nil
+}
+
+// podar prunes a daemon's cache as a task says, writes how it went in the
+// bitácora and measures it again.
+func (c *CachesCI) podar(ctx context.Context, d pipeline.DemonioBuildkit, t store.TareaCaches) {
+	var p pipeline.PodaBuildkit
+	if err := json.Unmarshal(t.Caches, &p); err != nil {
+		c.terminar(ctx, t, nil, err)
+		return
+	}
+	hecha, err := c.Cluster.PodarBuildkit(ctx, d.Addr, p)
+	c.terminar(ctx, t, pipeline.Limpieza{Caches: []pipeline.CacheLimpia{}, Buildkit: &hecha}, err)
+	c.anotar(ctx, t, map[string]any{"tarea": t.ID, "registros": hecha.Registros, "bytes": hecha.Bytes, "ocupado": hecha.Ocupado}, err)
+	c.Log.Info("BuildKit's cache pruned", "daemon", d.Nombre, "node", d.Nodo, "by", t.Por, "records", hecha.Registros, "bytes", hecha.Bytes, "building", hecha.Ocupado, "err", err)
+	if ctx.Err() == nil && !hecha.Ocupado {
+		if err := c.medirDemonio(ctx, d); err != nil {
+			c.Log.Warn("CI caches: could not measure BuildKit after pruning", "daemon", d.Nombre, "err", err)
+		}
+	}
+}
+
+// anotar writes in the bitácora how a cleaning went.
+func (c *CachesCI) anotar(ctx context.Context, t store.TareaCaches, detalle map[string]any, err error) {
+	b := store.Bitacora{OrgID: store.DefaultOrg, QuienTipo: store.QuienPersona, Quien: t.Por, Por: "plataforma", Accion: AccionLimpiarCaches,
+		Sobre: map[string]string{"nodo": t.Nodo}, Resultado: "ok", Detalle: detalle}
+	if t.Demonio != "" {
+		b.Sobre["demonio"] = t.Demonio
+	}
+	if t.Sola {
+		b.QuienTipo = store.QuienPlataforma
+	}
+	if err != nil {
+		b.Resultado = err.Error()
+	}
+	if _, errB := c.Store.AnotarBitacora(context.WithoutCancel(ctx), b); errB != nil {
+		c.Log.Error("bitácora", "accion", b.Accion, "err", errB)
+	}
+}
+
+// hacerDemonio does what a person asked of a daemon's cache.
+func (c *CachesCI) hacerDemonio(ctx context.Context, t store.TareaCaches) {
+	ds := c.Cluster.DemoniosBuildkit(ctx)
+	i := slices.IndexFunc(ds, func(d pipeline.DemonioBuildkit) bool { return d.Nombre == t.Demonio })
+	switch {
+	case i < 0:
+		c.terminar(ctx, t, nil, errors.New("that BuildKit daemon does not answer now"))
+	case t.Que == store.CachesLimpiar:
+		c.podar(ctx, ds[i], t)
+	default:
+		c.terminar(ctx, t, nil, c.medirDemonio(ctx, ds[i]))
+	}
+}
+
 // hacer does what a person asked, when its node is there to do it.
 func (c *CachesCI) hacer(ctx context.Context, nodos []corev1.Node, t store.TareaCaches) {
+	if t.Demonio != "" {
+		c.hacerDemonio(ctx, t)
+		return
+	}
 	i := slices.IndexFunc(nodos, func(n corev1.Node) bool { return n.Name == t.Nodo })
 	switch {
 	case i < 0:
@@ -369,11 +563,6 @@ func (c *CachesCI) limpiar(ctx context.Context, t store.TareaCaches) {
 	}
 	res, err := c.Cluster.LimpiarCaches(ctx, t.Nodo, caches, t.MetaBytes)
 	c.terminar(ctx, t, res, err)
-	b := store.Bitacora{OrgID: store.DefaultOrg, QuienTipo: store.QuienPersona, Quien: t.Por, Por: "plataforma", Accion: AccionLimpiarCaches,
-		Sobre: map[string]string{"nodo": t.Nodo}, Resultado: "ok"}
-	if t.Sola {
-		b.QuienTipo = store.QuienPlataforma
-	}
 	borradas, bytes := []string{}, int64(0)
 	quedaron := map[string]string{}
 	for _, x := range res.Caches {
@@ -383,13 +572,7 @@ func (c *CachesCI) limpiar(ctx context.Context, t store.TareaCaches) {
 			quedaron[x.Nombre] = x.Motivo
 		}
 	}
-	b.Detalle = map[string]any{"tarea": t.ID, "borradas": borradas, "quedaron": quedaron, "bytes": bytes, "libre_antes": res.Antes, "libre_despues": res.Despues}
-	if err != nil {
-		b.Resultado = err.Error()
-	}
-	if _, errB := c.Store.AnotarBitacora(context.WithoutCancel(ctx), b); errB != nil {
-		c.Log.Error("bitácora", "accion", b.Accion, "err", errB)
-	}
+	c.anotar(ctx, t, map[string]any{"tarea": t.ID, "borradas": borradas, "quedaron": quedaron, "bytes": bytes, "libre_antes": res.Antes, "libre_despues": res.Despues}, err)
 	c.Log.Info("CI caches cleaned", "node", t.Nodo, "by", t.Por, "removed", len(borradas), "bytes", bytes, "freeBefore", res.Antes, "freeAfter", res.Despues, "err", err)
 	if ctx.Err() == nil {
 		if err := c.medir(ctx, t.Nodo); err != nil {

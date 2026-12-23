@@ -8,13 +8,20 @@ import (
 func TestPreviewsValidate(t *testing.T) {
 	base := "services:\n  - name: web\n    domain: propinas.example.com\n"
 	for in, want := range map[string]string{
-		base + "previews: {data: copy}":             "never gets production's data",
-		base + "previews: {data: lots}":             "must be empty or seed",
-		base + "previews: {data: seed}":             "must name one of the app's tasks",
-		base + "previews: {data: seed, seed: nada}": "must name one of the app's tasks",
-		base + "previews: {seed: datos}":            "only used with data: seed",
-		base + "previews: {keep: 31}":               "1 to 30 days",
-		base + "previews: {max: 6}":                 "1 to 5 copies",
+		base + "previews: {data: copy}":                                                   "never gets production's data",
+		base + "previews: {data: lots}":                                                   "must be empty or seed",
+		base + "previews: {data: seed}":                                                   "must name one of the app's tasks",
+		base + "previews: {data: seed, seed: nada}":                                       "must name one of the app's tasks",
+		base + "previews: {seed: datos}":                                                  "only used with data: seed",
+		base + "previews: {keep: 31}":                                                     "1 to 30 days",
+		base + "previews: {max: 6}":                                                       "1 to 5 copies",
+		base + "previews: {speed: [\"https://otra.example.com/precios\"]}":                "must be a path of the app",
+		base + "previews: {speed: [\"//otra.example.com/precios\"]}":                      "must be a path of the app",
+		base + "previews: {speed: [precios]}":                                             "must be a path of the app",
+		base + "previews: {speed: [\"/\\\\otra.example.com\"]}":                           "must be a path of the app",
+		base + "previews: {speed: [\"/a b\"]}":                                            "must be a path of the app",
+		base + "previews: {speed: [/a, /a]}":                                              "/a twice",
+		base + "previews: {speed: [/a, /b, /c, /d, /e, /f]}":                              "up to 5 paths",
 		"tasks:\n  - name: test\n    image: node:22\n    command: npm test\npreviews: {}": "need a service with a port or a domain",
 	} {
 		if _, err := Parse([]byte(in)); err == nil || !strings.Contains(err.Error(), want) {

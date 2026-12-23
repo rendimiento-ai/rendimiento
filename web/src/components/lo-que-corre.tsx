@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { api, session, timeAgo, type App, type CorreAdopcion, type CorreAjeno, type CorreAviso, type CorreEnServidor, type CorreSuelto, type CorreVista } from "../api";
+import { api, session, timeAgo, type App, type CorreAdopcion, type CorreAjeno, type CorreAmbiente, type CorreAviso, type CorreEnServidor, type CorreSuelto, type CorreVista } from "../api";
 import { locale, t, tn } from "../i18n";
 import { useConexion } from "../conexion";
 import { apagado } from "./conexion-aviso";
@@ -43,7 +43,8 @@ function Contenido({ app, v, writer, done }: { app: App; v: CorreVista; writer: 
   const usos = (v.ambientes ?? []).filter((a) => a.uso);
   return (
     <div className="stack" style={{ gap: 8 }}>
-      {v.donde === "cluster" && ajenos.length === 0 && (
+      <SinLeer ambientes={v.ambientes ?? []} />
+      {v.donde === "cluster" && ajenos.length === 0 && !(v.ambientes ?? []).some((a) => a.sinLeer?.length) && (
         <div className="small"><span className="badge ok">{t("all in git")}</span> {t("Everything in the app's namespaces is described by a file in git.")}</div>
       )}
       {ajenos.map(({ amb, espacio, x }) => (
@@ -67,6 +68,35 @@ function Contenido({ app, v, writer, done }: { app: App; v: CorreVista; writer: 
       ))}
       {v.notas?.map((n) => <span key={n} className="small muted">{n}</span>)}
     </div>
+  );
+}
+
+/** The kinds that could not be read, once each and in words: which ones the cluster refuses and who fixes it, and which
+ * ones failed for now. Without it an empty list would say that everything is in git. */
+function SinLeer({ ambientes }: { ambientes: CorreAmbiente[] }) {
+  const todos = ambientes.flatMap((a) => a.sinLeer ?? []);
+  const vedados = [...new Set(todos.filter((s) => s.permiso).map((s) => s.tipo))];
+  const fallidos = new Map(todos.filter((s) => !s.permiso).map((s) => [s.tipo, s.error ?? ""]));
+  return (
+    <>
+      {vedados.length > 0 && (
+        <div className="stack" style={{ gap: 4 }}>
+          <span>
+            <span className="badge warn">{t("permission missing")}</span>{" "}
+            {t("rendimiento does not have the cluster's permission to list: {kinds}. If any was made outside git, it does not show here; the rest does.", { kinds: vedados.join(", ") })}
+          </span>
+          <span className="small muted">
+            {t("Whoever administers the platform gives it by applying its permissions again: with {make}, or with {helm} if it was installed with the chart. Nothing else stops working meanwhile.", { make: "make deploy", helm: "helm upgrade" })}
+          </span>
+        </div>
+      )}
+      {[...fallidos].map(([tipo, error]) => (
+        <span key={tipo} className="small">
+          <span className="badge warn">{t("not read")}</span>{" "}
+          {t("{kind}: could not be read this time ({error}). It is tried again by itself.", { kind: tipo, error })}
+        </span>
+      ))}
+    </>
   );
 }
 
@@ -253,14 +283,16 @@ function FilaAviso({ a }: { a: CorreAviso }) {
         <div className="row between" style={{ gap: 8, flexWrap: "wrap" }}>
           <span>
             <span className={`badge ${nivelBadge[a.nivel]}`}>{t("certificate")}</span>{" "}
-            {tn(a.dias ?? 0, "The cluster's certificate expires on {date}, in {n} day.", "The cluster's certificate expires on {date}, in {n} days.", { date: fecha })}
+            {a.vence && new Date(a.vence).getTime() <= Date.now()
+              ? t("The cluster's certificate expired on {date}.", { date: fecha })
+              : tn(a.dias ?? 0, "The cluster's certificate expires on {date}, in {n} day.", "The cluster's certificate expires on {date}, in {n} days.", { date: fecha })}
           </span>
           {a.k3s && a.nivel !== "ok" && <button aria-expanded={pasos} onClick={() => setPasos((p) => !p)}>{t("How to renew it")}</button>}
         </div>
         {pasos && (
           <ol className="small" style={{ margin: 0 }}>
             <li>{t("On the control plane, see the dates:")} <code>sudo k3s certificate check</code></li>
-            <li>{t("Restart k3s; it renews what expires within 90 days:")} <code>sudo systemctl restart k3s</code></li>
+            <li>{t("Restart k3s; it renews what expires within 120 days (90 before its May 2025 releases):")} <code>sudo systemctl restart k3s</code></li>
             <li>{t("Copy the kubeconfig again:")} <code>{"sudo cat /etc/rancher/k3s/k3s.yaml > ~/.kube/config && chmod 600 ~/.kube/config"}</code></li>
           </ol>
         )}

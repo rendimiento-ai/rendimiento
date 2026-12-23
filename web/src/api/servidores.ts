@@ -20,7 +20,8 @@ export interface CorreAmbiente {
   nuestros: number;
   ajenos?: CorreAjeno[];
   imagenes?: string[];
-  notas?: string[];
+  /** The kinds that could not be listed: permiso when the cluster refuses it, else the error. The rest still comes. */
+  sinLeer?: { tipo: string; permiso?: boolean; error?: string }[];
   /** What its pods ask for, beside what the cluster has. */
   uso?: { cpu: string; memoria: string; pctCpu: number; pctMemoria: number; pods: number };
 }

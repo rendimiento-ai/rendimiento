@@ -8,6 +8,7 @@ import { Link, useLocation } from "react-router-dom";
 import { api, ApiError, timeAgo, type App, type CopiaGone, type CopiaLive, type Copias, type CopiaWhy, type MemoryFrom } from "../api";
 import { locale, t, tn } from "../i18n";
 import { pullLabel, pullURL } from "../forja";
+import { Velocidad } from "./copia-velocidad";
 import { Confirmar } from "./encargos";
 import { Esqueleto, Hueso } from "./esqueleto";
 
@@ -211,6 +212,7 @@ function CopiaCard({ app, c, keep, extend, data, may, onChange }: { app: App; c:
         ].filter(Boolean).join(" · ")}
       </div>
       <Pruebas c={c} />
+      {c.speed && <Velocidad s={c.speed} main={app.defaultBranch} />}
       <div className="small muted">
         {[t("1 replica per service"), `${mib(c.memoryMiB)} ${memWord(c.memoryFrom)}`.trim(), data === "seed" ? t("sample data") : t("empty database")].join(" · ")}
       </div>
@@ -236,15 +238,18 @@ function CopiaCard({ app, c, keep, extend, data, may, onChange }: { app: App; c:
 
 function CopiaCorta({ app, c }: { app: App; c: CopiaLive }) {
   const h = healthOf(c.health);
+  const principal = !!c.branch && c.branch === app.defaultBranch; // the one its speed is measured on, to compare
   const until = c.deletesOn ? fmtHour.format(new Date(c.deletesOn)) : "";
   return (
-    <article className="card copias-card corta" aria-label={t("Short copy en seco of run {id}", { id: c.run ?? 0 })}>
+    <article className="card copias-card corta" aria-label={principal ? t("Short copy to measure") : t("Short copy en seco of run {id}", { id: c.run ?? 0 })}>
       <div className="copias-cabeza">
-        <h3>{t("Short copy en seco")} · {t("run {id}", { id: c.run ?? 0 })}{c.branch ? `, ${t("branch {name}", { name: c.branch })}` : ""}</h3>
+        <h3>{principal ? t("Short copy to measure") : t("Short copy en seco")} · {t("run {id}", { id: c.run ?? 0 })}{c.branch ? `, ${t("branch {name}", { name: c.branch })}` : ""}</h3>
         <span className={`badge ${h.cls}`}>{t(h.label)}</span>
       </div>
-      <p className="small muted">{t("No pull request yet: it lives only while the run's checks en seco run, and counts toward the most copies. At the latest it goes at {time}.", { time: until })}</p>
-      <Pruebas c={c} />
+      <p className="small muted">{principal
+        ? t("{branch} is being measured here, to compare the pull requests' copies with it. It is deleted when that ends, at the latest at {time}.", { branch: c.branch ?? "", time: until })
+        : t("No pull request yet: it lives only while the run's checks en seco run, and counts toward the most copies. At the latest it goes at {time}.", { time: until })}</p>
+      {!principal && <Pruebas c={c} />}
       <div className="copias-acciones">
         {c.url && <a className="et-boton" href={c.url} target="_blank" rel="noreferrer">{t("Open the copy")}</a>}
         {c.run ? <Link className="et-boton" to={`/apps/${app.name}/runs/${c.run}`}>{t("See the run")}</Link> : null}

@@ -26,10 +26,21 @@ type AjusteCaches struct {
 	// MetaPct is the share of its disk a node gets back to, and DisparoPct
 	// the one under which a cleaning starts: the room between them keeps one
 	// from starting right after another.
-	MetaPct    int        `json:"metaPct"`
-	DisparoPct int        `json:"disparoPct"`
-	Por        string     `json:"por,omitempty"`
-	At         *time.Time `json:"at,omitempty"`
+	MetaPct    int `json:"metaPct"`
+	DisparoPct int `json:"disparoPct"`
+	// TopeGiB is the most the CI caches of a node, and each BuildKit
+	// daemon's own, may take, however free the disk is; nil: no limit.
+	TopeGiB *int       `json:"topeGiB"`
+	Por     string     `json:"por,omitempty"`
+	At      *time.Time `json:"at,omitempty"`
+}
+
+// Tope is the limit in bytes, 0 for none.
+func (a AjusteCaches) Tope() int64 {
+	if a.TopeGiB == nil {
+		return 0
+	}
+	return int64(*a.TopeGiB) << 30
 }
 
 // GetAjusteCaches is the maintenance's setting.
@@ -110,6 +121,8 @@ const (
 
 // TareaCaches is a measure or a cleaning asked on a node: Caches the ones
 // to remove (as they were when they were looked at), Resultado how it went.
+// With Demonio, it is of that BuildKit daemon's cache, and Caches the prune
+// (pipeline.PodaBuildkit).
 type TareaCaches struct {
 	ID          int64           `json:"id"`
 	Nodo        string          `json:"nodo"`
@@ -123,9 +136,10 @@ type TareaCaches struct {
 	Error       string          `json:"error,omitempty"`
 	PedidaAt    time.Time       `json:"pedidaAt"`
 	TerminadaAt *time.Time      `json:"terminadaAt"`
+	Demonio     string          `json:"demonio,omitempty"`
 }
 
-const tareaCols = `id, nodo, que, sola, por, caches, meta_bytes, estado, resultado, error, pedida_at, terminada_at`
+const tareaCols = `id, nodo, que, sola, por, caches, meta_bytes, estado, resultado, error, pedida_at, terminada_at, demonio`
 
 // ErrTareaCachesAbierta is a node that already has one asked or going.
 var ErrTareaCachesAbierta = errors.New("a cleaning or a measure of that node is already going")
@@ -136,8 +150,8 @@ func (s *Store) PedirTareaCaches(ctx context.Context, t TareaCaches) (TareaCache
 	if len(t.Caches) == 0 {
 		t.Caches = json.RawMessage("[]")
 	}
-	rows, _ := s.pool.Query(ctx, `INSERT INTO ci_caches_tareas (nodo, que, sola, por, caches, meta_bytes, estado) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING `+tareaCols,
-		t.Nodo, t.Que, t.Sola, t.Por, t.Caches, t.MetaBytes, t.Estado)
+	rows, _ := s.pool.Query(ctx, `INSERT INTO ci_caches_tareas (nodo, que, sola, por, caches, meta_bytes, estado, demonio) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING `+tareaCols,
+		t.Nodo, t.Que, t.Sola, t.Por, t.Caches, t.MetaBytes, t.Estado, t.Demonio)
 	out, err := pgx.CollectExactlyOneRow(rows, pgx.RowToStructByPos[TareaCaches])
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) && pg.Code == "23505" {

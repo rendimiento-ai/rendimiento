@@ -16,6 +16,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/forja"
 	"github.com/rendimiento-ai/rendimiento/internal/spec"
 	"github.com/rendimiento-ai/rendimiento/internal/store"
+	"github.com/rendimiento-ai/rendimiento/internal/velocidad"
 
 	. "github.com/rendimiento-ai/rendimiento/internal/i18n" //nolint:revive // M marks messages for people
 )
@@ -107,6 +108,9 @@ type CopiaLive struct {
 	Message string `json:"message,omitempty"`
 	// Tests is its own tests' result against it (nil: none ran yet).
 	Tests *CopiaTests `json:"tests,omitempty"`
+	// Speed is how long the app's paths take in it, beside the default
+	// branch's (nil: the app names none).
+	Speed *CopiaSpeed `json:"speed,omitempty"`
 	// Dry is what its run checked en seco against it (nil: nothing).
 	Dry        *CopiaDry  `json:"dry,omitempty"`
 	MemoryMiB  int64      `json:"memoryMiB"`
@@ -277,6 +281,12 @@ func (p *Platform) copiaLive(ctx context.Context, app *store.App, c copia, row s
 	}
 	if row.TestsTotal != nil && row.TestsPassed != nil {
 		v.Tests = &CopiaTests{Passed: *row.TestsPassed, Total: *row.TestsTotal, Failed: row.TestsFailed}
+	}
+	if !v.Short {
+		v.Speed = p.speedOf(ctx, app.ID, c.Number, v.Run)
+		if v.Speed == nil && len(app.Spec.Previews.SpeedPaths()) > 0 {
+			v.Speed = &CopiaSpeed{Pending: true, MinMain: velocidad.MinMain}
+		}
 	}
 	if v.Short {
 		on := c.PushedAt.Add(shortCopyLife)
@@ -558,6 +568,9 @@ func (p *Platform) ExtendCopy(ctx context.Context, app *store.App, number int, w
 				"\n\n" + M("**Kept longer:** %s asked rendimiento to keep this copy until %s.", who, next.Format(time.DateOnly))
 			if row, err := p.Store.LiveCopia(ctx, app.ID, number, 0); err == nil {
 				body += copyTestsSection(row)
+			}
+			if text := speedSection(p.speedOf(ctx, app.ID, number, run.ID), app.DefaultBranch); text != "" {
+				body += "\n\n" + text
 			}
 			if _, err := p.repos(app).Comment(ctx, app.InstallationID, app.Repo, number, c.CommentID, inForjaWords(app, body)); err != nil {
 				p.Log.Warn("preview: its comment", "app", app.Name, "pull", number, "err", err)

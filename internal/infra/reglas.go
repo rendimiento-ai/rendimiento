@@ -19,7 +19,7 @@ import (
 const (
 	TipoDemonio = "demonio" // a BuildKit daemon of the pool does not start
 	TipoNodo    = "nodo"    // a node is not ready
-	TipoDisco   = "disco"   // a node's disk is almost full
+	TipoDisco   = "disco"   // a node's disk is almost full, or getting there
 	TipoMemoria = "memoria" // a node's memory is almost all taken
 	TipoPresion = "presion" // the kubelet says a node is under pressure
 )
@@ -40,6 +40,12 @@ const (
 	// (its default image GC starts at 85 % used), and the builds there lose
 	// their warm cache.
 	DiscoLibreMin = 0.15
+	// DiscoAvisoPct is the percent free under which it warns before that, when
+	// the CI caches' maintenance does not say its own.
+	DiscoAvisoPct = store.CachesDisparoDefault
+	// DiscoHolgura: a warning goes only this many points over the percent it
+	// came at, so a disk right at the edge does not warn again and again.
+	DiscoHolgura = 2
 	// MemoriaMax: over 90 % used, a new step's pod is the first to go.
 	MemoriaMax = 0.90
 	// Lento: a node's steps take this many times the others' (by median)
@@ -87,6 +93,11 @@ type Senales struct {
 	Ahora    time.Time
 	Nodos    []Nodo
 	Demonios []Demonio
+	// AvisoDiscoPct is the percent of free disk under which it warns (0:
+	// only under DiscoLibreMin), and ConAvisoDisco the nodes whose disk
+	// already has a finding open.
+	AvisoDiscoPct int
+	ConAvisoDisco map[string]bool
 }
 
 // Revisar is what the rules see in one look, the most urgent first: the
@@ -123,9 +134,19 @@ func Revisar(s Senales) []store.HallazgoInfra {
 		}
 		if n.DiscoTotal != nil && n.DiscoLibre != nil && *n.DiscoTotal > 0 {
 			libre := float64(*n.DiscoLibre) / float64(*n.DiscoTotal)
-			if libre < DiscoLibreMin {
-				out = append(out, store.HallazgoInfra{Clave: TipoDisco + "/" + n.Nombre, Tipo: TipoDisco, Nodo: n.Nombre,
-					Datos: map[string]any{"libreGB": gb(*n.DiscoLibre), "totalGB": gb(*n.DiscoTotal), "librePct": pct(libre)}})
+			aviso := s.AvisoDiscoPct
+			if aviso > 0 && s.ConAvisoDisco[n.Nombre] {
+				aviso += DiscoHolgura
+			}
+			// One finding for both, the same clave: the warning becomes the
+			// other when the disk goes on filling.
+			if poco := libreMinimo(n); poco || libre*100 < float64(aviso) {
+				h := store.HallazgoInfra{Clave: TipoDisco + "/" + n.Nombre, Tipo: TipoDisco, Nodo: n.Nombre,
+					Datos: map[string]any{"libreGB": gb(*n.DiscoLibre), "totalGB": gb(*n.DiscoTotal), "librePct": pct(libre)}}
+				if !poco {
+					h.Datos["aviso"] = s.AvisoDiscoPct
+				}
+				out = append(out, h)
 			}
 		}
 		if n.MemUsada != nil && n.MemTotal > 0 {
@@ -146,7 +167,7 @@ func Revisar(s Senales) []store.HallazgoInfra {
 		var presion []string
 		for _, p := range n.Presion {
 			// The disk and memory findings above already say it with numbers.
-			if (p == "DiskPressure" && hay(out, TipoDisco, n.Nombre)) || (p == "MemoryPressure" && hay(out, TipoMemoria, n.Nombre)) {
+			if (p == "DiskPressure" && libreMinimo(n)) || (p == "MemoryPressure" && hay(out, TipoMemoria, n.Nombre)) {
 				continue
 			}
 			presion = append(presion, p)
@@ -158,6 +179,11 @@ func Revisar(s Senales) []store.HallazgoInfra {
 		}
 	}
 	return out
+}
+
+// libreMinimo says whether the node's disk is under DiscoLibreMin.
+func libreMinimo(n Nodo) bool {
+	return n.DiscoTotal != nil && n.DiscoLibre != nil && *n.DiscoTotal > 0 && float64(*n.DiscoLibre)/float64(*n.DiscoTotal) < DiscoLibreMin
 }
 
 func hay(hs []store.HallazgoInfra, tipo, nodo string) bool {

@@ -378,8 +378,8 @@ type job struct {
 	// isRelevo: the encargo answers a person's comment (encargo 177); nil
 	// until it is looked up.
 	isRelevo *bool
-	outcome            string // delivered, gave back
-	cause              string // why it gave it back (store.Cause*; "": read from the note)
+	outcome  string // delivered, gave back
+	cause    string // why it gave it back (store.Cause*; "": read from the note)
 	// base is the commit the branch stood at when the job read its files:
 	// what a sandbox or a fix starts from before its first commit.
 	base string
@@ -626,6 +626,7 @@ func (j *job) brief() string {
 	if j.e.Body != "" {
 		fmt.Fprintf(&b, "\nThe detail:\n%s\n", truncate(j.e.Body, 8000))
 	}
+	b.WriteString(j.frases())
 	if j.e.Comment != "" {
 		fmt.Fprintf(&b, "\nA person sent it back before, saying:\n%s\n", j.e.Comment)
 	}
@@ -750,7 +751,7 @@ var coderTools = []ia.Tool{
 	{Name: "commit_and_test", Description: "Commit your changes to your branch with a message, and wait for the platform's CI run on it (minutes): how it ended and, if it failed, the end of the failed steps' logs.",
 		InputSchema: schema(map[string]any{"message": str("the commit message, in the repository's style")}, "message")},
 	{Name: "deliver", Description: "Hand the encargo over to the person, once the latest run passed.",
-		InputSchema: schema(map[string]any{"summary": str("what you changed and why, how it was tested, what to look at")}, "summary")},
+		InputSchema: schema(map[string]any{"summary": str("what you changed and why, how it was tested, what to look at"), "by_hand": byHandSchema}, "summary")},
 	{Name: "give_up", Description: "Give the encargo back to the person's own agent, when you cannot finish it.",
 		InputSchema: schema(map[string]any{"reason": str("why, and what is left"), "cause": giveUpCause}, "reason")},
 	runTool,
@@ -859,6 +860,9 @@ func (j *job) runTool(ctx context.Context, call ia.ToolCall) (string, bool) {
 	case "commit_and_test":
 		return j.commitAndTest(ctx, in.Message)
 	case "deliver":
+		if out := j.dejarAMano(ctx, call.Input); out != "" {
+			return out, true
+		}
 		return j.deliver(ctx, in.Summary)
 	case "give_up":
 		j.cause = causeOfGiveUp(call.Input)

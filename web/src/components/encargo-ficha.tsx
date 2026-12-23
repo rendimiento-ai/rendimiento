@@ -8,6 +8,7 @@ import { Ir24, Panel24, Pliegue24, type Tono } from "../cotija/Entorno24";
 import { Cronica24, Renglon24, Volver24, type Glifo24 } from "../cotija/Piezas24";
 import { branchURL, newPullURL, pullURL } from "../forja";
 import { t, tn } from "../i18n";
+import { Aceptacion } from "./aceptacion";
 import { EstimateBar } from "./boleta";
 import { ChoquesFila } from "./choques";
 import { ColaLinea } from "./cola-integra";
@@ -109,6 +110,7 @@ export function FichaEncargo({ id, cola, onCola }: { id: number; cola?: Cola; on
                 {todo ? t("Show less") : tn(log.length - PRIMEROS, "See one more", "See {n} more")}</button>}
             </Panel24>
             <div>
+              <Aceptacion e={e} onChange={reload} />
               <Evidencia e={e} cola={cola} onChange={reload} />
               <Panel24 titulo={t("Next step")} id="ficha-paso">
                 {e.status === "asking" && e.question && <Pregunta e={e} onDone={(msg) => { setDicho(msg); reload(); }} />}

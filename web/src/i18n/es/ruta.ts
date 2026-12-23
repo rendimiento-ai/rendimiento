@@ -265,6 +265,7 @@ export default {
   "Encargo #{n} went to your agent, with the question.": "El encargo #{n} pasó a su agente, con la pregunta.",
   "Pass it to my agent": "Pasarlo a mi agente",
   "It spends nothing while it waits. If nobody answers in 3 days, it goes to your agent with the question. Answered, it goes on on the same branch, with what it had.": "No gasta mientras espera. Si en 3 días nadie contesta, se lo pasa a su agente con la pregunta. Al responder, sigue en la misma rama, con lo que ya llevaba.",
+  "Running out of disk: {what} ({pct} %)": "Queda poco disco: {what} ({pct} %)",
   "The infrastructure agent asks: {what}": "El agente de la infraestructura pide permiso: {what}",
   "It would label the node rendimiento.ai/construye=no": "Le pondría al nodo la etiqueta rendimiento.ai/construye=no",
   "It would restart the daemon's pod": "Reiniciaría el pod del demonio",

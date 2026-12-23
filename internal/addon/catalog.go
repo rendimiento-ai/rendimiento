@@ -224,32 +224,33 @@ const reposiliteValues = `env:
     value: "-Xmx64M"
   - name: REPOSILITE_OPTS
     value: "--shared-configuration=/app/data/rendimiento.shared.json"
-initContainers:
-  - name: espejo-de-maven-central
-    image: busybox:1.37
-    command: ["sh", "-c", "printf '%s' \"$AJUSTES\" > /app/data/rendimiento.shared.json"]
-    env:
-      - name: AJUSTES
-        value: |
-          {
-            "maven": {
-              "repositories": [
-                {
-                  "id": "releases",
-                  "visibility": "PUBLIC",
-                  "storagePolicy": "STRICT",
-                  "resolutionCacheMaxEntries": 2048,
-                  "proxied": [
-                    { "reference": "https://repo.maven.apache.org/maven2/", "store": true, "allowedExtensions": [], "connectTimeout": 5, "readTimeout": 60 }
-                  ]
-                },
-                { "id": "snapshots", "visibility": "PUBLIC" },
-                { "id": "private", "visibility": "PRIVATE" }
-              ]
+deployment:
+  initContainers:
+    - name: espejo-de-maven-central
+      image: busybox:1.37
+      command: ["sh", "-c", "printf '%s' \"$AJUSTES\" > /app/data/rendimiento.shared.json"]
+      env:
+        - name: AJUSTES
+          value: |
+            {
+              "maven": {
+                "repositories": [
+                  {
+                    "id": "releases",
+                    "visibility": "PUBLIC",
+                    "storagePolicy": "STRICT",
+                    "resolutionCacheMaxEntries": 2048,
+                    "proxied": [
+                      { "reference": "https://repo.maven.apache.org/maven2/", "store": true, "allowedExtensions": [], "connectTimeout": 5, "readTimeout": 60 }
+                    ]
+                  },
+                  { "id": "snapshots", "visibility": "PUBLIC" },
+                  { "id": "private", "visibility": "PRIVATE" }
+                ]
+              }
             }
-          }
-    volumeMounts:
-      - { name: data, mountPath: /app/data }
+      volumeMounts:
+        - { name: data, mountPath: /app/data }
 `
 
 // zotValues run zot as a mirror of the public registries: each image is

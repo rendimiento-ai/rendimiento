@@ -151,6 +151,49 @@ func TestLoQueCorre(t *testing.T) {
 	}
 }
 
+// The cluster's certificate asks for attention when Environment says so: on
+// k3s from 120 days before (Ruta 369), elsewhere from 90.
+func TestAvisoCertificadoComoEntorno(t *testing.T) {
+	viejo := certLeer
+	t.Cleanup(func() { certLeer, certVisto = viejo, time.Time{} })
+	nodo := func(version string) destino.Kubernetes {
+		return destino.Kubernetes{Clientset: fake.NewSimpleClientset(&corev1.Node{ObjectMeta: metav1.ObjectMeta{Name: "nodo-a"},
+			Status: corev1.NodeStatus{NodeInfo: corev1.NodeSystemInfo{KubeletVersion: version}}})}
+	}
+	for _, c := range []struct {
+		version string
+		dias    int
+		nivel   string
+	}{
+		{"v1.36.1+k3s1", 121, "ok"}, {"v1.36.1+k3s1", 100, "atencion"}, {"v1.36.1+k3s1", 20, "urgente"},
+		{"v1.36.1", 100, "ok"}, {"v1.36.1", 80, "atencion"},
+	} {
+		certLeer = func(context.Context) (time.Time, error) {
+			return time.Now().Add(time.Duration(c.dias)*24*time.Hour + time.Hour), nil
+		}
+		certVisto = time.Time{}
+		a := (&Platform{}).avisoCertificado(context.Background(), nodo(c.version))
+		if a == nil || a.Nivel != c.nivel || a.Dias != c.dias {
+			t.Errorf("%s at %d days: %+v, want %s", c.version, c.dias, a, c.nivel)
+		}
+	}
+}
+
+// A kind the cluster refuses to list is said in words, not as an error nor
+// as «nothing outside git», and an adoption of that kind is not forgotten
+// for not being seen.
+func TestCorreSinPermiso(t *testing.T) {
+	amb := CorreAmbiente{Ambiente: "pruebas", Corre: destino.Corre{Espacio: "corre-permiso", SinLeer: []destino.SinLeer{{Tipo: destino.TipoCronJob, Permiso: true}}}}
+	v := &CorreVista{Donde: "cluster", Ambientes: []CorreAmbiente{amb}}
+	if txt := v.Texto("corre-permiso"); !strings.Contains(txt, "not known: CronJob") || !strings.Contains(txt, "make deploy") || strings.Contains(txt, "nothing outside git") {
+		t.Errorf("text for a model:\n%s", txt)
+	}
+	as := []store.Adopcion{{Ambiente: "pruebas", Tipo: destino.TipoCronJob, Nombre: "limpieza"}}
+	if got := (&Platform{}).adopcionesVivas(context.Background(), &store.App{Name: "corre-permiso"}, v, as); len(got) != 1 {
+		t.Errorf("forgot the adoption of a CronJob it could not look at: %+v", got)
+	}
+}
+
 func TestPaqueteDe(t *testing.T) {
 	for _, c := range []struct {
 		img, pq, ver string

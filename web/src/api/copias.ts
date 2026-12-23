@@ -103,6 +103,30 @@ export interface CopiaDry {
   names?: string[]; // the checks that did not pass
 }
 
+/** A path's time in a copy (ms) beside the default branch's typical one, from its least to its most in `main` measurements. */
+export interface CopiaRuta {
+  path: string;
+  p50: number;
+  p95: number;
+  errors: number;
+  samples: number;
+  error?: string; // the last one
+  /** slower: past what the default branch varies by itself; unknown: that one was measured too few times; few: too few answers; failed: none; new: the default branch does not answer it. */
+  state: "slower" | "same" | "unknown" | "few" | "failed" | "new";
+  from: number;
+  to: number;
+  main: number;
+}
+
+/** How long the app's previews.speed paths take in a copy. It only informs. */
+export interface CopiaSpeed {
+  pending?: boolean;
+  paths?: CopiaRuta[];
+  note?: string; // why it was not measured
+  mainNote?: string; // why the default branch was not, the last time
+  minMain: number;
+}
+
 /** Where a memory was read: what the pods use, what they ask for, or both among several copies. */
 export type MemoryFrom = "usage" | "requests" | "mixed";
 
@@ -121,6 +145,7 @@ export interface CopiaLive {
   health: string; // Healthy, Progressing, Degraded, WaitingForBuild...
   message?: string;
   tests?: CopiaTests;
+  speed?: CopiaSpeed;
   dry?: CopiaDry;
   memoryMiB: number;
   memoryFrom?: MemoryFrom;

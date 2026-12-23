@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math"
 	"net"
 	"path"
 	"regexp"
@@ -121,18 +120,8 @@ type Limpieza struct {
 	Antes   int64         `json:"antes"`
 	Despues int64         `json:"despues"`
 	Caches  []CacheLimpia `json:"caches"`
-}
-
-// UsoBuildkit is what a BuildKit daemon says of its own cache.
-type UsoBuildkit struct {
-	Total       int64 `json:"total"`
-	Recuperable int64 `json:"recuperable"`
-}
-
-// DemonioBuildkit is a daemon builds go to, and its node ("" when it cannot
-// tell).
-type DemonioBuildkit struct {
-	Nombre, Addr, Nodo string
+	// Buildkit is set instead when what was cleaned is a daemon's cache.
+	Buildkit *PodaHecha `json:"buildkit,omitempty"`
 }
 
 // cachesComun are the shell functions both scripts share. propia is
@@ -199,14 +188,6 @@ for x in "$@"; do
   if rm -rf "./$a"; then echo "cache	$n	borrada"; else echo "cache	$n	error"; fi
 done
 disco despues
-echo fin
-`
-
-// buildkitScript asks a daemon, through its own client, what its cache
-// holds. It removes nothing.
-const buildkitScript = `set -eu
-buildctl --addr "$BUILDKIT_ADDR" du > /tmp/du
-grep -E '^(Reclaimable|Total):' /tmp/du
 echo fin
 `
 
@@ -497,7 +478,7 @@ func (k *KubeExecutor) dijo(ctx context.Context, pod, container string) (string,
 	}
 	defer r.Close()
 	var b bytes.Buffer
-	_, err = io.Copy(&b, io.LimitReader(r, 1<<20))
+	_, err = io.Copy(&b, io.LimitReader(r, 4<<20))
 	return b.String(), err
 }
 
@@ -559,8 +540,8 @@ func (k *KubeExecutor) DemoniosBuildkit(ctx context.Context) []DemonioBuildkit {
 			var out []DemonioBuildkit
 			for _, s := range srvs {
 				host := strings.TrimSuffix(s.Target, ".")
-				nombre, _, _ := strings.Cut(host, ".")
-				out = append(out, DemonioBuildkit{Nombre: nombre, Addr: fmt.Sprintf("tcp://%s:%d", host, s.Port), Nodo: k.daemonNode(ctx, host)})
+				addr := fmt.Sprintf("tcp://%s:%d", host, s.Port)
+				out = append(out, DemonioBuildkit{Nombre: nombreDemonio(addr), Addr: addr, Nodo: k.daemonNode(ctx, host)})
 			}
 			return out
 		}
@@ -568,59 +549,7 @@ func (k *KubeExecutor) DemoniosBuildkit(ctx context.Context) []DemonioBuildkit {
 	if k.BuildkitAddr == "" {
 		return nil
 	}
-	nombre, _, _ := strings.Cut(strings.TrimPrefix(k.BuildkitAddr, "tcp://"), ".")
-	return []DemonioBuildkit{{Nombre: nombre, Addr: k.BuildkitAddr, Nodo: k.nodoDe(ctx, k.BuildkitAddr)}}
-}
-
-// MedirBuildkit asks a daemon what its cache holds and what it could let
-// go. Its records are its own: only it may remove them.
-func (k *KubeExecutor) MedirBuildkit(ctx context.Context, addr string) (UsoBuildkit, error) {
-	k.defaults()
-	c := corev1.Container{Name: "buildkit", Image: k.BuildImage, Command: []string{"sh", "-c", buildkitScript},
-		Env:             []corev1.EnvVar{{Name: "BUILDKIT_ADDR", Value: addr}},
-		SecurityContext: &corev1.SecurityContext{Privileged: ptr(false), AllowPrivilegeEscalation: ptr(false), Capabilities: &corev1.Capabilities{Drop: []corev1.Capability{"ALL"}}}}
-	out, err := k.mantener(ctx, "buildkit", "", "", c, nil, 3*time.Minute)
-	if err != nil {
-		return UsoBuildkit{}, err
-	}
-	return leerUsoBuildkit(out)
-}
-
-var tamanoBuildkit = regexp.MustCompile(`^([0-9.]+)([kKMGTP]?)(i?)B$`)
-
-// leerUsoBuildkit reads the totals at the end of buildctl du ("15.91GB").
-func leerUsoBuildkit(out string) (UsoBuildkit, error) {
-	var u UsoBuildkit
-	lineas, fin := campos(out)
-	total := false
-	for _, f := range lineas {
-		que, v, ok := strings.Cut(strings.Join(f, " "), ":")
-		m := tamanoBuildkit.FindStringSubmatch(strings.TrimSpace(v))
-		if !ok || m == nil {
-			continue
-		}
-		n, err := strconv.ParseFloat(m[1], 64)
-		if err != nil {
-			continue
-		}
-		base := 1000.0
-		if m[3] == "i" {
-			base = 1024
-		}
-		if m[2] != "" {
-			n *= math.Pow(base, float64(1+strings.Index("KMGTP", strings.ToUpper(m[2]))))
-		}
-		switch que {
-		case "Total":
-			u.Total, total = int64(n), true
-		case "Reclaimable":
-			u.Recuperable = int64(n)
-		}
-	}
-	if !fin || !total {
-		return u, errors.New("BuildKit did not say what its cache holds")
-	}
-	return u, nil
+	return []DemonioBuildkit{{Nombre: nombreDemonio(k.BuildkitAddr), Addr: k.BuildkitAddr, Nodo: k.nodoDe(ctx, k.BuildkitAddr)}}
 }
 
 // Motivos are why a node takes no steps, or not all of them.

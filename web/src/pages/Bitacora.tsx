@@ -58,6 +58,8 @@ const acciones: Record<string, string> = {
   "PUT /api/environment/caches": "Changed the CI caches' maintenance",
   "POST /api/environment/caches/nodos/{node}/medir": "Asked to measure a node's CI caches",
   "POST /api/environment/caches/nodos/{node}/limpiar": "Asked to remove CI caches from a node",
+  "POST /api/environment/caches/buildkit/{daemon}/medir": "Asked to measure BuildKit's cache",
+  "POST /api/environment/caches/buildkit/{daemon}/limpiar": "Asked to clean BuildKit's cache",
   "caches_limpiar": "Removed CI caches from a node",
   "POST /api/lecciones": "Taught rendimiento a lesson",
   "PUT /api/lecciones/{id}": "Changed a lesson",

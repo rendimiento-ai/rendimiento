@@ -132,7 +132,7 @@ export function CachesNodoPanel({ nodo }: { nodo: string }) {
         </div>
       )}
       <ErrorBox error={err} />
-      {bk.map((b) => <Buildkit key={b.demonio} b={b} />)}
+      {bk.map((b) => <Buildkit key={b.demonio} b={b} v={v} setData={setData} />)}
       {tareas.length > 0 && (
         <details className="infra24-pliegue">
           <summary>{t("Last cleanings")}</summary>
@@ -152,10 +152,15 @@ function Tarea({ x, v }: { x: TareaCaches; v: CachesVista }) {
   return (
     <div className="infra24-cache-tarea">
       <p>
-        <b>{x.nodo}</b> · {timeAgo(x.pedidaAt)} · {x.sola ? t("the maintenance, by itself") : t("asked by {who}", { who: x.por })}
+        <b>{x.demonio ? [t("BuildKit's cache"), x.demonio, x.nodo].filter(Boolean).join(" · ") : x.nodo}</b> · {timeAgo(x.pedidaAt)} · {x.sola ? t("the maintenance, by itself") : t("asked by {who}", { who: x.por })}
         {(x.estado === "pedida" || x.estado === "en-curso") && <> · {t("Going")}</>}
         {x.estado === "interrumpida" && <> · {t("cut short: the next one finishes it")}</>}
       </p>
+      {r?.buildkit && (
+        <p>{r.buildkit.ocupado
+          ? t("It was building: nothing was removed.")
+          : t("Removed {n}: {size}.", { n: tn(r.buildkit.registros, "{n} record", "{n} records"), size: gib(r.buildkit.bytes) })}</p>
+      )}
       {r && r.total > 0 && <p>{t("Removed {n}. Free: {before} → {after}.", { n: tn(idas.length, "{n} cache", "{n} caches"), before: gib(r.antes), after: gib(r.despues) })}</p>}
       {pct !== undefined && x.estado === "hecha" && (pct < v.pisoPct
         ? <p className="infra24-aviso">{t("It still has under {n}% free: what fills it is not CI's caches. Free space there by hand.", { n: v.pisoPct })}</p>
@@ -166,15 +171,48 @@ function Tarea({ x, v }: { x: TareaCaches; v: CachesVista }) {
   );
 }
 
-function Buildkit({ b }: { b: BuildkitCache }) {
+/** A BuildKit daemon's cache, and an administrator's cleaning of it: what would go, seen first, then confirmed. */
+function Buildkit({ b, v, setData }: { b: BuildkitCache; v: CachesVista; setData: (v: CachesVista) => void }) {
+  const conexion = useConexion();
+  const [previa, setPrevia] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<unknown>();
+  const correr = (f: () => Promise<CachesVista>) => {
+    setBusy(true); setErr(undefined);
+    f().then((x) => { setData(x); setPrevia(false); }, setErr).finally(() => setBusy(false));
+  };
+  const n = v.buildkitHoras;
+  const mostrar = session.operator && !b.abierta;
   return (
-    <div className="infra24-renglon">
-      <Trazo de="capas" />
-      <div>
-        <h3>{t("BuildKit's cache")} · {b.demonio}</h3>
-        <p>{b.medidaAt ? t("{total}; it could let go of {free}. BuildKit manages it by itself: it is not cleaned from here.", { total: gib(b.total), free: gib(b.recuperable) }) : t("Not measured yet.")}{b.medidaAt && ` ${t("Measured {when}.", { when: timeAgo(b.medidaAt) })}`}</p>
-        {b.error && <p>{t("The last measure could not be made: {why}", { why: b.error })}</p>}
+    <div role="group" aria-label={`${t("BuildKit's cache")} · ${b.demonio}`}>
+      <div className="infra24-renglon">
+        <Trazo de="capas" />
+        <div>
+          <h3>{t("BuildKit's cache")} · {b.demonio}</h3>
+          <p>{b.medidaAt ? t("{total}; up to {free} can be cleaned.", { total: gib(b.total), free: gib(b.limpiable) }) : t("Not measured yet.")}{b.medidaAt && ` ${t("Measured {when}.", { when: timeAgo(b.medidaAt) })}`}</p>
+          {b.error && <p>{t("The last measure could not be made: {why}", { why: b.error })}</p>}
+        </div>
+        {b.abierta ? <Sello tono="run">{b.abierta === "limpiar" ? t("Cleaning") : t("Measuring the disk")}</Sello> : b.ocupado && <Sello tono="run">{t("Building now")}</Sello>}
       </div>
+      {mostrar && !previa && (
+        <div className="infra24-cache-pie">
+          <button type="button" {...apagado(conexion, busy)} onClick={() => correr(() => cachesApi.medirBuildkit(b.demonio))}>{t("Measure now")}</button>
+          {b.medidaAt && <button type="button" disabled={busy} onClick={() => setPrevia(true)}>{t("See what would be cleaned…")}</button>}
+        </div>
+      )}
+      {mostrar && previa && b.medidaAt && (
+        <div className="infra24-cache-pie">
+          <p role="status">
+            {b.limpiable > 0
+              ? t("Up to {size} of {total} will go. {stays} stays: what is in use, what builds used in the {n} hours before the measure, and what that needs. An image whose layers go takes longer to build once.", { size: gib(b.limpiable), total: gib(b.total), stays: gib(b.total - b.limpiable), n })
+              : t("Nothing to clean: all of it is in use, or builds used it in the last {n} hours.", { n })}
+            {b.limpiable > 0 && b.ocupado && <> <b>{t("It is building now: it can be cleaned when it ends.")}</b></>}
+          </p>
+          {b.limpiable > 0 && <button type="button" className="danger" {...apagado(conexion, busy || b.ocupado)} onClick={() => correr(() => cachesApi.limpiarBuildkit(b.demonio, b.medidaAt!))}>{t("Yes, clean up to {size}", { size: gib(b.limpiable) })}</button>}
+          <button type="button" disabled={busy} onClick={() => setPrevia(false)}>{t("Cancel")}</button>
+        </div>
+      )}
+      <ErrorBox error={err} />
     </div>
   );
 }
@@ -210,7 +248,7 @@ export function CachesCapacidad({ rutaNodo }: { rutaNodo: (n: string) => string 
       {v.buildkit.length > 0 && (
         <details className="infra24-pliegue">
           <summary>{t("BuildKit's cache")} · {gib(v.buildkit.reduce((s, b) => s + b.total, 0))}</summary>
-          {v.buildkit.map((b) => <Buildkit key={b.demonio} b={b} />)}
+          {v.buildkit.map((b) => <Buildkit key={b.demonio} b={b} v={v} setData={setData} />)}
         </details>
       )}
       {limpiezas.length > 0 && (
@@ -223,17 +261,17 @@ export function CachesCapacidad({ rutaNodo }: { rutaNodo: (n: string) => string 
   );
 }
 
-/** The maintenance's switch and its two limits. */
+/** The maintenance's switch, its two percents and its size limit. */
 function Mantenimiento({ v, setData }: { v: CachesVista; setData: (v: CachesVista) => void }) {
   const conexion = useConexion();
   const [a, setA] = useState<AjusteCaches>(v.ajuste);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>();
   const admin = session.operator;
-  const cambio = a.encendido !== v.ajuste.encendido || a.metaPct !== v.ajuste.metaPct || a.disparoPct !== v.ajuste.disparoPct;
+  const cambio = a.encendido !== v.ajuste.encendido || a.metaPct !== v.ajuste.metaPct || a.disparoPct !== v.ajuste.disparoPct || (a.topeGiB ?? null) !== (v.ajuste.topeGiB ?? null);
   const guardar = () => {
     setBusy(true); setErr(undefined);
-    cachesApi.guardar({ encendido: a.encendido, metaPct: a.metaPct, disparoPct: a.disparoPct }).then(setData, setErr).finally(() => setBusy(false));
+    cachesApi.guardar({ encendido: a.encendido, metaPct: a.metaPct, disparoPct: a.disparoPct, topeGiB: a.topeGiB ?? null }).then(setData, setErr).finally(() => setBusy(false));
   };
   const numero = (nombre: string, k: "metaPct" | "disparoPct", min: number, max: number) => (
     <label className="field"><span>{nombre}</span>
@@ -244,12 +282,16 @@ function Mantenimiento({ v, setData }: { v: CachesVista; setData: (v: CachesVist
     <div className="infra24-cache-ajuste">
       <label>
         <input type="checkbox" checked={a.encendido} disabled={!admin || busy} onChange={(e) => setA({ ...a, encendido: e.target.checked })} />
-        <span><b>{t("Clean the CI caches by itself")}</b><small>{t("When a node «a ratos» falls under the first percent, it removes its least used CI caches until it reaches the second. Never one in use, nor one used in the last hour, nor anything that is not a CI cache.")}</small></span>
+        <span><b>{t("Clean the CI caches by itself")}</b><small>{t("When a node «a ratos» falls under the first percent, it removes its least used CI caches until it reaches the second. If that is not enough, and on any other node, it cleans what BuildKit has not used in {n} hours. Never what is in use, nor a CI cache used in the last hour, nor anything that is not a cache.", { n: v.buildkitHoras })}</small></span>
       </label>
       <div className="form-grid">
         {numero(t("It starts under (% free)"), "disparoPct", v.pisoPct, 57)}
         {numero(t("Its target (% free)"), "metaPct", v.pisoPct + 3, 60)}
+        <label className="field"><span>{t("Size limit (GiB)")}</span>
+          <input type="number" min={1} max={100000} step={1} placeholder={t("No limit")} disabled={!admin || busy} value={a.topeGiB ?? ""} onChange={(e) => setA({ ...a, topeGiB: e.target.value === "" ? null : Math.round(Number(e.target.value)) })} />
+        </label>
       </div>
+      <p className="infra24-tenue">{t("The size limit is the most the CI caches of each node «a ratos», and each BuildKit daemon's cache, may take, even with the disk free. Empty: no limit.")}</p>
       <ErrorBox error={err} />
       {admin && cambio && (
         <div className="infra24-cache-pie">

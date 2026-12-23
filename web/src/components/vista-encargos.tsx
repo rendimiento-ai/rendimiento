@@ -8,6 +8,7 @@ import { useConexion } from "../conexion";
 import { Ficha24, Pliegue24 } from "../cotija/Entorno24";
 import { Busca24, G24, Segmentos24 } from "../cotija/Piezas24";
 import { t, tn } from "../i18n";
+import { EscribirFrases } from "./aceptacion";
 import { OrdenSugerido } from "./choques";
 import { doingText } from "./cola";
 import { PuebloVivo } from "./pueblo-vivo";
@@ -29,6 +30,7 @@ function NuevoEncargo({ onCreated, onClose }: { onCreated: () => void; onClose: 
   const [body, setBody] = useState("");
   const [app, setApp] = useState("");
   const [categoria, setCategoria] = useState<Categoria | "">("");
+  const [frases, setFrases] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>();
   const apps = useApps();
@@ -38,8 +40,8 @@ function NuevoEncargo({ onCreated, onClose }: { onCreated: () => void; onClose: 
     <form className="panel-entorno24 stack nuevo-encargo" onSubmit={(ev) => {
       ev.preventDefault();
       setBusy(true); setErr(undefined);
-      api.createEncargo({ title: title.trim(), body, app: later ? undefined : app, categoria }).then(() => {
-        setBusy(false); setTitle(""); setBody(""); setApp(""); setCategoria(""); onCreated();
+      api.createEncargo({ title: title.trim(), body, app: later ? undefined : app, categoria, acceptance: frases.map((f) => f.trim()).filter(Boolean) }).then(() => {
+        setBusy(false); setTitle(""); setBody(""); setApp(""); setCategoria(""); setFrases([]); onCreated();
       }, (e) => { setBusy(false); setErr(e); });
     }}>
       <label className="field"><span>{t("What to do")}</span>
@@ -54,9 +56,10 @@ function NuevoEncargo({ onCreated, onClose }: { onCreated: () => void; onClose: 
         {later && <span className="small muted">{t("Without its app, the coding agent cannot take it; choose it later on its card.")}</span>}
       </label>
       <label className="field"><span>{t("Detail")}</span>
-        <textarea rows={3} value={body} onChange={(e) => setBody(e.target.value)} placeholder={t("What you know, where to look, and how to tell it is done.")} />
+        <textarea rows={3} value={body} onChange={(e) => setBody(e.target.value)} placeholder={t("What you know and where to look.")} />
         <PuebloVivo momento="pedir" />
       </label>
+      <EscribirFrases value={frases} onChange={setFrases} />
       <div className="field"><span>{t("Category (optional)")}</span>
         <ElegirCategoria value={categoria} onChange={setCategoria} label={t("Category (optional)")} />
         <span className="small muted">{t("Left empty, the AI proposes one when it estimates the encargo; you can change it on its card.")}</span>

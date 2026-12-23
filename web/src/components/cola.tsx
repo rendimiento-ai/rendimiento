@@ -3,6 +3,7 @@
 // computer or with the arrows on a phone, with when each was asked and the old ones marked), what it finished for the
 // person to review, and what it gave back to them; what the other agents do; and, folded, what agents may do, their
 // last cargos and how the cost is estimated.
+import { BotonRevisado } from "./aceptacion";
 import { useEffect, useState, type DragEvent } from "react";
 import { Link } from "react-router-dom";
 import { api, dollars, timeAgo, type Cola, type Encargo } from "../api";
@@ -182,7 +183,6 @@ function Siguen({ next, onChange }: { next: Encargo[]; onChange: () => void }) {
 function Terminado({ e, onChange }: { e: Encargo; onChange: () => void }) {
   const [devolver, setDevolver] = useState(false);
   const [err, setErr] = useState<unknown>();
-  const conexion = useConexion();
   return (
     <article className="cola-fin">
       <strong className="et-nombre"><Link to={fichaDe(e.id)}><span className="muted">#{e.id}</span> {e.title}</Link></strong>
@@ -191,7 +191,7 @@ function Terminado({ e, onChange }: { e: Encargo; onChange: () => void }) {
       <ErrorBox error={err} />
       {devolver ? <DevolverForm onNo={() => setDevolver(false)} onSi={(c) => { setDevolver(false); api.reviewEncargo(e.id, false, c).then(onChange, setErr); }} /> : (
         <div className="et-acciones">
-          <button type="button" className="et-boton principal verde" {...apagado(conexion)} onClick={() => api.reviewEncargo(e.id, true).then(onChange, setErr)}>{t("Reviewed ✓")}</button>
+          <BotonRevisado e={e} onChange={onChange} setErr={setErr} />
           <button type="button" className="et-boton" onClick={() => setDevolver(true)}>{t("Send back")}</button>
         </div>
       )}

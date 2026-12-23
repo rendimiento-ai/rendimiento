@@ -135,9 +135,11 @@ Each area registers its routes in `internal/api/rutas_<area>.go`, and `Server.Ha
 | PUT | `/api/members/{login}` | add a person by GitHub login, or change their role (`role`: `guest`, `collaborator`, `admin`); administrators only |
 | DELETE | `/api/members/{login}` | remove a person; the last administrator stays |
 | GET | `/api/encargos` | open encargos, the most recently changed first (`?all=1`: also reviewed and dropped; `?limit=`: how many, 100 by default, up to 1000; `?entregas=1`: a delivered one also has `delivery`, its branch and its pull request) |
-| POST | `/api/encargos` | ask agents for something (`title`, `body`, `app`, `runId`) |
+| POST | `/api/encargos` | ask agents for something (`title`, `body`, `app`, `runId`, and `acceptance`: how you will know it is done, up to 8 phrases) |
 | GET | `/api/encargos/{id}` | one encargo with its history |
 | POST | `/api/encargos/{id}/review` | accept a delivered encargo (`accept: true`) or send it back with a `comment` |
+| POST | `/api/encargos/{id}/aceptacion` | change how you will know an open encargo is done (`phrases`); one that keeps its words keeps its number and its test |
+| POST | `/api/encargos/{id}/aceptacion/{n}/vista` | say you looked at a phrase no test proves (`seen`) |
 | POST | `/api/encargos/{id}/cancel` | drop an encargo (optional `reason`) |
 | POST | `/api/encargos/{id}/app` | the app a pending encargo nobody has is about (`app`); collaborators of that app |
 | POST | `/api/encargos/{id}/stop` | ask the coding agent to stop the encargo it does: it gives it back with what it did |
@@ -180,7 +182,7 @@ Each area registers its routes in `internal/api/rutas_<area>.go`, and `Server.Ha
 | GET | `/api/apps/{app}/abiertas` | every branch not yet in the default branch and every open pull request, however old: each with its last run, whether the default branch moved since it left, whether it conflicts, its encargo, when it last moved and whether it is dormant ([Open](../guide/caminos.md#open)) |
 | GET | `/api/apps/{app}/vueltas` | conflicts with the default branch, runs per branch before merging, the wait from ready to merged and machine minutes a day, over 30 days and twelve weeks; `null` is not known, not zero ([Merging](../guide/caminos.md#merging)) |
 | GET | `/api/apps/{app}/caminos` | the last 14 days of runs by branch, with where each branch started and was merged ([Roads](../guide/caminos.md)) |
-| GET | `/api/apps/{app}/copias` | the app's live copies (one per pull request, and the short ones en seco), each with what it runs, its health, tests, memory and deadline; the memory they hold, the cluster's share of all copies, those deleted in the last 7 days and why, and the Secrets a copy lacks (names only) ([Live copies](../guide/caminos.md#live-copies)) |
+| GET | `/api/apps/{app}/copias` | the app's live copies (one per pull request, and the short ones en seco), each with what it runs, its health, tests, speed (`speed`: each path's `p50` and `p95` in ms, its errors, its `state` and the default branch's range), memory and deadline; the memory they hold, the cluster's share of all copies, those deleted in the last 7 days and why, and the Secrets a copy lacks (names only) ([Live copies](../guide/caminos.md#live-copies)) |
 | POST | `/api/apps/{app}/copias/{n}/rehacer` | makes pull request n's copy again with its branch's last commit that passed (restarts it when it already runs it); collaborators and administrators |
 | POST | `/api/apps/{app}/copias/{n}/extender` | keeps the copy 3 more days, up to 30 after its last push |
 | DELETE | `/api/apps/{app}/copias/{n}` | deletes the copy now; its comment says who, and the next push makes it again |
@@ -197,7 +199,7 @@ Each area registers its routes in `internal/api/rutas_<area>.go`, and `Server.Ha
 | GET | `/api/apps/{app}/gitops` | where the app keeps its [configuration in git](../guide/gitops.md): mode (`apagado`, `espejo`, `git`), repository, branch, folder, the last write, the version running and, in Git manda, the last commit applied (`syncCommit`, `syncError`, `syncAt`) and what was changed by hand by environment (`desvio`) |
 | PUT | `/api/apps/{app}/gitops` | change it (`{"mode", "repo", "branch", "folder"}`; the app's administrators) |
 | PUT | `/api/apps/{app}/gitops/renovate` | have [Renovate cover the configuration repository](../guide/gitops.md#renovate-in-this-project) (`{"renovate": true}`; only in Git manda, else 409; switching it on writes `renovate.json` there, 502 when it cannot; the app's administrators); `GET /api/apps/{app}/gitops` shows it as `renovate` and `renovateGit` |
-| GET | `/api/apps/{app}/corre` | [what runs there](../guide/gitops.md#what-runs-there): by environment the objects no file describes (`ajenos`) and the use (`uso`), the computer's containers of no project (`sueltos`), the open adoptions and what asks for attention (`seguridad`, `sin-revisar`, `certificado`); never Secrets or variables' values |
+| GET | `/api/apps/{app}/corre` | [what runs there](../guide/gitops.md#what-runs-there): by environment the objects no file describes (`ajenos`), the kinds that could not be listed (`sinLeer`: `tipo`, and `permiso` or `error`) and the use (`uso`), the computer's containers of no project (`sueltos`), the open adoptions and what asks for attention (`seguridad`, `sin-revisar`, `certificado`); never Secrets or variables' values |
 | POST | `/api/apps/{app}/corre/adoptar` | opens the pull request that adds one object to `rendimiento.yaml` (`{"ambiente", "tipo", "nombre"}`; `tipo` is `CronJob`, `Deployment` or `Container`; collaborators; 409 when one is already open or it is already rendimiento's) |
 | POST | `/api/corre/contenedores/{nombre}/quitar` | removes a container of no project with its volumes; `{"confirmar"}` must be its name (the platform's administrators, on a computer) |
 | POST | `/api/apps/{app}/gitops/export` | write the version running now to the repository, in Espejo (collaborators) |

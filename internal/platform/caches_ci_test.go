@@ -42,12 +42,19 @@ func TestPlanCaches(t *testing.T) {
 		meta   int
 		quiere []string
 	}{{14, []string{}}, {20, []string{"cache-vieja"}}, {25, []string{"cache-vieja", "cache-media"}}, {60, []string{"cache-vieja", "cache-media", "cache-nueva"}}} {
-		if got := nombresDe(PlanCaches(m, uso, x.meta, now)); !slices.Equal(got, x.quiere) {
+		if got := nombresDe(PlanCaches(m, uso, x.meta, 0, now)); !slices.Equal(got, x.quiere) {
 			t.Errorf("target %d: %v, want %v", x.meta, got, x.quiere)
 		}
 	}
+	// The limit takes what is over it, with the disk free enough or not.
+	if got := nombresDe(PlanCaches(m, uso, 0, 57*gib, now)); !slices.Equal(got, []string{"cache-vieja"}) {
+		t.Errorf("limit: %v", got)
+	}
+	if got := PlanCaches(m, uso, 0, 60*gib, now); len(got) != 0 {
+		t.Errorf("under the limit: %v", nombresDe(got))
+	}
 	m.Restos = 11 * gib // what an earlier cleaning left is enough by itself
-	if got := PlanCaches(m, uso, 25, now); len(got) != 0 {
+	if got := PlanCaches(m, uso, 25, 0, now); len(got) != 0 {
 		t.Errorf("with leftovers: %v", nombresDe(got))
 	}
 }
@@ -61,6 +68,9 @@ type nodoFalso struct {
 	medidas  int
 	borradas []string
 	metas    []int64
+	usoBK    pipeline.UsoBuildkit // the daemon's
+	ocupado  map[string]bool
+	podas    []pipeline.PodaBuildkit
 }
 
 func (f *nodoFalso) NodosConCaches(context.Context) ([]corev1.Node, error) { return f.nodos, nil }
@@ -70,7 +80,14 @@ func (f *nodoFalso) DemoniosBuildkit(context.Context) []pipeline.DemonioBuildkit
 	return []pipeline.DemonioBuildkit{{Nombre: "buildkitd-0", Addr: "tcp://buildkitd-0:1234", Nodo: "caches-ratos"}}
 }
 func (f *nodoFalso) MedirBuildkit(context.Context, string) (pipeline.UsoBuildkit, error) {
-	return pipeline.UsoBuildkit{Total: 17, Recuperable: 15}, nil
+	return f.usoBK, nil
+}
+func (f *nodoFalso) BuildkitOcupados(context.Context) (map[string]bool, error) { return f.ocupado, nil }
+func (f *nodoFalso) PodarBuildkit(_ context.Context, _ string, p pipeline.PodaBuildkit) (pipeline.PodaHecha, error) {
+	f.podas = append(f.podas, p)
+	r := pipeline.PodaHecha{Registros: 3, Bytes: f.usoBK.Limpiable}
+	f.usoBK.Total, f.usoBK.Recuperable, f.usoBK.Limpiable = f.usoBK.Total-r.Bytes, f.usoBK.Recuperable-r.Bytes, 0
+	return r, nil
 }
 func (f *nodoFalso) MedirCaches(context.Context, string) (pipeline.MedidaCaches, error) {
 	f.medidas++
@@ -235,5 +252,126 @@ func TestDeQuienSonLasCaches(t *testing.T) {
 	got := deQuien([]pipeline.CarpetaCache{{Nombre: "cache-tienda-web"}, {Nombre: segunda}, {Nombre: "cache-ida-web"}}, []store.PasoDeApp{{App: "tienda", Paso: "web:test"}})
 	if got[0].App != "tienda" || got[0].Paso != "web:test" || got[0].Lugar != 1 || got[1].Lugar != 2 || got[2].App != "" {
 		t.Fatalf("%+v", got)
+	}
+}
+
+// BuildKit's cache: off, nothing goes. Over the limit, or with its node short
+// of room once the node's own caches went, it is pruned, never while it
+// builds, and once an hour.
+func TestMantenimientoBuildkit(t *testing.T) {
+	ctx := context.Background()
+	c, f, st, now := cachesDePrueba(t)
+	f.medida = pipeline.MedidaCaches{Total: 100 * gib, Libre: 60 * gib}
+	f.usoBK = pipeline.UsoBuildkit{Total: 30 * gib, Recuperable: 25 * gib, Limpiable: 20 * gib}
+	vuelta := func(podas int) {
+		t.Helper()
+		if err := c.Vuelta(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if len(f.podas) != podas {
+			t.Fatalf("%d prunes, want %d", len(f.podas), podas)
+		}
+	}
+	tope := 10
+	if err := st.SaveAjusteCaches(ctx, store.AjusteCaches{MetaPct: 25, DisparoPct: 20, TopeGiB: &tope}, "p0dxD"); err != nil {
+		t.Fatal(err)
+	}
+	vuelta(0) // off
+	aj, err := st.GetAjusteCaches(ctx)
+	if err != nil || aj.Tope() != 10*gib {
+		t.Fatalf("%+v %v", aj, err)
+	}
+	aj.Encendido, aj.TopeGiB = true, nil
+	if err := st.SaveAjusteCaches(ctx, aj, "p0dxD"); err != nil {
+		t.Fatal(err)
+	}
+	vuelta(0) // no limit, and the disk has room
+	aj.TopeGiB = &tope
+	if err := st.SaveAjusteCaches(ctx, aj, "p0dxD"); err != nil {
+		t.Fatal(err)
+	}
+	f.ocupado = map[string]bool{"buildkitd-0": true}
+	vuelta(0) // it builds
+	f.ocupado = nil
+	vuelta(1)
+	if p := f.podas[0]; p.TopeBytes != 10*gib || p.LibreBytes != 0 || !p.Antes.Equal(now.Add(-pipeline.BuildkitReciente)) {
+		t.Fatalf("prune: %+v", p)
+	}
+	ts, err := st.TareasCaches(ctx, 10)
+	if err != nil || len(ts) != 1 || ts[0].Demonio != "buildkitd-0" || !ts[0].Sola || ts[0].Estado != store.CachesHecha {
+		t.Fatalf("tasks: %+v (%v)", ts, err)
+	}
+	var r pipeline.Limpieza
+	if err := json.Unmarshal(ts[0].Resultado, &r); err != nil || r.Caches == nil || r.Buildkit == nil || r.Buildkit.Bytes != 20*gib {
+		t.Fatalf("result: %s", ts[0].Resultado)
+	}
+	bs, err := st.ListarBitacora(ctx, store.DefaultOrg, store.FiltroBitacora{Accion: AccionLimpiarCaches})
+	if err != nil || len(bs) != 1 || bs[0].Sobre["demonio"] != "buildkitd-0" || bs[0].QuienTipo != store.QuienPlataforma {
+		t.Fatalf("bitácora: %+v (%v)", bs, err)
+	}
+
+	// The disk under the trigger, with no caches of the node's to remove.
+	aj.TopeGiB = nil
+	if err := st.SaveAjusteCaches(ctx, aj, "p0dxD"); err != nil {
+		t.Fatal(err)
+	}
+	f.usoBK, f.medida.Libre = pipeline.UsoBuildkit{Total: 30 * gib, Limpiable: 20 * gib}, 18*gib
+	c.Disco = func(string) (float64, bool) { return 0.18, true }
+	*now = now.Add(40 * time.Minute)
+	vuelta(1) // within the hour
+	*now = now.Add(40 * time.Minute)
+	vuelta(2)
+	if p := f.podas[1]; p.LibreBytes != 25*gib || p.TopeBytes != 0 {
+		t.Fatalf("prune: %+v", p)
+	}
+
+	// The node's own caches were enough: the daemon's stays.
+	*now = now.Add(2 * time.Hour)
+	f.usoBK.Limpiable = 20 * gib
+	f.medida.Carpetas = []pipeline.CarpetaCache{{Nombre: "cache-ida", Bytes: 9 * gib, Usada: now.Add(-50 * time.Hour)}}
+	vuelta(2)
+	if !slices.Equal(f.borradas, []string{"cache-ida"}) {
+		t.Fatalf("removed %v", f.borradas)
+	}
+}
+
+// The limit on a node's own caches works with the disk free, and removes
+// only what is over it.
+func TestTopeDeCaches(t *testing.T) {
+	ctx := context.Background()
+	c, f, st, _ := cachesDePrueba(t)
+	f.medida.Libre = 70 * gib
+	tope := 18 // they take 22
+	if err := st.SaveAjusteCaches(ctx, store.AjusteCaches{Encendido: true, MetaPct: 25, DisparoPct: 20, TopeGiB: &tope}, "p0dxD"); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Vuelta(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(f.borradas, []string{"cache-ida"}) || f.metas[0] != 0 {
+		t.Fatalf("removed %v for %v", f.borradas, f.metas)
+	}
+}
+
+// What a person asked of a daemon is done with the maintenance off; one that
+// is not there says so.
+func TestPodaPedida(t *testing.T) {
+	ctx := context.Background()
+	c, f, st, now := cachesDePrueba(t)
+	raw, _ := json.Marshal(pipeline.PodaBuildkit{Antes: now.Add(-30 * time.Hour)})
+	for _, d := range []string{"buildkitd-0", "buildkitd-9"} {
+		if _, err := st.PedirTareaCaches(ctx, store.TareaCaches{Nodo: d, Demonio: d, Que: store.CachesLimpiar, Por: "prueba", Caches: raw, Estado: store.CachesPedida}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := c.Vuelta(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.podas) != 1 || !f.podas[0].Antes.Equal(now.Add(-30*time.Hour)) || len(f.borradas) != 0 {
+		t.Fatalf("prunes %+v, removed %v", f.podas, f.borradas)
+	}
+	ts, err := st.TareasCaches(ctx, 10)
+	if err != nil || ts[0].Estado != store.CachesFallo || ts[1].Estado != store.CachesHecha {
+		t.Fatalf("%+v (%v)", ts, err)
 	}
 }

@@ -217,9 +217,12 @@ test("the CI caches' maintenance starts off, and only an administrator turns it 
   await expect(panel.getByRole("link", { name: /nodo-escritorio/ })).toHaveAttribute("href", "/infraestructura/nodos/nodo-escritorio#caches");
   await solo.check();
   await panel.getByRole("spinbutton", { name: es ? "Su meta (% libre)" : "Its target (% free)" }).fill("30");
+  const limite = panel.getByRole("spinbutton", { name: es ? "Límite de tamaño (GiB)" : "Size limit (GiB)" });
+  await expect(limite).toHaveValue("");
+  await limite.fill("40");
   await panel.getByRole("button", { name: es ? "Guardar" : "Save" }).click();
   await expect(panel).toContainText(es ? "lo cambió prueba" : "changed by prueba");
-  expect(guardado).toEqual({ encendido: true, metaPct: 30, disparoPct: 20 });
+  expect(guardado).toEqual({ encendido: true, metaPct: 30, disparoPct: 20, topeGiB: 40 });
 
   await llenar(page, es, { me: { operator: false, role: "guest" } });
   await page.unroute("**/api/environment/caches");
@@ -229,5 +232,83 @@ test("the CI caches' maintenance starts off, and only an administrator turns it 
   await abrir(page, "/infraestructura/nodos/nodo-escritorio");
   await expect(panel).toContainText("cache-tienda-web");
   await expect(panel.getByRole("button")).toHaveCount(0);
+  expect(problemas).toEqual([]);
+});
+
+test("BuildKit's cache: what would go is seen first; not while it builds; then an administrator confirms", async ({ page, problemas }, info) => {
+  const es = info.project.name === "es";
+  await llenar(page, es);
+  const [bk] = caches.buildkit;
+  let vista: Record<string, unknown> = { ...caches, buildkit: [{ ...bk, ocupado: true }] };
+  const pedidos: unknown[] = [];
+  await page.route("**/api/environment/caches", (r) => r.fulfill({ json: vista }));
+  await page.route("**/api/environment/caches/buildkit/buildkitd-a-ratos-0/*", (r) => {
+    const que = r.request().url().split("/").at(-1)!;
+    pedidos.push([que, r.request().postDataJSON()]);
+    vista = que === "medir" ? { ...caches } : {
+      ...caches, buildkit: [{ ...bk, total: 8 * 1024 ** 3, limpiable: 0 }],
+      tareas: [{ id: 9, nodo: "nodo-escritorio", demonio: bk.demonio, que: "limpiar", sola: false, por: "prueba", metaBytes: 0, estado: "hecha", pedidaAt: new Date().toISOString(), terminadaAt: new Date().toISOString(),
+        resultado: { total: 0, antes: 0, despues: 0, caches: [], buildkit: { registros: 31, bytes: 11 * 1024 ** 3 } } }],
+    };
+    return r.fulfill({ json: vista });
+  });
+  await abrir(page, "/infraestructura/nodos/nodo-escritorio");
+  const demonio = page.getByRole("group", { name: /buildkitd-a-ratos-0/ });
+  await expect(demonio).toContainText(es ? "19.0 GiB; se pueden limpiar hasta 11.0 GiB" : "19.0 GiB; up to 11.0 GiB can be cleaned");
+  await expect(demonio).toContainText(es ? "Construyendo ahora" : "Building now");
+  const ver = demonio.getByRole("button", { name: es ? "Ver qué se limpiaría…" : "See what would be cleaned…" });
+  const si = demonio.getByRole("button", { name: es ? "Sí, limpiar hasta 11.0 GiB" : "Yes, clean up to 11.0 GiB" });
+  await ver.click();
+  await expect(demonio.getByRole("status")).toContainText(es ? "Se quedan 8.0 GiB" : "8.0 GiB stays");
+  await expect(si).toBeDisabled();
+  await demonio.getByRole("button", { name: es ? "Cancelar" : "Cancel" }).click();
+
+  await demonio.getByRole("button", { name: es ? "Medir ahora" : "Measure now" }).click();
+  await expect(demonio).not.toContainText(es ? "Construyendo ahora" : "Building now");
+  await ver.click();
+  expect(pedidos).toEqual([["medir", null]]);
+  await si.click();
+  await expect(demonio).toContainText(es ? "8.0 GiB; se pueden limpiar hasta" : "8.0 GiB; up to");
+  expect(pedidos[1]).toEqual(["limpiar", { medidaAt: bk.medidaAt }]);
+  const panel = page.getByRole("region", { name: es ? "Disco y cachés de CI" : "Disk and CI caches" });
+  await panel.getByText(es ? "Últimas limpiezas" : "Last cleanings").click();
+  await expect(panel).toContainText(es ? "Se borraron 31 registros: 11.0 GiB." : "Removed 31 records: 11.0 GiB.");
+  await ver.click();
+  await expect(demonio.getByRole("status")).toContainText(es ? "No hay nada que limpiar" : "Nothing to clean");
+
+  // On a phone nothing scrolls sideways.
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  expect(problemas).toEqual([]);
+});
+
+test("a disk running out of room says so off its page: which node, how much is left and what to do", async ({ page, problemas }, info) => {
+  const es = info.project.name === "es";
+  await llenar(page, es);
+  const h = { id: 7, clave: "disco/nodo-escritorio", tipo: "disco", nodo: "nodo-escritorio", datos: { libreGB: 39.6, totalGB: 220, librePct: 18, aviso: 20 }, primera: new Date().toISOString(), ultima: new Date().toISOString() };
+  let aparte = false;
+  await page.route("**/api/ruta/portada*", async (r) => {
+    const res = await r.fetch();
+    await r.fulfill({ response: res, json: { ...(await res.json()), infra: [h] } });
+  });
+  await page.route("**/api/environment/agente/hallazgos/7/no-ahora", (r) => { aparte = true; return r.fulfill({ json: agente() }); });
+  const agente = () => ({
+    disponible: true, ajuste: { modo: "mirar", ultima: h.ultima }, modos: ["mirar", "pedir", "solo"], disco: true, hechos: [],
+    hallazgos: [aparte ? { ...h, noAhoraHasta: new Date(Date.now() + 86400_000).toISOString(), noAhoraPor: "prueba" } : h],
+  });
+  await page.route("**/api/environment/agente", (r) => r.fulfill({ json: agente() }));
+  await page.goto("/ruta");
+  const fila = page.locator(".pu-fila", { hasText: "nodo-escritorio" });
+  await expect(fila).toContainText(es ? "Queda poco disco: nodo-escritorio tiene 39.6 GB libres de 220 (18 %)" : "Running out of disk: nodo-escritorio has 39.6 GB free of 220 (18 %)");
+  await expect(fila).toContainText(es ? "borre cachés de CI o limpie la de BuildKit" : "remove CI caches or clean BuildKit's");
+  await fila.getByRole("link").click();
+  await expect(page).toHaveURL(/\/infraestructura\/nodos\/nodo-escritorio#caches$/);
+
+  await abrir(page, "/infraestructura");
+  const tarjeta = page.locator("#agente-infra .agente-infra-tarjeta");
+  await expect(tarjeta).toContainText(es ? "avisa con menos del 20 %" : "it warns under 20 %");
+  await expect(tarjeta.getByRole("link")).toHaveAttribute("href", "/infraestructura/nodos/nodo-escritorio#caches");
+  await tarjeta.getByRole("button", { name: es ? "No por ahora" : "Not now" }).click();
+  await expect(tarjeta).toContainText(es ? "prueba" : "Set aside by prueba");
   expect(problemas).toEqual([]);
 });

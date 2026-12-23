@@ -75,11 +75,14 @@ type Encargo struct {
 	GivenBack bool `json:"givenBack,omitempty"`
 	// Categoria is its main theme, one of Categorias ("" for none yet): the
 	// estimator proposes it, a person changes it (SetEncargoCategoria).
-	Categoria string       `json:"categoria"`
-	OrgID     int64        `json:"orgId"`
-	CreatedAt time.Time    `json:"createdAt"`
-	UpdatedAt time.Time    `json:"updatedAt"`
-	Log       []EncargoLog `json:"log,omitempty"`
+	Categoria string `json:"categoria"`
+	// Acceptance is how the person will know it is done, each with what is
+	// known of it (aceptacion.go).
+	Acceptance []Frase      `json:"acceptance,omitempty"`
+	OrgID      int64        `json:"orgId"`
+	CreatedAt  time.Time    `json:"createdAt"`
+	UpdatedAt  time.Time    `json:"updatedAt"`
+	Log        []EncargoLog `json:"log,omitempty"`
 }
 
 // EncargoLog is one thing that happened to an encargo.
@@ -104,7 +107,8 @@ const encargoCols = `e.id, e.title, e.body, e.app, e.run_id, e.status, e.created
 	` + openQuestionCol + `,
 	e.status = 'pending' AND COALESCE((SELECT gl.what FROM encargo_log gl WHERE gl.encargo_id = e.id
 		AND gl.what IN ('taken', 'released', 'returned', 'sent', 'routed', 'app') ORDER BY gl.id DESC LIMIT 1), '') = 'released',
-	e.categoria`
+	e.categoria,
+	` + frasesCol
 
 const encargoFrom = ` FROM encargos e LEFT JOIN agent_keys k ON k.id = e.key_id`
 
@@ -113,7 +117,7 @@ const encargoFrom = ` FROM encargos e LEFT JOIN agent_keys k ON k.id = e.key_id`
 func encargoFields(e *Encargo, more ...any) []any {
 	return append([]any{&e.ID, &e.Title, &e.Body, &e.App, &e.RunID, &e.Status, &e.CreatedBy, &e.ByAgent, &e.KeyID, &e.KeyName,
 		&e.CargoID, &e.WaitingRun, &e.Result, &e.Links, &e.Comment, &e.CreatedAt, &e.UpdatedAt, &e.OrgID,
-		&e.Difficulty, &e.EstimateMicros, &e.EstimateReason, &e.Route, &e.DoNow, &e.SpentMicros, &e.QueuePos, &e.Doing, &e.StopAsked, &e.RouteChosen, &e.RunBranch, &e.Question, &e.GivenBack, &e.Categoria}, more...)
+		&e.Difficulty, &e.EstimateMicros, &e.EstimateReason, &e.Route, &e.DoNow, &e.SpentMicros, &e.QueuePos, &e.Doing, &e.StopAsked, &e.RouteChosen, &e.RunBranch, &e.Question, &e.GivenBack, &e.Categoria, &e.Acceptance}, more...)
 }
 
 func scanEncargo(row pgx.Row) (Encargo, error) {
@@ -136,6 +140,11 @@ func (s *Store) CreateEncargo(ctx context.Context, e Encargo) (Encargo, error) {
 	if err := tx.QueryRow(ctx, `INSERT INTO encargos (title, body, app, run_id, created_by, by_agent, org_id, categoria) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
 		e.Title, e.Body, e.App, e.RunID, e.CreatedBy, e.ByAgent, orgOr(e.OrgID), e.Categoria).Scan(&id); err != nil {
 		return e, err
+	}
+	if texts := e.frases(); len(texts) > 0 {
+		if err := ponerFrases(ctx, tx, id, texts); err != nil {
+			return e, err
+		}
 	}
 	if err := logEncargo(ctx, tx, id, e.CreatedBy, "created", ""); err != nil {
 		return e, err

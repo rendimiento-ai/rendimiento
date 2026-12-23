@@ -9,6 +9,7 @@ import { api, dollars, timeAgo, type Cola, type Comentario, type Encargo, type E
 import { branchURL, forjaOf, newPullURL, pullURL } from "../forja";
 import { ErrorBox, usePoll } from "./ui";
 import { t, tn } from "../i18n";
+import { BotonRevisado } from "./aceptacion";
 import { TextoConFormato } from "./texto";
 import { Comentarios } from "./comentarios";
 import { AtrasoLinea } from "./abiertas-tab";
@@ -32,7 +33,7 @@ export const eventLabel: Record<string, string> = {
   reviewed: "reviewed", routed: "routed", estimate: "asked to estimate it again", sent: "sent it to the coding agent", returned: "sent back", released: "let go", cancelled: "dropped",
   noted: "added to it", fixed: "ran a fix", ran: "ran a command", app: "chose its app", stop: "asked the coding agent to stop",
   asked: "asked a question", answered: "answered the question", told: "told it", avance: "said how it goes",
-  categoria: "changed its category",
+  categoria: "changed its category", frases: "changed how to know it is done",
 };
 
 export const routeLabel = { platform: "For the platform's AI", local: "For your own agent" };
@@ -224,7 +225,7 @@ export function AccionesEncargo({ e, cola, onChange, antes, menuMas = [] }: {
   // The one main action.
   let principal: ReactNode = null;
   if (e.status === "delivered") {
-    principal = <button type="button" className="et-boton principal verde" {...apagado(conexion)} onClick={() => act(api.reviewEncargo(e.id, true))}>{t("Reviewed ✓")}</button>;
+    principal = <BotonRevisado e={e} onChange={onChange} setErr={setErr} />;
   } else if (delCoder) {
     principal = <Link className="et-boton principal" to="/ruta?tab=agente">{t("See what it does")}</Link>;
   } else if (pending && enFila(e, cola)) {

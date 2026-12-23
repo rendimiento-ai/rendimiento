@@ -21,6 +21,7 @@ type Encargos interface {
 	TakeEncargo(ctx context.Context, id, keyID, cargoID int64, who string) (store.Encargo, error)
 	WaitEncargo(ctx context.Context, id, keyID, runID int64, who string) (store.Encargo, error)
 	ResumeEncargo(ctx context.Context, id, keyID int64, who, note string) (store.Encargo, error)
+	FrasesAMano(ctx context.Context, id, keyID int64, why map[int]string) error
 	DeliverEncargo(ctx context.Context, id, keyID int64, who, result string, links []string) (store.Encargo, error)
 	ReleaseEncargo(ctx context.Context, id, keyID int64, who, note string) (store.Encargo, error)
 	// AvanceEncargo notes what the agent that has it did and does next.
@@ -57,7 +58,7 @@ var sucesos = map[string]string{
 	"created": "creado", "taken": "tomado", "waiting": "esperando", "resumed": "terminó la espera", "delivered": "entregado",
 	"reviewed": "revisado", "routed": "encaminado", "estimate": "pidió estimarlo otra vez", "sent": "lo mandó al agente de código", "returned": "devuelto", "released": "soltado", "cancelled": "cancelado",
 	"asked": "preguntó a la persona", "answered": "la persona contestó", "told": "la persona le dijo", "avance": "avance",
-	"categoria": "cambió su categoría",
+	"categoria": "cambió su categoría", "frases": "cambió cómo sabrá que quedó",
 }
 
 // EncargoOut is an encargo as agents see it.
@@ -108,6 +109,10 @@ type EncargoOut struct {
 	// two questions of decision 319 to answer when starting and when
 	// delivering (Ruta 320).
 	PuebloVivo *PuebloVivoOut `json:"pueblo_vivo,omitempty"`
+	// Aceptacion: cómo sabrá la persona que quedó, con lo que se sabe de
+	// cada frase, y ComoProbarlo cómo se prueban (Ruta 294).
+	Aceptacion   []FraseOut `json:"aceptacion,omitempty"`
+	ComoProbarlo string     `json:"como_probarlo,omitempty"`
 }
 
 // SucesoOut is one step of an encargo's history.
@@ -136,6 +141,7 @@ func encargoOut(e store.Encargo, full bool) EncargoOut {
 			o.Historia = append(o.Historia, SucesoOut{Cuando: l.At, Quien: l.Who, Que: sucesos[l.What], Nota: l.Note, Rama: l.Rama})
 		}
 		o.Solto, o.LaPersonaDijo = e.GaveBack()
+		o.Aceptacion, o.ComoProbarlo = aceptacionOut(e)
 	}
 	return o
 }
@@ -160,6 +166,8 @@ type crearEncargoIn struct {
 	App    string `json:"app,omitempty" jsonschema:"la aplicación, si es de una"`
 	// Categoria is its main theme ("" leaves it to the estimator).
 	Categoria string `json:"categoria,omitempty" jsonschema:"su tema principal: seguridad, interfaz, confiabilidad, velocidad, infraestructura, integracion, agentes o libro; si se omite, la propone el estimador"`
+	// ComoSabre is how the person will know it is done (Ruta 294).
+	ComoSabre []string `json:"como_sabre,omitempty" jsonschema:"cómo sabrá la persona que quedó: hasta 8 frases cortas que se puedan comprobar, en sus palabras (Puedo pagar con tarjeta desde el teléfono)"`
 }
 
 type esperarIn struct {
@@ -185,6 +193,8 @@ type entregarEncargoIn struct {
 	ID        int64    `json:"id" jsonschema:"el número del encargo"`
 	Resultado string   `json:"resultado" jsonschema:"qué cambió y cómo lo comprobó, y qué puede hacer la persona si falla (decisión 319); qué debe revisar"`
 	Enlaces   []string `json:"enlaces,omitempty" jsonschema:"la rama, la ejecución, la solicitud de cambios"`
+	// AMano are the phrases of aceptacion no test can prove.
+	AMano []AManoIn `json:"a_mano,omitempty" jsonschema:"las frases de aceptacion que ninguna prueba puede comprobar, para que las vea la persona"`
 }
 
 type avanceIn struct {
@@ -211,7 +221,7 @@ func (s *Server) addEncargoTools(srv herramientas, write bool) {
 	addTool(s, srv, &mcp.Tool{Name: "encargo_tomar", Description: "Toma un encargo pendiente: queda a su nombre y nadie más lo puede tomar. Trabaje en la rama que dice «rama» (fix/… para un arreglo, feature/… para algo nuevo), así rendimiento la reconoce, y entréguela con su enlace. En seguida deje un avance con su plan (encargo_avance), y otro cada 30 minutos o al cambiar de paso: las personas lo ven en la fila de la Ruta, y para entregar hace falta al menos uno. Si el encargo nombra pendientes que ya parecen hechos o que tiene otro agente, se lo dice en antes_de_empezar. En pueblo_vivo vienen las dos preguntas de la decisión 319: qué necesita entender o hacer la persona (dígalo en su plan) y qué contar al entregar. Necesita un cargo abierto."}, s.encargoTomar)
 	addTool(s, srv, &mcp.Tool{Name: "encargo_avance", Description: "Cuenta cómo va su encargo, en una o dos oraciones: qué hizo y qué sigue (al tomarlo, su plan), y la rama si ya hay. Sale en su historia y en la fila de la Ruta, junto a lo que trabajan los demás agentes. Deje uno al tomarlo y otro cada 30 minutos o al cambiar de paso: sin noticias en 30 minutos la fila lo marca, y a la hora se le avisa a la persona. Las ejecuciones de su rama las anota rendimiento solo. Necesita un cargo abierto."}, s.encargoAvance)
 	addTool(s, srv, &mcp.Tool{Name: "encargo_esperar", Description: "Espera a que termine una ejecución de CI de su encargo (hasta 50 segundos por llamada) y le dice cómo terminó. Si no terminó, vuelva a llamar. Úsela en vez de consultar una y otra vez."}, s.encargoEsperar)
-	addTool(s, srv, &mcp.Tool{Name: "encargo_entregar", Description: "Entrega su encargo: qué cambió, cómo lo comprobó, qué puede hacer la persona si falla (decisión 319; en un cambio interno, la garantía que se conserva y su prueba), y los enlaces (rama, ejecución, solicitud de cambios). La persona lo revisa o lo devuelve con un comentario. Hace falta haber dejado al menos un avance (encargo_avance)."}, s.encargoEntregar)
+	addTool(s, srv, &mcp.Tool{Name: "encargo_entregar", Description: "Entrega su encargo: qué cambió, cómo lo comprobó, qué puede hacer la persona si falla (decisión 319; en un cambio interno, la garantía que se conserva y su prueba), y los enlaces (rama, ejecución, solicitud de cambios). Si trae aceptacion, cada frase lleva su prueba, o va en a_mano con su motivo. La persona lo revisa o lo devuelve con un comentario. Hace falta haber dejado al menos un avance (encargo_avance)."}, s.encargoEntregar)
 	addTool(s, srv, &mcp.Tool{Name: "encargo_soltar", Description: "Suelta un encargo que no puede terminar, con el motivo; vuelve a quedar pendiente para otro."}, s.encargoSoltar)
 }
 
@@ -301,7 +311,14 @@ func (s *Server) encargoCrear(ctx context.Context, k store.AgentKey, in crearEnc
 	if err != nil {
 		return EncargoOut{}, err
 	}
-	e, err := s.Encargos.CreateEncargo(ctx, store.Encargo{Title: strings.TrimSpace(in.Titulo), Body: in.Cuerpo, App: app, CreatedBy: askedBy(k), ByAgent: true, OrgID: k.OrgID, Categoria: *cat})
+	frases, ok := store.LimpiarFrases(in.ComoSabre)
+	if !ok {
+		return EncargoOut{}, fmt.Errorf("como_sabre lleva hasta %d frases de hasta %d caracteres", store.MaxFrases, store.FraseMax)
+	}
+	if LooksSecret(strings.Join(frases, "\n")) {
+		return EncargoOut{}, errSecret
+	}
+	e, err := s.Encargos.CreateEncargo(ctx, store.Encargo{Title: strings.TrimSpace(in.Titulo), Body: in.Cuerpo, App: app, CreatedBy: askedBy(k), ByAgent: true, OrgID: k.OrgID, Categoria: *cat, Acceptance: store.Frases(frases)})
 	if err != nil {
 		return EncargoOut{}, err
 	}
@@ -484,10 +501,19 @@ func (s *Server) encargoEntregar(ctx context.Context, k store.AgentKey, in entre
 	if LooksSecret(strings.Join(links, " ")) {
 		return EncargoOut{}, errSecret
 	}
+	aMano, err := frasesAMano(e, in.AMano)
+	if err != nil {
+		return EncargoOut{}, err
+	}
 	if s.AlEntregar != nil {
 		// Its pull request opens now: the person sees it, its checks and its
 		// preview copy before deciding.
 		links = s.AlEntregar(ctx, e.OrgID, e.ID, e.Title, result, links)
+	}
+	if len(e.Acceptance) > 0 {
+		if err := s.Encargos.FrasesAMano(ctx, e.ID, k.ID, aMano); err != nil {
+			return EncargoOut{}, err
+		}
 	}
 	d, err := s.Encargos.DeliverEncargo(ctx, e.ID, k.ID, k.Name, result, links)
 	if err != nil {

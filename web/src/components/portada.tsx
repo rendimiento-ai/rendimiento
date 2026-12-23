@@ -16,7 +16,7 @@ import { primera } from "./texto";
 import { resumenDe } from "./vista-encargos";
 import { EsqAhora, EsqPortada } from "./esqueleto";
 import { PidePermiso } from "./permisos";
-import { tituloHallazgo } from "./agente_infra";
+import { paginaDisco, queHacerDisco, tituloHallazgo } from "./agente_infra";
 
 /** One thing that needs the person: its drawing, what, a line more, and its one action. */
 function Fila({ color, de, que, mas, accion, a }: { color: "maiz" | "anil" | "nopal" | "rosa" | "arena" | "teja"; de: Glifo24; que: ReactNode; mas?: ReactNode; accion: string; a: string }) {
@@ -275,7 +275,10 @@ export function ParaUsted({ cola, onCola, decir }: { cola?: Cola; onCola: () => 
                 {(p.permisos ?? []).map((x) => <PidePermiso key={`p${x.id}`} p={x} onDone={(msg) => { setSent(msg); change(); }} />)}
                 {(p.asking ?? []).map((e) => <Pregunta key={`q${e.id}`} e={e} onDone={(msg) => { setSent(msg); change(); }} />)}
                 {p.review.map((e) => <Revision key={`r${e.id}`} e={e} />)}
-                {(p.infra ?? []).map((h) => (
+                {(p.infra ?? []).map((h) => h.tipo === "disco" ? (
+                  <Fila key={`i${h.id}`} color={h.datos.aviso === undefined ? "teja" : "maiz"} de="server"
+                    que={t("Running out of disk: {what} ({pct} %)", { what: tituloHallazgo(h), pct: Number(h.datos.librePct ?? 0) })} mas={queHacerDisco()} accion={t("See")} a={paginaDisco(h)} />
+                ) : (
                   <Fila key={`i${h.id}`} color="teja" de="server" que={t("The infrastructure agent asks: {what}", { what: tituloHallazgo(h) })}
                     mas={h.accion === "sin-ci" ? t("It would label the node rendimiento.ai/construye=no") : t("It would restart the daemon's pod")}
                     accion={t("See")} a="/infraestructura#agente-infra" />

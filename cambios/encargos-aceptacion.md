@@ -1,0 +1,1 @@
+- **Encargos:** say how you will know one is done, in up to 8 short things. The agent writes a test for each, rendimiento runs them against the preview copy of its branch, and the encargo's page says which passed, which did not and which are for you to look at. Accepting or merging one with something unproven asks first. Migration `20261222T2338_aceptacion` only adds tables.

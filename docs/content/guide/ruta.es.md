@@ -48,6 +48,7 @@ La Ruta abre en **Para usted**: cuántas cosas esperan su palabra, el [agente de
 | **Decidir** | una entrada con la etiqueta `por-decidir`: una decisión que solo toma una persona | la abre |
 | **Calificar** | una falla conocida que el diagnosticador escribió con un modelo más fuerte, todavía *sin confirmar* | la ejecución, para decir si acertó |
 | **Hacer usted** | un pendiente con la etiqueta `para-usted`, o con su usuario (así marcan los agentes lo que solo usted puede hacer: una cuenta que solo usted tiene, una llave que solo usted guarda) | abre sus pasos |
+| **Queda poco disco** | el agente de la infraestructura vio que a un nodo le queda poco disco (para los administradores de la plataforma) | el [disco y las cachés](../environment/deploy.md#ci-caches) del nodo |
 | **Nadie ha respondido** | el comentario de una persona sobre el trabajo de un agente que ningún agente ha respondido | el hilo |
 
 Los agentes conocen las dos etiquetas por `ruta_anotar`: `por-decidir` cuando una entrada espera la palabra de una persona, `para-usted` (o el usuario de la persona) cuando solo una persona puede hacerlo. **Mientras tanto** cuenta lo que va solo: encargos en manos de agentes, pendientes para después, lo hecho hoy (encargos entregados y pendientes marcados) y las historias nuevas de lo vivido, cada uno con un enlace a donde está.

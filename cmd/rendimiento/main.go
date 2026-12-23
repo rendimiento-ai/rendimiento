@@ -585,7 +585,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	}
 	// The CI caches on the nodes' disks (Ruta 358): measured and cleaned by
 	// the process that runs the queue, which sets each step's cache aside.
-	cachesCI := &platform.CachesCI{Store: st, Cluster: executor, Disco: capacity.Disco, Log: log.With("component", "ci-caches")}
+	cachesCI := &platform.CachesCI{Store: st, Cluster: executor, Disco: capacity.Disco, DiscoTotal: capacity.DiscoTotal, Log: log.With("component", "ci-caches")}
 	p.Runner = pipeline.NewRunner(executor, p, parallel)
 	p.Runner.Log = log.With("component", "runner")
 	// The cluster's package mirrors (ESPEJO_*, encargo 114): every step gets them.
@@ -694,6 +694,11 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	srv.Infra = &infra.Agente{Store: st, Log: log.With("component", "infra-agent"), Fuentes: infra.Fuentes{
 		Kube: clientset, Buildkit: []string{executor.BuildkitAddr, executor.BuildkitPool},
 		MetricsURL: os.Getenv("METRICS_URL"), Pasos: st.NodosSemana,
+		// It warns of a disk at the percent the CI caches' cleaning starts at.
+		AvisoDisco: func(ctx context.Context) (int, error) {
+			a, err := st.GetAjusteCaches(ctx)
+			return a.DisparoPct, err
+		},
 	}}
 	// La Ruta's MCP server, with the Mercado's tools when it is on (an unset
 	// *Mercado must stay a nil interface, or the tools would appear broken).

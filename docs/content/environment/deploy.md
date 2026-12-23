@@ -92,6 +92,7 @@ The platform's own service account (`rendimiento`) can:
 - manage the `App` and `Addon` resources;
 - manage namespaces, Deployments, Services, Ingresses, CronJobs, PVCs and Secrets **cluster-wide**, because every app gets its own namespace. The controller refuses namespaces and hostnames it does not own ([ownership checks](../architecture/controller.md#ownership-checks));
 - read nodes, metrics, ingress classes, storage classes, CRDs, cluster issuers and StatefulSets, for the Environment and Services pages;
+- list ConfigMaps cluster-wide, for [What runs there](../guide/gitops.md#what-runs-there), which shows only their names, and write by name the one with an app's security headers. When you update to the release that lists them, run `make deploy` (or `helm upgrade`) once;
 - create and delete pods and secrets in `rendimiento-builds` (CI);
 - delete a pod behind the BuildKit pool's Service and label a node `rendimiento.ai/construye=no`, for [the infrastructure agent](#the-infrastructure-agent), only after an administrator's yes or, for the first, in «Fix what is safe by itself». The rules are `delete` on pods and `patch` on nodes; when you update to the release that brings them, run `make deploy` (or `helm upgrade`) once;
 - get and update, by name, its own `rendimiento-dns`, `rendimiento-notify`, `rendimiento-ia`, `rendimiento-logs` and `rendimiento-umami` secrets, and in `cert-manager` the one secret the ClusterIssuer reads its Cloudflare token from (`cloudflare-api-token-secret` here; patch the name in your overlay, or set `certManagerSecret.name` with Helm), for [Keys and settings](#keys-and-settings). When these Roles are new or name more secrets (as `rendimiento-logs` and `rendimiento-umami` did), run `make deploy` (or `helm upgrade`) once after updating to apply them;
@@ -434,9 +435,12 @@ Each thing it sees is a card with what it saw, why it matters and, when there is
 | --- | --- | --- |
 | A BuildKit daemon in CrashLoopBackOff, or not ready for 10 minutes, on a node that is ready | its builds go to the other daemons, and its images wait | **Restart it**: delete its pod, and its StatefulSet makes it again. Safe: its cache stays on its volume |
 | Memory at 90 % or more, and the CI's steps there 3 times the others' (by median, with 5 steps or more on each) | the CI runs slowly there and takes memory from what else runs | **Put the label** `rendimiento.ai/construye=no`, so the CI goes elsewhere. Never by itself |
-| A root disk under 15 % free | the kubelet starts deleting images, and builds lose their warm cache | none yet: free space there |
+| A root disk under the percent the [CI caches' cleaning](#ci-caches) starts at (20 % free) | it is filling up: there is still time | none of its own: a link to the node's disk and caches, to clean there |
+| A root disk under 15 % free | the kubelet starts deleting images, builds lose their warm cache, and a node «a ratos» takes no more tests with a cache | the same link |
 | A node not ready (not a node «a ratos») | its pods do not run | none: check that it is on |
 | DiskPressure, MemoryPressure or PIDPressure | it takes no new pods and may evict some | none |
+
+A disk short of room is one card, not two: the warning becomes the other when it goes on filling, and it closes once the disk is 2 points over the percent it warns at, so one at the edge does not warn again and again. It also waits in *For you*, on the Ruta's front page, for the platform's administrators and in every mode: which node, how much is left and what to do. **Not now**, on its card, sets it aside for a day.
 
 What it may do is one of three modes, an administrator's choice:
 
@@ -502,19 +506,26 @@ A node with less than 15 % of its disk free takes no test with a cache, and what
 - **each node's free disk** (from node-exporter when the platform has `METRICS_URL`; without it, from the last measure) and **why a node takes no steps**, or not all of them, in the same words a [waiting step](../guide/builds.md#waiting-for-a-node) uses;
 - **the caches on a node «a ratos»**, the least used first: how big each one is, when a test last used it, and the app and step it belongs to. One that no step of the last 60 days has says so: its app or its step is gone, or changed its name;
 - **the caches kept in volumes**, apart: the storage decides which disks hold them, so they are counted on no node;
-- **each BuildKit daemon's cache**, what it holds and what it could let go, as the daemon itself says (`buildctl du`). It is only shown: BuildKit cleans by its own rules (its `gc` configuration), and rendimiento does not remove anything from it yet.
+- **each BuildKit daemon's cache**, what it holds and what it could let go, as the daemon itself says (`buildctl du`), and whether it is building. BuildKit also cleans by its own rules (its `gc` configuration).
 
 The platform measures every 6 hours (every 30 minutes a node that is short of room), and when an administrator presses **Measure now**. A measure is a short pod on the node that only reads the folder.
 
 **Cleaning by hand.** On the node's page, **Choose what to remove…** marks the least used caches it takes to reach the target. Change the choice, look at the total, and confirm. Only administrators of the platform can, and the [bitácora](../architecture/security.md#the-bitacora) keeps who asked, what went and how much the disk got back. A cache that a test took meanwhile stays, and the result says why.
 
+**Cleaning BuildKit's cache.** On the node's page, or in **Capacity → BuildKit's cache**, **See what would be cleaned…** says how much would go and how much stays, from the last measure (**Measure now** makes another). Confirm, and the daemon removes it itself (`buildctl prune`). What is in use stays, and so does what builds used in the 24 hours before the measure and the layers that needs. It never cleans a daemon that is building, for rendimiento or for anybody else: the button waits, and if a build got there first, the result says nothing was removed. While a daemon is cleaned, builds go to the pool's other daemons, or wait for it when there is no other. An image whose layers went takes longer once; its cache in the registry is still there.
+
 **Cleaning by itself.** It starts **off**: the first time, look at what it would remove. Turned on, when a node «a ratos» falls under 20 % free it removes the least used caches until it has 25 %; both numbers change there. The room between them keeps it from cleaning again and again, and it waits an hour between two cleanings of a node. It does not depend on a test starting, so a node that stopped taking tests gets its room back and takes them again. When the caches are not enough, it says so: something else fills the disk.
+
+After the node's own caches, and on any other node under the same percent, it cleans that node's BuildKit daemon the same way, the least used first and only until the disk has the target free. This needs the disk's size: from `METRICS_URL`, or from the last measure on a node «a ratos».
+
+**A size limit.** Empty by default, which is no limit. With a number, in GiB, the maintenance also cleans when the CI caches of a node «a ratos», or a BuildKit daemon's cache, take more than that, even with the disk free: each is counted apart. It is looked at with each measure, and what is in use or was used lately stays, so it may be over the limit for a while.
 
 What it never touches, by hand or by itself:
 
 - a cache a step is using or has set aside, or one used after it was measured (nor, by itself, one used in the last hour);
 - anything in the folder that is not named as a CI cache, a symbolic link, or a folder with another disk mounted inside;
-- anything outside `/var/lib/rendimiento-cache`: that folder is all its pod can reach. Volumes, projects, backups and the coding agent's caches are not there.
+- what BuildKit has in use or used in the last 24 hours, or a daemon that is building;
+- anything else outside `/var/lib/rendimiento-cache`: that folder is all its pod can reach, and BuildKit's cache is removed only by its own daemon. Volumes, projects, backups and the coding agent's caches are not there.
 
 A cache removed is only time: its next test starts from zero and fills it again. A cleaning cut short (the platform restarted, the node turned off) leaves no half a cache where a test would find it, and the next one finishes it. Under *DiskPressure* the node takes no new pod, not even this one: free space there by hand first.
 

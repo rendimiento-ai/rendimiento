@@ -109,6 +109,9 @@ type Platform struct {
 	// bandeja keeps what the inbox «Para integrar» read of each commit
 	// (bandeja.go).
 	bandeja bandejaCache
+	// velocidad keeps the measurements of copies from disturbing each other
+	// (velocidad.go).
+	velocidad velocidadState
 	// Verify configures release verification and automatic rollback.
 	Verify VerifySettings
 	// VerifyElsewhere, in a process that does not watch releases (the CI
@@ -1261,8 +1264,9 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 	if status == store.RunSucceeded && !run.Deploy {
 		branchChanged, complete, known = p.branchFiles(ctx, app, run)
 	}
+	testsEnSeco := false
 	if status == store.RunSucceeded && !run.Deploy && !candidate && sp.Previews != nil && !esperaBuild(waiting) {
-		testsEnSeco := known && complete && p.testsOnCopy(ctx, app, sp, branchChanged)
+		testsEnSeco = known && complete && p.testsOnCopy(ctx, app, sp, branchChanged)
 		p.deployPreview(ctx, app, run, sp, runImages(sp, append(toRun, keptSteps...), results, reuse), testsEnSeco)
 	}
 	if status == store.RunSucceeded && !run.Deploy {
@@ -1273,6 +1277,9 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 		// candidate runs nothing en seco.
 		if deps := !candidate && p.depsUpdate(ctx, app, run.Branch); !esperaBuild(waiting) && (deps || (known && complete && !candidate)) {
 			p.dryRun(runCtx, app, run, sp, branchChanged, runImages(sp, append(toRun, keptSteps...), results, reuse), deps)
+		}
+		if testsEnSeco {
+			p.medirTrasEnSeco(ctx, app, run, sp)
 		}
 		// What of the change no step looked at: the run is not merged by
 		// itself, and its check asks a person.

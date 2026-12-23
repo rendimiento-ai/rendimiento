@@ -13,6 +13,8 @@ GET /api/encargos/cola org guest
 POST /api/encargos/cola/orden org collaborator
 POST /api/encargos/do org collaborator
 GET /api/encargos/{id} org guest
+POST /api/encargos/{id}/aceptacion org collaborator
+POST /api/encargos/{id}/aceptacion/{n}/vista org collaborator
 POST /api/encargos/{id}/actualizar org collaborator
 POST /api/encargos/{id}/answer org collaborator
 POST /api/encargos/{id}/app org collaborator
