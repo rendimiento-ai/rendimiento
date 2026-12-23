@@ -5,6 +5,8 @@ import type { CopiaFinding, CopiaUsability, CopiaUsablePage } from "../api";
 import { capturaURL } from "../api";
 import { t, tn } from "../i18n";
 
+const PRIMEROS = 8; // the findings of a page shown at once
+
 function hallazgo(f: CopiaFinding): string {
   const v = { what: f.what, detail: f.detail ?? "" };
   switch (f.rule) {
@@ -60,7 +62,13 @@ function Pagina({ app, pull, look, pg, main }: { app: string; pull: number; look
       {pg.ended && ` ${t("It ended at {path}: that is what was looked at.", { path: pg.ended })}`}
       {pg.new && ` ${t("{main} does not have this page.", { main })}`}
       {pg.old > 0 && <span className="muted"> {t("{main} already had {n}.", { main, n: pg.old })}</span>}
-      {nuevos.length > 0 && <ol>{nuevos.map((f, i) => <li key={i}>{hallazgo(f)}</li>)}</ol>}
+      {nuevos.length > 0 && <ol>{nuevos.slice(0, PRIMEROS).map((f, i) => <li key={i}>{hallazgo(f)}</li>)}</ol>}
+      {nuevos.length > PRIMEROS && (
+        <details>
+          <summary>{tn(nuevos.length - PRIMEROS, "{n} more", "{n} more")}</summary>
+          <ol start={PRIMEROS + 1}>{nuevos.slice(PRIMEROS).map((f, i) => <li key={i}>{hallazgo(f)}</li>)}</ol>
+        </details>
+      )}
       {nuevos.length > 0 && pg.picture && <Donde pg={pg} src={capturaURL(app, pull, look, pg.path, pg.width)} />}
     </li>
   );
