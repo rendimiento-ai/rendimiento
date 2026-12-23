@@ -355,6 +355,7 @@ func (p *Platform) dryOnCopy(ctx context.Context, app *store.App, run *store.Run
 			note(store.DryCopyShort, untested, M("the app's copies could not be read (%v): nothing ran en seco", err))
 			return
 		}
+		copies = p.sinPrincipal(ctx, app, copies)
 		if room := sp.Previews.Copies(); len(copies) >= room {
 			note(store.DryCopyShort, untested, M("no room for a short copy of this branch: the app already has %d of its %d copies (previews.max), and a pull request's copy is not deleted for one. Nothing ran en seco; opening a pull request gives the branch its copy", len(copies), room))
 			return

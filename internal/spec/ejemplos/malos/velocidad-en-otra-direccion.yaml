@@ -1,0 +1,7 @@
+# error: must be a path of the app, like /api/prices
+services:
+  - name: web
+    port: 3000
+    domain: tienda.example.com
+previews:
+  speed: ["https://otra.example.com/api/precios"]

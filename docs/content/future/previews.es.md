@@ -48,6 +48,24 @@ Redis (`needs: [redis]`) siempre está vacío. Los volúmenes no se copian. Los 
 
 Una rama que cambia la aplicación corre sus pruebas con `dryRun: true` (sus pruebas de humo, sus pruebas propias) **en seco** contra su copia, así que una actualización de dependencias se prueba contra la propia rama antes de que alguien la integre ([en seco contra una copia](../guide/tasks.md#dry-runs-against-a-copy)): la copia de la solicitud en cuanto corre el commit de la rama, o, si la rama aún no tiene solicitud, una **copia corta** hecha solo para esas pruebas (`<app>-seco-<ejecución>`, en `seco-<ejecución>` donde la de una solicitud tiene `pr-<número>`) que se borra cuando terminan. Una copia corta sigue las mismas reglas que la de una solicitud (una cuarta parte de los recursos, una base de datos propia, nunca los datos de producción) y cuenta para `max`, pero nunca hace que se vaya otra copia: si no hay lugar, no se hace, y la ejecución dice por qué. El barrido borra a las dos horas una que su ejecución dejó olvidada (porque la plataforma se reinició mientras tanto). Una falla ahí solo avisa. Una aplicación sin vistas previas no corre nada en seco en una rama así; la página de su ejecución enlaza aquí, para encenderlas. Una actualización de dependencias siempre recibe su copia corta, aunque no haya pruebas en seco, y debe arrancar en ella antes de integrarse: vea [Probada corriendo](../guide/renovate.md#tested-running).
 
+## Cuánto tarda {#speed}
+
+Una aplicación puede nombrar hasta 5 de sus rutas, y la copia de cada solicitud dice cuánto tardan junto a la rama principal:
+
+```yaml
+previews:
+  speed: [/, "/api/precios?pagina=1"]
+```
+
+**Solo informa.** Nada de esto detiene una ejecución ni una integración, y no hay un ajuste para eso. Si no se puede medir, la tarjeta de la copia dice por qué, y nada más cambia.
+
+- **Qué se pide.** Después de las pruebas propias de la aplicación, cada ruta recibe 30 peticiones (y 3 antes, que no cuentan), de dos en dos, durante un minuto a lo más entre todas. Esos números son fijos. Solo `GET`, y solo a los servicios de la copia dentro del clúster: nunca a producción ni a otra dirección. Una redirección no se sigue; cuenta como error, así que nombre la ruta final. Una ruta que pide iniciar sesión también responde con un error.
+- **La rama principal, del mismo modo.** Después de la copia de una solicitud, rendimiento hace una copia corta de la versión publicada, corre sus pruebas, mide las mismas rutas y la borra. Lo hace tras cada envío medido hasta juntar 5 mediciones, y luego a lo más una vez por hora. Solo la hace si la aplicación tiene menos copias que `max`; si no hay lugar, la tarjeta lo dice. Las comprobaciones en seco de una rama no la cuentan.
+- **Cuándo dice «más lenta».** El clúster varía por sí solo, así que de la rama principal se muestra entre cuánto y cuánto: lo menos y lo más que fue su tiempo típico (la mediana) en sus últimas 10 mediciones de los últimos 14 días. Una rama es más lenta solo cuando pasa a la más tardada de ellas por más de lo que ellas difieren entre sí (y por más de 5 ms). Con menos de 5 mediciones, la tarjeta dice que aún no se puede saber.
+- **Dónde.** En la tarjeta de la copia, en la [pestaña Caminos](../guide/caminos.md#live-copies), y en el comentario de la solicitud: «/api/precios tarda 180 ms; en main, entre 90 y 120 ms». Cuando una es más lenta, revise qué cambió la rama ahí; el siguiente envío la mide otra vez.
+
+Cada medición se guarda 90 días: la ruta, el tiempo de la mitad de sus respuestas (p50) y el de 95 de cada 100 (p95), los errores, las peticiones, la solicitud, el commit y la hora. En una computadora no se mide nada.
+
 ## Cuándo se borran {#when-deleted}
 
 - Al **cerrar o integrar** la solicitud, de inmediato (el espacio de nombres y el registro DNS).

@@ -1,0 +1,16 @@
+# An app whose pull requests' copies are also measured: after its own tests,
+# how long these paths take, beside the default branch's. It only informs.
+services:
+  - name: web
+    port: 3000
+    domain: tienda.example.com
+  - name: api
+    port: 8000
+    routes: [tienda.example.com/api]
+builds:
+  - name: e2e
+    path: e2e
+tests:
+  build: e2e
+previews:
+  speed: [/, "/api/precios?pagina=1"]

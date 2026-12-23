@@ -168,9 +168,19 @@ func (p *Platform) deployPreviewOf(ctx context.Context, app *store.App, run *sto
 			log.Warn("preview: its check", "err", err)
 		}
 	}
-	if sp.Tests != nil && !testsEnSeco {
-		// The copy's tests run once it answers, without holding the run up.
-		go p.testPreview(context.WithoutCancel(ctx), app, run, sp, copy, images, number, commentID)
+	if testsEnSeco {
+		return // its tests, and then its speed (medirTrasEnSeco), come after
+	}
+	if sp.Tests != nil || len(sp.Previews.SpeedPaths()) > 0 {
+		// The copy's tests run once it answers, and its speed is measured
+		// after them, without holding the run up.
+		go func() {
+			ctx, section := context.WithoutCancel(ctx), ""
+			if sp.Tests != nil {
+				section = p.testPreview(ctx, app, run, sp, copy, images, number, commentID)
+			}
+			p.medirSolicitud(ctx, app, run, sp, number, section)
+		}()
 	}
 }
 
@@ -178,29 +188,44 @@ func (p *Platform) deployPreviewOf(ctx context.Context, app *store.App, run *sto
 // number's copy once it is healthy, and adds each test's result to the
 // pull request's comment (slice 4). The tests only report here: a copy is
 // never a release, so nothing is blocked or rolled back, and no test's
-// state (advisory, blocking) moves.
-func (p *Platform) testPreview(ctx context.Context, app *store.App, run *store.Run, sp, copy spec.Spec, images map[string]string, number int, commentID int64) {
+// state (advisory, blocking) moves. It returns what it said in the comment.
+func (p *Platform) testPreview(ctx context.Context, app *store.App, run *store.Run, sp, copy spec.Spec, images map[string]string, number int, commentID int64) string {
 	name := PreviewName(app.Name, number)
 	log := p.Log.With("app", app.Name, "pull", number)
 	url := p.copias().URL(copy, copia{App: app.Name, Number: number})
-	say := func(section string) { p.sayOnPull(ctx, app, run, sp, url, number, commentID, section) }
+	say := func(section string) string {
+		p.sayOnPull(ctx, app, run, sp, url, number, commentID, section)
+		return section
+	}
 	if ok, why := p.waitRollout(ctx, name, run.ID); !ok {
 		if why == errGone.Error() {
 			log.Info("preview not tested: it was deleted before it was healthy", "run", run.ID)
-			return
+			return ""
 		}
-		say(M("**Tests:** not run, the copy did not become healthy: %s.", why))
-		return
+		return say(M("**Tests:** not run, the copy did not become healthy: %s.", why))
 	}
-	task := sp.Tests.Task(&copy)
-	if u := p.copias().TestURL(copy); u != "" && sp.Tests.URL == "" {
+	got, why := p.correrPruebas(ctx, app, name, copy, &store.Release{Number: run.ID, SHA: run.SHA, Images: images, Spec: copy})
+	if why != "" {
+		return say(why)
+	}
+	section := say(previewTests(got))
+	p.recordCopyTests(ctx, app.ID, number, got)
+	p.recordFrases(ctx, app, run, number, got)
+	log.Info("preview tested", "run", run.ID, "tests", len(got))
+	return section
+}
+
+// correrPruebas runs the app's own tests against its copy name, once: what
+// each said, or why they said nothing. They are the copy's tests, whose
+// address is the copy's even when the app gives its own (tests.url).
+func (p *Platform) correrPruebas(ctx context.Context, app *store.App, name string, copy spec.Spec, rel *store.Release) ([]pruebas.Result, string) {
+	task := copy.Tests.Task(&copy)
+	if u := p.copias().TestURL(copy); u != "" && copy.Tests.URL == "" {
 		task.Env["BASE_URL"] = u
 	}
-	rel := &store.Release{Number: run.ID, SHA: run.SHA, Images: images, Spec: copy}
 	img, ok := buildImage(rel, task.Image)
 	if !ok {
-		say(M("**Tests:** not run, this run has no image of %s.", sp.Tests.Build))
-		return
+		return nil, M("**Tests:** not run, this run has no image of %s.", copy.Tests.Build)
 	}
 	task.Image = img
 	runTask := p.Verify.RunTask
@@ -210,13 +235,9 @@ func (p *Platform) testPreview(ctx context.Context, app *store.App, run *store.R
 	res := runTask(ctx, &store.App{ID: app.ID, Name: name, Repo: app.Repo, OrgID: app.OrgID, InstallationID: app.InstallationID}, rel, task)
 	got, reported := pruebas.Parse(res.Log)
 	if !reported {
-		say(M("**Tests:** they left no report (%s).", res.Message))
-		return
+		return nil, M("**Tests:** they left no report (%s).", res.Message)
 	}
-	say(previewTests(got))
-	p.recordCopyTests(ctx, app.ID, number, got)
-	p.recordFrases(ctx, app, run, number, got)
-	log.Info("preview tested", "run", run.ID, "tests", len(got))
+	return got, ""
 }
 
 // sayOnPull adds a section (the tests' results) to the pull request's
