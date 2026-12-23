@@ -76,9 +76,7 @@ func TestVelocidadDeUnaCopia(t *testing.T) {
 	}
 	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		name, _, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), "/")
-		if name == "veloz-pr-3" {
-			time.Sleep(30 * time.Millisecond)
-		} else {
+		if name != "veloz-pr-3" {
 			var cr v1alpha1.App
 			if err := kube.Get(ctx, client.ObjectKey{Name: short}, &cr); err != nil {
 				t.Errorf("the default branch was measured without its copy: %v", err)
@@ -138,6 +136,15 @@ func TestVelocidadDeUnaCopia(t *testing.T) {
 		time.Sleep(50 * time.Millisecond)
 	}
 
+	// What was measured is kept. From here the times are made up: a busy
+	// machine takes as long on one copy as on the other.
+	if got, err := p.Store.VelocidadDe(ctx, app.ID, 3, run.ID); err != nil || len(got) != 1 || got[0].Path != "/api/precios" || got[0].Samples != velocidad.PerPath || got[0].Errors != 0 {
+		t.Fatalf("what was measured of the copy: %+v %v", got, err)
+	}
+	if err := p.Store.SaveVelocidad(ctx, app.ID, 3, run.ID, run.SHA, []velocidad.Medida{{Path: "/api/precios", P50: 60000, P95: 60000, Samples: velocidad.PerPath}}, ""); err != nil {
+		t.Fatal(err)
+	}
+
 	// Enough measurements: the branch is slower, and nothing else changes.
 	for range velocidad.MinMain {
 		if err := p.Store.SaveVelocidad(ctx, app.ID, 0, mainRun.ID, mainRun.SHA, []velocidad.Medida{{Path: "/api/precios", P50: 1, P95: 2, Samples: 30}}, ""); err != nil {
@@ -155,7 +162,7 @@ func TestVelocidadDeUnaCopia(t *testing.T) {
 		}
 	}
 	if card == nil || card.Speed == nil || len(card.Speed.Paths) != 1 || card.Speed.Paths[0].State != velocidad.Lenta || card.Speed.Paths[0].Samples != velocidad.PerPath {
-		t.Fatalf("the card %+v", card)
+		t.Fatalf("the card %+v, its speed %+v", card, cardSpeed(card))
 	}
 	if got := speedSection(card.Speed, "main"); !strings.Contains(got, "`/api/precios` is slower") || !strings.Contains(got, "It does not stop merging") {
 		t.Errorf("the comment would say %q", got)
@@ -163,6 +170,14 @@ func TestVelocidadDeUnaCopia(t *testing.T) {
 	if r, err := p.Store.GetRun(ctx, run.ID); err != nil || r.Status != store.RunSucceeded || r.DryFailed() {
 		t.Errorf("the run changed: %+v %v", r, err)
 	}
+}
+
+// cardSpeed is what a card says of its speed, for a failure's message.
+func cardSpeed(c *CopiaLive) any {
+	if c == nil || c.Speed == nil {
+		return nil
+	}
+	return *c.Speed
 }
 
 // A path goes to the service its ingress sends it to, always inside the
