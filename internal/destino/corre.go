@@ -18,6 +18,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
@@ -53,15 +54,25 @@ type Ajeno struct {
 }
 
 // Corre is what runs in one place: how many objects rendimiento made, the
-// ones it did not (Ajenos), the images of all of them, and what could not
-// be read.
+// ones it did not (Ajenos), the images of all of them, and the kinds that
+// could not be read.
 type Corre struct {
 	Donde    string   `json:"donde"` // "cluster" or "computer"
 	Espacio  string   `json:"espacio,omitempty"`
 	Nuestros int      `json:"nuestros"`
 	Ajenos   []Ajeno  `json:"ajenos,omitempty"`
 	Imagenes []string `json:"imagenes,omitempty"`
-	Notas    []string `json:"notas,omitempty"`
+	// SinLeer are the kinds that could not be listed: the rest still shows.
+	SinLeer []SinLeer `json:"sinLeer,omitempty"`
+}
+
+// SinLeer is a kind of object that could not be listed, and why: Permiso
+// when the cluster refuses it (the platform's role was applied before it
+// asked for this kind), or the error.
+type SinLeer struct {
+	Tipo    string `json:"tipo"`
+	Permiso bool   `json:"permiso,omitempty"`
+	Error   string `json:"error,omitempty"`
 }
 
 // ErrNoAdoptable: the object is of a kind rendimiento.yaml cannot describe
@@ -120,62 +131,66 @@ func (k Kubernetes) Corre(ctx context.Context, ns string) (Corre, error) {
 		}
 		c.Ajenos = append(c.Ajenos, a)
 	}
-	nota := func(que string, err error) {
-		c.Notas = append(c.Notas, fmt.Sprintf("the %s could not be read: %v", que, err))
+	sinLeer := func(tipo string, err error) {
+		s := SinLeer{Tipo: tipo, Permiso: apierrors.IsForbidden(err)}
+		if !s.Permiso {
+			s.Error = err.Error()
+		}
+		c.SinLeer = append(c.SinLeer, s)
 	}
 	opts := metav1.ListOptions{}
 	cs := k.Clientset
 	if l, err := cs.AppsV1().Deployments(ns).List(ctx, opts); err != nil {
-		nota("deployments", err)
+		sinLeer(TipoDeployment, err)
 	} else {
 		for _, d := range l.Items {
 			ver(TipoDeployment, d.ObjectMeta, &d.Spec.Template.Spec, replicas(d.Spec.Replicas))
 		}
 	}
 	if l, err := cs.AppsV1().StatefulSets(ns).List(ctx, opts); err != nil {
-		nota("statefulsets", err)
+		sinLeer(TipoStatefulSet, err)
 	} else {
 		for _, s := range l.Items {
 			ver(TipoStatefulSet, s.ObjectMeta, &s.Spec.Template.Spec, replicas(s.Spec.Replicas))
 		}
 	}
 	if l, err := cs.AppsV1().DaemonSets(ns).List(ctx, opts); err != nil {
-		nota("daemonsets", err)
+		sinLeer(TipoDaemonSet, err)
 	} else {
 		for _, d := range l.Items {
 			ver(TipoDaemonSet, d.ObjectMeta, &d.Spec.Template.Spec, "")
 		}
 	}
 	if l, err := cs.BatchV1().CronJobs(ns).List(ctx, opts); err != nil {
-		nota("cron jobs", err)
+		sinLeer(TipoCronJob, err)
 	} else {
 		for _, j := range l.Items {
 			ver(TipoCronJob, j.ObjectMeta, &j.Spec.JobTemplate.Spec.Template.Spec, j.Spec.Schedule)
 		}
 	}
 	if l, err := cs.BatchV1().Jobs(ns).List(ctx, opts); err != nil {
-		nota("jobs", err)
+		sinLeer(TipoJob, err)
 	} else {
 		for _, j := range l.Items {
 			ver(TipoJob, j.ObjectMeta, &j.Spec.Template.Spec, "")
 		}
 	}
 	if l, err := cs.CoreV1().Pods(ns).List(ctx, opts); err != nil {
-		nota("pods", err)
+		sinLeer(TipoPod, err)
 	} else {
 		for _, p := range l.Items {
 			ver(TipoPod, p.ObjectMeta, &p.Spec, string(p.Status.Phase))
 		}
 	}
 	if l, err := cs.CoreV1().Services(ns).List(ctx, opts); err != nil {
-		nota("services", err)
+		sinLeer(TipoService, err)
 	} else {
 		for _, s := range l.Items {
 			ver(TipoService, s.ObjectMeta, nil, string(s.Spec.Type))
 		}
 	}
 	if l, err := cs.NetworkingV1().Ingresses(ns).List(ctx, opts); err != nil {
-		nota("ingresses", err)
+		sinLeer(TipoIngress, err)
 	} else {
 		for _, i := range l.Items {
 			var hosts []string
@@ -188,14 +203,14 @@ func (k Kubernetes) Corre(ctx context.Context, ns string) (Corre, error) {
 		}
 	}
 	if l, err := cs.CoreV1().ConfigMaps(ns).List(ctx, opts); err != nil {
-		nota("config maps", err)
+		sinLeer(TipoConfigMap, err)
 	} else {
-		for _, m := range l.Items {
+		for _, m := range l.Items { // its name and date: never what it holds
 			ver(TipoConfigMap, m.ObjectMeta, nil, "")
 		}
 	}
 	if l, err := cs.CoreV1().PersistentVolumeClaims(ns).List(ctx, opts); err != nil {
-		nota("volumes", err)
+		sinLeer(TipoVolumen, err)
 	} else {
 		for _, v := range l.Items {
 			d := ""
