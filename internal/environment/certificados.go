@@ -14,6 +14,7 @@ import (
 	"k8s.io/client-go/rest"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
+	"github.com/rendimiento-ai/rendimiento/internal/certificado"
 	. "github.com/rendimiento-ai/rendimiento/internal/i18n" //nolint:revive // M marks messages for people
 )
 
@@ -33,16 +34,6 @@ const razonK3sCertificado = "CertificateExpirationWarning"
 // guiaCertificados is the book's section on renewing them, from the book's
 // root (the UI adds the address of the reader's language).
 const guiaCertificados = "environment/deploy/#cluster-certificates"
-
-// diasUrgente is when a soon expiry becomes an error; diasAviso when it
-// becomes a notice: k3s renews at its start the certificates with less
-// than 120 days left (90 before its May 2025 releases), so a restart from
-// then on is enough. Other distributions are warned at 90.
-const (
-	diasUrgente  = 30
-	diasAvisoK3s = 120
-	diasAviso    = 90
-)
 
 // CertificadoAPI reads when the certificate of the API server at cfg
 // expires, with a TLS greeting that trusts what cfg trusts (the cluster's
@@ -123,10 +114,6 @@ func (c *Checker) checkCertificadosCluster(ctx context.Context, s *snapshot) Che
 func certificadosCluster(dist string, vence time.Time, err error, avisos []corev1.Event, now time.Time) Check {
 	ch := Check{ID: "cluster-certificates", Name: M("Cluster certificates"), Category: CatCluster, Status: OK, Guide: guiaCertificados}
 	k3s := dist == "k3s"
-	aviso := diasAviso
-	if k3s {
-		aviso = diasAvisoK3s
-	}
 	pasos := M("Renew them with your distribution's own tool, then copy the administrator's kubeconfig again.")
 	if k3s {
 		pasos = M("On the control-plane node:\n1. See the dates: sudo k3s certificate check --output table\n2. Renew: k3s renews those with less than 120 days left (90 before its May 2025 releases) when it starts: sudo systemctl restart k3s\n   To renew them all now: sudo systemctl stop k3s && sudo k3s certificate rotate && sudo systemctl start k3s\n3. Copy the kubeconfig again: sudo cat /etc/rancher/k3s/k3s.yaml > ~/.kube/config && chmod 600 ~/.kube/config\n4. On another computer, copy that file and change 127.0.0.1 to the control-plane node's address.")
@@ -153,13 +140,13 @@ func certificadosCluster(dist string, vence time.Time, err error, avisos []corev
 	}
 
 	fecha := vence.UTC().Format("2006-01-02")
-	dias := int(vence.Sub(now).Hours() / 24)
+	dias, nivel := certificado.Dias(vence, now), certificado.Nivel(k3s, vence, now)
 	switch {
 	case !vence.After(now):
 		ch.Status, ch.Summary = Error, M("they expired on %s: kubectl and the platform's own clients may be refused", fecha)
-	case dias < diasUrgente:
+	case nivel == certificado.Urgente:
 		ch.Status, ch.Summary = Error, M("they expire on %s, in %d days", fecha, dias)
-	case dias < aviso:
+	case nivel == certificado.Atencion:
 		ch.Status, ch.Summary = Warning, M("they expire on %s, in %d days", fecha, dias)
 	default:
 		ch.Summary = M("they expire on %s, in %d days", fecha, dias)
@@ -167,7 +154,7 @@ func certificadosCluster(dist string, vence time.Time, err error, avisos []corev
 	if len(avisos) > 0 {
 		// One of k3s's certificates is close, though the server's may not be.
 		ch.Status = worst(ch.Status, Warning)
-		if ch.Status == Warning && dias >= aviso {
+		if ch.Status == Warning && nivel == certificado.Bien {
 			ch.Summary = M("k3s warns that a certificate expires soon; the API server's expires on %s", fecha)
 		}
 	}
