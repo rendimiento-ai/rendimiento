@@ -43,13 +43,23 @@ type Fuentes struct {
 	MetricsURL string
 	HTTP       *http.Client
 	Pasos      func(ctx context.Context, now time.Time) ([]store.NodoSemana, error)
+	// AvisoDisco is the percent of free disk under which it warns, before
+	// DiscoLibreMin (nil: DiscoAvisoPct).
+	AvisoDisco func(ctx context.Context) (int, error)
 }
 
 // Recoger reads one look's signals. A source that does not answer leaves
 // its part out and says so in the error; the rest is still read.
 func (f Fuentes) Recoger(ctx context.Context, now time.Time) (Senales, error) {
-	s := Senales{Ahora: now}
+	s := Senales{Ahora: now, AvisoDiscoPct: DiscoAvisoPct}
 	var errs []error
+	if f.AvisoDisco != nil {
+		if pct, err := f.AvisoDisco(ctx); err != nil {
+			errs = append(errs, fmt.Errorf("the disk's warning: %w", err))
+		} else {
+			s.AvisoDiscoPct = pct
+		}
+	}
 	nodes, err := f.Kube.CoreV1().Nodes().List(ctx, metav1.ListOptions{})
 	if err != nil {
 		return s, fmt.Errorf("nodes: %w", err)

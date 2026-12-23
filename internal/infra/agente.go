@@ -90,6 +90,17 @@ func (a *Agente) Mirar(ctx context.Context) error {
 		_ = a.Store.MarcarMiradaInfra(ctx, now, errRecoger.Error())
 		return errRecoger // without the nodes it saw nothing: keep what it had
 	}
+	antes, err := a.Store.HallazgosInfra(ctx)
+	if err != nil {
+		a.mu.Unlock()
+		return err
+	}
+	s.ConAvisoDisco = map[string]bool{}
+	for _, h := range antes {
+		if h.Tipo == TipoDisco {
+			s.ConAvisoDisco[h.Nodo] = true
+		}
+	}
 	vistos := Revisar(s)
 	if err := a.Store.GuardarMiradaInfra(ctx, vistos, now); err != nil {
 		a.mu.Unlock()

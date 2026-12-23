@@ -96,6 +96,48 @@ func TestAgenteInfra(t *testing.T) {
 	}
 }
 
+// A disk running out of room waits in «Para usted» in every mode, for the
+// administrators only, until it is set aside.
+func TestDiscoParaUsted(t *testing.T) {
+	e := newEnv(t, true)
+	ctx := context.Background()
+	if err := e.store.SetMember(ctx, store.DefaultOrg, "colabora-disco", store.MemberCollaborator, "p0dxD"); err != nil {
+		t.Fatal(err)
+	}
+	e.s.Infra = &infra.Agente{Store: e.store}
+	h := store.HallazgoInfra{Clave: "disco/nodo-disco", Tipo: infra.TipoDisco, Nodo: "nodo-disco", Datos: map[string]any{"librePct": 18, "aviso": 20}}
+	nada := store.HallazgoInfra{Clave: "nodo/nodo-caido", Tipo: infra.TipoNodo, Nodo: "nodo-caido", Datos: map[string]any{}}
+	if err := e.store.GuardarMiradaInfra(ctx, []store.HallazgoInfra{h, nada}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	ve := func(quien string) []store.HallazgoInfra {
+		t.Helper()
+		var p Portada
+		_, body := e.do(t, "GET", "/api/ruta/portada", "", e.session(t, quien), nil)
+		if err := json.Unmarshal([]byte(body), &p); err != nil {
+			t.Fatalf("%v: %s", err, body)
+		}
+		return p.Infra
+	}
+	for _, modo := range store.InfraModos {
+		if _, err := e.store.SetModoInfra(ctx, modo, "p0dxD"); err != nil {
+			t.Fatal(err)
+		}
+		if got := ve("p0dxD"); len(got) != 1 || got[0].Nodo != "nodo-disco" {
+			t.Fatalf("%s: %+v", modo, got)
+		}
+	}
+	if got := ve("colabora-disco"); len(got) != 0 {
+		t.Fatalf("a collaborator: %+v", got)
+	}
+	if err := e.store.NoAhoraInfra(ctx, ve("p0dxD")[0].ID, time.Now().Add(infra.NoAhora), "p0dxD"); err != nil {
+		t.Fatal(err)
+	}
+	if got := ve("p0dxD"); len(got) != 0 {
+		t.Fatalf("set aside: %+v", got)
+	}
+}
+
 // The store keeps one open finding per clave across looks, closes what a
 // look no longer sees, and lists what was done, the newest first.
 func TestGuardarMiradaInfra(t *testing.T) {

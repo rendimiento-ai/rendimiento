@@ -107,3 +107,26 @@ func TestServicio(t *testing.T) {
 		}
 	}
 }
+
+// A disk warns once at the percent the caches' cleaning starts at, says so,
+// and becomes the other finding under 15 %: always one, with one clave.
+func TestRevisarAvisoDisco(t *testing.T) {
+	con := func(libre int64, abierto bool) []store.HallazgoInfra {
+		return Revisar(Senales{Ahora: time.Now(), AvisoDiscoPct: 20, ConAvisoDisco: map[string]bool{"nodo-a": abierto},
+			Nodos: []Nodo{{Nombre: "nodo-a", Listo: true, DiscoTotal: i64(100 * gib), DiscoLibre: i64(libre * gib), Presion: []string{"DiskPressure"}}}})
+	}
+	for _, c := range []struct {
+		libre    int64
+		abierto  bool
+		hay      bool
+		aviso    any
+		pressure bool // DiskPressure on its own card
+	}{{20, false, false, nil, true}, {19, false, true, 20, true}, {21, true, true, 20, true}, {22, true, false, nil, true}, {15, true, true, 20, true}, {14, true, true, nil, false}} {
+		got := porClave(con(c.libre, c.abierto))
+		h, hay := got["disco/nodo-a"]
+		_, presion := got["presion/nodo-a"]
+		if hay != c.hay || h.Datos["aviso"] != c.aviso || presion != c.pressure {
+			t.Errorf("%d %% free (open %v): %+v", c.libre, c.abierto, got)
+		}
+	}
+}
