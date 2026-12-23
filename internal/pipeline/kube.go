@@ -134,6 +134,13 @@ type KubeExecutor struct {
 	cargaMu sync.Mutex
 	carga   map[string]int
 
+	// podaMu guards which daemons have builds of this process (by name), and
+	// which are having their cache pruned, each closed when its prune ends
+	// (poda_buildkit.go).
+	podaMu     sync.Mutex
+	construyen map[string]int
+	podando    map[string]chan struct{}
+
 	// Log, when set, gets a warning for each step run again because the
 	// cluster stumbled under it (tropiezos.go): the Problems page shows it.
 	Log *slog.Logger
@@ -319,6 +326,11 @@ func (k *KubeExecutor) ejecutar(ctx context.Context, runID string, src Source, s
 		var soltar func()
 		buildkit, daemon, soltar = k.buildkitFor(ctx, step.Target)
 		defer soltar()
+		salir, err := k.entrarBuildkit(ctx, w, buildkit)
+		if err != nil {
+			return fail("%v", err)
+		}
+		defer salir()
 		if daemon != "" {
 			fmt.Fprintf(w, "rendimiento: building on %s\n", daemon)
 		} else if k.BuildkitPool != "" {
@@ -326,6 +338,11 @@ func (k *KubeExecutor) ejecutar(ctx context.Context, runID string, src Source, s
 		}
 		// A node «a ratos» that is on builds the other architecture's half.
 		if addr, otro := k.esperarOtro(ctx, w, step.Target); addr != "" {
+			salir, err := k.entrarBuildkit(ctx, w, addr)
+			if err != nil {
+				return fail("%v", err)
+			}
+			defer salir()
 			step.otroBuildkit, otroAddr = addr, addr
 			fmt.Fprintf(w, "rendimiento: building the %s half on %s, a node «a ratos»\n", archOtra(archPrincipal), otro)
 		}
@@ -771,6 +788,16 @@ func (k *KubeExecutor) buildkitFor(ctx context.Context, key string) (string, str
 		if len(on) > 0 {
 			srvs = on
 		}
+	}
+	// One whose cache is being pruned is left out too, while another is there.
+	var libres []*net.SRV
+	for _, s := range srvs {
+		if !k.sePoda(nombreDemonio(s.Target)) {
+			libres = append(libres, s)
+		}
+	}
+	if len(libres) > 0 {
+		srvs = libres
 	}
 	hosts := make([]string, len(srvs))
 	for i, s := range srvs {

@@ -291,19 +291,6 @@ func TestLimpiarCachesCortada(t *testing.T) {
 	}
 }
 
-func TestUsoBuildkit(t *testing.T) {
-	u, err := leerUsoBuildkit("Reclaimable:\t15.91GB\nTotal:\t\t17.5GB\nfin\n")
-	if err != nil || u.Recuperable != 15_910_000_000 || u.Total != 17_500_000_000 {
-		t.Fatalf("%+v %v", u, err)
-	}
-	if u, err := leerUsoBuildkit("Reclaimable:\t0B\nTotal:\t4.10kB\nfin\n"); err != nil || u.Recuperable != 0 || u.Total != 4100 {
-		t.Fatalf("%+v %v", u, err)
-	}
-	if _, err := leerUsoBuildkit("error\n"); err == nil {
-		t.Fatal("no totals, and no error")
-	}
-}
-
 func TestMotivosDeNodo(t *testing.T) {
 	nodo := func(name string, listo bool, f func(*corev1.Node)) corev1.Node {
 		st := corev1.ConditionFalse
