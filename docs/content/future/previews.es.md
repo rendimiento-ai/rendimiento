@@ -66,6 +66,24 @@ previews:
 
 Cada medición se guarda 90 días: la ruta, el tiempo de la mitad de sus respuestas (p50) y el de 95 de cada 100 (p95), los errores, las peticiones, la solicitud, el commit y la hora. En una computadora no se mide nada.
 
+## Qué tan fácil es de usar {#usability}
+
+Una aplicación con [pruebas propias](../guide/spec.md) puede nombrar hasta 5 de sus páginas, y la copia de cada solicitud dice qué es difícil de usar en ellas que la rama principal no tenía:
+
+```yaml
+previews:
+  usability: [/, /pagar]
+```
+
+**Solo informa**, como la velocidad: nada de esto detiene una ejecución ni una integración.
+
+- **Cómo mira.** Después de las pruebas propias de la aplicación, el navegador de la imagen de las pruebas abre cada página en la copia como un teléfono (390 px de ancho) y como una computadora (1280 px). Nunca hace clic, escribe ni inicia sesión, y no recibe los secretos de las pruebas. Una página que lo manda a otra parte de la copia, por ejemplo a iniciar sesión, se revisa donde terminó, y la tarjeta lo dice. La imagen necesita Playwright para Node con Chromium.
+- **Qué busca.** Una página más ancha que la pantalla; en un teléfono, botones y enlaces de menos de 44 × 44 px (no un enlace dentro de una oración); controles sin nombre, que un lector de pantalla no puede decir; texto que casi no se distingue de su fondo (un contraste menor que 4.5, o que 3 si es texto grande); y letras de menos de 12 px. El texto sobre una imagen o un degradado no se juzga. No dice si la página se entiende: para eso hace falta una persona.
+- **Solo lo nuevo.** Las mismas páginas de la versión publicada se abren una vez por versión, en la misma copia corta en que se mide su velocidad. Lo que ya tenía solo se cuenta. Mientras no se haya revisado, la tarjeta dice que aún no se sabe qué es nuevo.
+- **Dónde.** En la tarjeta de la copia, en la [pestaña Caminos](../guide/caminos.md#live-copies), con **Ver dónde**: una imagen de la página (sus primeros 3000 px) con un número en cada cosa. El comentario de la solicitud lista las primeras 8. El siguiente envío revisa otra vez.
+
+La última revisión de cada solicitud, con sus imágenes, se guarda 30 días. Una imagen muestra lo que muestra la copia, a quien puede ver la aplicación: datos de ejemplo, nunca los de producción.
+
 ## Cuándo se borran {#when-deleted}
 
 - Al **cerrar o integrar** la solicitud, de inmediato (el espacio de nombres y el registro DNS).

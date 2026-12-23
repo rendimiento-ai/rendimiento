@@ -127,6 +127,44 @@ export interface CopiaSpeed {
   minMain: number;
 }
 
+/** One thing hard to use, and where it is on its page (px). wide: past the screen; small: for a finger; name: it has none; contrast: has/needs; tiny: its letters. */
+export interface CopiaFinding {
+  rule: "wide" | "small" | "name" | "contrast" | "tiny";
+  what: string;
+  detail?: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** A page of a copy at one width: findings are only the new ones when the default branch's is known. */
+export interface CopiaUsablePage {
+  path: string;
+  width: number;
+  findings: CopiaFinding[] | null;
+  old: number; // those the default branch has too
+  known: boolean;
+  new?: boolean; // the default branch does not have this page
+  ended?: string; // where it ended, when it is another page
+  error?: string; // why it could not be looked at: timeout, away, no answer or HTTP 500
+  height?: number; // of its picture
+  picture?: boolean;
+}
+
+/** What is hard to use on the app's previews.usability pages in a copy. It only informs. */
+export interface CopiaUsability {
+  pending?: boolean;
+  pages?: CopiaUsablePage[];
+  note?: string; // why it was not looked at
+  mainNote?: string; // why the default branch was not
+  look?: number; // of its pictures
+}
+
+/** The picture (JPEG) of a page of a copy. */
+export const capturaURL = (app: string, pull: number, look: number, path: string, width: number) =>
+  `/api/apps/${encodeURIComponent(app)}/copias/${pull}/capturas/${look}?width=${width}&path=${encodeURIComponent(path)}`;
+
 /** Where a memory was read: what the pods use, what they ask for, or both among several copies. */
 export type MemoryFrom = "usage" | "requests" | "mixed";
 
@@ -146,6 +184,7 @@ export interface CopiaLive {
   message?: string;
   tests?: CopiaTests;
   speed?: CopiaSpeed;
+  usability?: CopiaUsability;
   dry?: CopiaDry;
   memoryMiB: number;
   memoryFrom?: MemoryFrom;

@@ -1650,6 +1650,13 @@ body { background-image: var(--bg-image); background-attachment: fixed; min-heig
 .copias-velocidad ul { margin: 2px 0; padding-left: 18px; }
 .copias-velocidad .lenta { font-weight: 600; }
 .copias-velocidad .lenta .muted { font-weight: 400; }
+.copias-usabilidad { overflow-wrap: anywhere; }
+.copias-usabilidad ul, .copias-usabilidad ol { margin: 2px 0; padding-left: 20px; }
+.copias-usabilidad summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; font-weight: 600; text-decoration: underline; }
+.copias-foto { position: relative; width: 100%; overflow: hidden; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+.copias-foto img { display: block; width: 100%; height: 100%; }
+.copias-foto .hallazgo { position: absolute; box-sizing: border-box; min-width: 8px; min-height: 8px; border: 2px solid #b00020; }
+.copias-foto .hallazgo b { position: absolute; top: -2px; left: -2px; min-width: 16px; padding: 0 3px; background: #b00020; color: #fff; font-size: 12px; line-height: 16px; text-align: center; }
 .copias-acciones { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 4px; }
 .copias-acciones .et-boton { min-height: 44px; }
 .copias-acciones .et-menu { margin-left: auto; }

@@ -111,6 +111,9 @@ type CopiaLive struct {
 	// Speed is how long the app's paths take in it, beside the default
 	// branch's (nil: the app names none).
 	Speed *CopiaSpeed `json:"speed,omitempty"`
+	// Usability is what is hard to use on its pages that the default
+	// branch's do not have (nil: the app names no pages).
+	Usability *CopiaUsability `json:"usability,omitempty"`
 	// Dry is what its run checked en seco against it (nil: nothing).
 	Dry        *CopiaDry  `json:"dry,omitempty"`
 	MemoryMiB  int64      `json:"memoryMiB"`
@@ -286,6 +289,10 @@ func (p *Platform) copiaLive(ctx context.Context, app *store.App, c copia, row s
 		v.Speed = p.speedOf(ctx, app.ID, c.Number, v.Run)
 		if v.Speed == nil && len(app.Spec.Previews.SpeedPaths()) > 0 {
 			v.Speed = &CopiaSpeed{Pending: true, MinMain: velocidad.MinMain}
+		}
+		v.Usability = p.usabilityOf(ctx, app.ID, c.Number, v.Run)
+		if v.Usability == nil && len(app.Spec.Previews.UsabilityPaths()) > 0 {
+			v.Usability = &CopiaUsability{Pending: true}
 		}
 	}
 	if v.Short {
@@ -569,7 +576,7 @@ func (p *Platform) ExtendCopy(ctx context.Context, app *store.App, number int, w
 			if row, err := p.Store.LiveCopia(ctx, app.ID, number, 0); err == nil {
 				body += copyTestsSection(row)
 			}
-			if text := speedSection(p.speedOf(ctx, app.ID, number, run.ID), app.DefaultBranch); text != "" {
+			if text := p.medidoSection(ctx, app, number, run.ID); text != "" {
 				body += "\n\n" + text
 			}
 			if _, err := p.repos(app).Comment(ctx, app.InstallationID, app.Repo, number, c.CommentID, inForjaWords(app, body)); err != nil {

@@ -1279,7 +1279,7 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 			p.dryRun(runCtx, app, run, sp, branchChanged, runImages(sp, append(toRun, keptSteps...), results, reuse), deps)
 		}
 		if testsEnSeco {
-			p.medirTrasEnSeco(ctx, app, run, sp)
+			p.medirTrasEnSeco(ctx, app, run, sp, runImages(sp, append(toRun, keptSteps...), results, reuse))
 		}
 		// What of the change no step looked at: the run is not merged by
 		// itself, and its check asks a person.

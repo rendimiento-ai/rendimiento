@@ -66,6 +66,24 @@ previews:
 
 Each measurement is kept for 90 days: the path, half of its answers' time (p50), 95 of 100 answers' (p95), the errors, the requests, the pull request, the commit and the time. On a computer nothing is measured.
 
+## How easy it is to use {#usability}
+
+An app with [tests of its own](../guide/spec.md) can name up to 5 of its pages, and each pull request's copy says what is hard to use on them that the default branch did not have:
+
+```yaml
+previews:
+  usability: [/, /checkout]
+```
+
+**It only informs**, like the speed: nothing here stops a run or a merge.
+
+- **How it looks.** After the app's own tests, the browser of the tests' image opens each page in the copy as a phone (390 px wide) and as a computer (1280 px). It never clicks, types or signs in, and it does not get the tests' secrets. A page that sends it somewhere else in the copy, a sign-in for example, is looked at where it ended, and the card says so. The image needs Playwright for Node with Chromium.
+- **What it looks for.** A page wider than the screen; on a phone, buttons and links under 44 × 44 px (not a link inside a sentence); controls with no name, which a screen reader cannot say; text that hardly stands out from what is behind it (a contrast under 4.5, or 3 for large text); and letters under 12 px. Text over a picture or a gradient is not judged. It does not say whether the page is easy to understand: that takes a person.
+- **Only what is new.** The same pages of the published release are opened once per release, in the same short copy its speed is measured in. What it already had is only counted. Until it was looked at, the card says that what is new is not known yet.
+- **Where.** On the copy's card in the [Roads tab](../guide/caminos.md#live-copies), with **See where**: a picture of the page (its first 3000 px) with a number on each thing. The pull request's comment lists the first 8. The next push looks again.
+
+The last look at each pull request, with its pictures, is kept for 30 days. A picture shows what the copy shows, to whoever can see the app: sample data, never production's.
+
 ## When they are deleted {#when-deleted}
 
 - On **closing or merging** the pull request, at once (the namespace and the DNS record).

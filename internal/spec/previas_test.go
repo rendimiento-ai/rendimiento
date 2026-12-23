@@ -22,6 +22,9 @@ func TestPreviewsValidate(t *testing.T) {
 		base + "previews: {speed: [\"/a b\"]}":                                            "must be a path of the app",
 		base + "previews: {speed: [/a, /a]}":                                              "/a twice",
 		base + "previews: {speed: [/a, /b, /c, /d, /e, /f]}":                              "up to 5 paths",
+		base + "previews: {usability: [/]}":                                               "needs tests",
+		base + "previews: {usability: [\"//otra.example.com/a\"]}":                        "previews.usability \"//otra.example.com/a\" must be a path of the app",
+		base + "previews: {usability: [/a, /a]}":                                          "previews.usability has /a twice",
 		"tasks:\n  - name: test\n    image: node:22\n    command: npm test\npreviews: {}": "need a service with a port or a domain",
 	} {
 		if _, err := Parse([]byte(in)); err == nil || !strings.Contains(err.Error(), want) {

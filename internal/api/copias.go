@@ -20,6 +20,7 @@ import (
 // copiasRoutes adds the copies' routes.
 func (s *Server) copiasRoutes(r *rutas) {
 	r.auth(store.MemberGuest, "GET /api/apps/{app}/copias", s.appCopias)
+	r.auth(store.MemberGuest, "GET /api/apps/{app}/copias/{n}/capturas/{look}", s.capturaCopia)
 	r.auth(store.MemberCollaborator, "POST /api/apps/{app}/copias/{n}/rehacer", s.rehacerCopia)
 	r.auth(store.MemberCollaborator, "POST /api/apps/{app}/copias/{n}/extender", s.extenderCopia)
 	r.auth(store.MemberCollaborator, "DELETE /api/apps/{app}/copias/{n}", s.borrarCopia)
@@ -52,6 +53,36 @@ func (s *Server) copiaTarget(w http.ResponseWriter, r *http.Request) (*store.App
 		return nil, 0
 	}
 	return a, n
+}
+
+// capturaCopia is the picture of a page of a copy, where what is hard to
+// use on it is marked (previews.usability).
+func (s *Server) capturaCopia(w http.ResponseWriter, r *http.Request, _ string) {
+	a, n := s.copiaTarget(w, r)
+	if a == nil {
+		return
+	}
+	look, err := strconv.ParseInt(r.PathValue("look"), 10, 64)
+	width, werr := strconv.Atoi(r.URL.Query().Get("width"))
+	if err != nil || werr != nil {
+		httpError(w, http.StatusBadRequest, i18n.M("bad picture"))
+		return
+	}
+	jpg, err := s.Store.Captura(r.Context(), a.ID, n, look, r.URL.Query().Get("path"), width)
+	if errors.Is(err, store.ErrNotFound) {
+		httpError(w, http.StatusNotFound, i18n.M("this picture is no longer kept"))
+		return
+	}
+	if err != nil {
+		httpError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	// A look never changes: another push makes another one.
+	h := w.Header()
+	h.Set("Content-Type", "image/jpeg")
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Cache-Control", "private, max-age=86400, immutable")
+	_, _ = w.Write(jpg)
 }
 
 // copiaError answers an action on a copy that failed.
