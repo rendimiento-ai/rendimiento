@@ -251,6 +251,10 @@ func TestPreviewRunsTheAppsTests(t *testing.T) {
 	pr.Number, pr.State = 3, "open"
 	pr.Head.Ref, pr.Base.Ref = "con-pruebas", "main"
 	fake.recent = []forja.Change{pr}
+	// setup's sweep may have asked for the pull requests before this one was there.
+	p.branchPullsCache.mu.Lock()
+	delete(p.branchPullsCache.byApp, app.ID)
+	p.branchPullsCache.mu.Unlock()
 	p.Verify.Rollout = func(context.Context, string, int64) (RolloutState, string, error) { return RolloutHealthy, "", nil }
 	var ran spec.Task
 	var where string
