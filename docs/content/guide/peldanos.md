@@ -83,7 +83,7 @@ A run that asked for a step names who asked for it, and a retry runs it again.
 
 ## Where to see it {#where-to-see-it}
 
-- **A run** shows the ladder: the four rungs, the one the branch reached, what waits for each rung above and what runs on request, with **Run now** beside each.
+- **A run** shows the ladder: the four rungs, the one the branch reached, what waits for each rung above and what runs on request, with **Run now** beside each. It shows only when a step runs from a rung above «Every push» or on request; when all of them run on every push there is nothing to climb, and it stays away.
 - **Settings → Rungs** lists every step with its mode and the rung it runs from, as the default branch's `rendimiento.yaml` says, or as set there with **Apply** ([Suggestions](#suggestions)), which wins until someone presses **Take it off**. Under it are the suggestions, the olfato and the simulator.
 - **A run that finished** says how much machine time it took against running every step: a step that did not run (it waited, was on request, was skipped or reused its image) counts at its median.
 

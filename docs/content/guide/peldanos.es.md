@@ -83,7 +83,7 @@ Una ejecución con un paso pedido dice quién lo pidió, y un reintento lo vuelv
 
 ## Dónde se ve {#where-to-see-it}
 
-- **Una ejecución** muestra la escalera: los cuatro peldaños, al que llegó la rama, lo que espera a cada peldaño de arriba y lo que corre a pedido, con **Correr ahora** junto a cada paso.
+- **Una ejecución** muestra la escalera: los cuatro peldaños, al que llegó la rama, lo que espera a cada peldaño de arriba y lo que corre a pedido, con **Correr ahora** junto a cada paso. Solo sale cuando un paso espera un peldaño más arriba que «Cada envío» o corre a pedido; si todos corren en cada envío, no hay nada que subir y no se muestra.
 - **Configuración → Peldaños** lista cada paso con su modo y el peldaño desde el que corre, según el `rendimiento.yaml` de la rama principal, o según se puso ahí con **Aplicar** ([Sugerencias](#suggestions)), que manda hasta que alguien presiona **Quitar**. Debajo están las sugerencias, el olfato y el simulador.
 - **Una ejecución que terminó** dice cuánto tiempo de máquina tomó contra correr todos los pasos: un paso que no corrió (esperó, era a pedido, se omitió o reusó su imagen) cuenta con su mediana.
 

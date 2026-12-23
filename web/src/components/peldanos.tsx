@@ -19,16 +19,22 @@ export function rungName(n: number): string {
   return r ? t(RUNG_NAMES[r]) : "";
 }
 
+/** Whether a rung changes what this branch's run does: a step runs from «In review» or «Ready to integrate», or on request. */
+function usaPeldanos(run: Run): boolean {
+  return !!run.listaPor || !!run.olfato?.length || (run.steps ?? []).some((s) => s.aPedido || s.desde === 2 || s.desde === 3);
+}
+
 /**
  * The ladder of a run: four rungs, those reached filled in, and under it what waits for each rung above and what runs
  * on request. Shown only on a run that knows its rung (runs from before the rungs have none) and that is not a deploy
- * of the default branch (there every rung is reached). On a branch's run that passed, people who can merge the app
+ * of the default branch (there every rung is reached), and only when a rung changes something: in an app whose steps
+ * all run on every push, four rungs of which one is ever filled in say nothing and look unfinished. On a branch's run that passed, people who can merge the app
  * (collaborators and administrators) run a waiting step now, or climb the branch to «Ready to integrate» (encargo 173).
  */
 export function Escalera({ run, app, onChange }: { run: Run; app?: App; onChange?: (r: Run) => void }) {
   const [busy, setBusy] = useState("");
   const p = run.peldano ?? 0;
-  if (p <= 0 || run.deploy) return null;
+  if (p <= 0 || run.deploy || !usaPeldanos(run)) return null;
   const esperan = new Map<number, string[]>();
   const aPedido: string[] = [];
   for (const s of run.steps ?? []) {
