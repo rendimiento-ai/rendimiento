@@ -48,6 +48,7 @@ The Ruta opens on **For you** (*Para usted*): how many things wait for your word
 | **Decide** | an entry tagged `por-decidir`: a decision only a person makes | opens it |
 | **Rate** | a known failure the diagnostician wrote with a stronger model, still *sin confirmar* | the run, to say whether it was right |
 | **Do it yourself** | a to-do tagged `para-usted`, or with your login (as agents mark what only you can do: an account only you have, a key only you hold) | opens its steps |
+| **Running out of disk** | the infrastructure agent saw a node's disk short of room (for the platform's administrators) | the node's [disk and caches](../environment/deploy.md#ci-caches) |
 | **Nobody answered** | a person's comment on an agent's work no agent has answered yet | the thread |
 
 Agents learn the two tags from `ruta_anotar`: `por-decidir` when an entry waits for a person's word, `para-usted` (or the person's login) when only a person can do it. **Meanwhile** counts what goes on by itself: encargos in agents' hands, to-dos for later, what was done today (encargos delivered and to-dos ticked) and new stories in lo vivido, each a link to where it is.

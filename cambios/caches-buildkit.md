@@ -1,0 +1,3 @@
+- **CI caches:** an administrator can clean a BuildKit daemon's cache from its node's page or from Capacity, seeing first how much would go. What is in use or was used in the last 24 hours stays, and a daemon that is building is never cleaned; builds go elsewhere, or wait, meanwhile.
+- **CI caches:** the maintenance (still off until you turn it on) also cleans BuildKit's cache when the node's own caches are not enough, and takes an optional size limit in GiB; empty is no limit, as before.
+- **Infrastructure agent:** it warns when a disk falls under the percent the caches' cleaning starts at (20 % free), before the 15 % at which tests stop going there, on its card and in the Ruta's «For you»: which node, how much is left and what to do.
