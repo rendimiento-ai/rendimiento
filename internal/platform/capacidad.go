@@ -58,6 +58,7 @@ type CapacityHolder struct {
 	apartado   map[string][2]int64
 	busyPct    int
 	disco      atomic.Pointer[map[string]float64]
+	discoTotal atomic.Pointer[map[string]int64]
 	discoVisto time.Time
 	visto      map[string]bool // nodes «a ratos»: on at the last measure
 }
@@ -334,6 +335,16 @@ func (h *CapacityHolder) Disco(node string) (float64, bool) {
 	return 0, false
 }
 
+// DiscoTotal is the size of the node's root disk at the last measure; false
+// when it is not known.
+func (h *CapacityHolder) DiscoTotal(node string) (int64, bool) {
+	if d := h.discoTotal.Load(); d != nil {
+		t, ok := (*d)[node]
+		return t, ok
+	}
+	return 0, false
+}
+
 // medirDisco reads each node's root filesystem from node-exporter's numbers
 // in MetricsURL, matched to the node by its internal IP. A failed read
 // keeps the last one.
@@ -350,18 +361,19 @@ func (h *CapacityHolder) medirDisco(ctx context.Context, nodes []corev1.Node) {
 	if err != nil {
 		return
 	}
-	out := map[string]float64{}
+	out, totales := map[string]float64{}, map[string]int64{}
 	for _, n := range nodes {
 		for _, a := range n.Status.Addresses {
 			if a.Type != corev1.NodeInternalIP {
 				continue
 			}
 			if t, l := tam[a.Address], libre[a.Address]; t > 0 {
-				out[n.Name] = l / t
+				out[n.Name], totales[n.Name] = l/t, int64(t)
 			}
 		}
 	}
 	h.disco.Store(&out)
+	h.discoTotal.Store(&totales)
 }
 
 // instantanea is an instant query's values by their instance's host.

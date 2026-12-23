@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -26,6 +27,9 @@ func (cachesFalsas) Nodos(context.Context) ([]corev1.Node, error) {
 }
 func (cachesFalsas) CachesEnUso(context.Context) (map[string]bool, error) {
 	return map[string]bool{"cache-usada": true}, nil
+}
+func (cachesFalsas) BuildkitOcupados(context.Context) (map[string]bool, error) {
+	return map[string]bool{"buildkitd-1": true}, nil
 }
 func (cachesFalsas) VolumenesCache(context.Context) ([]pipeline.VolumenCache, error) {
 	return []pipeline.VolumenCache{{Nombre: "cache-tienda-web", App: "tienda", Bytes: 10}}, nil
@@ -94,5 +98,59 @@ func TestCachesCI(t *testing.T) {
 	bs, err := e.store.ListarBitacora(ctx, store.DefaultOrg, store.FiltroBitacora{Accion: "caches/nodos/{node}/limpiar"})
 	if err != nil || len(bs) == 0 || bs[0].Quien != "p0dxD" || bs[0].Sobre["node"] != "caches-ratos" {
 		t.Fatalf("bitácora: %+v (%v)", bs, err)
+	}
+}
+
+// A BuildKit daemon's cache: an administrator asks to clean it as it was
+// last measured, not while it builds, and the limit is a number or nothing.
+func TestCachesBuildkit(t *testing.T) {
+	e := newEnv(t, true)
+	e.s.Caches = cachesFalsas{}
+	ctx := context.Background()
+	if err := e.store.SetMember(ctx, store.DefaultOrg, "colabora-buildkit", store.MemberCollaborator, "p0dxD"); err != nil {
+		t.Fatal(err)
+	}
+	admin, colabora := e.session(t, "p0dxD"), e.session(t, "colabora-buildkit")
+	at := time.Now().Add(-time.Hour).UTC().Truncate(time.Second)
+	for d, limpiable := range map[string]int64{"buildkitd-0": 40, "buildkitd-1": 40, "buildkitd-2": 0} {
+		if err := e.store.GuardarMedidaCaches(ctx, "buildkit/"+d, "nodo-"+d, pipeline.UsoBuildkit{Total: 100, Recuperable: 60, Limpiable: limpiable}, at, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ruta := func(d, que string) string { return "/api/environment/caches/buildkit/" + d + "/" + que }
+	visto := func(at time.Time) string { b, _ := json.Marshal(map[string]any{"medidaAt": at}); return string(b) }
+	for _, c := range []struct {
+		sesion               *http.Cookie
+		metodo, ruta, cuerpo string
+		quiere               int
+	}{
+		{colabora, "POST", ruta("buildkitd-0", "limpiar"), visto(at), 403},
+		{colabora, "POST", ruta("buildkitd-0", "medir"), "", 403},
+		{admin, "POST", ruta("no-hay", "limpiar"), visto(at), 404},
+		{admin, "POST", ruta("buildkitd-0", "limpiar"), visto(at.Add(-time.Hour)), 409},
+		{admin, "POST", ruta("buildkitd-1", "limpiar"), visto(at), 409}, // it builds
+		{admin, "POST", ruta("buildkitd-2", "limpiar"), visto(at), 409}, // nothing to clean
+		{admin, "POST", ruta("buildkitd-0", "limpiar"), visto(at), 200},
+		{admin, "POST", ruta("buildkitd-0", "medir"), "", 409}, // one at a time
+		{admin, "POST", ruta("buildkitd-2", "medir"), "", 200},
+		{admin, "PUT", "/api/environment/caches", `{"metaPct":25,"disparoPct":20,"topeGiB":0}`, 400},
+		{admin, "PUT", "/api/environment/caches", `{"metaPct":25,"disparoPct":20,"topeGiB":40}`, 200},
+	} {
+		if r, body := e.do(t, c.metodo, c.ruta, c.cuerpo, c.sesion, nil); r.StatusCode != c.quiere {
+			t.Errorf("%s %s %s: %d %s, want %d", c.metodo, c.ruta, c.cuerpo, r.StatusCode, body, c.quiere)
+		}
+	}
+	r, body := e.do(t, "GET", "/api/environment/caches", "", colabora, nil)
+	var v CachesView
+	if r.StatusCode != 200 || json.Unmarshal([]byte(body), &v) != nil || len(v.Buildkit) != 3 || v.BuildkitHoras != 24 || v.Ajuste.Tope() != 40<<30 {
+		t.Fatalf("%d %s", r.StatusCode, body)
+	}
+	if b := v.Buildkit; b[0].Abierta != "limpiar" || b[0].Ocupado || b[0].Limpiable != 40 || !b[1].Ocupado || b[2].Abierta != "medir" {
+		t.Fatalf("daemons: %+v", b)
+	}
+	tarea, err := e.store.TomarTareaCaches(ctx)
+	var p pipeline.PodaBuildkit
+	if err != nil || tarea.Demonio != "buildkitd-0" || json.Unmarshal(tarea.Caches, &p) != nil || !p.Antes.Equal(at.Add(-24*time.Hour)) || p.TopeBytes != 0 {
+		t.Fatalf("asked: %+v %+v (%v)", tarea, p, err)
 	}
 }

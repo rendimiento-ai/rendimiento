@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 	"time"
 
@@ -34,6 +35,11 @@ func (k *KubeExecutor) PushTestImage(ctx context.Context, image, nonce string) (
 	defer cancel()
 	addr, _, soltar := k.buildkitFor(ctx, "rendimiento-prueba")
 	defer soltar()
+	salir, err := k.entrarBuildkit(ctx, io.Discard, addr)
+	if err != nil {
+		return "", errors.New("the push did not finish within 5 minutes")
+	}
+	defer salir()
 	insecure := ""
 	if k.InsecureRegistry {
 		insecure = ",registry.insecure=true"

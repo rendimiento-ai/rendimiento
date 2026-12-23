@@ -140,9 +140,10 @@ func (s *Server) noAhoraAgenteInfra(w http.ResponseWriter, r *http.Request, logi
 	s.getAgenteInfra(w, r, login)
 }
 
-// infraEsperando are the findings whose action waits for a platform
-// administrator's yes, for «Para usted» (none for anybody else, or while
-// the agent only looks).
+// infraEsperando are the findings that wait for a platform administrator,
+// for «Para usted» (none for anybody else): an action's yes, unless the
+// agent only looks; and a disk running out of room, which only a person
+// frees, whatever the mode.
 func (s *Server) infraEsperando(r *http.Request, login string) []store.HallazgoInfra {
 	out := []store.HallazgoInfra{}
 	if s.Infra == nil {
@@ -153,7 +154,7 @@ func (s *Server) infraEsperando(r *http.Request, login string) []store.HallazgoI
 		return out
 	}
 	aj, err := s.Store.GetAjusteInfra(ctx)
-	if err != nil || aj.Modo == store.InfraMirar {
+	if err != nil {
 		return out
 	}
 	hs, err := s.Store.HallazgosInfra(ctx)
@@ -162,8 +163,11 @@ func (s *Server) infraEsperando(r *http.Request, login string) []store.HallazgoI
 	}
 	now := time.Now()
 	for _, h := range hs {
-		if h.Accion == "" || (h.NoAhoraHasta != nil && h.NoAhoraHasta.After(now)) || (h.Segura && aj.Modo == store.InfraSolo) {
-			continue // nothing to do, set aside, or it does it by itself
+		if h.NoAhoraHasta != nil && h.NoAhoraHasta.After(now) {
+			continue // set aside
+		}
+		if h.Tipo != infra.TipoDisco && (h.Accion == "" || aj.Modo == store.InfraMirar || (h.Segura && aj.Modo == store.InfraSolo)) {
+			continue // nothing to do, or it only looks, or it does it by itself
 		}
 		out = append(out, h)
 	}

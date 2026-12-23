@@ -56,7 +56,7 @@ const cache = (nombre: string, gib: number, horas: number, otros = {}) => ({ nom
 const disco = (nodo: string, librePct: number, otros = {}) => ({ nodo, guarda: false, motivos: [], librePct, deMetricas: true, total: 0, libre: 0, caches: [], ocupan: 0, recuperable: 0, restos: 0, ajenas: 0, ajenasBytes: 0, ...otros });
 /** The CI caches: a node «a ratos» under the floor, with the maintenance off, as it starts. */
 export const caches = {
-  ajuste: { encendido: false, metaPct: 25, disparoPct: 20 }, pisoPct: 15,
+  ajuste: { encendido: false, metaPct: 25, disparoPct: 20, topeGiB: null }, pisoPct: 15, buildkitHoras: 24,
   nodos: [
     disco("nodo-a", 61), disco("nodo-b", 10), disco("nodo-c", 44, { motivos: ["cordoned"] }), disco("nodo-gpu", 72, { motivos: ["busy"] }),
     disco("nodo-escritorio", 14.2, {
@@ -69,7 +69,7 @@ export const caches = {
     }),
   ],
   volumenes: [{ nombre: "cache-tienda-web", app: "tienda", bytes: 10 * GiB }, { nombre: "cache-api-clima-api", app: "api-clima", bytes: 10 * GiB }],
-  buildkit: [{ demonio: "buildkitd-a-ratos-0", nodo: "nodo-escritorio", total: 19 * GiB, recuperable: 15 * GiB, medidaAt: hace(900) }],
+  buildkit: [{ demonio: "buildkitd-a-ratos-0", nodo: "nodo-escritorio", total: 19 * GiB, recuperable: 15 * GiB, limpiable: 11 * GiB, ocupado: false, medidaAt: hace(900) }],
   tareas: [{
     id: 4, nodo: "nodo-escritorio", que: "limpiar", sola: false, por: "prueba", metaBytes: 0, estado: "hecha", pedidaAt: hace(90000), terminadaAt: hace(89900),
     resultado: { total: 220 * GiB, antes: 30 * GiB, despues: 36 * GiB, caches: [{ nombre: "cache-ida", bytes: 6 * GiB, motivo: "borrada" }, { nombre: "cache-tienda-web", bytes: 0, motivo: "en-uso" }] },

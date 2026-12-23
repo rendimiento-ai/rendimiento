@@ -435,9 +435,12 @@ Cada cosa que ve es una tarjeta con lo que vio, por qué importa y, cuando la ha
 | --- | --- | --- |
 | Un demonio de BuildKit en CrashLoopBackOff, o sin estar listo 10 minutos, en un nodo listo | sus construcciones van a los otros demonios, y sus imágenes esperan | **Reiniciarlo**: borra su pod, y su StatefulSet lo vuelve a hacer. Es seguro: su caché se queda en su volumen |
 | La memoria al 90 % o más, y los pasos de la CI ahí 3 veces los de los otros (por mediana, con 5 pasos o más en cada uno) | la CI va lenta ahí y le quita memoria a lo demás | **Ponerle la etiqueta** `rendimiento.ai/construye=no`, así la CI va a otro lado. Nunca solo |
-| Un disco raíz con menos del 15 % libre | el kubelet empieza a borrar imágenes, y las construcciones pierden su caché tibia | ninguna todavía: libere espacio ahí |
+| Un disco raíz con menos del porcentaje con que empieza la [limpieza de las cachés de CI](#ci-caches) (20 % libre) | se está llenando: todavía hay tiempo | ninguna propia: un enlace al disco y las cachés del nodo, para limpiar ahí |
+| Un disco raíz con menos del 15 % libre | el kubelet empieza a borrar imágenes, las construcciones pierden su caché tibia y un nodo «a ratos» ya no recibe pruebas con caché | el mismo enlace |
 | Un nodo que no está listo (que no sea «a ratos») | sus pods no corren | ninguna: revise que esté prendido |
 | DiskPressure, MemoryPressure o PIDPressure | no recibe pods nuevos y puede sacar algunos | ninguna |
+
+Un disco con poco espacio es una sola tarjeta, no dos: el aviso se convierte en la otra si se sigue llenando, y se cierra cuando el disco queda 2 puntos arriba del porcentaje con que avisa, así que uno que está en el borde no avisa una y otra vez. También espera en *Para usted*, en la portada de la Ruta, a los administradores de la plataforma y en todos los modos: qué nodo, cuánto queda y qué hacer. **No por ahora**, en su tarjeta, lo deja para después un día.
 
 Lo que puede hacer es uno de tres modos, que escoge un administrador:
 
@@ -503,19 +506,26 @@ Un nodo con menos del 15 % de su disco libre no recibe pruebas con caché, y lo 
 - **el disco libre de cada nodo** (de node-exporter cuando la plataforma tiene `METRICS_URL`; sin él, de la última medición) y **por qué un nodo no recibe pasos**, o no todos, con las mismas palabras de un [paso en espera](../guide/builds.md#waiting-for-a-node);
 - **las cachés de un nodo «a ratos»**, primero las menos usadas: cuánto pesa cada una, cuándo la usó una prueba por última vez, y de qué aplicación y paso es. Si ningún paso de los últimos 60 días la tiene, lo dice: su aplicación o su paso ya no están, o cambiaron de nombre;
 - **las cachés guardadas en volúmenes**, aparte: el almacenamiento decide en qué discos quedan, así que no se cuentan en ningún nodo;
-- **la caché de cada demonio de BuildKit**, lo que guarda y lo que podría soltar, como lo dice el propio demonio (`buildctl du`). Solo se muestra: BuildKit limpia con sus propias reglas (su configuración `gc`), y rendimiento todavía no borra nada de ella.
+- **la caché de cada demonio de BuildKit**, lo que guarda y lo que podría soltar, como lo dice el propio demonio (`buildctl du`), y si está construyendo. BuildKit también limpia con sus propias reglas (su configuración `gc`).
 
 La plataforma mide cada 6 horas (cada 30 minutos un nodo con poco espacio), y cuando un administrador presiona **Medir ahora**. Una medición es un pod breve en el nodo que solo lee la carpeta.
 
 **Limpiar a mano.** En la página del nodo, **Elegir qué borrar…** marca las cachés menos usadas que hacen falta para llegar a la meta. Cambie la selección, revise el total y confirme. Solo pueden los administradores de la plataforma, y la [bitácora](../architecture/security.md#the-bitacora) guarda quién lo pidió, qué se borró y cuánto recuperó el disco. Una caché que una prueba tomó mientras tanto se queda, y el resultado dice por qué.
 
+**Limpiar la caché de BuildKit.** En la página del nodo, o en **Capacidad → Caché de BuildKit**, **Ver qué se limpiaría…** dice cuánto se borraría y cuánto se queda, según la última medición (**Medir ahora** hace otra). Confirme, y el propio demonio lo borra (`buildctl prune`). Lo que está en uso se queda, y también lo que las construcciones usaron en las 24 horas antes de la medición y las capas que eso necesita. Nunca limpia un demonio que está construyendo, para rendimiento o para alguien más: el botón espera, y si una construcción llegó antes, el resultado dice que no se borró nada. Mientras se limpia un demonio, las construcciones van a los otros del grupo, o lo esperan si no hay otro. Una imagen que perdió sus capas tarda más una vez; su caché en el registro sigue ahí.
+
 **Limpiar por su cuenta.** Empieza **apagado**: la primera vez, revise qué borraría. Encendido, cuando un nodo «a ratos» baja del 20 % libre borra las cachés menos usadas hasta tener el 25 %; los dos números se cambian ahí. El margen entre ellos evita que limpie una y otra vez, y espera una hora entre dos limpiezas de un nodo. No depende de que arranque una prueba, así que un nodo que dejó de recibir pruebas recupera su espacio y las vuelve a recibir. Cuando las cachés no alcanzan, lo dice: otra cosa llena el disco.
+
+Después de las cachés del propio nodo, y en cualquier otro nodo que baje del mismo porcentaje, limpia igual el demonio de BuildKit de ese nodo, primero lo menos usado y solo hasta que el disco llegue a la meta. Para eso necesita saber el tamaño del disco: por `METRICS_URL`, o por la última medición en un nodo «a ratos».
+
+**Un límite de tamaño.** Vacío de omisión, que es sin límite. Con un número, en GiB, el mantenimiento también limpia cuando las cachés de CI de un nodo «a ratos», o la caché de un demonio de BuildKit, ocupan más que eso, aunque sobre disco: cada una se cuenta aparte. Se revisa con cada medición, y lo que está en uso o se usó hace poco se queda, así que puede pasar del límite un rato.
 
 Lo que nunca toca, ni a mano ni por su cuenta:
 
 - una caché que un paso está usando o ya apartó, o una que se usó después de medirla (ni, por su cuenta, una que se usó en la última hora);
 - nada de la carpeta que no tenga nombre de caché de CI, ni un enlace simbólico, ni una carpeta con otro disco montado adentro;
-- nada fuera de `/var/lib/rendimiento-cache`: esa carpeta es todo lo que alcanza su pod. Los volúmenes, los proyectos, los respaldos y las cachés del agente de código no están ahí.
+- lo que BuildKit tiene en uso o usó en las últimas 24 horas, ni un demonio que está construyendo;
+- nada más fuera de `/var/lib/rendimiento-cache`: esa carpeta es todo lo que alcanza su pod, y la caché de BuildKit solo la borra su propio demonio. Los volúmenes, los proyectos, los respaldos y las cachés del agente de código no están ahí.
 
 Borrar una caché solo cuesta tiempo: su siguiente prueba empieza desde cero y la vuelve a llenar. Una limpieza interrumpida (la plataforma se reinició, el nodo se apagó) no deja media caché donde una prueba la encuentre, y la siguiente la termina. Con *DiskPressure* el nodo no recibe pods nuevos, ni siquiera este: primero libere espacio ahí a mano.
 
