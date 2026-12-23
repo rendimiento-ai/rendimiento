@@ -1,0 +1,1 @@
+- **Previews:** `previews.usability` no longer calls new what only changed a number (a price, a date), nor what showed up because another finding on a page with many was fixed. The card shows a page's first 8 and the rest when asked for.

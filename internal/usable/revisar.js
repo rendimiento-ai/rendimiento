@@ -15,7 +15,7 @@ function playwright() {
 
 // Runs in the page.
 function look(phone) {
-  const MOST = 20; // findings of each rule on a page
+  const MOST = 200; // findings of each rule on a page: cutting them would make an old one look new when another is fixed
   const found = [], times = {}, seen = new Set();
   const clean = (s) => (s || "").replace(/\s+/g, " ").trim();
   const cut = (s) => (s.length > 60 ? s.slice(0, 57) + "…" : s);

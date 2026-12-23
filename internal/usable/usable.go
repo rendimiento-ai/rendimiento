@@ -10,6 +10,7 @@ import (
 	_ "embed"
 	"encoding/base64"
 	"encoding/json"
+	"regexp"
 	"strings"
 )
 
@@ -30,7 +31,7 @@ const (
 	// maxPicture is the largest picture kept (bytes), and maxFindings how
 	// many findings of a page are.
 	maxPicture  = 900 << 10
-	maxFindings = 120
+	maxFindings = 1000
 )
 
 // The rules (Finding.Rule).
@@ -119,13 +120,16 @@ type PageDiff struct {
 	New   bool `json:"new,omitempty"`
 }
 
+var numbers = regexp.MustCompile(`[0-9]+([.,:][0-9]+)*`)
+
 // key tells a finding from others on its page. A page too wide is so once,
-// whatever sticks out.
+// whatever sticks out, and a number that moved (a price, a date) is the same
+// thing.
 func (f Finding) key() string {
 	if f.Rule == Wide {
 		return Wide
 	}
-	return f.Rule + "|" + f.What
+	return f.Rule + "|" + numbers.ReplaceAllString(f.What, "0")
 }
 
 // Compare puts a copy's pages beside the default branch's. looked is

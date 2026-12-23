@@ -35,6 +35,7 @@ test("a copy's card says what is hard to use on its pages, and where", async ({ 
           { rule: "wide", what: "tabla", detail: "318", x: 8, y: 240, w: 700, h: 40 },
         ] }),
         pagina("/precios", 1280, {}),
+        pagina("/lista", 1280, { findings: Array.from({ length: 11 }, (_, i) => ({ rule: "tiny", what: `Fila ${i + 1}`, detail: "10", x: 0, y: i * 20, w: 90, h: 12 })) }),
         pagina("/cuenta", 390, { ended: "/entrar", new: true, findings: [{ rule: "name", what: "button.menu", x: 0, y: 0, w: 48, h: 48 }] }),
         pagina("/rota", 390, { error: "timeout" }),
       ] }),
@@ -55,6 +56,12 @@ test("a copy's card says what is hard to use on its pages, and where", async ({ 
   await expect(una).toContainText(es ? "Terminó en /entrar" : "It ended at /entrar");
   await expect(una).toContainText(es ? "/rota, en un teléfono: no se pudo revisar (tardó demasiado en abrir)." : "/rota, on a phone: it could not be looked at (it took too long to open).");
   await expect(una).toContainText(es ? "No impide integrar." : "It does not stop merging.");
+
+  // Many on a page: the first ones, and the rest when asked for.
+  await expect(una.getByText("«Fila 8»")).toBeVisible();
+  await expect(una.getByText("«Fila 9»")).toBeHidden();
+  await una.getByText(es ? "3 más" : "3 more").click();
+  await expect(una.getByText("«Fila 11»")).toBeVisible();
 
   // Its picture comes only when asked for, with a number on each thing.
   expect(pedidas).toBe(0);

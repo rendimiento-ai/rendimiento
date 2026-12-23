@@ -55,6 +55,12 @@ func TestCompare(t *testing.T) {
 	if d := Compare(copia, nil, false)[0]; d.Known || len(d.Findings) != 3 || d.Old != 0 {
 		t.Errorf("without the default branch: %+v", d)
 	}
+	// A price that moved is not something the branch brought.
+	hoy := []Page{{Path: "/", Width: Phone, Findings: []Finding{f(Contrast, "prev $ 1,341.54"), f(Contrast, "vs $ 9")}}}
+	ayer := []Page{{Path: "/", Width: Phone, Findings: []Finding{f(Contrast, "prev $ 98.2")}}}
+	if d := Compare(hoy, ayer, true)[0]; d.Old != 1 || len(d.Findings) != 1 || d.Findings[0].What != "vs $ 9" {
+		t.Errorf("a number that moved: %+v", d)
+	}
 	if len(copia[0].Findings) != 3 {
 		t.Error("Compare changed what it was given")
 	}

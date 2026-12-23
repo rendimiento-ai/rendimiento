@@ -243,6 +243,7 @@ export default {
   "it took too long to open": "tardó demasiado en abrir",
   "it leads out of the copy": "lleva fuera de la copia",
   "it did not open": "no abrió",
+  "{n} more": "{n} más",
   "See where": "Ver dónde",
   "The page {path} in the copy, with a number on each thing found": "La página {path} en la copia, con un número en cada cosa encontrada",
   "on a phone": "en un teléfono",
