@@ -8,6 +8,7 @@ import { Link, useLocation } from "react-router-dom";
 import { api, ApiError, timeAgo, type App, type CopiaGone, type CopiaLive, type Copias, type CopiaWhy, type MemoryFrom } from "../api";
 import { locale, t, tn } from "../i18n";
 import { pullLabel, pullURL } from "../forja";
+import { Usabilidad } from "./copia-usabilidad";
 import { Velocidad } from "./copia-velocidad";
 import { Confirmar } from "./encargos";
 import { Esqueleto, Hueso } from "./esqueleto";
@@ -213,6 +214,7 @@ function CopiaCard({ app, c, keep, extend, data, may, onChange }: { app: App; c:
       </div>
       <Pruebas c={c} />
       {c.speed && <Velocidad s={c.speed} main={app.defaultBranch} />}
+      {c.usability && <Usabilidad app={app.name} pull={pull} u={c.usability} main={app.defaultBranch} />}
       <div className="small muted">
         {[t("1 replica per service"), `${mib(c.memoryMiB)} ${memWord(c.memoryFrom)}`.trim(), data === "seed" ? t("sample data") : t("empty database")].join(" · ")}
       </div>
@@ -238,7 +240,7 @@ function CopiaCard({ app, c, keep, extend, data, may, onChange }: { app: App; c:
 
 function CopiaCorta({ app, c }: { app: App; c: CopiaLive }) {
   const h = healthOf(c.health);
-  const principal = !!c.branch && c.branch === app.defaultBranch; // the one its speed is measured on, to compare
+  const principal = !!c.branch && c.branch === app.defaultBranch; // the one the copies are compared with: its speed and its usability
   const until = c.deletesOn ? fmtHour.format(new Date(c.deletesOn)) : "";
   return (
     <article className="card copias-card corta" aria-label={principal ? t("Short copy to measure") : t("Short copy en seco of run {id}", { id: c.run ?? 0 })}>

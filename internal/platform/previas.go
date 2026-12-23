@@ -172,14 +172,14 @@ func (p *Platform) deployPreviewOf(ctx context.Context, app *store.App, run *sto
 		return // its tests, and then its speed (medirTrasEnSeco), come after
 	}
 	if sp.Tests != nil || len(sp.Previews.SpeedPaths()) > 0 {
-		// The copy's tests run once it answers, and its speed is measured
-		// after them, without holding the run up.
+		// The copy's tests run once it answers, and its speed and its
+		// usability are looked at after them, without holding the run up.
 		go func() {
 			ctx, section := context.WithoutCancel(ctx), ""
 			if sp.Tests != nil {
 				section = p.testPreview(ctx, app, run, sp, copy, images, number, commentID)
 			}
-			p.medirSolicitud(ctx, app, run, sp, number, section)
+			p.medirSolicitud(ctx, app, run, sp, number, images, section)
 		}()
 	}
 }
@@ -219,25 +219,33 @@ func (p *Platform) testPreview(ctx context.Context, app *store.App, run *store.R
 // each said, or why they said nothing. They are the copy's tests, whose
 // address is the copy's even when the app gives its own (tests.url).
 func (p *Platform) correrPruebas(ctx context.Context, app *store.App, name string, copy spec.Spec, rel *store.Release) ([]pruebas.Result, string) {
-	task := copy.Tests.Task(&copy)
+	res, ok := p.enCopia(ctx, app, name, copy, rel, copy.Tests.Task(&copy))
+	if !ok {
+		return nil, M("**Tests:** not run, this run has no image of %s.", copy.Tests.Build)
+	}
+	got, reported := pruebas.Parse(res.Log)
+	if !reported {
+		return nil, M("**Tests:** they left no report (%s).", res.Message)
+	}
+	return got, ""
+}
+
+// enCopia runs a task of the tests' image against the app's copy name (false:
+// the run has no such image).
+func (p *Platform) enCopia(ctx context.Context, app *store.App, name string, copy spec.Spec, rel *store.Release, task spec.Task) (store.ReleaseTask, bool) {
 	if u := p.copias().TestURL(copy); u != "" && copy.Tests.URL == "" {
 		task.Env["BASE_URL"] = u
 	}
 	img, ok := buildImage(rel, task.Image)
 	if !ok {
-		return nil, M("**Tests:** not run, this run has no image of %s.", copy.Tests.Build)
+		return store.ReleaseTask{}, false
 	}
 	task.Image = img
 	runTask := p.Verify.RunTask
 	if runTask == nil {
 		runTask = p.Target().Tarea
 	}
-	res := runTask(ctx, &store.App{ID: app.ID, Name: name, Repo: app.Repo, OrgID: app.OrgID, InstallationID: app.InstallationID}, rel, task)
-	got, reported := pruebas.Parse(res.Log)
-	if !reported {
-		return nil, M("**Tests:** they left no report (%s).", res.Message)
-	}
-	return got, ""
+	return runTask(ctx, &store.App{ID: app.ID, Name: name, Repo: app.Repo, OrgID: app.OrgID, InstallationID: app.InstallationID}, rel, task), true
 }
 
 // sayOnPull adds a section (the tests' results) to the pull request's

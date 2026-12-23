@@ -101,6 +101,22 @@ func (t *Tests) Task(s *Spec) Task {
 		Optional: true, Env: env, SecretEnv: t.SecretEnv, Timeout: t.Timeout, Resources: res, DryRun: t.DryRun, DryRunOn: t.DryRunOn}
 }
 
+// LookTask runs script, a program for Node, in the tests' image against the
+// app: with its address (BASE_URL) and env, and none of the tests' secrets.
+func (t *Tests) LookTask(s *Spec, name, script string, env map[string]string, timeout int) Task {
+	task := t.Task(s)
+	task.Name, task.Command, task.SecretEnv, task.Timeout = name, `node -e "$LOOK_SCRIPT"`, nil, timeout
+	task.DryRun, task.DryRunOn = false, ""
+	task.Env = map[string]string{"LOOK_SCRIPT": script}
+	if u := t.url(s); u != "" {
+		task.Env["BASE_URL"] = u
+	}
+	for k, v := range env {
+		task.Env[k] = v
+	}
+	return task
+}
+
 // Requests resolves the tests' requests and limits ("" = unset).
 func (t *Tests) Requests() Resources {
 	r := testResources

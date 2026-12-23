@@ -1,6 +1,7 @@
 package spec
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"net/url"
@@ -27,6 +28,12 @@ type Previews struct {
 	// same way. It only informs. How many requests are made is fixed.
 	// +kubebuilder:validation:MaxItems=5
 	Speed []string `json:"speed,omitempty"`
+	// Usability is the pages opened in each copy after the app's own tests,
+	// as a phone and as a computer, to say what is hard to use on them that
+	// the default branch did not have. It only informs, and needs tests:,
+	// whose image brings the browser.
+	// +kubebuilder:validation:MaxItems=5
+	Usability []string `json:"usability,omitempty"`
 }
 
 // The data a preview starts with.
@@ -41,7 +48,7 @@ const (
 	PreviewMaxKeep  = 30
 	PreviewCopies   = 3
 	PreviewMaxCopy  = 5
-	PreviewMaxSpeed = 5   // the paths of previews.speed
+	PreviewMaxSpeed = 5   // the paths of previews.speed, and of previews.usability
 	previewSpeedLen = 200 // the longest one
 )
 
@@ -52,6 +59,14 @@ func (p *Previews) SpeedPaths() []string {
 		return nil
 	}
 	return p.Speed
+}
+
+// UsabilityPaths are the pages looked at in a copy (none: it is not looked at).
+func (p *Previews) UsabilityPaths() []string {
+	if p == nil {
+		return nil
+	}
+	return p.Usability
 }
 
 // speedPath says whether path is one of the copy's own: a path from its
@@ -85,6 +100,24 @@ func (p *Previews) Copies() int {
 	return p.Max
 }
 
+// pathsOf checks a list of the app's own paths.
+func pathsOf(field string, paths []string) []error {
+	var errs []error
+	if len(paths) > PreviewMaxSpeed {
+		errs = append(errs, fmt.Errorf("%s takes up to %d paths", field, PreviewMaxSpeed))
+	}
+	seen := map[string]bool{}
+	for _, path := range paths {
+		if !speedPath(path) {
+			errs = append(errs, fmt.Errorf("%s %q must be a path of the app, like /api/prices: it starts with / and has no address, spaces or #", field, path))
+		} else if seen[path] {
+			errs = append(errs, fmt.Errorf("%s has %s twice", field, path))
+		}
+		seen[path] = true
+	}
+	return errs
+}
+
 func (p *Previews) validate(s *Spec) []error {
 	if p == nil {
 		return nil
@@ -114,17 +147,10 @@ func (p *Previews) validate(s *Spec) []error {
 	if p.Max != 0 && (p.Max < 1 || p.Max > PreviewMaxCopy) {
 		errs = append(errs, fmt.Errorf("previews.max must be 1 to %d copies", PreviewMaxCopy))
 	}
-	if len(p.Speed) > PreviewMaxSpeed {
-		errs = append(errs, fmt.Errorf("previews.speed takes up to %d paths", PreviewMaxSpeed))
-	}
-	seen := map[string]bool{}
-	for _, path := range p.Speed {
-		if !speedPath(path) {
-			errs = append(errs, fmt.Errorf("previews.speed %q must be a path of the app, like /api/prices: it starts with / and has no address, spaces or #", path))
-		} else if seen[path] {
-			errs = append(errs, fmt.Errorf("previews.speed has %s twice", path))
-		}
-		seen[path] = true
+	errs = append(errs, pathsOf("previews.speed", p.Speed)...)
+	errs = append(errs, pathsOf("previews.usability", p.Usability)...)
+	if len(p.Usability) > 0 && s.Tests == nil {
+		errs = append(errs, errors.New("previews.usability needs tests: its pages are opened with the browser in the tests' image"))
 	}
 	// A copy answers at its domain's pr-<number> host in a cluster, and at
 	// <app>-pr-<number>.localhost on a computer, where apps rarely have a

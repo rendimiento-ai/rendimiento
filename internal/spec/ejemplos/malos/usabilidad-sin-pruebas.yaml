@@ -1,0 +1,7 @@
+# error: previews.usability needs tests
+services:
+  - name: web
+    port: 3000
+    domain: tienda.example.com
+previews:
+  usability: [/]

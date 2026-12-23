@@ -10,6 +10,7 @@ import (
 
 	"github.com/rendimiento-ai/rendimiento/internal/spec"
 	"github.com/rendimiento-ai/rendimiento/internal/store"
+	"github.com/rendimiento-ai/rendimiento/internal/usable"
 	"github.com/rendimiento-ai/rendimiento/internal/velocidad"
 
 	. "github.com/rendimiento-ai/rendimiento/internal/i18n" //nolint:revive // M marks messages for people
@@ -102,44 +103,74 @@ func medidasDe(principal []store.Medicion, path string) []velocidad.Medida {
 }
 
 // medirSolicitud measures pull request number's copy, which just ran the
-// app's tests, and then the default branch, and says both in the pull
-// request's comment, after section (how its tests went).
-func (p *Platform) medirSolicitud(ctx context.Context, app *store.App, run *store.Run, sp spec.Spec, number int, section string) {
-	paths := sp.Previews.SpeedPaths()
-	if len(paths) == 0 {
+// app's tests, looks at its pages (previews.usability), and then does both
+// with the default branch, and says it all in the pull request's comment,
+// after section (how its tests went).
+func (p *Platform) medirSolicitud(ctx context.Context, app *store.App, run *store.Run, sp spec.Spec, number int, images map[string]string, section string) {
+	paths, pages := sp.Previews.SpeedPaths(), sp.Previews.UsabilityPaths()
+	if len(paths)+len(pages) == 0 {
 		return
 	}
 	log := p.Log.With("app", app.Name, "pull", number, "run", run.ID)
 	copySpec := spec.PreviewOf(sp, number)
 	c := copia{App: app.Name, Number: number}
-	medidas, why := p.medirCopia(ctx, c.name(), copySpec, run.ID, paths)
-	if !p.copiaCorre(ctx, c, run.ID) {
-		return // a newer push replaced it, or it went: what was measured is not this commit's
-	}
-	if err := p.Store.SaveVelocidad(ctx, app.ID, number, run.ID, run.SHA, medidas, why); err != nil {
-		log.Warn("speed: recording it", "err", err)
-		return
-	}
-	log.Info("speed measured", "paths", len(medidas), "why", why)
 	say := func() {
 		live, ok := p.copias().Get(ctx, app.Name, number)
 		if !ok || !p.copiaCorre(ctx, c, run.ID) {
 			return
 		}
-		if text := speedSection(p.speedOf(ctx, app.ID, number, run.ID), app.DefaultBranch); text != "" {
+		if text := p.medidoSection(ctx, app, number, run.ID); text != "" {
 			p.sayOnPull(ctx, app, run, sp, p.copias().URL(copySpec, c), number, live.CommentID, strings.TrimSpace(section+"\n\n"+text))
 		}
 	}
-	say()
-	if len(medidas) > 0 && p.medirPrincipal(ctx, app, paths, sp.Previews.Copies()) {
+	// Of the default branch, only what the copy has to be compared with.
+	var mainPaths, mainPages []string
+	if len(paths) > 0 {
+		medidas, why := p.medirCopia(ctx, c.name(), copySpec, run.ID, paths)
+		if !p.copiaCorre(ctx, c, run.ID) {
+			return // a newer push replaced it, or it went: what was measured is not this commit's
+		}
+		if err := p.Store.SaveVelocidad(ctx, app.ID, number, run.ID, run.SHA, medidas, why); err != nil {
+			log.Warn("speed: recording it", "err", err)
+		} else {
+			log.Info("speed measured", "paths", len(medidas), "why", why)
+			say()
+			if len(medidas) > 0 {
+				mainPaths = paths
+			}
+		}
+	}
+	if len(pages) > 0 {
+		seen, why := p.mirarCopia(ctx, app, c.name(), copySpec, &store.Release{Number: run.ID, SHA: run.SHA, Images: images, Spec: copySpec}, pages)
+		if !p.copiaCorre(ctx, c, run.ID) {
+			return
+		}
+		if err := p.Store.SaveMirada(ctx, app.ID, store.Mirada{Pull: number, RunID: run.ID, SHA: run.SHA, Pages: seen, Note: why}); err != nil {
+			log.Warn("usability: recording it", "err", err)
+		} else {
+			log.Info("usability looked at", "pages", len(seen), "why", why)
+			say()
+			if len(seen) > 0 {
+				mainPages = pages
+			}
+		}
+	}
+	if len(mainPaths)+len(mainPages) > 0 && p.medirPrincipal(ctx, app, mainPaths, mainPages, sp.Previews.Copies()) {
 		say()
 	}
 }
 
+// medidoSection is the comment's section of what was measured of pull
+// request number's copy when it ran run: its speed, then its usability.
+func (p *Platform) medidoSection(ctx context.Context, app *store.App, number int, run int64) string {
+	speed := speedSection(p.speedOf(ctx, app.ID, number, run), app.DefaultBranch)
+	return strings.TrimSpace(speed + "\n\n" + usabilitySection(p.usabilityOf(ctx, app.ID, number, run), app.DefaultBranch))
+}
+
 // medirTrasEnSeco measures the copy of the run's pull request when its tests
 // ran en seco, once they ended, without holding the run up.
-func (p *Platform) medirTrasEnSeco(ctx context.Context, app *store.App, run *store.Run, sp spec.Spec) {
-	if len(sp.Previews.SpeedPaths()) == 0 || p.copias() == nil {
+func (p *Platform) medirTrasEnSeco(ctx context.Context, app *store.App, run *store.Run, sp spec.Spec, images map[string]string) {
+	if len(sp.Previews.SpeedPaths())+len(sp.Previews.UsabilityPaths()) == 0 || p.copias() == nil {
 		return
 	}
 	go func() {
@@ -152,7 +183,7 @@ func (p *Platform) medirTrasEnSeco(ctx context.Context, app *store.App, run *sto
 		if row, err := p.Store.LiveCopia(ctx, app.ID, number, 0); err == nil {
 			section = strings.TrimSpace(copyTestsSection(row))
 		}
-		p.medirSolicitud(ctx, app, run, sp, number, section)
+		p.medirSolicitud(ctx, app, run, sp, number, images, section)
 	}()
 }
 
@@ -233,9 +264,10 @@ func servicioDeRuta(copySpec spec.Spec, path string) (*spec.Service, string) {
 // medirPrincipal measures paths in a short copy of the release published,
 // after its own tests, as a pull request's copy is: made for this and
 // deleted when it ends. It is not made past the app's most copies, nor more
-// than once every velocidadCada when there are enough measurements. True
-// when there is something new to say.
-func (p *Platform) medirPrincipal(ctx context.Context, app *store.App, paths []string, max int) bool {
+// than once every velocidadCada when there are enough measurements. Its
+// pages are looked at in it once for each release. True when there is
+// something new to say.
+func (p *Platform) medirPrincipal(ctx context.Context, app *store.App, paths, pages []string, max int) bool {
 	if _, busy := p.velocidad.principal.LoadOrStore(app.ID, true); busy {
 		return false
 	}
@@ -246,11 +278,29 @@ func (p *Platform) medirPrincipal(ctx context.Context, app *store.App, paths []s
 		log.Warn("speed: reading the default branch's", "err", err)
 		return false
 	}
-	if p.Dormido() || principalReciente(before, paths, time.Now()) {
+	if p.Dormido() {
+		return false
+	}
+	if len(paths) > 0 && principalReciente(before, paths, time.Now()) {
+		paths = nil
+	}
+	rel, err := p.Store.PublishedRelease(ctx, app.ID)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		log.Warn("speed: the published release", "err", err)
+		return false
+	}
+	published := err == nil && rel.RunID != nil && rel.Spec.Runs()
+	if published && len(pages) > 0 && p.miradaHecha(ctx, app.ID, *rel.RunID, pages) {
+		pages = nil
+	}
+	if len(paths)+len(pages) == 0 {
 		return false
 	}
 	var run store.Run // none until its copy is made: that try cost nothing
-	save := func(medidas []velocidad.Medida, why string) bool {
+	saveSpeed := func(medidas []velocidad.Medida, why string) bool {
+		if len(paths) == 0 {
+			return false
+		}
 		if err := p.Store.SaveVelocidad(ctx, app.ID, 0, run.ID, run.SHA, medidas, why); err != nil {
 			log.Warn("speed: recording the default branch's", "err", err)
 			return false
@@ -258,25 +308,35 @@ func (p *Platform) medirPrincipal(ctx context.Context, app *store.App, paths []s
 		log.Info("speed of the default branch measured", "paths", len(medidas), "why", why)
 		return true
 	}
-	rel, err := p.Store.PublishedRelease(ctx, app.ID)
-	switch {
-	case errors.Is(err, store.ErrNotFound) || (err == nil && (rel.RunID == nil || !rel.Spec.Runs())):
-		return save(nil, M("no release made by a run is published yet"))
-	case err != nil:
-		log.Warn("speed: the published release", "err", err)
-		return false
+	saveLook := func(seen []usable.Page, why string) bool {
+		if len(pages) == 0 {
+			return false
+		}
+		if err := p.Store.SaveMirada(ctx, app.ID, store.Mirada{RunID: run.ID, SHA: run.SHA, Pages: seen, Note: why}); err != nil {
+			log.Warn("usability: recording the default branch's", "err", err)
+			return false
+		}
+		log.Info("usability of the default branch looked at", "pages", len(seen), "why", why)
+		return true
+	}
+	fail := func(why string) bool {
+		speed, look := saveSpeed(nil, why), saveLook(nil, why)
+		return speed || look
+	}
+	if !published {
+		return fail(M("no release made by a run is published yet"))
 	}
 	copias := p.copias()
 	copies, err := copias.List(ctx, app.Name)
 	if err != nil {
-		return save(nil, M("the app's copies could not be read"))
+		return fail(M("the app's copies could not be read"))
 	}
 	if len(copies) >= max {
-		return save(nil, M("there was no room for its copy: the app already has %d of its %d copies (previews.max)", len(copies), max))
+		return fail(M("there was no room for its copy: the app already has %d of its %d copies (previews.max)", len(copies), max))
 	}
 	org, err := p.orgSlug(ctx, app.ID)
 	if err != nil {
-		return save(nil, M("the app's organization could not be read"))
+		return fail(M("the app's organization could not be read"))
 	}
 	run = store.Run{ID: *rel.RunID, SHA: rel.SHA, Branch: app.DefaultBranch}
 	c, copySpec := copia{App: app.Name, Run: run.ID}, spec.ShortCopyOf(rel.Spec, run.ID)
@@ -296,19 +356,27 @@ func (p *Platform) medirPrincipal(ctx context.Context, app *store.App, paths []s
 		}
 	}()
 	if err := copias.PutShort(ctx, app, org, copySpec, rel.Images, &run); err != nil {
-		return save(nil, M("its copy could not be made: %v", err))
+		return fail(M("its copy could not be made: %v", err))
 	}
 	if ok, why := p.waitRollout(ctx, c.name(), run.ID); !ok {
-		return save(nil, M("the copy did not become healthy: %s", why))
+		return fail(M("the copy did not become healthy: %s", why))
 	}
+	copyRel := &store.Release{Number: run.ID, SHA: run.SHA, Images: rel.Images, Spec: copySpec}
 	if copySpec.Tests != nil {
 		// What they leave (data, a warm process) is part of measuring it
 		// the same way; what they say was said when it was released.
-		if _, why := p.correrPruebas(ctx, app, c.name(), copySpec, &store.Release{Number: run.ID, SHA: run.SHA, Images: rel.Images, Spec: copySpec}); why != "" {
-			return save(nil, M("its own tests could not run first, as in the pull request's copy"))
+		if _, why := p.correrPruebas(ctx, app, c.name(), copySpec, copyRel); why != "" {
+			return fail(M("its own tests could not run first, as in the pull request's copy"))
 		}
 	}
-	return save(p.medirCopia(ctx, c.name(), copySpec, run.ID, paths))
+	speed, look := false, false
+	if len(paths) > 0 {
+		speed = saveSpeed(p.medirCopia(ctx, c.name(), copySpec, run.ID, paths))
+	}
+	if len(pages) > 0 {
+		look = saveLook(p.mirarCopia(ctx, app, c.name(), copySpec, copyRel, pages))
+	}
+	return speed || look
 }
 
 // sinPrincipal are an app's copies without the default branch's short one,

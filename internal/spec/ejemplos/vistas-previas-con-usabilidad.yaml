@@ -1,0 +1,16 @@
+# An app whose pull requests' copies are also looked at: these pages, as a phone and
+# as a computer, with the browser of its tests' image. It only informs.
+services:
+  - name: web
+    port: 3000
+    domain: tienda.example.com
+  - name: api
+    port: 8000
+    routes: [tienda.example.com/api]
+builds:
+  - name: e2e
+    path: e2e
+tests:
+  build: e2e
+previews:
+  usability: [/, "/precios?pagina=1"]

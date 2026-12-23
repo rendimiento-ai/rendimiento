@@ -128,6 +128,24 @@ func (a AgentInfra) CopiasTexto(ctx context.Context, app *store.App) (string, er
 				fmt.Fprintf(&b, "; speed not measured: %s", c.Speed.Note)
 			}
 		}
+		if u := c.Usability; u != nil {
+			for _, pg := range u.Pages {
+				if pg.Error != "" {
+					fmt.Fprintf(&b, "; usability of %s at %d px: not looked at, %s", pg.Path, pg.Width, pg.Error)
+					continue
+				}
+				fmt.Fprintf(&b, "; usability (only informs) of %s at %d px: %d new, %d the default branch has too", pg.Path, pg.Width, len(pg.Findings), pg.Old)
+				if !pg.Known {
+					b.WriteString(" (that one was not looked at yet)")
+				}
+				for _, f := range pg.Findings {
+					fmt.Fprintf(&b, "; %s <%s> %q at %d,%d %s", f.Rule, f.Tag, f.What, f.X, f.Y, f.Detail)
+				}
+			}
+			if u.Note != "" {
+				fmt.Fprintf(&b, "; usability not looked at: %s", u.Note)
+			}
+		}
 		if c.Dry != nil {
 			fmt.Fprintf(&b, "; checks en seco: %d of %d", c.Dry.Passed, c.Dry.Total)
 			if len(c.Dry.Names) > 0 {
