@@ -182,6 +182,7 @@ export interface CopiaLive {
   run?: number;
   health: string; // Healthy, Progressing, Degraded, WaitingForBuild...
   message?: string;
+  dataNote?: string; // why its sample data was not loaded
   tests?: CopiaTests;
   speed?: CopiaSpeed;
   usability?: CopiaUsability;

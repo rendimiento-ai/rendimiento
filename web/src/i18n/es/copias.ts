@@ -178,6 +178,7 @@ export default {
   "Delete it now": "Borrarla ya",
   "branch {name}": "rama {name}",
   "1 replica per service": "1 réplica por servicio",
+  "Its sample data was not loaded, so its pages may be empty: {why}. The next push tries again.": "Sus datos de muestra no se cargaron, así que sus páginas pueden estar vacías: {why}. El siguiente envío lo intenta otra vez.",
   "sample data": "datos de muestra",
   "empty database": "base vacía",
   "Delete the copy of #{n}?": "¿Borrar la copia de #{n}?",

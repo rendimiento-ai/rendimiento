@@ -1,0 +1,2 @@
+- **Previews:** `previews.data: seed` now loads its sample data; until now it was accepted and nothing ran it. The task named in `previews.seed` runs in each copy after each push, before the tests, and must have the new `stage: preview`, which never runs in CI nor in a release: an app with another stage there is told to change it. If it fails, the copy's card and the pull request's comment say why.
+- **Previews:** a copy also runs the app's pre-deploy tasks (its migrations) once it is up. Migration `20261223T1936_datos_de_copia` only adds a column.

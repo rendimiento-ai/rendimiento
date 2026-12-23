@@ -8,20 +8,24 @@ import (
 func TestPreviewsValidate(t *testing.T) {
 	base := "services:\n  - name: web\n    domain: propinas.example.com\n"
 	for in, want := range map[string]string{
-		base + "previews: {data: copy}":                                                   "never gets production's data",
-		base + "previews: {data: lots}":                                                   "must be empty or seed",
-		base + "previews: {data: seed}":                                                   "must name one of the app's tasks",
-		base + "previews: {data: seed, seed: nada}":                                       "must name one of the app's tasks",
-		base + "previews: {seed: datos}":                                                  "only used with data: seed",
-		base + "previews: {keep: 31}":                                                     "1 to 30 days",
-		base + "previews: {max: 6}":                                                       "1 to 5 copies",
-		base + "previews: {speed: [\"https://otra.example.com/precios\"]}":                "must be a path of the app",
-		base + "previews: {speed: [\"//otra.example.com/precios\"]}":                      "must be a path of the app",
-		base + "previews: {speed: [precios]}":                                             "must be a path of the app",
-		base + "previews: {speed: [\"/\\\\otra.example.com\"]}":                           "must be a path of the app",
-		base + "previews: {speed: [\"/a b\"]}":                                            "must be a path of the app",
-		base + "previews: {speed: [/a, /a]}":                                              "/a twice",
-		base + "previews: {speed: [/a, /b, /c, /d, /e, /f]}":                              "up to 5 paths",
+		base + "previews: {data: copy}":                                                            "never gets production's data",
+		base + "previews: {data: lots}":                                                            "must be empty or seed",
+		base + "previews: {data: seed}":                                                            "must name one of the app's tasks",
+		base + "previews: {data: seed, seed: nada}":                                                "must name one of the app's tasks",
+		base + "previews: {seed: datos}":                                                           "only used with data: seed",
+		base + "previews: {keep: 31}":                                                              "1 to 30 days",
+		base + "previews: {max: 6}":                                                                "1 to 5 copies",
+		base + "previews: {speed: [\"https://otra.example.com/precios\"]}":                         "must be a path of the app",
+		base + "previews: {speed: [\"//otra.example.com/precios\"]}":                               "must be a path of the app",
+		base + "previews: {speed: [precios]}":                                                      "must be a path of the app",
+		base + "previews: {speed: [\"/\\\\otra.example.com\"]}":                                    "must be a path of the app",
+		base + "previews: {speed: [\"/a b\"]}":                                                     "must be a path of the app",
+		base + "previews: {speed: [/a, /a]}":                                                       "/a twice",
+		base + "previews: {speed: [/a, /b, /c, /d, /e, /f]}":                                       "up to 5 paths",
+		base + "tasks: [{name: datos, image: a, command: b}]\npreviews: {data: seed, seed: datos}": "needs stage: preview",
+		base + "tasks: [{name: datos, stage: pre-deploy, image: a, command: b}]\npreviews: {data: seed, seed: datos}":       "needs stage: preview",
+		base + "tasks: [{name: datos, stage: preview, image: a, command: b}]\npreviews: {}":                                 "previews.seed must name it",
+		base + "tasks: [{name: datos, stage: preview, image: a, command: b, path: x}]\npreviews: {data: seed, seed: datos}": "only apply to build tasks",
 		base + "previews: {usability: [/]}":                                               "needs tests",
 		base + "previews: {usability: [\"//otra.example.com/a\"]}":                        "previews.usability \"//otra.example.com/a\" must be a path of the app",
 		base + "previews: {usability: [/a, /a]}":                                          "previews.usability has /a twice",
@@ -35,7 +39,7 @@ func TestPreviewsValidate(t *testing.T) {
 	if _, err := Parse([]byte("services:\n  - name: web\npreviews: {}")); err != nil {
 		t.Fatalf("a service without a domain: %v", err)
 	}
-	ok := base + "tasks:\n  - name: datos\n    image: node:22\n    command: npm run seed\npreviews: {data: seed, seed: datos, keep: 3, max: 2}"
+	ok := base + "tasks:\n  - name: datos\n    stage: preview\n    image: node:22\n    command: npm run seed\npreviews: {data: seed, seed: datos, keep: 3, max: 2}"
 	s, err := Parse([]byte(ok))
 	if err != nil {
 		t.Fatal(err)

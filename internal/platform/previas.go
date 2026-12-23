@@ -171,13 +171,18 @@ func (p *Platform) deployPreviewOf(ctx context.Context, app *store.App, run *sto
 	if testsEnSeco {
 		return // its tests, and then its speed (medirTrasEnSeco), come after
 	}
-	if sp.Tests != nil || len(sp.Previews.SpeedPaths()) > 0 {
+	p.datos.olvidar(PreviewName(app.Name, number)) // the copy was written again: its data too
+	tasks, seed := copyTasks(copy, sp.Previews)
+	if sp.Tests != nil || len(sp.Previews.SpeedPaths()) > 0 || len(tasks) > 0 || seed != nil {
 		// The copy's tests run once it answers, and its speed and its
 		// usability are looked at after them, without holding the run up.
 		go func() {
 			ctx, section := context.WithoutCancel(ctx), ""
 			if sp.Tests != nil {
 				section = p.testPreview(ctx, app, run, sp, copy, images, number, commentID)
+			} else if why := p.prepararCopia(ctx, app, copia{App: app.Name, Number: number}, copy, sp.Previews, &store.Release{Number: run.ID, SHA: run.SHA, Images: images, Spec: copy}); why != "" {
+				section = datosSection(why)
+				p.sayOnPull(ctx, app, run, sp, url, number, commentID, section)
 			}
 			p.medirSolicitud(ctx, app, run, sp, number, images, section)
 		}()
@@ -204,11 +209,13 @@ func (p *Platform) testPreview(ctx context.Context, app *store.App, run *store.R
 		}
 		return say(M("**Tests:** not run, the copy did not become healthy: %s.", why))
 	}
-	got, why := p.correrPruebas(ctx, app, name, copy, &store.Release{Number: run.ID, SHA: run.SHA, Images: images, Spec: copy})
+	rel := &store.Release{Number: run.ID, SHA: run.SHA, Images: images, Spec: copy}
+	datos := datosSection(p.prepararCopia(ctx, app, copia{App: app.Name, Number: number}, copy, sp.Previews, rel))
+	got, why := p.correrPruebas(ctx, app, name, copy, rel)
 	if why != "" {
-		return say(why)
+		return say(strings.TrimSpace(datos + "\n\n" + why))
 	}
-	section := say(previewTests(got))
+	section := say(strings.TrimSpace(datos + "\n\n" + previewTests(got)))
 	p.recordCopyTests(ctx, app.ID, number, got)
 	p.recordFrases(ctx, app, run, number, got)
 	log.Info("preview tested", "run", run.ID, "tests", len(got))

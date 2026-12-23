@@ -87,7 +87,7 @@ export interface AppSecurity {
 /** A live copy for each pull request, at pr-<number>.<domain> (spec.Previews); never a copy of production's data. */
 export interface Previews {
   data?: "empty" | "seed";
-  seed?: string; // the task that loads sample data, with data: seed
+  seed?: string; // the task that loads sample data, with data: seed; its stage is preview
   keep?: number; // days without a push, 1 to 30 (7)
   max?: number; // copies at once, 1 to 5 (3)
   speed?: string[]; // up to 5 paths (GET) whose time is measured in each copy; it only informs
@@ -125,8 +125,8 @@ export function isLibrary(s: Spec): boolean {
 /** A command run as a CI step (mobile builds, smoke tests, release scripts). */
 export interface Task {
   name: string;
-  /** build (a CI step, the default), pre-deploy or post-deploy. */
-  stage?: "build" | "pre-deploy" | "post-deploy";
+  /** build (a CI step, the default), pre-deploy, post-deploy, or preview: only in the app's copies, to load their sample data. */
+  stage?: "build" | "pre-deploy" | "post-deploy" | "preview";
   image?: string;
   /** Pre- and post-deploy tasks may run in a service's image and environment instead. */
   service?: string;

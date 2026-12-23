@@ -16,7 +16,8 @@ type Previews struct {
 	// or "seed" (empty, then the Seed task loads sample data). A copy of the
 	// real database is not offered: nothing real leaves production.
 	Data string `json:"data,omitempty"`
-	// Seed is the task that loads sample data, with data: seed.
+	// Seed is the task that loads sample data, with data: seed: one with
+	// stage: preview, which runs in each copy after each push.
 	Seed string `json:"seed,omitempty"`
 	// Keep is how many days a copy lives without a push (default 7, up to 30).
 	Keep int `json:"keep,omitempty"`
@@ -131,7 +132,14 @@ func (p *Previews) validate(s *Spec) []error {
 	case PreviewSeed:
 		found := false
 		for _, t := range s.Tasks {
-			found = found || t.Name == p.Seed
+			if t.Name != p.Seed {
+				continue
+			}
+			found = true
+			// Any other stage would load it where real data is, or never.
+			if !t.Preview() {
+				errs = append(errs, fmt.Errorf("previews.seed: the task %q needs stage: preview, so that its sample data is never loaded in production", t.Name))
+			}
 		}
 		if p.Seed == "" || !found {
 			errs = append(errs, fmt.Errorf("previews.seed %q must name one of the app's tasks, which loads sample data", p.Seed))

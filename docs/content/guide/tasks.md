@@ -214,6 +214,10 @@ previews:
 
 `dryRunOn` without `dryRun: true` is refused, and so is `preview` or `both` in an app without `previews:`. The run's page shows each target in a dashed section of its own: *En seco, against the published release #N*, *against the copy of pull request #N*, or *against a short copy of this branch*.
 
+## Tasks of the copies only {#preview-tasks}
+
+A task with **`stage: preview`** runs only in the app's [live copies](../future/previews.md#sample-data), to load their sample data: `previews.seed` names it. It never runs as a CI step nor in a release. It takes `service:` or `image:`, like a pre-deploy task.
+
 ## Recipes
 
 **Expo / EAS build on every mobile change:**

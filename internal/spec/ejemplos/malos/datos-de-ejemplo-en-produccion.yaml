@@ -1,0 +1,14 @@
+# error: needs stage: preview
+services:
+  - name: api
+    port: 8000
+    domain: tienda.example.com
+    needs: [postgres]
+tasks:
+  - name: datos
+    stage: pre-deploy
+    service: api
+    command: python datos_de_ejemplo.py
+previews:
+  data: seed
+  seed: datos

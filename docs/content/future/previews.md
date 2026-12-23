@@ -27,11 +27,28 @@ Three choices, in this order, one per app in `previews.data`:
 
 | `data:` | What the copy has | When to use it |
 |---|---|---|
-| `empty` (the default) | A new empty database made by the app's `needs: [postgres]`, its migrations run by the pre-deploy tasks | Almost always: nothing real can leak and it costs no space |
+| `empty` (the default) | A new empty database made by the app's `needs: [postgres]`, its migrations run by the pre-deploy tasks once the copy is up | Almost always: nothing real can leak and it costs no space |
 | `seed` | The same, then a task of the app (`previews.seed`) that loads sample data | Apps whose pages are empty without data (a tips app needs people, venues and a few tips) |
 | `copy` | A copy of the app's last nightly backup, with the columns the app lists in `previews.scrub` emptied | Only when an empty or seeded database cannot show the change; never without `scrub`, and the person turns it on in Settings |
 
 Redis (`needs: [redis]`) is always empty. Volumes are not copied. Secrets are the app's preview secrets, never production's (below).
+
+### Sample data {#sample-data}
+
+With `data: seed`, a task of the app loads what its pages need to be seen. It has a stage of its own, `preview`, so that it can never run in production:
+
+```yaml
+tasks:
+  - name: sample-data
+    stage: preview          # only in the app's copies
+    service: api            # its image and environment, with the copy's own database
+    command: python sample_data.py
+previews:
+  data: seed
+  seed: sample-data
+```
+
+It runs once the copy is up, after the pre-deploy tasks and before the app's tests, its speed, its usability and its checks en seco. It runs again on each push, over what the copy already has, so write it to be repeated: insert or update. The short copy of the published release gets the data of that release. If it fails, the copy's card and the pull request's comment say why, the tests run anyway, and the next push tries again. Write made-up data, never someone's.
 
 ## Secrets of a copy {#secrets}
 

@@ -37,18 +37,21 @@ type Copia struct {
 	TestsPassed *int       `json:"-"`
 	TestsTotal  *int       `json:"-"`
 	TestsFailed []string   `json:"-"`
-	GoneAt      *time.Time `json:"goneAt,omitempty"`
-	GoneWhy     string     `json:"why,omitempty"`
-	GoneNote    string     `json:"note,omitempty"`
-	GoneBy      string     `json:"by,omitempty"`
+	// DataNote is why its sample data was not loaded ("" when it was; nil
+	// when there was none to load, or not yet).
+	DataNote *string    `json:"-"`
+	GoneAt   *time.Time `json:"goneAt,omitempty"`
+	GoneWhy  string     `json:"why,omitempty"`
+	GoneNote string     `json:"note,omitempty"`
+	GoneBy   string     `json:"by,omitempty"`
 }
 
-const copiaCols = `id, app_id, pull, seco_run, run_id, branch, made_at, keep_until, tests_passed, tests_total, tests_failed, gone_at, gone_why, gone_note, gone_by`
+const copiaCols = `id, app_id, pull, seco_run, run_id, branch, made_at, keep_until, tests_passed, tests_total, tests_failed, datos_nota, gone_at, gone_why, gone_note, gone_by`
 
 func scanCopia(row pgx.Row) (Copia, error) {
 	var c Copia
 	err := row.Scan(&c.ID, &c.AppID, &c.Pull, &c.SecoRun, &c.RunID, &c.Branch, &c.MadeAt, &c.KeepUntil,
-		&c.TestsPassed, &c.TestsTotal, &c.TestsFailed, &c.GoneAt, &c.GoneWhy, &c.GoneNote, &c.GoneBy)
+		&c.TestsPassed, &c.TestsTotal, &c.TestsFailed, &c.DataNote, &c.GoneAt, &c.GoneWhy, &c.GoneNote, &c.GoneBy)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return c, ErrNotFound
 	}
@@ -65,6 +68,7 @@ func (s *Store) CopiaMade(ctx context.Context, appID int64, pull int, secoRun, r
 			tests_passed = CASE WHEN copias.run_id = $4 THEN copias.tests_passed END,
 			tests_total = CASE WHEN copias.run_id = $4 THEN copias.tests_total END,
 			tests_failed = CASE WHEN copias.run_id = $4 THEN copias.tests_failed ELSE '{}' END,
+			datos_nota = CASE WHEN copias.run_id = $4 THEN copias.datos_nota END,
 			run_id = $4, branch = $5`, appID, pull, secoRun, runID, branch)
 	return err
 }
@@ -84,6 +88,14 @@ func (s *Store) SetCopiaTests(ctx context.Context, appID int64, pull int, passed
 	}
 	_, err := s.pool.Exec(ctx, `UPDATE copias SET tests_passed = $3, tests_total = $4, tests_failed = $5
 		WHERE app_id = $1 AND pull = $2 AND seco_run = 0 AND gone_at IS NULL`, appID, pull, passed, total, failed)
+	return err
+}
+
+// SetCopiaDatos records whether the sample data of the copy, when it runs
+// run, was loaded: why not, or "".
+func (s *Store) SetCopiaDatos(ctx context.Context, appID int64, pull int, run int64, why string) error {
+	_, err := s.pool.Exec(ctx, `UPDATE copias SET datos_nota = $4
+		WHERE app_id = $1 AND pull = $2 AND run_id = $3 AND seco_run = 0 AND gone_at IS NULL`, appID, pull, run, why)
 	return err
 }
 
