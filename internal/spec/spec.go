@@ -160,7 +160,8 @@ type Task struct {
 	// release), "pre-deploy" (after the build, before the rollout, in the
 	// app's namespace: a failure stops the release from deploying) or
 	// "post-deploy" (after the release is live, as part of its
-	// verification: a failure rolls it back).
+	// verification: a failure rolls it back). "preview" runs only in the
+	// app's copies (previews.seed names it), never in CI nor in a release.
 	Stage string `json:"stage,omitempty"`
 	// Image runs the command in this image. Pre- and post-deploy tasks may
 	// instead name a Service: they then run in that service's new image,
@@ -231,6 +232,9 @@ const (
 	StageBuild      = "build"
 	StagePreDeploy  = "pre-deploy"
 	StagePostDeploy = "post-deploy"
+	// StagePreview is a task of the app's copies only: the one that loads
+	// their sample data (previews.seed). It never runs in production.
+	StagePreview = "preview"
 	// StageDryRun is not written in rendimiento.yaml: it marks a
 	// post-deploy task run en seco from a branch, against the published
 	// release (its Job and container are named apart).
@@ -243,9 +247,12 @@ func (t Task) PostDeploy() bool { return t.Stage == StagePostDeploy }
 // PreDeploy reports whether the task runs before the release is rolled out.
 func (t Task) PreDeploy() bool { return t.Stage == StagePreDeploy }
 
-// Deploys reports whether the task runs around a deploy (pre or post),
-// in the app's namespace, rather than as a CI step.
-func (t Task) Deploys() bool { return t.PreDeploy() || t.PostDeploy() }
+// Preview reports whether the task runs only in the app's copies.
+func (t Task) Preview() bool { return t.Stage == StagePreview }
+
+// Deploys reports whether the task runs around a deploy (pre or post) or
+// in a copy, in the app's namespace, rather than as a CI step.
+func (t Task) Deploys() bool { return t.PreDeploy() || t.PostDeploy() || t.Preview() }
 
 // SecretNames lists every secret the task reads.
 func (t Task) SecretNames() []string {
@@ -1309,7 +1316,10 @@ func (s *Spec) validateTasks() []error {
 			if t.DryRun || t.DryRunOn != "" {
 				errs = append(errs, fmt.Errorf("%s.dryRun only applies to post-deploy tasks", p))
 			}
-		case StagePreDeploy, StagePostDeploy:
+		case StagePreDeploy, StagePostDeploy, StagePreview:
+			if t.Preview() && s.Previews != nil && s.Previews.Seed != t.Name {
+				errs = append(errs, fmt.Errorf("%s: a preview task loads the sample data of the app's copies, so previews.seed must name it, with data: seed", p))
+			}
 			if (t.Image == "") == (t.Service == "") || strings.TrimSpace(t.Command) == "" {
 				errs = append(errs, fmt.Errorf("%s needs a command and exactly one of image or service", p))
 			}
@@ -1322,7 +1332,7 @@ func (s *Spec) validateTasks() []error {
 			if t.Postgres || t.Cache {
 				errs = append(errs, fmt.Errorf("%s: postgres and cache only apply to build tasks (%s tasks run in the app's place)", p, t.Stage))
 			}
-			if t.DryRun && t.PreDeploy() {
+			if t.DryRun && !t.PostDeploy() {
 				errs = append(errs, fmt.Errorf("%s.dryRun only applies to post-deploy tasks", p))
 			}
 			if t.DryRun && t.Service != "" {
@@ -1330,7 +1340,7 @@ func (s *Spec) validateTasks() []error {
 			}
 			errs = append(errs, s.validateDryOn(p, t.DryRun, t.DryRunOn)...)
 		default:
-			errs = append(errs, fmt.Errorf("%s.stage %q must be build, pre-deploy or post-deploy", p, t.Stage))
+			errs = append(errs, fmt.Errorf("%s.stage %q must be build, pre-deploy, post-deploy or preview", p, t.Stage))
 		}
 		if strings.HasPrefix(t.Path, "/") || strings.Contains(t.Path, "..") {
 			errs = append(errs, fmt.Errorf("%s.path %q must be relative to the repo root", p, t.Path))

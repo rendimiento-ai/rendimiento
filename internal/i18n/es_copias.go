@@ -75,6 +75,8 @@ var _ = textos("copias", map[string]string{
 	"**Usability** (it only informs): new and hard to use, that %s does not have: %d.":                 "**Usabilidad** (solo informa): nuevas y difíciles de usar, que %s no tiene: %d.",
 	"%s already had %d.": "%s ya tenía %d.",
 	"The copy's card in rendimiento shows where each one is. It does not stop merging.": "La tarjeta de la copia en rendimiento muestra dónde está cada una. No impide integrar.",
+	"**Sample data:** not loaded, so what this copy shows may be empty: %s.":            "**Datos de muestra:** no se cargaron, así que lo que muestra esta copia puede estar vacío: %s.",
+	"%s failed: %s":                  "%s falló: %s",
 	"bad picture":                    "imagen inválida",
 	"this picture is no longer kept": "esta imagen ya no se guarda",
 	"it took too long to open":       "tardó demasiado en abrir",

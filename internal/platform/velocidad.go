@@ -358,10 +358,14 @@ func (p *Platform) medirPrincipal(ctx context.Context, app *store.App, paths, pa
 	if err := copias.PutShort(ctx, app, org, copySpec, rel.Images, &run); err != nil {
 		return fail(M("its copy could not be made: %v", err))
 	}
+	p.datos.olvidar(c.name())
 	if ok, why := p.waitRollout(ctx, c.name(), run.ID); !ok {
 		return fail(M("the copy did not become healthy: %s", why))
 	}
 	copyRel := &store.Release{Number: run.ID, SHA: run.SHA, Images: rel.Images, Spec: copySpec}
+	if why := p.prepararCopia(ctx, app, c, copySpec, rel.Spec.Previews, copyRel); why != "" {
+		return fail(why)
+	}
 	if copySpec.Tests != nil {
 		// What they leave (data, a warm process) is part of measuring it
 		// the same way; what they say was said when it was released.

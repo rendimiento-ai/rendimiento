@@ -112,6 +112,7 @@ type Platform struct {
 	// velocidad keeps the measurements of copies from disturbing each other
 	// (velocidad.go).
 	velocidad velocidadState
+	datos     datosCopias
 	// Verify configures release verification and automatic rollback.
 	Verify VerifySettings
 	// VerifyElsewhere, in a process that does not watch releases (the CI

@@ -218,6 +218,7 @@ function CopiaCard({ app, c, keep, extend, data, may, onChange }: { app: App; c:
       <div className="small muted">
         {[t("1 replica per service"), `${mib(c.memoryMiB)} ${memWord(c.memoryFrom)}`.trim(), data === "seed" ? t("sample data") : t("empty database")].join(" · ")}
       </div>
+      {c.dataNote && <div className="small copias-mal">{t("Its sample data was not loaded, so its pages may be empty: {why}. The next push tries again.", { why: c.dataNote.replace(/\.$/, "") })}</div>}
       {c.deletesOn && <div className="small">{deletes(c, keep)}</div>}
       {(c.missingSecrets?.length ?? 0) > 0 && <div className="small copias-mal">{tn(c.missingSecrets!.length, "It does not have the secret {names}.", "It does not have the secrets {names}.", { names: c.missingSecrets!.join(", ") })}</div>}
 

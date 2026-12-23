@@ -370,6 +370,7 @@ func (p *Platform) dryOnCopy(ctx context.Context, app *store.App, run *store.Run
 			note(store.DryCopyShort, untested, M("the short copy could not be made (%v): nothing ran en seco", err))
 			return
 		}
+		p.datos.olvidar(c.name())
 		log.Info("en seco: short copy made", "copy", c.name())
 		if err := p.Store.CopiaMade(ctx, app.ID, 0, run.ID, run.ID, run.Branch); err != nil {
 			log.Warn("en seco: recording the short copy", "err", err)
@@ -406,6 +407,8 @@ func (p *Platform) dryOnCopy(ctx context.Context, app *store.App, run *store.Run
 		return
 	}
 	set(func(dc *store.DryCopy) { dc.Started = store.DryOK })
+
+	p.prepararCopia(ctx, app, c, copySpec, sp.Previews, &store.Release{Number: run.ID, SHA: run.SHA, Images: images, Spec: copySpec})
 
 	// It runs this commit: the security review looks at it from outside
 	// (seguridad_viva.go), only reading, before its checks.

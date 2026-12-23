@@ -108,6 +108,8 @@ type CopiaLive struct {
 	Message string `json:"message,omitempty"`
 	// Tests is its own tests' result against it (nil: none ran yet).
 	Tests *CopiaTests `json:"tests,omitempty"`
+	// DataNote is why its sample data was not loaded (previews.seed).
+	DataNote string `json:"dataNote,omitempty"`
 	// Speed is how long the app's paths take in it, beside the default
 	// branch's (nil: the app names none).
 	Speed *CopiaSpeed `json:"speed,omitempty"`
@@ -281,6 +283,9 @@ func (p *Platform) copiaLive(ctx context.Context, app *store.App, c copia, row s
 	}
 	if st, err := p.Target().Situacion(ctx, c.name()); err == nil && st.Status.Phase != "" {
 		v.Health, v.Message = string(st.Status.Phase), st.Status.Message
+	}
+	if row.DataNote != nil {
+		v.DataNote = *row.DataNote
 	}
 	if row.TestsTotal != nil && row.TestsPassed != nil {
 		v.Tests = &CopiaTests{Passed: *row.TestsPassed, Total: *row.TestsTotal, Failed: row.TestsFailed}

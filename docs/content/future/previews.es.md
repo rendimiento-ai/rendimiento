@@ -27,11 +27,28 @@ Tres opciones, en este orden, una por aplicación en `previews.data`:
 
 | `data:` | Qué tiene la copia | Cuándo usarla |
 |---|---|---|
-| `empty` (la predeterminada) | Una base de datos nueva y vacía hecha por el `needs: [postgres]` de la aplicación, con sus migraciones corridas por las tareas previas al despliegue | Casi siempre: nada real puede filtrarse y no ocupa espacio |
+| `empty` (la predeterminada) | Una base de datos nueva y vacía hecha por el `needs: [postgres]` de la aplicación, con sus migraciones corridas por las tareas previas al despliegue en cuanto la copia está arriba | Casi siempre: nada real puede filtrarse y no ocupa espacio |
 | `seed` | Lo mismo, y luego una tarea de la aplicación (`previews.seed`) que carga datos de ejemplo | Aplicaciones cuyas páginas están vacías sin datos (una de propinas necesita personas, lugares y algunas propinas) |
 | `copy` | Una copia del último respaldo nocturno de la aplicación, con vaciadas las columnas que la aplicación liste en `previews.scrub` | Solo cuando una base vacía o con datos de ejemplo no puede mostrar el cambio; nunca sin `scrub`, y la persona lo activa en Ajustes |
 
 Redis (`needs: [redis]`) siempre está vacío. Los volúmenes no se copian. Los secretos son los de vista previa de la aplicación, nunca los de producción (abajo).
+
+### Datos de ejemplo {#sample-data}
+
+Con `data: seed`, una tarea de la aplicación carga lo que sus páginas necesitan para verse. Tiene una etapa propia, `preview`, para que nunca pueda correr en producción:
+
+```yaml
+tasks:
+  - name: datos-de-ejemplo
+    stage: preview          # solo en las copias de la aplicación
+    service: api            # su imagen y su entorno, con la base propia de la copia
+    command: python datos_de_ejemplo.py
+previews:
+  data: seed
+  seed: datos-de-ejemplo
+```
+
+Corre en cuanto la copia está arriba, después de las tareas previas al despliegue y antes de las pruebas de la aplicación, su velocidad, su usabilidad y sus comprobaciones en seco. Corre otra vez con cada envío, sobre lo que la copia ya tiene, así que escríbala para repetirse: insertar o actualizar. La copia corta de la versión publicada recibe los datos de esa versión. Si falla, la tarjeta de la copia y el comentario de la solicitud dicen por qué, las pruebas corren de todos modos y el siguiente envío lo intenta otra vez. Escriba datos inventados, nunca los de alguien.
 
 ## Los secretos de una copia {#secrets}
 

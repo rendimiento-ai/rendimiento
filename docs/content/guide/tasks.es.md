@@ -214,6 +214,10 @@ previews:
 
 Se rechaza `dryRunOn` sin `dryRun: true`, y también `preview` o `both` en una aplicación sin `previews:`. La página de la ejecución muestra cada destino en una sección punteada propia: *En seco, contra la versión publicada #N*, *contra la copia de la solicitud #N* o *contra una copia corta de esta rama*.
 
+## Tareas solo de las copias {#preview-tasks}
+
+Una tarea con **`stage: preview`** corre solo en las [copias vivas](../future/previews.md#sample-data) de la aplicación, para cargar sus datos de ejemplo: `previews.seed` la nombra. Nunca corre como paso de integración continua ni en una versión. Lleva `service:` o `image:`, como una tarea previa al despliegue.
+
 ## Recetas {#recipes}
 
 **Construcción de Expo / EAS en cada cambio de la aplicación móvil:**

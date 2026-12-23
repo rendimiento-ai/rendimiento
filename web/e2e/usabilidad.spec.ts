@@ -40,7 +40,7 @@ test("a copy's card says what is hard to use on its pages, and where", async ({ 
         pagina("/rota", 390, { error: "timeout" }),
       ] }),
       copia(52, { mainNote: "no hubo lugar", pages: [pagina("/", 390, { known: false, findings: [{ rule: "tiny", what: "Aviso", detail: "9", x: 0, y: 0, w: 48, h: 48 }] })] }),
-      copia(53, { note: "la copia no quedó sana" }),
+      { ...copia(53, { note: "la copia no quedó sana" }), dataNote: "datos falló: no hay tabla" },
       copia(54, { pending: true }),
     ],
   } }));
@@ -79,6 +79,7 @@ test("a copy's card says what is hard to use on its pages, and where", async ({ 
   await expect(dos).toContainText(es ? `Aún no se sabe cuáles de estas ya tenía ${main}.` : `Which of these ${main} already had is not known yet.`);
   await expect(dos).toContainText(es ? `${main} no se pudo revisar la última vez: no hubo lugar.` : `${main} could not be looked at the last time: no hubo lugar.`);
   await expect(page.locator("#copia-53")).toContainText(es ? "Usabilidad: no se revisó: la copia no quedó sana." : "Usability: not looked at: la copia no quedó sana.");
+  await expect(page.locator("#copia-53")).toContainText(es ? "Sus datos de muestra no se cargaron, así que sus páginas pueden estar vacías: datos falló: no hay tabla." : "Its sample data was not loaded, so its pages may be empty: datos falló: no hay tabla.");
   await expect(page.locator("#copia-54")).toContainText(es ? "Usabilidad: aún sin revisar" : "Usability: not looked at yet");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await page.locator("#copia-51").screenshot({ path: info.outputPath("usabilidad.png") });

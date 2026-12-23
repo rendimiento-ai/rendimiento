@@ -1,0 +1,15 @@
+# An app whose copies load sample data: the task runs in each copy after each
+# push, before its tests, and never in CI nor in production.
+services:
+  - name: api
+    port: 8000
+    domain: tienda.example.com
+    needs: [postgres]
+tasks:
+  - name: datos
+    stage: preview
+    service: api
+    command: python datos_de_ejemplo.py
+previews:
+  data: seed
+  seed: datos

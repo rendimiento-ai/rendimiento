@@ -41,6 +41,8 @@ func taskJob(app string, rel *store.Release, t spec.Task, base *corev1.Container
 		prefix = "pre"
 	case t.Stage == spec.StageDryRun:
 		prefix = "seco" // a branch's check, against the published release
+	case t.Preview():
+		prefix = "datos" // a copy's sample data
 	}
 	name := nonJobName.ReplaceAllString(strings.ToLower(fmt.Sprintf("%s-%s-r%d", prefix, t.Name, rel.Number)), "-")
 	if len(name) > 52 {
