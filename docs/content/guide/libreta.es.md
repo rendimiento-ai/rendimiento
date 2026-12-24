@@ -83,3 +83,11 @@ En la **Libreta** de la aplicación, abra **Informe de cambios**. Elija todos lo
 Escriba un título público. **Qué cambió** cuenta por separado los pedidos publicados y los que solo se integraron. **Datos** cuenta pedidos, actualizaciones de dependencias con pedido propio y versiones verificadas distintas. Las cifras corresponden a renglones de la libreta, no a confirmaciones de código. Para describir **Qué se construyó** o **Mejoras**, seleccione el apartado y escriba lo que desea compartir. Desmarque cualquier apartado para omitirlo.
 
 Lea la vista previa exacta del texto en Markdown, incluida la fuente. **Descargar Markdown** guarda un archivo UTF-8 en su dispositivo. El navegador incluye solo el título, los apartados elegidos y la fuente. No copia títulos privados de pedidos, ramas, registros ni ajustes al archivo. Revise que su propio texto no contenga datos privados. No se configura ningún destino ni se envía el informe. Si el navegador bloquea la descarga, copie la vista previa antes de cerrar el informe.
+
+### Consultar el informe de una versión verificada {#report-api}
+
+Para una integración opcional, cree en **Ruta → Cuaderno → Llaves de acceso** una llave exclusiva de lector, limitada a la aplicación elegida y de vigencia corta. La llave conserva las demás lecturas de su función. Guárdela en un servidor de confianza y nunca en el navegador. La aplicación debe permitir `platform_read`.
+
+Consulte la herramienta MCP `informe_leer` con `{"app":"shop","version":70}`. Una respuesta como `{"version":70,"pedidos":4,"actualizaciones":1}` cuenta cuatro pedidos publicados, entre ellos una actualización de dependencias. Los números se calculan desde la libreta. El archivo Markdown editado queda en su equipo. La consulta no devuelve títulos privados ni registros, no configura destinos y no publica. Si no hay pedidos publicados para esa versión, revise el número y la verificación antes de volver a intentar.
+
+Revoque la llave en Llaves de acceso para detener consultas futuras. La descarga local de Markdown sigue funcionando con la sesión de la página sin usar esa llave.

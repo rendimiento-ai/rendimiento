@@ -160,7 +160,8 @@ func (s *Server) permitirEn(ctx context.Context, k store.AgentKey, permiso strin
 // toolPermiso is the permission each MCP tool beyond code_read needs, for
 // the bitácora.
 var toolPermiso = map[string]string{
-	"app_estado": store.PermPlatformRead, "mesa_leer": store.PermPlatformRead, "ejecucion_leer": store.PermPlatformRead,
+	"informe_leer": store.PermPlatformRead,
+	"app_estado":   store.PermPlatformRead, "mesa_leer": store.PermPlatformRead, "ejecucion_leer": store.PermPlatformRead,
 	"paso_registro": store.PermPlatformRead, "externos_leer": store.PermPlatformRead, "solicitudes_listar": store.PermPlatformRead, "solicitud_leer": store.PermPlatformRead,
 	"infra_leer": store.PermInfraRead, "corre_leer": store.PermInfraRead, "copias_leer": store.PermCopiesRead,
 	"ejecucion_lanzar": store.PermEffects, "ejecucion_reintentar": store.PermEffects, "servicio_reiniciar": store.PermEffects, "copia_rehacer": store.PermEffects,

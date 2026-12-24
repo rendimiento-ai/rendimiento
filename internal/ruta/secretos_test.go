@@ -66,6 +66,7 @@ func (f *infraConSecreto) CorreTexto(context.Context, *store.App) (string, error
 // secrets when they are written, or acts.
 var leenPlataforma = map[string]map[string]any{
 	"apps_listar":        {},
+	"informe_leer":       {"app": "shop", "version": 70},
 	"app_estado":         {"app": "shop"},
 	"ejecucion_leer":     {"id": 10},
 	"paso_registro":      {"ejecucion": 10, "paso": "web:test"},

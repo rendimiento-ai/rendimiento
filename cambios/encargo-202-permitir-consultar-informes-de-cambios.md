@@ -1,0 +1,1 @@
+- **Libreta:** una llave de lector puede consultar los conteos de una versión verificada con informe_leer, sin compartir el contenido de los pedidos.

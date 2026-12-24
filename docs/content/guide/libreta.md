@@ -83,3 +83,11 @@ In the app's **Notebook**, open **Change report**. Choose all integrated and shi
 Give the report a public title. **What changed** counts shipped and integrated requests separately. **Data** counts requests, separately tracked dependency updates and distinct verified releases. These counts refer to notebook entries, not individual commits. To describe **What was built** or **Improvements**, select the section and write the text you want to share. Clear any section to leave it out.
 
 Read the exact Markdown preview, including the source. **Download Markdown** saves a UTF-8 file locally. The browser includes only the title, selected sections and source. It never copies private request titles, branches, logs or settings into the file. Review anything you type for private information. There is no upload or publishing destination. If your browser blocks the download, copy the preview before closing the report.
+
+### Read a verified release report {#report-api}
+
+For an optional integration, create a dedicated reader key under **Ruta → Journal → Access keys**, restricted to the intended app. Use a short expiry. The key retains the other read permissions of its role. Keep it on a trusted server. Never embed it in a browser. The platform must allow `platform_read` for that app.
+
+Call the MCP tool `informe_leer` with `{"app":"shop","version":70}`. A response such as `{"version":70,"pedidos":4,"actualizaciones":1}` counts four shipped requests, including one dependency update. The numbers come from the notebook, not from a saved copy of the Markdown file. There are no private titles, logs, destinations or publishing actions. If no shipped requests match, check the release and its verification before retrying.
+
+Revoke the key in Access keys to stop future requests. The local Markdown download still works in the signed-in web interface without this key.

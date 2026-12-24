@@ -224,6 +224,7 @@ func TestEveryToolStaysInItsOrg(t *testing.T) {
 		"cargo_entregar":  {{args: map[string]any{"entrega": "nada ajeno"}}},
 
 		"apps_listar":          {{}},
+		"informe_leer":         {{map[string]any{"app": "tienda", "version": 70}, sinApp}},
 		"app_estado":           {{map[string]any{"app": "tienda"}, sinApp}},
 		"mesa_leer":            {{map[string]any{"app": "tienda"}, sinApp}},
 		"ejecucion_leer":       {{uno, sinCorrida}},
