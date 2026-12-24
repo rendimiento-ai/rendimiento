@@ -368,7 +368,7 @@ Los administradores de la plataforma cambian, sin redesplegar (cada proceso lo s
 
 - **corre ejecuciones**, por nodo: los pasos de las ejecuciones solo van a los nodos que las corren, y las imágenes también: un demonio de BuildKit en un nodo apagado no construye nada mientras haya otro (la imagen se construye en otro demonio, con la caché que guarda en el registro). Los nodos en `BUILD_EXCLUDE_NODES` siempre quedan apagados.
 - **Ejecuciones a la vez** y **Ejecuciones de una aplicación a la vez**: reemplazan `PARALLEL_RUNS` y `RUNS_PER_APP` (vacío los conserva), hasta 8. Los despliegues de una aplicación siguen de uno en uno.
-- **Cachés de cada prueba**: cuántos volúmenes conserva una prueba con `cache: true` (2 si queda vacío, hasta 6). La prueba de una ejecución toma el primero que ninguna otra esté usando, así que esa cantidad de ejecuciones prueban a la vez sin esperar una caché. Cada una es un volumen de `TEST_CACHE_SIZE`, que se crea la primera vez que hace falta; al bajar el número, las que sobran quedan sin uso hasta que se borre su aplicación.
+- **Cachés de cada prueba**: cuántas cachés conserva una prueba con `cache: true` (2 si queda vacío, hasta 6). La prueba de una ejecución toma la primera que ninguna otra esté usando, así que esa cantidad de ejecuciones prueban a la vez sin esperar una caché. Cada una se crea la primera vez que hace falta; al bajar el número, las que sobran quedan sin uso hasta que se borre su aplicación.
 - **Entregas esperándolo, por app**: cuántos encargos entregados de una app pueden esperar a una persona antes de que los agentes dejen de tomar encargos de esa app (5 si se deja vacío, -1 para ninguno); vea [Para integrar](../guide/agents.md#ready-to-merge).
 - **Un nodo está ocupado desde (%)**: cada 15 segundos la plataforma mide la CPU y la memoria de cada nodo, reservadas y en uso; uno en ese porcentaje o más (85 si no se cambia) dice *ocupado*, y los pasos nuevos van a los otros nodos cuando alguno tiene lugar para ellos. Lo reservado de un pod se cuenta como lo cuenta el programador de Kubernetes, con sus contenedores init y sus sidecars, y un paso recién puesto en un nodo cuenta ahí de inmediato, no hasta la siguiente medición, para que los pasos de esos 15 segundos no se vayan todos al único nodo que parecía libre. Es una preferencia, no una regla: un paso creado cuando casi todos los nodos están ocupados sí va a uno ocupado en cuanto cabe ahí, en vez de esperar al único nodo que quedó, donde quizá nunca quepa. Los demonios de BuildKit en nodos ocupados se dejan de lado mientras haya otro listo. Con 100 se apaga.
 - **CPU máxima que reserva un paso**: baja lo que pide el pod de cualquier paso, para que quepa en nodos ocupados; sin límite de CPU, aun así usa los núcleos libres que encuentre. Vacío: lo que pida `resources` de cada aplicación.
@@ -504,7 +504,7 @@ La base de datos, la llave de los secretos, el modo y el papel se cambian solo c
 Un nodo con menos del 15 % de su disco libre no recibe pruebas con caché, y lo que llena un [nodo «a ratos»](#nodes-a-ratos) son, casi siempre, las mismas cachés. **Disco y cachés de CI**, en **Infraestructura → Capacidad** y en la página de cada nodo, muestra:
 
 - **el disco libre de cada nodo** (de node-exporter cuando la plataforma tiene `METRICS_URL`; sin él, de la última medición) y **por qué un nodo no recibe pasos**, o no todos, con las mismas palabras de un [paso en espera](../guide/builds.md#waiting-for-a-node);
-- **las cachés de un nodo «a ratos»**, primero las menos usadas: cuánto pesa cada una, cuándo la usó una prueba por última vez, y de qué aplicación y paso es. Si ningún paso de los últimos 60 días la tiene, lo dice: su aplicación o su paso ya no están, o cambiaron de nombre;
+- **las cachés del disco de cada nodo**, primero las menos usadas: cuánto pesa cada una, cuándo la usó una prueba por última vez, y de qué aplicación y paso es. Si ningún paso de los últimos 60 días la tiene, lo dice: su aplicación o su paso ya no están, o cambiaron de nombre;
 - **las cachés guardadas en volúmenes**, aparte: el almacenamiento decide en qué discos quedan, así que no se cuentan en ningún nodo;
 - **la caché de cada demonio de BuildKit**, lo que guarda y lo que podría soltar, como lo dice el propio demonio (`buildctl du`), y si está construyendo. BuildKit también limpia con sus propias reglas (su configuración `gc`).
 
@@ -514,11 +514,11 @@ La plataforma mide cada 6 horas (cada 30 minutos un nodo con poco espacio), y cu
 
 **Limpiar la caché de BuildKit.** En la página del nodo, o en **Capacidad → Caché de BuildKit**, **Ver qué se limpiaría…** dice cuánto se borraría y cuánto se queda, según la última medición (**Medir ahora** hace otra). Confirme, y el propio demonio lo borra (`buildctl prune`). Lo que está en uso se queda, y también lo que las construcciones usaron en las 24 horas antes de la medición y las capas que eso necesita. Nunca limpia un demonio que está construyendo, para rendimiento o para alguien más: el botón espera, y si una construcción llegó antes, el resultado dice que no se borró nada. Mientras se limpia un demonio, las construcciones van a los otros del grupo, o lo esperan si no hay otro. Una imagen que perdió sus capas tarda más una vez; su caché en el registro sigue ahí.
 
-**Limpiar por su cuenta.** Empieza **apagado**: la primera vez, revise qué borraría. Encendido, cuando un nodo «a ratos» baja del 20 % libre borra las cachés menos usadas hasta tener el 25 %; los dos números se cambian ahí. El margen entre ellos evita que limpie una y otra vez, y espera una hora entre dos limpiezas de un nodo. No depende de que arranque una prueba, así que un nodo que dejó de recibir pruebas recupera su espacio y las vuelve a recibir. Cuando las cachés no alcanzan, lo dice: otra cosa llena el disco.
+**Limpiar por su cuenta.** Mientras un administrador no lo guarde, los nodos propios del clúster se limpian cuando sus cachés de CI pasan de 40 GiB o les falta disco, y los nodos «a ratos» no. Una vez guardado, vale para todos. Encendido, cuando un nodo baja del 20 % libre borra las cachés menos usadas hasta tener el 25 %; los dos números se cambian ahí. El margen entre ellos evita que limpie una y otra vez, y espera una hora entre dos limpiezas de un nodo. No depende de que arranque una prueba, así que un nodo que dejó de recibir pruebas recupera su espacio y las vuelve a recibir. Cuando las cachés no alcanzan, lo dice: otra cosa llena el disco.
 
 Después de las cachés del propio nodo, y en cualquier otro nodo que baje del mismo porcentaje, limpia igual el demonio de BuildKit de ese nodo, primero lo menos usado y solo hasta que el disco llegue a la meta. Para eso necesita saber el tamaño del disco: por `METRICS_URL`, o por la última medición en un nodo «a ratos».
 
-**Un límite de tamaño.** Vacío de omisión, que es sin límite. Con un número, en GiB, el mantenimiento también limpia cuando las cachés de CI de un nodo «a ratos», o la caché de un demonio de BuildKit, ocupan más que eso, aunque sobre disco: cada una se cuenta aparte. Se revisa con cada medición, y lo que está en uso o se usó hace poco se queda, así que puede pasar del límite un rato.
+**Un límite de tamaño.** Vacío de omisión, que es sin límite. Con un número, en GiB, el mantenimiento también limpia cuando las cachés de CI de un nodo, o la caché de un demonio de BuildKit, ocupan más que eso, aunque sobre disco: cada una se cuenta aparte. Se revisa con cada medición, y lo que está en uso o se usó hace poco se queda, así que puede pasar del límite un rato.
 
 Lo que nunca toca, ni a mano ni por su cuenta:
 
@@ -528,6 +528,17 @@ Lo que nunca toca, ni a mano ni por su cuenta:
 - nada más fuera de `/var/lib/rendimiento-cache`: esa carpeta es todo lo que alcanza su pod, y la caché de BuildKit solo la borra su propio demonio. Los volúmenes, los proyectos, los respaldos y las cachés del agente de código no están ahí.
 
 Borrar una caché solo cuesta tiempo: su siguiente prueba empieza desde cero y la vuelve a llenar. Una limpieza interrumpida (la plataforma se reinició, el nodo se apagó) no deja media caché donde una prueba la encuentre, y la siguiente la termina. Con *DiskPressure* el nodo no recibe pods nuevos, ni siquiera este: primero libere espacio ahí a mano.
+
+### Las cachés en el disco de cada nodo {#cache-on-nodes}
+
+La caché de una prueba o una tarea (`cache: true`) es una carpeta del disco del nodo donde corre, `/var/lib/rendimiento-cache/<caché>`. Con un volumen del almacenamiento en red, cada lectura es un viaje a otro nodo, y compilar lee miles de archivos pequeños: el paso los espera con el procesador desocupado.
+
+- **A dónde va un paso.** Primero, a un nodo con lugar que ya tiene su caché; luego, a un nodo «a ratos»; luego, al que tenga más lugar. Un segundo intento no regresa por la caché al nodo donde falló el primero. Si no hay lugar en ninguno, espera su turno como cualquier paso.
+- **La primera vez en un nodo es más lenta:** ahí su caché empieza vacía, y se llena. Cada nodo guarda su propia copia.
+- **El disco se cuida.** Un nodo con menos del 15 % libre no recibe pasos con caché, y las cachés se [limpian](#ci-caches) empezando por las menos usadas. Cuando ningún disco de nodo puede guardarla, el paso va con un volumen de `TEST_CACHE_SIZE`.
+- **Los volúmenes de antes se quedan** hasta que alguien los borre: nada los elimina, y las cachés del agente de código se siguen llenando de ellos.
+
+`TEST_CACHE_ON_NODES=false` regresa a los volúmenes.
 
 ### Nodos «a ratos» {#nodes-a-ratos}
 

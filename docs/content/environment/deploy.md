@@ -368,7 +368,7 @@ Administrators of the platform change, without a redeploy (every process follows
 
 - **takes runs**, per node: runs' steps go only to the nodes that take them, and so do images: a BuildKit daemon on a node that is off builds nothing while another is there (the image builds on another daemon, with the cache it keeps in the registry). Nodes in `BUILD_EXCLUDE_NODES` are always off.
 - **Runs at once** and **Runs of one app at once**: override `PARALLEL_RUNS` and `RUNS_PER_APP` (empty keeps them), up to 8. An app's deploys still go one at a time.
-- **Caches of each test**: how many volumes a test with `cache: true` keeps (2 when empty, up to 6). A run's test takes the first that no other run is using, so that many runs test at once without waiting for a cache. Each is a volume of `TEST_CACHE_SIZE`, made the first time it is needed; lowering the number leaves the extra ones unused until their app is deleted.
+- **Caches of each test**: how many caches a test with `cache: true` keeps (2 when empty, up to 6). A run's test takes the first that no other run is using, so that many runs test at once without waiting for a cache. Each is made the first time it is needed; lowering the number leaves the extra ones unused until their app is deleted.
 - **Deliveries waiting for you, per app**: how many delivered encargos of one app may wait for a person before agents take no more encargos of that app (5 if empty, -1 for no limit); see [Ready to merge](../guide/agents.md#ready-to-merge).
 - **A node is busy from (%)**: every 15 seconds the platform measures each node's CPU and memory, reserved and in use; one at this percent or more (85 by default) shows *busy*, and new steps go to the other nodes when one has room for them. A pod's reserve is counted as the scheduler counts it, with its init and sidecar containers, and a step just placed on a node counts there at once, not at the next measure, so the steps of those 15 seconds don't all go to the one node that looked free. It is a preference, not a rule: a step made while most nodes are busy still goes to a busy one once it fits there, instead of waiting for the only node left, which may never have room. BuildKit daemons on busy nodes are left out while another is ready. 100 turns it off.
 - **Most CPU a step reserves**: lowers what any step's pod asks for, so steps fit on busy nodes; with no CPU limit they still use the free cores they find. Empty: what each app's `resources` asks.
@@ -504,7 +504,7 @@ The database, the secrets key, the mode and the role change only with Helm: with
 A node with less than 15 % of its disk free takes no test with a cache, and what fills a [node «a ratos»](#nodes-a-ratos) is, as a rule, the caches themselves. **Disk and CI caches**, in **Infrastructure → Capacity** and on each node's page, shows:
 
 - **each node's free disk** (from node-exporter when the platform has `METRICS_URL`; without it, from the last measure) and **why a node takes no steps**, or not all of them, in the same words a [waiting step](../guide/builds.md#waiting-for-a-node) uses;
-- **the caches on a node «a ratos»**, the least used first: how big each one is, when a test last used it, and the app and step it belongs to. One that no step of the last 60 days has says so: its app or its step is gone, or changed its name;
+- **the caches on each node's disk**, the least used first: how big each one is, when a test last used it, and the app and step it belongs to. One that no step of the last 60 days has says so: its app or its step is gone, or changed its name;
 - **the caches kept in volumes**, apart: the storage decides which disks hold them, so they are counted on no node;
 - **each BuildKit daemon's cache**, what it holds and what it could let go, as the daemon itself says (`buildctl du`), and whether it is building. BuildKit also cleans by its own rules (its `gc` configuration).
 
@@ -514,11 +514,11 @@ The platform measures every 6 hours (every 30 minutes a node that is short of ro
 
 **Cleaning BuildKit's cache.** On the node's page, or in **Capacity → BuildKit's cache**, **See what would be cleaned…** says how much would go and how much stays, from the last measure (**Measure now** makes another). Confirm, and the daemon removes it itself (`buildctl prune`). What is in use stays, and so does what builds used in the 24 hours before the measure and the layers that needs. It never cleans a daemon that is building, for rendimiento or for anybody else: the button waits, and if a build got there first, the result says nothing was removed. While a daemon is cleaned, builds go to the pool's other daemons, or wait for it when there is no other. An image whose layers went takes longer once; its cache in the registry is still there.
 
-**Cleaning by itself.** It starts **off**: the first time, look at what it would remove. Turned on, when a node «a ratos» falls under 20 % free it removes the least used caches until it has 25 %; both numbers change there. The room between them keeps it from cleaning again and again, and it waits an hour between two cleanings of a node. It does not depend on a test starting, so a node that stopped taking tests gets its room back and takes them again. When the caches are not enough, it says so: something else fills the disk.
+**Cleaning by itself.** Until an administrator saves it, the cluster's own nodes are cleaned when their CI caches pass 40 GiB or their disk falls short, and the nodes «a ratos» are not. Once saved, it rules them all. Turned on, when a node falls under 20 % free it removes the least used caches until it has 25 %; both numbers change there. The room between them keeps it from cleaning again and again, and it waits an hour between two cleanings of a node. It does not depend on a test starting, so a node that stopped taking tests gets its room back and takes them again. When the caches are not enough, it says so: something else fills the disk.
 
 After the node's own caches, and on any other node under the same percent, it cleans that node's BuildKit daemon the same way, the least used first and only until the disk has the target free. This needs the disk's size: from `METRICS_URL`, or from the last measure on a node «a ratos».
 
-**A size limit.** Empty by default, which is no limit. With a number, in GiB, the maintenance also cleans when the CI caches of a node «a ratos», or a BuildKit daemon's cache, take more than that, even with the disk free: each is counted apart. It is looked at with each measure, and what is in use or was used lately stays, so it may be over the limit for a while.
+**A size limit.** Empty by default, which is no limit. With a number, in GiB, the maintenance also cleans when the CI caches of a node, or a BuildKit daemon's cache, take more than that, even with the disk free: each is counted apart. It is looked at with each measure, and what is in use or was used lately stays, so it may be over the limit for a while.
 
 What it never touches, by hand or by itself:
 
@@ -528,6 +528,17 @@ What it never touches, by hand or by itself:
 - anything else outside `/var/lib/rendimiento-cache`: that folder is all its pod can reach, and BuildKit's cache is removed only by its own daemon. Volumes, projects, backups and the coding agent's caches are not there.
 
 A cache removed is only time: its next test starts from zero and fills it again. A cleaning cut short (the platform restarted, the node turned off) leaves no half a cache where a test would find it, and the next one finishes it. Under *DiskPressure* the node takes no new pod, not even this one: free space there by hand first.
+
+### Caches on each node's disk {#cache-on-nodes}
+
+The cache of a test or a task (`cache: true`) is a folder of the disk of the node it runs on, `/var/lib/rendimiento-cache/<cache>`. A volume in the network storage makes every read a trip to another node, and compiling reads thousands of small files: the step waits for them with its processor idle.
+
+- **Where a step goes.** First, a node with room that already has its cache; then a node «a ratos»; then the one with the most room. A second try does not go back for the cache to the node where the first failed. With no room anywhere, it waits in line as any other step.
+- **The first time on a node is slower:** its cache starts empty there, and fills. Each node keeps its own copy.
+- **The disk is watched.** A node with less than 15 % free takes no step with a cache, and the caches are [cleaned](#ci-caches) the least used first. When no node's disk can keep one, the step goes with a volume of `TEST_CACHE_SIZE`.
+- **The volumes from before stay** until somebody removes them: nothing deletes them, and the coding agent's caches are still filled from them.
+
+`TEST_CACHE_ON_NODES=false` goes back to volumes.
 
 ### Nodes «a ratos» {#nodes-a-ratos}
 

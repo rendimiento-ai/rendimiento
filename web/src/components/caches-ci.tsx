@@ -282,7 +282,7 @@ function Mantenimiento({ v, setData }: { v: CachesVista; setData: (v: CachesVist
     <div className="infra24-cache-ajuste">
       <label>
         <input type="checkbox" checked={a.encendido} disabled={!admin || busy} onChange={(e) => setA({ ...a, encendido: e.target.checked })} />
-        <span><b>{t("Clean the CI caches by itself")}</b><small>{t("When a node «a ratos» falls under the first percent, it removes its least used CI caches until it reaches the second. If that is not enough, and on any other node, it cleans what BuildKit has not used in {n} hours. Never what is in use, nor a CI cache used in the last hour, nor anything that is not a cache.", { n: v.buildkitHoras })}</small></span>
+        <span><b>{t("Clean the CI caches by itself")}</b><small>{t("When a node falls under the first percent, it removes its least used CI caches until it reaches the second. If that is not enough, it cleans what BuildKit has not used in {n} hours. Never what is in use, nor a CI cache used in the last hour, nor anything that is not a cache.", { n: v.buildkitHoras })}</small></span>
       </label>
       <div className="form-grid">
         {numero(t("It starts under (% free)"), "disparoPct", v.pisoPct, 57)}
@@ -291,7 +291,8 @@ function Mantenimiento({ v, setData }: { v: CachesVista; setData: (v: CachesVist
           <input type="number" min={1} max={100000} step={1} placeholder={t("No limit")} disabled={!admin || busy} value={a.topeGiB ?? ""} onChange={(e) => setA({ ...a, topeGiB: e.target.value === "" ? null : Math.round(Number(e.target.value)) })} />
         </label>
       </div>
-      <p className="infra24-tenue">{t("The size limit is the most the CI caches of each node «a ratos», and each BuildKit daemon's cache, may take, even with the disk free. Empty: no limit.")}</p>
+      <p className="infra24-tenue">{t("The size limit is the most the CI caches of each node, and each BuildKit daemon's cache, may take, even with the disk free. Empty: no limit.")}</p>
+      {!v.ajuste.por && <p className="infra24-tenue">{t("Until you save this, the cluster's own nodes are cleaned by themselves over {n} GiB of CI caches, and the nodes «a ratos» are not.", { n: 40 })}</p>}
       <ErrorBox error={err} />
       {admin && cambio && (
         <div className="infra24-cache-pie">

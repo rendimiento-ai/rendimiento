@@ -174,7 +174,7 @@ func TestPanicoEnLaTaquilla(t *testing.T) {
 	// A look that panics, with the decision held.
 	func() {
 		defer func() { _ = recover() }()
-		k.colocar(ctx, io.Discard, "run-p-a", podTaq("1"), func(*foto) (*corev1.Pod, string) { panic("alt") })
+		k.colocar(ctx, io.Discard, "run-p-a", podTaq("1"), func(*foto, func(string) bool) (*corev1.Pod, string, bool) { panic("alt") })
 	}()
 	if !k.taq().decide.TryLock() {
 		t.Fatal("the decision stayed locked after a panic")

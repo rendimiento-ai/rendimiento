@@ -72,7 +72,8 @@ Started by hand or in a container, rendimiento reads no file: its settings are t
 | `RAILPACK_IMAGE` | *(empty: Railpack off)* | `registry.example.lan:5000/rendimiento-railpack:0.40.0` | the Railpack CLI image, for services without a Dockerfile |
 | `RAILPACK_FRONTEND` | *(empty)* | `ghcr.io/railwayapp/railpack-frontend:v0.40.0` | the BuildKit frontend matching that version |
 | `TEST_POSTGRES_IMAGE` | `postgres:17-alpine` | | the throwaway database of tests with `postgres: true` |
-| `TEST_CACHE_STORAGE_CLASS` | *(empty: the cluster's default)* | `local-path` | storage class of the volumes of tests with `cache: true`; a node-local class is fastest but ties the test to that node, a network one (Longhorn, best with one replica) lets it run on any node |
+| `TEST_CACHE_ON_NODES` | `true` | `false` | keep the caches of tests with `cache: true` on the disk of the node each runs on; `false` keeps them in volumes |
+| `TEST_CACHE_STORAGE_CLASS` | *(empty: the cluster's default)* | `local-path` | for when no node's disk can keep it, or with `TEST_CACHE_ON_NODES=false`: storage class of the volumes of tests with `cache: true`; a node-local class is fastest but ties the test to that node, a network one (Longhorn, best with one replica) lets it run on any node |
 | `TEST_CACHE_SIZE` | `10Gi` | | size of each of those volumes |
 
 ## Rendering apps

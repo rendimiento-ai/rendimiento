@@ -31,6 +31,10 @@ func (cachesFalsas) CachesEnUso(context.Context) (map[string]bool, error) {
 func (cachesFalsas) BuildkitOcupados(context.Context) (map[string]bool, error) {
 	return map[string]bool{"buildkitd-1": true}, nil
 }
+func (cachesFalsas) GuardaCaches(n corev1.Node) bool {
+	return n.Labels[pipeline.TaintARatos] == "true"
+}
+
 func (cachesFalsas) VolumenesCache(context.Context) ([]pipeline.VolumenCache, error) {
 	return []pipeline.VolumenCache{{Nombre: "cache-tienda-web", App: "tienda", Bytes: 10}}, nil
 }

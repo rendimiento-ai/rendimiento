@@ -1,0 +1,3 @@
+- **CI caches:** the cache of a test or a task is now a folder on the disk of the node it runs on, not a volume in the network storage, and a step goes first to a node that already has its cache. The first run on each node is slower, while its cache fills. `TEST_CACHE_ON_NODES=false` goes back to volumes.
+- **CI caches:** Infrastructure measures and cleans them on every node that takes steps. Until an administrator saves the setting, the cluster's own nodes keep at most 40 GiB of them.
+- **CI caches:** the volumes from before are left as they are; nothing deletes them.

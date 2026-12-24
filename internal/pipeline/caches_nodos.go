@@ -192,13 +192,32 @@ echo fin
 `
 
 // NodosConCaches are the nodes that keep tests' caches on their own disk
-// (the nodes «a ratos»), on or off.
+// (GuardaCaches), on or off.
 func (k *KubeExecutor) NodosConCaches(ctx context.Context) ([]corev1.Node, error) {
-	l, err := k.Client.CoreV1().Nodes().List(ctx, metav1.ListOptions{LabelSelector: TaintARatos + "=true"})
+	l, err := k.Nodos(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return l.Items, nil
+	return slices.DeleteFunc(l, func(n corev1.Node) bool { return !k.GuardaCaches(n) }), nil
+}
+
+// GuardaCaches says whether tests' caches live on the node's own disk: a
+// node «a ratos», and with CacheEnNodos any that takes steps.
+func (k *KubeExecutor) GuardaCaches(n corev1.Node) bool {
+	if n.Labels[TaintARatos] == "true" {
+		return true
+	}
+	if !k.CacheEnNodos || n.Labels[LabelConstruye] == "no" {
+		return false
+	}
+	for _, t := range n.Spec.Taints {
+		// Kubernetes' own come and go with the node's state (unreachable,
+		// disk pressure); the rest say what it is for.
+		if t.Effect != corev1.TaintEffectPreferNoSchedule && !strings.HasPrefix(t.Key, "node.kubernetes.io/") {
+			return false
+		}
+	}
+	return true
 }
 
 // Nodos are the cluster's nodes.
@@ -363,6 +382,13 @@ func (k *KubeExecutor) LimpiarCaches(ctx context.Context, nodo string, caches []
 		bytes[c.Nombre] = c.Bytes
 	}
 	fin := leerLimpieza(out, nombres, bytes, &res)
+	k.cacheMu.Lock()
+	for _, c := range res.Caches {
+		if c.Motivo == CacheBorrada {
+			delete(k.cachesVistas[c.Nombre], nodo)
+		}
+	}
+	k.cacheMu.Unlock()
 	if err == nil && !fin {
 		err = errors.New("the cleaning pod did not finish")
 	}

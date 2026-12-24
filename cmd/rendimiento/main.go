@@ -553,6 +553,9 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 		PostgresImage:     os.Getenv("TEST_POSTGRES_IMAGE"),
 		CacheStorageClass: os.Getenv("TEST_CACHE_STORAGE_CLASS"),
 		CacheSize:         os.Getenv("TEST_CACHE_SIZE"),
+		// Each node keeps the caches of the tests it runs on its own disk;
+		// TEST_CACHE_ON_NODES=false goes back to volumes.
+		CacheEnNodos: env("TEST_CACHE_ON_NODES", "true") == "true",
 		// The images it asks before a test goes to a node «a ratos» (decision 196).
 		Registry: p.Config.Registry,
 		Log:      log.With("component", "ci"),
@@ -586,6 +589,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	// The CI caches on the nodes' disks (Ruta 358): measured and cleaned by
 	// the process that runs the queue, which sets each step's cache aside.
 	cachesCI := &platform.CachesCI{Store: st, Cluster: executor, Disco: capacity.Disco, DiscoTotal: capacity.DiscoTotal, Log: log.With("component", "ci-caches")}
+	executor.Tibias = cachesCI.Tibias
 	p.Runner = pipeline.NewRunner(executor, p, parallel)
 	p.Runner.Log = log.With("component", "runner")
 	// The cluster's package mirrors (ESPEJO_*, encargo 114): every step gets them.
