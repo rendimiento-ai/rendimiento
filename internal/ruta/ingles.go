@@ -156,6 +156,7 @@ var camposEN = map[string]string{
 	"el detalle: qué se sabe, dónde mirar, cómo saber que quedó":                                                        "the details: what is known, where to look, how to tell it is done",
 	"el identificador de la traza":                                                                                      "the trace's ID",
 	"el nombre de la aplicación":                                                                                        "the app's name",
+	"número de la versión verificada":                                                                                   "the verified release number",
 	"el nombre del puesto, como lo da mercado_puestos":                                                                  "the stall's name, as mercado_puestos gives it",
 	"el nombre que se ve en la página":                                                                                  "the name shown on the page",
 	"el número de la ejecución":                                                                                         "the run's number",
