@@ -7,6 +7,7 @@ import { api, session, type App, type LibretaItem, type LibretaStatus } from "..
 import { locale, t, tn } from "../i18n";
 import { ErrorBox, usePoll } from "./ui";
 import { EsqListaDetalle } from "./esqueleto";
+import { InformeLibreta } from "./informe-libreta";
 import { Rama } from "./lo-ultimo";
 import { forjaOf, pullLabel, pullURL } from "../forja";
 
@@ -38,6 +39,7 @@ export function LibretaTab({ app }: { app: App }) {
   const { data, error, reload } = usePoll(() => api.libreta(app.name), [app.name], 30000);
   const [filtro, setFiltro] = useState<Filtro>("open");
   const [renovate, setRenovate] = useState(true);
+  const [informe, setInforme] = useState(false);
   const [anotando, setAnotando] = useState(false);
   const puede = (app.role ?? session.role) !== "guest";
 
@@ -53,6 +55,7 @@ export function LibretaTab({ app }: { app: App }) {
     <div className="libreta">
       <div className="libreta-cabeza">
         <p className="small muted">{t("What was asked for {app} and whether it is done. The states are computed from each branch's run, merge and release; nobody sets them by hand.", { app: app.name })}</p>
+        {data && <button aria-expanded={informe} onClick={() => setInforme(!informe)}>{t("Change report")}</button>}
         {puede && (
           <button className="primary libreta-anotar" aria-expanded={anotando} onClick={() => setAnotando(!anotando)}>
             <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
@@ -60,6 +63,7 @@ export function LibretaTab({ app }: { app: App }) {
           </button>
         )}
       </div>
+      {informe && data && <InformeLibreta items={items} />}
       {anotando && <Anotar app={app} onDone={() => { setAnotando(false); reload(); }} onCancel={() => setAnotando(false)} />}
       <ErrorBox error={error} />
       {!data && !error && <EsqListaDetalle cabeza={false} />}

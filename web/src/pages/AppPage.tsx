@@ -211,7 +211,7 @@ export function AppPage() {
       {tab === "caminos" && <CaminosTab name={name} app={app} />}
       {tab === "abiertas" && <AbiertasTab app={app} />}
       {tab === "integracion" && <IntegracionTab app={app} />}
-      {tab === "libreta" && <LibretaTab app={app} />}
+      {tab === "libreta" && <LibretaTab key={app.name} app={app} />}
       {tab === "releases" && (app.spec.environments?.length ?? 0) > 0 && <Ambientes app={app} />}
       {tab === "releases" && !isLibrary(app.spec) && <LoQueCorre app={app} role={app.role ?? session.role} />}
       {tab === "releases" && <Releases name={name} current={app.status.release} />}

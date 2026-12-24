@@ -75,3 +75,11 @@ When rendimiento sees a linked branch merged (it merged it, or GitHub's webhook 
 | What is kept of a branch | `store.MarkRutaMerged`, `store.MarkRutaReleased`, `store.KeepRutaBranch` (migration `0058_libreta_firme.sql`) |
 | The tab | `web/src/components/libreta.tsx` |
 | The API | `GET` and `POST /api/apps/{app}/libreta`; `POST /api/apps/{app}/libreta/{id}/discard` with `{"reason": "…"}` (empty to take it up again) |
+
+## Download a change report {#change-report}
+
+In the app's **Notebook**, open **Change report**. Choose all integrated and shipped requests or a verified release. The report follows **Include Renovate's** across the notebook, regardless of the Open or Done view. If the selection is empty, check that filter or wait for a merge. An integrated request counts as shipped only after a release containing it passes verification.
+
+Give the report a public title. **What changed** counts shipped and integrated requests separately. **Data** counts requests, separately tracked dependency updates and distinct verified releases. These counts refer to notebook entries, not individual commits. To describe **What was built** or **Improvements**, select the section and write the text you want to share. Clear any section to leave it out.
+
+Read the exact Markdown preview, including the source. **Download Markdown** saves a UTF-8 file locally. The browser includes only the title, selected sections and source. It never copies private request titles, branches, logs or settings into the file. Review anything you type for private information. There is no upload or publishing destination. If your browser blocks the download, copy the preview before closing the report.
