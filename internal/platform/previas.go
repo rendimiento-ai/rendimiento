@@ -178,6 +178,8 @@ func (p *Platform) deployPreviewOf(ctx context.Context, app *store.App, run *sto
 		// usability are looked at after them, without holding the run up.
 		go func() {
 			ctx, section := context.WithoutCancel(ctx), ""
+			p.pasoCopia(ctx, app.ID, number, run.ID, PasoArranca)
+			defer p.pasoCopia(ctx, app.ID, number, run.ID, "")
 			if sp.Tests != nil {
 				section = p.testPreview(ctx, app, run, sp, copy, images, number, commentID)
 			} else if why := p.prepararCopia(ctx, app, copia{App: app.Name, Number: number}, copy, sp.Previews, &store.Release{Number: run.ID, SHA: run.SHA, Images: images, Spec: copy}); why != "" {
@@ -211,6 +213,7 @@ func (p *Platform) testPreview(ctx context.Context, app *store.App, run *store.R
 	}
 	rel := &store.Release{Number: run.ID, SHA: run.SHA, Images: images, Spec: copy}
 	datos := datosSection(p.prepararCopia(ctx, app, copia{App: app.Name, Number: number}, copy, sp.Previews, rel))
+	p.pasoCopia(ctx, app.ID, number, run.ID, PasoPruebas)
 	got, why := p.correrPruebas(ctx, app, name, copy, rel)
 	if why != "" {
 		return say(strings.TrimSpace(datos + "\n\n" + why))

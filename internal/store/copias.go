@@ -39,19 +39,22 @@ type Copia struct {
 	TestsFailed []string   `json:"-"`
 	// DataNote is why its sample data was not loaded ("" when it was; nil
 	// when there was none to load, or not yet).
-	DataNote *string    `json:"-"`
+	DataNote *string `json:"-"`
+	// Paso is what it does now ("": nothing), and PasoAt since when.
+	Paso     string     `json:"-"`
+	PasoAt   *time.Time `json:"-"`
 	GoneAt   *time.Time `json:"goneAt,omitempty"`
 	GoneWhy  string     `json:"why,omitempty"`
 	GoneNote string     `json:"note,omitempty"`
 	GoneBy   string     `json:"by,omitempty"`
 }
 
-const copiaCols = `id, app_id, pull, seco_run, run_id, branch, made_at, keep_until, tests_passed, tests_total, tests_failed, datos_nota, gone_at, gone_why, gone_note, gone_by`
+const copiaCols = `id, app_id, pull, seco_run, run_id, branch, made_at, keep_until, tests_passed, tests_total, tests_failed, datos_nota, COALESCE(paso, ''), paso_at, gone_at, gone_why, gone_note, gone_by`
 
 func scanCopia(row pgx.Row) (Copia, error) {
 	var c Copia
 	err := row.Scan(&c.ID, &c.AppID, &c.Pull, &c.SecoRun, &c.RunID, &c.Branch, &c.MadeAt, &c.KeepUntil,
-		&c.TestsPassed, &c.TestsTotal, &c.TestsFailed, &c.DataNote, &c.GoneAt, &c.GoneWhy, &c.GoneNote, &c.GoneBy)
+		&c.TestsPassed, &c.TestsTotal, &c.TestsFailed, &c.DataNote, &c.Paso, &c.PasoAt, &c.GoneAt, &c.GoneWhy, &c.GoneNote, &c.GoneBy)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return c, ErrNotFound
 	}
@@ -69,6 +72,7 @@ func (s *Store) CopiaMade(ctx context.Context, appID int64, pull int, secoRun, r
 			tests_total = CASE WHEN copias.run_id = $4 THEN copias.tests_total END,
 			tests_failed = CASE WHEN copias.run_id = $4 THEN copias.tests_failed ELSE '{}' END,
 			datos_nota = CASE WHEN copias.run_id = $4 THEN copias.datos_nota END,
+			paso = CASE WHEN copias.run_id = $4 THEN copias.paso END,
 			run_id = $4, branch = $5`, appID, pull, secoRun, runID, branch)
 	return err
 }
@@ -96,6 +100,14 @@ func (s *Store) SetCopiaTests(ctx context.Context, appID int64, pull int, passed
 func (s *Store) SetCopiaDatos(ctx context.Context, appID int64, pull int, run int64, why string) error {
 	_, err := s.pool.Exec(ctx, `UPDATE copias SET datos_nota = $4
 		WHERE app_id = $1 AND pull = $2 AND run_id = $3 AND seco_run = 0 AND gone_at IS NULL`, appID, pull, run, why)
+	return err
+}
+
+// SetCopiaPaso records what the copy does now, while it runs run ("":
+// nothing more).
+func (s *Store) SetCopiaPaso(ctx context.Context, appID int64, pull int, run int64, paso string) error {
+	_, err := s.pool.Exec(ctx, `UPDATE copias SET paso = NULLIF($4, ''), paso_at = now()
+		WHERE app_id = $1 AND pull = $2 AND run_id = $3 AND seco_run = 0 AND gone_at IS NULL`, appID, pull, run, paso)
 	return err
 }
 

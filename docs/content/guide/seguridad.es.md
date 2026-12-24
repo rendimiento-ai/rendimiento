@@ -46,7 +46,9 @@ Las reglas de cookies tampoco cuentan una frase que nombra una configuración (`
 - **La campana:** una aplicación cuya última ejecución de la rama principal está detenida por la revisión.
 - **Agentes:** `ejecucion_leer` da la revisión de la ejecución (`seguridad`), y `app_estado` la última de la rama principal con su ejecución.
 
-Cada hallazgo ofrece **Mandar un agente a arreglarlo**, con lo que costaría según el precio que el [estimador](ai.md) le pone a un encargo; abre un encargo con la evidencia del hallazgo, nunca con el valor del secreto.
+Los hallazgos que se arreglan con un mismo cambio van en un solo renglón, lo más grave primero: los veintidós avisos de un paquete son «Actualizar a la 8.0.2: resuelve los 22». Lo que detiene el despliegue va antes y aparte; lo que una persona dejó pasar queda plegado al final. Los botones de arriba dejan solo una gravedad, y cada renglón se abre para ver su detalle.
+
+Cada renglón ofrece **Mandar un agente a arreglarlo**, un encargo por todo lo que contiene, con lo que costaría según el precio que el [estimador](ai.md) le pone a un encargo; abre un encargo con la evidencia de los hallazgos, nunca con el valor del secreto.
 
 ## Con la aplicación corriendo {#running-copy}
 

@@ -89,6 +89,10 @@ test("live copies on the Caminos tab, on a phone", async ({ page, problemas }, i
   await expect(seccion.locator(".copias-idas")).toContainText(es ? "#29 al integrar" : "#29 when merged");
   await expect(seccion.locator(".copias-secretos")).toContainText(es ? "la copia no tiene el secreto app-correo" : "the copy does not have the secret app-correo");
 
+  // Step by step first; the roads are the other view.
+  await expect(page.locator(".viaje", { hasText: "Reservas con recordatorio" })).toContainText("#31");
+  await page.getByRole("button", { name: es ? "Mapa" : "Road map", exact: true }).click();
+
   // The branch with a copy: its badge leads to the card.
   const insignia = page.locator(".caminos-panel .badge.copia-viva").first();
   await expect(insignia).toHaveText(es ? "copia viva" : "live copy");

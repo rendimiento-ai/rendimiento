@@ -83,6 +83,27 @@ func TestCopiasEnCaminos(t *testing.T) {
 		t.Fatalf("the short copy: %+v", s)
 	}
 
+	// What it does now: of the run it shows, not of an older one.
+	paso := func(run int64, s string) string {
+		if err := p.Store.SetCopiaPaso(ctx, app.ID, 31, run, s); err != nil {
+			t.Fatal(err)
+		}
+		row, err := p.Store.LiveCopia(ctx, app.ID, 31, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return row.Paso
+	}
+	if got := paso(first.ID, PasoPruebas); got != PasoPruebas {
+		t.Fatalf("its step: %q", got)
+	}
+	if got := paso(first.ID+1000, PasoMide); got != PasoPruebas {
+		t.Fatalf("another run changed its step: %q", got)
+	}
+	if got := paso(first.ID, ""); got != "" {
+		t.Fatalf("done, its step is %q", got)
+	}
+
 	// Kept longer, 3 days at a time, never past 30 after its last push.
 	var until time.Time
 	for i := 0; i < 12; i++ {

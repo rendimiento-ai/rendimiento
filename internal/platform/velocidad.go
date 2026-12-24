@@ -112,6 +112,8 @@ func (p *Platform) medirSolicitud(ctx context.Context, app *store.App, run *stor
 		return
 	}
 	log := p.Log.With("app", app.Name, "pull", number, "run", run.ID)
+	p.pasoCopia(ctx, app.ID, number, run.ID, PasoMide)
+	defer p.pasoCopia(ctx, app.ID, number, run.ID, "")
 	copySpec := spec.PreviewOf(sp, number)
 	c := copia{App: app.Name, Number: number}
 	say := func() {
@@ -155,8 +157,11 @@ func (p *Platform) medirSolicitud(ctx context.Context, app *store.App, run *stor
 			}
 		}
 	}
-	if len(mainPaths)+len(mainPages) > 0 && p.medirPrincipal(ctx, app, mainPaths, mainPages, sp.Previews.Copies()) {
-		say()
+	if len(mainPaths)+len(mainPages) > 0 {
+		p.pasoCopia(ctx, app.ID, number, run.ID, PasoCompara)
+		if p.medirPrincipal(ctx, app, mainPaths, mainPages, sp.Previews.Copies()) {
+			say()
+		}
 	}
 }
 
