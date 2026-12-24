@@ -52,6 +52,25 @@ RUN npm ci          # lee NPM_CONFIG_REGISTRY del entorno
 
 Con Maven en un Dockerfile, escriba un `settings.xml` con un espejo a `$RENDIMIENTO_MAVEN_MIRROR` antes de `mvn`. Una construcción con Railpack los recibe todos, como su entorno.
 
+Si solo se declara, un espejo caído hace fallar la construcción. Para seguir desde el registro público en ese caso, y construir igual donde no hay espejo (así lo hace el `Dockerfile` de rendimiento):
+
+```dockerfile
+ARG NPM_CONFIG_REGISTRY
+RUN npm ci || { [ -n "$NPM_CONFIG_REGISTRY" ] && \
+      NPM_CONFIG_REGISTRY=https://registry.npmjs.org/ npm ci; }
+
+ARG GOPROXY
+RUN GOPROXY="${GOPROXY:+$GOPROXY|}https://proxy.golang.org,direct" go mod download
+
+ARG RENDIMIENTO_MAVEN_MIRROR
+RUN if [ -n "$RENDIMIENTO_MAVEN_MIRROR" ]; then \
+      echo "<settings><mirrors><mirror><id>mirror</id><mirrorOf>*</mirrorOf><url>$RENDIMIENTO_MAVEN_MIRROR</url></mirror></mirrors></settings>"; \
+    else echo "<settings/>"; fi > /tmp/maven-settings.xml
+RUN mvn -B -s /tmp/maven-settings.xml dependency:go-offline || { \
+      [ -n "$RENDIMIENTO_MAVEN_MIRROR" ] && echo "<settings/>" > /tmp/maven-settings.xml && \
+      mvn -B -s /tmp/maven-settings.xml dependency:go-offline; }
+```
+
 ## Imágenes {#images}
 
 Las imágenes las baja BuildKit (el `FROM` de una construcción) y el k3s de cada nodo (la imagen en que corre un paso). Apunte los dos al espejo de imágenes, y avísele a la plataforma para Lo que sale de aquí:

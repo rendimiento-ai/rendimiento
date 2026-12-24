@@ -1,0 +1,1 @@
+- **Mirrors:** rendimiento's own image takes its npm packages and Go modules from the cluster's mirrors when there are any (`ESPEJO_NPM`, `ESPEJO_GO`), and from the internet when a mirror fails or there is none. The book shows how to do the same in an app's Dockerfile, Maven included.
