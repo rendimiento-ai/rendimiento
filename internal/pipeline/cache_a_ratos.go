@@ -42,10 +42,9 @@ const DiscoMinimo = 0.15
 // removes the others older than that (limpiarCaches).
 var cacheARatosDias = 7
 
-// cacheARatos moves a test's or task's pod with a cache to a node «a ratos»
-// that is ready, takes tests, has its images' architecture and has room
-// for it now: its cache becomes that node's folder, and it is pinned there.
-// It says which node ("" when none fits: the pod is left as it was).
+// cacheARatos moves a test's or task's pod with a cache to the first node
+// of nodosDeCache: its cache becomes that node's folder, and it is pinned
+// there. It says which node ("" when none fits: the pod is left as it was).
 func (k *KubeExecutor) cacheARatos(ctx context.Context, pod *corev1.Pod, step Step, f *foto) string {
 	if k.Client == nil || !step.Cache {
 		return ""
@@ -56,18 +55,43 @@ func (k *KubeExecutor) cacheARatos(ctx context.Context, pod *corev1.Pod, step St
 			return ""
 		}
 	}
+	cabe, _ := k.nodosDeCache(ctx, pod, step, f)
+	if len(cabe) == 0 {
+		return ""
+	}
+	k.ponerCache(pod, step, cabe[0])
+	return cabe[0]
+}
+
+// nodosDeCache are the nodes with room now for a pod whose cache is a
+// folder of the node's own disk, the best first: one that has this cache
+// already, then a node «a ratos», then the one with the most room, and the
+// ones that ask to be left alone (PreferNoSchedule) at the end. Without
+// CacheEnNodos only the nodes «a ratos» count. espera says that one of the
+// cluster's own could take it once its steps end: better to wait in line
+// for it than to go with a volume.
+func (k *KubeExecutor) nodosDeCache(ctx context.Context, pod *corev1.Pod, step Step, f *foto) (cabe []string, espera bool) {
 	off := append(k.nodesOff(), step.evitar...)
-	var cabe []candidato
+	tibia := map[string]time.Time{}
+	if k.CacheEnNodos {
+		tibia = k.cachesTibias(cacheName(step))
+	}
+	var ops []candidato
 	f.motivos = map[string]string{}
-	for _, n := range k.nodosARatos(ctx) {
+	c, m := Pide(pod)
+	for _, n := range f.nodos {
+		aRatos := n.Labels[TaintARatos] == "true"
+		if !aRatos && !k.CacheEnNodos {
+			continue
+		}
 		// The pod's own rules count too (afin): a step that keeps a node
 		// out (nodes that do not build, a drawer with tests off) pinned
 		// there would ask for that node and not that node at once, and
 		// wait for ever.
-		if n.Spec.Unschedulable || !nodoListo(n) {
+		if n.Spec.Unschedulable || !nodoListo(n) || (!aRatos && !tolera(pod, n)) {
 			continue
 		}
-		if k.ajustesDe(n.Name).SinPruebas || slicesContains(off, n.Name) || !afin(pod, n) {
+		if (aRatos && k.ajustesDe(n.Name).SinPruebas) || slicesContains(off, n.Name) || !afin(pod, n) {
 			f.motivos[n.Name] = "excluded"
 			continue
 		}
@@ -79,13 +103,17 @@ func (k *KubeExecutor) cacheARatos(ctx context.Context, pod *corev1.Pod, step St
 			f.motivos[n.Name] = "disk"
 			continue
 		}
-		if a := n.Labels["kubernetes.io/arch"]; a != archPrincipal && !k.imagenesDe(ctx, pod, a) {
+		if a := n.Labels["kubernetes.io/arch"]; a != archPrincipal && a != "" && !k.imagenesDe(ctx, pod, a) {
 			f.motivos[n.Name] = "arch"
 			continue
 		}
-		c, m := Pide(pod)
+		if !aRatos && podriaEn(pod, n) {
+			espera = true
+		}
 		if l := f.libre[n.Name]; l[0] >= c && l[1] >= m {
-			cabe = append(cabe, candidato{n.Name, l[0] - c})
+			_, t := tibia[n.Name]
+			t = t && n.Name != step.mejorNo // its first try failed there
+			ops = append(ops, candidato{nodo: n.Name, libre: l[0] - c, tibia: t, aRatos: aRatos, aparte: pideQueNo(n), peso: prefiere(pod, n)})
 		} else {
 			var why []string
 			if l[0] < c {
@@ -97,12 +125,39 @@ func (k *KubeExecutor) cacheARatos(ctx context.Context, pod *corev1.Pod, step St
 			f.motivos[n.Name] = strings.Join(why, "+")
 		}
 	}
-	if len(cabe) == 0 {
-		return ""
+	sort.SliceStable(ops, func(i, j int) bool {
+		a, b := ops[i], ops[j]
+		switch {
+		case a.tibia != b.tibia:
+			return a.tibia
+		case a.aRatos != b.aRatos:
+			return a.aRatos
+		case a.peso != b.peso:
+			return a.peso > b.peso // busy nodes, and the one a first try failed on, later
+		case a.aparte != b.aparte:
+			return b.aparte
+		}
+		return a.libre > b.libre
+	})
+	for _, o := range ops {
+		cabe = append(cabe, o.nodo)
 	}
-	// The one with the most room.
-	sort.Slice(cabe, func(i, j int) bool { return cabe[i].libre > cabe[j].libre })
-	nodo := cabe[0].nodo
+	return cabe, espera
+}
+
+// pideQueNo says whether the node asks for pods to go elsewhere when they
+// can (a PreferNoSchedule taint).
+func pideQueNo(n corev1.Node) bool {
+	for _, t := range n.Spec.Taints {
+		if t.Effect == corev1.TaintEffectPreferNoSchedule {
+			return true
+		}
+	}
+	return false
+}
+
+// ponerCache pins the pod to the node, its cache a folder of that node's disk.
+func (k *KubeExecutor) ponerCache(pod *corev1.Pod, step Step, nodo string) {
 	for i, v := range pod.Spec.Volumes {
 		if v.Name == "cache" {
 			pod.Spec.Volumes[i].VolumeSource = corev1.VolumeSource{HostPath: &corev1.HostPathVolumeSource{
@@ -114,7 +169,39 @@ func (k *KubeExecutor) cacheARatos(ctx context.Context, pod *corev1.Pod, step St
 		Path: CacheARatosDir, Type: ptr(corev1.HostPathDirectoryOrCreate)}}})
 	pod.Spec.Tolerations = append(pod.Spec.Tolerations, corev1.Toleration{Key: TaintARatos, Operator: corev1.TolerationOpExists, Effect: corev1.TaintEffectNoSchedule})
 	fijarNodo(pod, nodo)
-	return nodo
+}
+
+// cachesTibias are the nodes known to have this cache's folder, with when a
+// step last used it there: what this process saw end, and what the
+// maintenance measured (Tibias) before it started.
+func (k *KubeExecutor) cachesTibias(cache string) map[string]time.Time {
+	r := map[string]time.Time{}
+	if k.Tibias != nil {
+		for n, t := range k.Tibias(cache) {
+			r[n] = t
+		}
+	}
+	k.cacheMu.Lock()
+	defer k.cacheMu.Unlock()
+	for n, t := range k.cachesVistas[cache] {
+		if t.After(r[n]) {
+			r[n] = t
+		}
+	}
+	return r
+}
+
+// vioCache notes that a step filled this cache on the node.
+func (k *KubeExecutor) vioCache(cache, nodo string) {
+	k.cacheMu.Lock()
+	defer k.cacheMu.Unlock()
+	if k.cachesVistas == nil {
+		k.cachesVistas = map[string]map[string]time.Time{}
+	}
+	if k.cachesVistas[cache] == nil {
+		k.cachesVistas[cache] = map[string]time.Time{}
+	}
+	k.cachesVistas[cache][nodo] = time.Now()
 }
 
 // limpiarCaches is the first container of a test placed on a node «a
@@ -162,8 +249,12 @@ func (k *KubeExecutor) sinDisco(node string) bool {
 }
 
 type candidato struct {
-	nodo  string
-	libre int64 // milli-CPU left after this pod
+	nodo   string
+	libre  int64 // milli-CPU left after this pod
+	tibia  bool  // it has the step's cache already
+	aRatos bool
+	aparte bool  // it asks for pods to go elsewhere when they can
+	peso   int32 // what the pod prefers (prefiere)
 }
 
 func slicesContains(l []string, s string) bool {

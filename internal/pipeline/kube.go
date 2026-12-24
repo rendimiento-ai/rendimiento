@@ -92,7 +92,14 @@ type KubeExecutor struct {
 	// cache: true (empty class: the cluster's default). A node-local class
 	// such as local-path is fastest; the tests then run on that node.
 	CacheStorageClass string
-	CacheSize         string
+	// CacheEnNodos keeps the caches of tests and tasks in a folder of the
+	// disk of the node each runs on (CacheARatosDir), on every node and not
+	// only those «a ratos»; a volume is left for when no node can keep one.
+	CacheEnNodos bool
+	// Tibias are the nodes that had a cache at the last measure, and when it
+	// was last used there. nil: only what this process saw.
+	Tibias    func(cache string) map[string]time.Time
+	CacheSize string
 
 	// Caches is how many caches each test keeps now, set on the Environment
 	// page: that many runs of it go at once, each with one (nil or under 1:
@@ -124,6 +131,9 @@ type KubeExecutor struct {
 	// now (volume → pod), from when a step picks one until it ends.
 	cacheMu       sync.Mutex
 	cachesTomadas map[string]string
+	// cachesVistas are the nodes where this process's steps left each cache
+	// on the disk, and when.
+	cachesVistas map[string]map[string]time.Time
 
 	// Medir, when set, is told of each test or task whose command ended, to
 	// look up what it used (medir.go). It must return at once.
@@ -370,8 +380,10 @@ func (k *KubeExecutor) ejecutar(ctx context.Context, runID string, src Source, s
 		if free {
 			// Set aside until the step ends, however it ends.
 			defer k.soltarCache(cacheName(step), name)
-			if err := k.ensureCache(ctx, step); err != nil {
-				return fail("cache volume: %v", err)
+			if !k.CacheEnNodos { // on the nodes' disks a volume is made only when it has to be
+				if err := k.ensureCache(ctx, step); err != nil {
+					return fail("cache volume: %v", err)
+				}
 			}
 		}
 	}
@@ -389,17 +401,21 @@ func (k *KubeExecutor) ejecutar(ctx context.Context, runID string, src Source, s
 	if step.Kind == KindTest && (!step.Cache || noCache) && k.aRatos(ctx, pod) {
 		fmt.Fprintf(w, "rendimiento: this test may run on a node «a ratos» (%s), and prefers it\n", archOtra(archPrincipal))
 	}
-	// A test or task with a cache may go to a node «a ratos» that is on and
-	// has room for it, with its cache in a folder of that node's disk: the
-	// taquilla tries that first.
-	var alt func(*foto) (*corev1.Pod, string)
+	// A test or task with a cache goes to a node «a ratos» that is on, or
+	// with CacheEnNodos to any that has room for it, with its cache in a
+	// folder of that node's disk: the taquilla tries that first.
+	var alt opcion
 	if step.Cache && !noCache && (step.Kind == KindTest || step.Kind == KindTask) {
-		alt = func(f *foto) (*corev1.Pod, string) {
-			p := pod.DeepCopy()
-			if n := k.cacheARatos(ctx, p, step, f); n != "" {
-				return p, n
+		alt = func(f *foto, toca func(string) bool) (*corev1.Pod, string, bool) {
+			cabe, espera := k.nodosDeCache(ctx, pod, step, f)
+			for _, n := range cabe {
+				if toca(n) {
+					p := pod.DeepCopy()
+					k.ponerCache(p, step, n)
+					return p, n, false
+				}
 			}
-			return nil, ""
+			return nil, "", espera
 		}
 	}
 	// The taquilla: the pod is made only where it fits, pinned there; the
@@ -415,7 +431,15 @@ func (k *KubeExecutor) ejecutar(ctx context.Context, runID string, src Source, s
 		cacheEnNodo = cacheEnNodo || (v.Name == "cache" && v.HostPath != nil)
 	}
 	if cacheEnNodo {
-		fmt.Fprintf(w, "rendimiento: this step runs on %s, a node «a ratos» with room, with its cache on that node's disk\n", enNodo)
+		if desde, tibia := k.cachesTibias(cacheName(step))[enNodo]; tibia {
+			fmt.Fprintf(w, "rendimiento: this step runs on %s, with its cache on that node's disk, last used %s ago\n", enNodo, time.Since(desde).Round(time.Minute))
+		} else {
+			fmt.Fprintf(w, "rendimiento: this step runs on %s, with its cache on that node's disk; none is known there yet, so this time may be slower\n", enNodo)
+		}
+	} else if step.Cache && !noCache && k.CacheEnNodos {
+		if err := k.ensureCache(ctx, step); err != nil {
+			return fail("cache volume: %v", err)
+		}
 	}
 	cleanup := func() {
 		bg := context.Background()
@@ -441,6 +465,11 @@ func (k *KubeExecutor) ejecutar(ctx context.Context, runID string, src Source, s
 				return fail("%v", err)
 			}
 			pod, enNodo = respaldo, ""
+			if step.Cache && !noCache {
+				if err := k.ensureCache(ctx, step); err != nil {
+					return fail("cache volume: %v", err)
+				}
+			}
 			if err := k.createPod(ctx, pod); err != nil {
 				return fail("create pod: %v", err)
 			}
@@ -556,6 +585,9 @@ func (k *KubeExecutor) ejecutar(ctx context.Context, runID string, src Source, s
 		}
 	} else if n := final.Spec.NodeName; n != "" {
 		res.Lugares = append(res.Lugares, Lugar{Nodo: n, Arch: k.nodeArch(ctx, n)})
+		if cacheEnNodo {
+			k.vioCache(cacheName(step), n)
+		}
 	}
 	if final.Status.Phase != corev1.PodSucceeded {
 		if final.Status.Reason == "DeadlineExceeded" {

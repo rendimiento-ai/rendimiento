@@ -6,6 +6,8 @@ import (
 	"errors"
 	"log/slog"
 	"slices"
+	"strings"
+	"sync"
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
@@ -97,6 +99,10 @@ type CachesCI struct {
 	DiscoTotal func(nodo string) (int64, bool)
 	Log        *slog.Logger
 	Now        func() time.Time // time.Now when nil
+
+	tibiasMu sync.Mutex
+	tibiasAt time.Time
+	tibias   map[string]map[string]time.Time // cache → node → last used
 }
 
 func (c *CachesCI) now() time.Time {
@@ -161,6 +167,7 @@ func (c *CachesCI) Vuelta(ctx context.Context) error {
 			continue // off, or its kubelet takes no pod: nothing can look there
 		}
 		m := de[ClaveCachesNodo+n.Name]
+		aj := ajusteDe(aj, n)
 		bajo := c.bajo(n.Name, m, aj.DisparoPct)
 		if c.toca(m, bajo || (aj.Encendido && pasado(m, aj.Tope()))) {
 			if err := c.medir(ctx, n.Name); err != nil {
@@ -189,6 +196,53 @@ func (c *CachesCI) Vuelta(ctx context.Context) error {
 		errs = append(errs, c.demonio(ctx, d, de, aj, repuestos[d.Nodo]))
 	}
 	return errors.Join(errs...)
+}
+
+// TopeSinElegir is the most, in GiB, the CI caches of one of the cluster's
+// own nodes may take until an administrator saves the maintenance's setting.
+const TopeSinElegir = 40
+
+// ajusteDe is the setting as it is for a node. The cluster's own nodes also
+// run the apps: until somebody chooses, their caches are kept under
+// TopeSinElegir rather than left to grow. A node «a ratos» waits for a
+// person to turn it on, as always.
+func ajusteDe(aj store.AjusteCaches, n corev1.Node) store.AjusteCaches {
+	if aj.Por == "" && n.Labels[pipeline.TaintARatos] != "true" {
+		tope := TopeSinElegir
+		aj.Encendido, aj.TopeGiB = true, &tope
+	}
+	return aj
+}
+
+// Tibias are the nodes that had a cache at their last measure, and when a
+// step last used it there (pipeline.KubeExecutor.Tibias). Read again at most
+// once a minute.
+func (c *CachesCI) Tibias(cache string) map[string]time.Time {
+	c.tibiasMu.Lock()
+	defer c.tibiasMu.Unlock()
+	if c.now().Sub(c.tibiasAt) >= time.Minute {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		all, err := c.Store.MedidasCaches(ctx)
+		c.tibiasAt = c.now()
+		if err == nil {
+			c.tibias = map[string]map[string]time.Time{}
+			for _, m := range all {
+				nodo, ok := strings.CutPrefix(m.Clave, ClaveCachesNodo)
+				md, medido := LeerMedidaNodo(m)
+				if !ok || !medido {
+					continue
+				}
+				for _, f := range md.Carpetas {
+					if c.tibias[f.Nombre] == nil {
+						c.tibias[f.Nombre] = map[string]time.Time{}
+					}
+					c.tibias[f.Nombre][nodo] = f.Usada
+				}
+			}
+		}
+	}
+	return c.tibias[cache]
 }
 
 // demonio measures a BuildKit daemon's cache when it is due, and with the

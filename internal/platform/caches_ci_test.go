@@ -116,7 +116,7 @@ func cachesDePrueba(t *testing.T) (*CachesCI, *nodoFalso, *store.Store, *time.Ti
 	t.Cleanup(st.Close)
 	now := time.Now().UTC().Truncate(time.Second)
 	f := &nodoFalso{
-		nodos: []corev1.Node{{ObjectMeta: metav1.ObjectMeta{Name: "caches-ratos"}, Status: corev1.NodeStatus{Conditions: []corev1.NodeCondition{{Type: corev1.NodeReady, Status: corev1.ConditionTrue}}}}},
+		nodos: []corev1.Node{{ObjectMeta: metav1.ObjectMeta{Name: "caches-ratos", Labels: map[string]string{pipeline.TaintARatos: "true"}}, Status: corev1.NodeStatus{Conditions: []corev1.NodeCondition{{Type: corev1.NodeReady, Status: corev1.ConditionTrue}}}}},
 		medida: pipeline.MedidaCaches{Total: 100 * gib, Libre: 14 * gib, Carpetas: []pipeline.CarpetaCache{
 			{Nombre: "cache-tienda-web", Bytes: 8 * gib, Usada: now.Add(-3 * time.Hour)},
 			{Nombre: "cache-ida", Bytes: 5 * gib, Usada: now.Add(-100 * time.Hour)},
@@ -350,6 +350,41 @@ func TestTopeDeCaches(t *testing.T) {
 	}
 	if !slices.Equal(f.borradas, []string{"cache-ida"}) || f.metas[0] != 0 {
 		t.Fatalf("removed %v for %v", f.borradas, f.metas)
+	}
+}
+
+// Until an administrator saves the setting, the cluster's own nodes are kept
+// under a limit; a node «a ratos» waits for them. Once saved, it rules both.
+func TestAjusteDe(t *testing.T) {
+	propio := corev1.Node{}
+	aRatos := corev1.Node{ObjectMeta: metav1.ObjectMeta{Labels: map[string]string{pipeline.TaintARatos: "true"}}}
+	sin := store.AjusteCaches{MetaPct: 25, DisparoPct: 20}
+	if aj := ajusteDe(sin, propio); !aj.Encendido || aj.Tope() != TopeSinElegir<<30 || aj.MetaPct != 25 {
+		t.Errorf("one of the cluster's own: %+v", aj)
+	}
+	if aj := ajusteDe(sin, aRatos); aj.Encendido || aj.Tope() != 0 {
+		t.Errorf("a node «a ratos»: %+v", aj)
+	}
+	sin.Por = "p0dxD"
+	if aj := ajusteDe(sin, propio); aj.Encendido || aj.Tope() != 0 {
+		t.Errorf("saved off: %+v", aj)
+	}
+}
+
+// The nodes that had a cache at their last measure, for the queue.
+func TestTibias(t *testing.T) {
+	ctx := context.Background()
+	c, _, st, now := cachesDePrueba(t)
+	usada := now.Add(-2 * time.Hour).UTC().Truncate(time.Second)
+	md := MedidaNodo{MedidaCaches: pipeline.MedidaCaches{Total: 100, Libre: 50}, Carpetas: []CarpetaCI{{CarpetaCache: pipeline.CarpetaCache{Nombre: "cache-tibia-web", Bytes: 1, Usada: usada}}}}
+	if err := st.GuardarMedidaCaches(ctx, ClaveCachesNodo+"nodo-tibio", "nodo-tibio", md, *now, ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := c.Tibias("cache-tibia-web"); len(got) != 1 || !got["nodo-tibio"].Equal(usada) {
+		t.Fatalf("%v", got)
+	}
+	if got := c.Tibias("cache-otra"); len(got) != 0 {
+		t.Fatalf("another cache: %v", got)
 	}
 }
 

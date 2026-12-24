@@ -26,6 +26,7 @@ import (
 type CachesDelCluster interface {
 	Nodos(ctx context.Context) ([]corev1.Node, error)
 	CachesEnUso(ctx context.Context) (map[string]bool, error)
+	GuardaCaches(n corev1.Node) bool
 	VolumenesCache(ctx context.Context) ([]pipeline.VolumenCache, error)
 	BuildkitOcupados(ctx context.Context) (map[string]bool, error)
 }
@@ -142,7 +143,7 @@ func (s *Server) vistaCaches(ctx context.Context) (CachesView, error) {
 	motivos := s.motivosDeNodos()
 	now := time.Now()
 	for _, n := range nodos {
-		x := CachesNodoView{Nodo: n.Name, Guarda: n.Labels[pipeline.TaintARatos] == "true", Motivos: motivos.De(n), Caches: []CacheView{}}
+		x := CachesNodoView{Nodo: n.Name, Guarda: s.Caches.GuardaCaches(n), Motivos: motivos.De(n), Caches: []CacheView{}}
 		if motivos.Disco != nil {
 			if l, ok := motivos.Disco(n.Name); ok {
 				pct := l * 100
@@ -260,7 +261,7 @@ func (s *Server) nodoConCaches(w http.ResponseWriter, r *http.Request) string {
 		return ""
 	}
 	name := r.PathValue("node")
-	i := slices.IndexFunc(nodos, func(n corev1.Node) bool { return n.Name == name && n.Labels[pipeline.TaintARatos] == "true" })
+	i := slices.IndexFunc(nodos, func(n corev1.Node) bool { return n.Name == name && s.Caches.GuardaCaches(n) })
 	switch {
 	case i < 0:
 		httpError(w, http.StatusNotFound, "that node keeps no caches on its disk")

@@ -429,12 +429,17 @@ func prefiere(pod *corev1.Pod, n corev1.Node) int32 {
 	return w
 }
 
+// opcion is another way to place a pod: the pod as it would be, and its node
+// ("" when it fits on none whose turn it is, by toca); espera says to wait
+// in line for one instead of placing the pod as it came.
+type opcion func(f *foto, toca func(nodo string) bool) (p *corev1.Pod, nodo string, espera bool)
+
 // colocar waits until the pod fits somewhere, pins it there and sets that
 // room aside; libera gives it back when the step ends. A pod that fits
 // nowhere even on an empty node is returned as it is, for the scheduler
 // to say so. alt, when not nil, is tried first each time (a test's cache
-// on a node «a ratos»): it returns its node, or "" when it does not fit.
-func (k *KubeExecutor) colocar(ctx context.Context, w io.Writer, name string, pod *corev1.Pod, alt func(*foto) (*corev1.Pod, string)) (*corev1.Pod, string, func(), error) {
+// on a node's own disk).
+func (k *KubeExecutor) colocar(ctx context.Context, w io.Writer, name string, pod *corev1.Pod, alt opcion) (*corev1.Pod, string, func(), error) {
 	t := k.taq()
 	nada := func() {}
 	if k.Client == nil {
@@ -493,13 +498,11 @@ func (k *KubeExecutor) colocar(ctx context.Context, w io.Writer, name string, po
 		{
 			// The first node with room that no step ahead, waiting longer
 			// than taquillaTurno, could use itself.
-			listo, nodo := (*corev1.Pod)(nil), ""
+			listo, nodo, esperaAlt := (*corev1.Pod)(nil), "", false
 			if alt != nil {
-				if p, n := alt(f); n != "" && k.miTurno(yo, n, f) {
-					listo, nodo = p, n
-				}
+				listo, nodo, esperaAlt = alt(f, func(n string) bool { return k.miTurno(yo, n, f) })
 			}
-			if nodo == "" {
+			if nodo == "" && !esperaAlt {
 				cabe, _ := f.donde(pod)
 				for _, n := range cabe {
 					if k.miTurno(yo, n, f) {
