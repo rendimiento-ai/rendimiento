@@ -94,6 +94,9 @@ export interface CopiaTests {
   failed?: string[];
 }
 
+/** A copy's steps (platform.PasoArranca...): comparing is measuring the default branch; stopped, left halfway by a restart. */
+export type CopiaPaso = "starting" | "data" | "tests" | "measuring" | "comparing" | "ready" | "stopped";
+
 /** What its run checked en seco against the copy. */
 export interface CopiaDry {
   running?: boolean;
@@ -183,6 +186,9 @@ export interface CopiaLive {
   health: string; // Healthy, Progressing, Degraded, WaitingForBuild...
   message?: string;
   dataNote?: string; // why its sample data was not loaded
+  step?: CopiaPaso; // what it does now
+  stepAt?: string;
+  steps?: CopiaPaso[]; // those its app's copies go through
   tests?: CopiaTests;
   speed?: CopiaSpeed;
   usability?: CopiaUsability;

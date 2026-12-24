@@ -1,12 +1,15 @@
-// The Caminos tab of an app: its last two weeks as roads (see caminos.ts),
-// with a panel that tells each branch's and each run's story. An app with
-// previews: has its live copies at the top (copias.tsx); each branch with
-// one gets a «live copy» badge, and a house at the end of its road.
+// The Caminos tab of an app: first its branches step by step, with what each
+// waits for (caminos-pasos.tsx); as a second view its last two weeks as roads
+// (see caminos.ts), with a panel that tells each branch's and each run's
+// story. An app with previews: has its live copies below (copias.tsx); on
+// the map each branch with one gets a «live copy» badge, and a house at the end of its road.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, type App, type Caminos, type CaminosBranch, type CaminosRun, type CopiaLive } from "../api";
 import { locale, t, tn } from "../i18n";
 import { CaminosMap, Layout, type CaminosSel, type CopiaMark, type PlayState } from "./caminos";
+import { CaminosPasos } from "./caminos-pasos";
+import { copiaTrabaja } from "./copia-pasos";
 import { copiaAnchor, CopiasVivas, EsqCopias, goToCopia } from "./copias";
 import { AlDiaInformes } from "./al-dia";
 import { Retenciones } from "./retenciones";
@@ -44,21 +47,44 @@ const PACES = [
   { s: 45, label: "Gallop · 45 s" },
 ];
 
-/** The Caminos tab: the app's live copies first, when it asks for previews, then the roads. */
+type Vista = "pasos" | "mapa";
+const VISTA = "rendimiento.caminos.vista";
+function leerVista(): Vista {
+  try { return localStorage.getItem(VISTA) === "mapa" ? "mapa" : "pasos"; } catch { return "pasos"; }
+}
+
+/** The Caminos tab: the branches step by step (or as a map), then the app's live copies, when it asks for previews. */
 export function CaminosTab({ name, app }: { name: string; app?: App }) {
   const { data, error } = usePoll(() => api.caminos(name), [name], 30000);
   const previews = !!app?.spec?.previews;
-  const { data: copias, error: copiasError, reload } = usePoll(() => (previews ? api.copias(name) : Promise.resolve(undefined)), [name, previews], 30000);
+  // While a copy starts, is tested or measured, its steps are asked for more often.
+  const [trabaja, setTrabaja] = useState(false);
+  const { data: copias, error: copiasError, reload } = usePoll(() => (previews ? api.copias(name) : Promise.resolve(undefined)), [name, previews, trabaja], trabaja ? 8000 : 30000);
   const vivas = copias?.live ?? [];
+  const alguna = vivas.some(copiaTrabaja);
+  useEffect(() => setTrabaja(alguna), [alguna]);
+  const [vista, setVista] = useState<Vista>(leerVista);
+  const ver = (v: Vista) => { setVista(v); try { localStorage.setItem(VISTA, v); } catch { /* this visit only */ } };
   const copiasPart = !previews || !app ? null : copiasError ? <ErrorBox error={copiasError} /> : !copias ? <EsqCopias /> : <CopiasVivas app={app} data={copias} onChange={reload} />;
   let road;
   if (error) road = <ErrorBox error={error} />;
   else if (!data) road = <EsqBloques alturas={[420]} />;
   else if (data.main.length === 0 && data.branches.length === 0) road = <p className="muted">{t("No runs in the last two weeks yet: the road starts with the first push.")}</p>;
-  else road = <CaminosView name={name} data={data} copias={vivas} />;
+  else road = vista === "mapa" || !app ? <CaminosView name={name} data={data} copias={vivas} /> : <CaminosPasos app={app} data={data} copias={vivas} />;
   // Roads draws two weeks: say when open branches are older than that (Ruta 263).
   const aviso = data ? <AvisoAbiertas app={name} desde={data.from} /> : null;
-  return <>{app && <AlDiaInformes app={app} />}{app && <Retenciones app={app} />}{copiasPart}{aviso}{road}</>;
+  return (
+    <>
+      <div className="caminos-intro">
+        <p>{previews ? t("Every change makes the same trip: its branch, its tests, a copy to try, the default branch and its release. Here you see where each one is and what it waits for.") : t("Every change makes the same trip: its branch, its tests, the default branch and its release. Here you see where each one is and what it waits for.")}</p>
+        <div className="caminos-vistas" role="group" aria-label={t("How to see the branches")}>
+          <button type="button" aria-pressed={vista === "pasos"} onClick={() => ver("pasos")}>{t("Step by step")}</button>
+          <button type="button" aria-pressed={vista === "mapa"} onClick={() => ver("mapa")}>{t("Road map")}</button>
+        </div>
+      </div>
+      {road}{aviso}{copiasPart}{app && <AlDiaInformes app={app} />}{app && <Retenciones app={app} />}
+    </>
+  );
 }
 
 /** The live copy of each branch (a pull request's first). */

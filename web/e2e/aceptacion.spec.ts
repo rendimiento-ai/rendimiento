@@ -85,6 +85,26 @@ test("a delivered encargo shows what its copy proved, and accepting it asks abou
   expect(problemas).toEqual([]);
 });
 
+test("while its copy runs the tests, the encargo says which step it is at", async ({ page, problemas }, info) => {
+  const es = info.project.name === "es";
+  await llenarRuta(page);
+  let paso = "tests";
+  const delivery = { branch: "pago-con-tarjeta", pull: 452, open: true, known: true, repo: "ejemplos/tienda" };
+  await page.route((u) => u.pathname === "/api/encargos/118", (r) => r.fulfill({ json: { ...encargos[0], app: "tienda", status: "delivered", delivery,
+    acceptance: [{ n: 1, text: "Puedo pagar con tarjeta", state: paso === "ready" ? "passed" : "missing" }] } }));
+  await page.route("**/api/apps/tienda/copias", (r) => r.fulfill({ json: { previews: { keep: 3, max: 2, data: "empty", maxKeep: 30, extend: 3 }, where: "cluster", gone: [], memoryMiB: 0,
+    live: [{ name: "tienda-pr-452", pull: 452, branch: delivery.branch, health: "Healthy", step: paso, steps: ["starting", "tests", "measuring", "ready"], stepAt: new Date().toISOString(), memoryMiB: 0, madeAt: new Date().toISOString(), pushedAt: new Date().toISOString() }] } }));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/ruta?tab=encargos&encargo=118");
+  const panel = page.getByRole("region", { name: es ? "Cómo sabré que quedó" : "How I will know it is done" });
+  await expect(panel.locator("[aria-current=step]")).toContainText(es ? "Probando" : "Testing");
+  await angosto(page);
+  // It moves on by itself, and the phrases with it.
+  paso = "ready";
+  await expect(panel).toContainText(es ? "1 de 1 comprobadas" : "1 of 1 proven", { timeout: 15000 });
+  expect(problemas).toEqual([]);
+});
+
 test("the inbox asks before merging a branch with something unproven", async ({ page, problemas }, info) => {
   const es = info.project.name === "es";
   const item = (branch: string, encargo: number, unproven = 0) => ({ app: "tienda", branch, sha: "a".repeat(40), title: branch, run: 990500, toca: [], clean: true, merges: true, moved: new Date().toISOString(), encargo, unproven });

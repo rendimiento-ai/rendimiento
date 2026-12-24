@@ -106,6 +106,11 @@ type CopiaLive struct {
 	// the controller's words.
 	Health  string `json:"health"`
 	Message string `json:"message,omitempty"`
+	// Step is what it does now (PasoArranca...; "" for one that is not
+	// healthy), StepAt since when, and Steps those its app's copies have.
+	Step   string     `json:"step,omitempty"`
+	StepAt *time.Time `json:"stepAt,omitempty"`
+	Steps  []string   `json:"steps,omitempty"`
 	// Tests is its own tests' result against it (nil: none ran yet).
 	Tests *CopiaTests `json:"tests,omitempty"`
 	// DataNote is why its sample data was not loaded (previews.seed).
@@ -283,6 +288,12 @@ func (p *Platform) copiaLive(ctx context.Context, app *store.App, c copia, row s
 	}
 	if st, err := p.Target().Situacion(ctx, c.name()); err == nil && st.Status.Phase != "" {
 		v.Health, v.Message = string(st.Status.Phase), st.Status.Message
+	}
+	if !v.Short {
+		v.Step, v.Steps = pasoDeCopia(row, v.Health, v.Dry, now), pasosDe(app.Spec)
+		if row.Paso != "" {
+			v.StepAt = row.PasoAt
+		}
 	}
 	if row.DataNote != nil {
 		v.DataNote = *row.DataNote

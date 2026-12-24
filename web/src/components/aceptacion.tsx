@@ -1,13 +1,14 @@
 // How the person will know an encargo is done (Ruta 294): its phrases, asked for with it or changed later, what the
 // app's own tests said of each in the copy of its branch, and the question before accepting one with something unproven.
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { api, type Encargo, type Frase, type FraseState } from "../api";
 import { useConexion } from "../conexion";
 import { Panel24, type Tono } from "../cotija/Entorno24";
 import { t, tn } from "../i18n";
 import { apagado } from "./conexion-aviso";
-import { ErrorBox } from "./ui";
+import { CopiaPasos, copiaTrabaja } from "./copia-pasos";
+import { ErrorBox, usePoll } from "./ui";
 
 /** The most phrases, and the longest one (store.MaxFrases, store.FraseMax). */
 const MAX = 8, LARGO = 200;
@@ -68,6 +69,34 @@ function Renglon({ e, f, onChange }: { e: Encargo; f: Frase; onChange: () => voi
   );
 }
 
+/** The branch of an encargo's work: the one it was handed over with, or the last an avance named. */
+const ramaDe = (e: Encargo) => e.delivery?.branch || [...(e.log ?? [])].reverse().find((l) => l.rama)?.rama || "";
+
+/** The live copy that runs the encargo's tests, with what it does now; when it has just ended, the phrases are read again. */
+function SuCopia({ e, onChange }: { e: Encargo; onChange: () => void }) {
+  const rama = ramaDe(e);
+  const [trabaja, setTrabaja] = useState(false);
+  const { data } = usePoll(() => (e.app && rama ? api.copias(e.app) : Promise.resolve(undefined)), [e.app, rama, trabaja], trabaja ? 8000 : 30000);
+  const c = data?.live.find((x) => !x.short && x.branch === rama);
+  const ahora = copiaTrabaja(c);
+  const antes = useRef(false);
+  useEffect(() => {
+    if (antes.current && !ahora) onChange();
+    antes.current = ahora;
+    setTrabaja(ahora);
+    // onChange is made on each render
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ahora]);
+  if (!e.app || !rama || !data?.previews) return null;
+  if (!c) return <p className="small muted">{t("Its tests run in the copy of its branch, which is made when its pull request is opened.")}</p>;
+  return (
+    <div className="frases-copia">
+      <strong>{t("Its live copy")}</strong> <Link className="small" to={`/apps/${e.app}/caminos#copia-${c.pull}`}>#{c.pull}</Link>
+      <CopiaPasos c={c} main={t("the default branch")} />
+    </div>
+  );
+}
+
 /** The encargo's phrases on its page, and changing them while it is open. */
 export function Aceptacion({ e, onChange }: { e: Encargo; onChange: () => void }) {
   const [escribe, setEscribe] = useState<string[]>();
@@ -97,6 +126,7 @@ export function Aceptacion({ e, onChange }: { e: Encargo; onChange: () => void }
           <>
             {frases.length > 0 && <p className="small">{t("{n} of {total} proven", { n: listas, total: frases.length })}</p>}
             {frases.length > 0 && <ul className="frases" aria-label={t("How I will know it is done")}>{frases.map((f) => <Renglon key={f.n} e={e} f={f} onChange={onChange} />)}</ul>}
+            {frases.length > 0 && abierto && <SuCopia e={e} onChange={onChange} />}
             {!frases.length && <p className="small muted">{t("Nobody said yet how to tell it is done. Write it, and the agent tests each thing.")}</p>}
             {abierto && <button type="button" className="et-boton" onClick={() => setEscribe(frases.map((f) => f.text))}>{frases.length ? t("Change them") : t("Write them")}</button>}
           </>

@@ -57,7 +57,11 @@ func (p *Platform) prepararCopia(ctx context.Context, app *store.App, c copia, c
 	}
 	ctx = context.WithoutCancel(ctx) // whoever else waits for it does not stop with this caller
 	once := sync.OnceValue(func() string {
-		why := p.correrDatos(ctx, app, c.name(), copySpec, rel, before, seed)
+		why := p.correrDatos(ctx, app, c.name(), copySpec, rel, before, seed, func() {
+			if c.Number != 0 {
+				p.pasoCopia(ctx, app.ID, c.Number, rel.Number, PasoDatos)
+			}
+		})
 		log := p.Log.With("app", app.Name, "copy", c.name(), "run", rel.Number)
 		if why != "" {
 			log.Warn("copy: its database is not ready", "why", why)
@@ -68,6 +72,7 @@ func (p *Platform) prepararCopia(ctx context.Context, app *store.App, c copia, c
 			if err := p.Store.SetCopiaDatos(ctx, app.ID, c.Number, rel.Number, why); err != nil {
 				log.Warn("copy: recording its data", "err", err)
 			}
+			p.pasoCopia(ctx, app.ID, c.Number, rel.Number, "")
 		}
 		return why
 	})
@@ -75,11 +80,13 @@ func (p *Platform) prepararCopia(ctx context.Context, app *store.App, c copia, c
 	return got.(func() string)()
 }
 
-// correrDatos runs those tasks in the copy name, once it is up.
-func (p *Platform) correrDatos(ctx context.Context, app *store.App, name string, copySpec spec.Spec, rel *store.Release, before []spec.Task, seed *spec.Task) string {
+// correrDatos runs those tasks in the copy name, once it is up (empieza says
+// it is).
+func (p *Platform) correrDatos(ctx context.Context, app *store.App, name string, copySpec spec.Spec, rel *store.Release, before []spec.Task, seed *spec.Task, empieza func()) string {
 	if ok, why := p.waitRollout(ctx, name, rel.Number); !ok {
 		return M("the copy did not become healthy: %s", why)
 	}
+	empieza()
 	target := &store.App{ID: app.ID, Name: name, Repo: app.Repo, OrgID: app.OrgID, InstallationID: app.InstallationID}
 	run := func(tasks []spec.Task, stage string) string {
 		for _, r := range p.runTasks(ctx, target, rel, tasks, stage, func(store.ReleaseTask) {}) {

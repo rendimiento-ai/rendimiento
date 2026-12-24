@@ -1,0 +1,3 @@
+- **Roads:** opens step by step: what each branch waits for from you, with a button for it, what goes on by itself, and what was published. The road map is the second view, and the tab remembers which one you chose.
+- **Live copies:** each says what it is doing now (starting, loading data, testing, checking speed, all done), on its card, on its branch's row and on its encargo's page. Migration `*_paso_de_copia` only adds columns.
+- **Security:** findings and advisories are grouped by the change that fixes them, one line per package with the version that fixes them all, the worst first, with filters by severity and by app. One button sends a single agent for the whole package instead of one per advisory.

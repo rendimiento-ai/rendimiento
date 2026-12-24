@@ -2,6 +2,20 @@
 
 The **Roads** tab of each app tells the last two weeks of its builds as a story. The default branch is the *camino real*, a dirt road running left to right from oldest to newest. Every other branch is a *vereda*, a path that leaves the camino real at the commit it started from and, once merged, comes back to it. Each run is a stop along the way.
 
+The tab has two views, and remembers the one you chose: **Step by step**, which says what each branch waits for, and **Road map**, the drawing this page describes below.
+
+## Step by step {#step-by-step}
+
+Every change makes the same trip: its branch, its tests, a copy to try (in an app with [`previews:`](../future/previews.md)), the default branch and its release. Each branch is a row with those steps, one sentence with what it waits for, and a button for it.
+
+| Group | What is in it |
+|---|---|
+| **Waiting for you** | a run that failed (*See what failed*), a branch that passed and has no pull request (*Open the pull request*), one whose copy is ready (*Try the copy*), and a merge whose release failed. Dependency updates are folded apart |
+| **On its way, by itself** | tests running, a copy being made, tested or measured, and a merge whose release is not out yet: nothing to do |
+| **Published** and **left without merging** | folded, with how many: the last two weeks |
+
+Merging is done in the pull request: **Its pull request** opens it.
+
 ## What you see {#what-you-see}
 
 | On the map | What it is |
@@ -22,10 +36,10 @@ Tap a stop or a vereda to see its story in the panel: when it left and from wher
 
 ## Live copies {#live-copies}
 
-An app with [`previews:`](../future/previews.md) has a section above the map, **Live copies · N of max**: one live copy per pull request whose branch passed, and the short copies its runs make only to run their checks [en seco](tasks.md#dry-runs-against-a-copy) (they count toward `max`). The glance (*At a glance*) has a chip, **N live copies**, that leads here.
+An app with [`previews:`](../future/previews.md) has a section below the branches, **Live copies · N of max**: one live copy per pull request whose branch passed, and the short copies its runs make only to run their checks [en seco](tasks.md#dry-runs-against-a-copy) (they count toward `max`). The glance (*At a glance*) has a chip, **N live copies**, that leads here.
 
 - **Four figures:** how many copies live of the app's `max`; the memory they hold (what their pods use, from the metrics server, or what they ask for when it does not say; the figure says which); the share of the cluster's memory that **all apps'** copies hold, against the 10% cap (on a computer there is no cluster to share); and the app's `keep` and `max`, which change in `rendimiento.yaml`.
-- **A card per copy:** its pull request's number, title and author, its address, the branch, commit and run it shows, its health, its own tests' result (how many passed, and the names of those that failed) and its checks en seco, how long the paths in [`previews.speed`](../future/previews.md#speed) take beside the default branch, what is new and hard to use on the pages in [`previews.usability`](../future/previews.md#usability), with a picture, the memory it holds, and the day it is deleted (`keep` days after its last push, or when the pull request is merged or closed). A short copy's card is dashed and links to its run.
+- **A card per copy:** its pull request's number, title and author, its address, the branch, commit and run it shows, its health, what it is doing now (*starting, loading data, testing, checking speed, all done*), its own tests' result (how many passed, and the names of those that failed) and its checks en seco, how long the paths in [`previews.speed`](../future/previews.md#speed) take beside the default branch, what is new and hard to use on the pages in [`previews.usability`](../future/previews.md#usability), with a picture, the memory it holds, and the day it is deleted (`keep` days after its last push, or when the pull request is merged or closed). A short copy's card is dashed and links to its run.
 - **Deleted lately:** the copies of the last 7 days and why each went: merged, closed, no push for `keep` days, to make room under `max`, or by a person.
 - **Secrets:** a copy reads the Secrets the app's services name in its own namespace, and nothing copies them there yet, so the section names those a copy does not have (names only, never values): it starts, but what needs them does not work. On a computer a copy reads its app's own secrets.
 

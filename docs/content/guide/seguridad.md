@@ -46,7 +46,9 @@ The rules about cookies also skip a sentence that names a setting (`A cookie wit
 - **The bell:** an app whose latest default-branch run is stopped by the review.
 - **Agents:** `ejecucion_leer` gives the run's review (`seguridad`), and `app_estado` the latest one of the default branch with its run.
 
-Each finding offers **Send an agent to fix it**, with what it would cost priced as the [estimator](ai.md) prices an encargo; it opens an encargo with the finding's evidence, never the secret's value.
+Findings that one change fixes are one line, the worst first: the twenty advisories of a package are «Update tar to 8.0.2: it fixes the 22». What stops the deploy comes first and apart; what a person let through is folded at the end. The buttons above keep only one severity, and each line opens to its detail.
+
+Each line offers **Send an agent to fix it**, one encargo for all it holds, with what it would cost priced as the [estimator](ai.md) prices an encargo; it opens an encargo with the findings' evidence, never the secret's value.
 
 ## With the app running {#running-copy}
 

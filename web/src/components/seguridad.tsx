@@ -10,6 +10,8 @@ import { t, tn } from "../i18n";
 import { useConexion } from "../conexion";
 import { apagado } from "./conexion-aviso";
 import { mayActOnCopies } from "./copias";
+import { FiltroGravedad, Gravedad1, gravedadTexto } from "./filtro-gravedad";
+import { agrupar, type GrupoHallazgos } from "./seguridad-grupos";
 
 /** The OWASP Top 10 (2021) categories by id, as OWASP names them. */
 const owaspNombre: Record<string, string> = {
@@ -24,9 +26,6 @@ const owaspNombre: Record<string, string> = {
   "A09:2021": "Security Logging and Monitoring Failures",
   "A10:2021": "Server-Side Request Forgery",
 };
-
-const gravedadTexto: Record<Gravedad, string> = { critica: "severity: critical", alta: "severity: high", media: "severity: medium", baja: "severity: low" };
-const gravedadTono: Record<Gravedad, string> = { critica: "bad", alta: "bad", media: "warn", baja: "idle" };
 
 /** Where a finding was seen: the request to the running copy, file:line, or package@version. */
 function donde(h: Hallazgo): string {
@@ -163,48 +162,135 @@ export function SeguridadApp({ app, name }: { app: App; name: string }) {
   );
 }
 
+/** How many groups show before «Show the other N». */
+const VISIBLES = 8;
+
+/**
+ * The findings, put together by what fixes them (seguridad-grupos.ts): what stops the deploy first and open, then the
+ * rest one line per change, the worst first, and what a person let through folded at the end.
+ */
 function Hallazgos({ hallazgos, vista, app, name, runId }: { hallazgos: Hallazgo[]; vista: SeguridadVista; app?: App; name: string; runId?: number }) {
+  const [solo, setSolo] = useState<Gravedad | "">("");
+  const [todos, setTodos] = useState(false);
   if (hallazgos.length === 0) return null;
+  const vivos = hallazgos.filter((h) => !h.pase), pasados = hallazgos.filter((h) => h.pase);
+  const elegida = vivos.some((h) => h.gravedad === solo) ? solo : "";
+  const de = (l: Hallazgo[]) => agrupar(l.filter((h) => !elegida || h.gravedad === elegida));
+  const frenan = de(vivos.filter((h) => h.detiene)), resto = de(vivos.filter((h) => !h.detiene));
+  const cambios = agrupar(vivos).length;
+  const fila = (g: GrupoHallazgos, abierto = false) => <Grupo key={g.clave} g={g} abierto={abierto} vista={vista} app={app} name={name} runId={runId} />;
   return (
-    <ul className="seguridad-hallazgos">
-      {hallazgos.map((h) => <HallazgoFila key={h.huella} h={h} costo={vista.costos[h.clase as ClaseHallazgo]} app={app} name={name} runId={runId} />)}
-    </ul>
+    <div className="seg-hallazgos">
+      {vivos.length > 1 && (
+        <p className="seg-resumen">
+          {cambios < vivos.length
+            ? t("{n} findings, that {m} changes fix.", { n: vivos.length, m: cambios })
+            : t("{n} findings.", { n: vivos.length })}{" "}
+          {!vivos.some((h) => h.detiene) && <span className="muted">{t("None stops the deploy.")}</span>}
+        </p>
+      )}
+      <FiltroGravedad lista={vivos} value={elegida} onChange={(g) => { setSolo(g); setTodos(false); }} />
+      {frenan.length > 0 && (
+        <div className="seg-parte frena">
+          <h4>{t("First: this stops the deploy")}</h4>
+          <ul className="seg-grupos">{frenan.map((g) => fila(g, frenan.length === 1))}</ul>
+        </div>
+      )}
+      {resto.length > 0 && (
+        <div className="seg-parte">
+          <h4>{frenan.length > 0 ? t("Then: what to fix when you can") : t("What to fix, the worst first")}</h4>
+          <ul className="seg-grupos">{(todos ? resto : resto.slice(0, VISIBLES)).map((g) => fila(g, vivos.length === 1))}</ul>
+          {!todos && resto.length > VISIBLES && <button type="button" className="et-boton" onClick={() => setTodos(true)}>{t("Show the other {n}", { n: resto.length - VISIBLES })}</button>}
+        </div>
+      )}
+      {pasados.length > 0 && (
+        <details className="seg-pasados">
+          <summary>{tn(pasados.length, "One that a person let through", "{n} that a person let through")}</summary>
+          <ul className="seg-grupos">{agrupar(pasados).map((g) => fila(g))}</ul>
+        </details>
+      )}
+    </div>
   );
 }
 
-function HallazgoFila({ h, costo, app, name, runId }: { h: Hallazgo; costo?: number; app?: App; name: string; runId?: number }) {
+/** What a group is, in a line: the package, the file with its secrets, or the finding itself. */
+function tituloDe(g: GrupoHallazgos): string {
+  if (g.paquete) return g.paquete;
+  return g.lista.length > 1 ? tn(g.lista.length, "{n} secret in {file}", "{n} secrets in {file}", { file: g.archivo ?? "" }) : g.lista[0].title;
+}
+
+/** What to do about a group, in a line. */
+function queHacer(g: GrupoHallazgos): string {
+  if (!g.paquete) return g.lista[0].clase === "secreto" ? t("Revoke it and take it out of the code") : donde(g.lista[0]);
+  if (!g.arreglo) return g.lista[0].fix;
+  return g.lista.length > 1 ? t("Update to {v}: it fixes the {n}", { v: g.arreglo, n: g.lista.length }) : t("Update to {v}", { v: g.arreglo });
+}
+
+function Grupo({ g, abierto, vista, app, name, runId }: { g: GrupoHallazgos; abierto: boolean; vista: SeguridadVista; app?: App; name: string; runId?: number }) {
+  return (
+    <li>
+      <details className="seg-grupo" open={abierto || undefined}>
+        <summary>
+          <Gravedad1 g={g.gravedad} />
+          <span className="seg-que">
+            <strong>{tituloDe(g)}</strong>{g.version && <code>{g.version}</code>}
+            <span className="small">{queHacer(g)}</span>
+            {g.paquete && g.archivo && <span className="small muted">{g.archivo}</span>}
+          </span>
+          {g.lista.length > 1 && <span className="seg-cuantos" title={t("{n} findings.", { n: g.lista.length })}>{g.lista.length}</span>}
+        </summary>
+        <div className="seg-dentro">
+          <Mandar g={g} costo={vista.costos[g.lista[0].clase as ClaseHallazgo]} app={app} name={name} runId={runId} />
+          <ul className="seg-detalle">{g.lista.map((h) => <Detalle key={h.huella} h={h} solo={g.lista.length === 1} />)}</ul>
+        </div>
+      </details>
+    </li>
+  );
+}
+
+/** «Send an agent to fix it»: one encargo for the whole group. */
+function Mandar({ g, costo, app, name, runId }: { g: GrupoHallazgos; costo?: number; app?: App; name: string; runId?: number }) {
   const navigate = useNavigate();
   const conexion = useConexion();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
-  const where = donde(h);
+  if (!app || !mayActOnCopies(app)) return null;
+  const h = g.lista[0], secreto = h.clase === "secreto";
   const mandar = () => {
     setBusy(true);
     setError(undefined);
     // The detail an agent needs, never the secret itself: only where it is.
     const body = [
       t("The security review of run #{n} found this in {app}:", { n: runId ?? 0, app: name }),
-      `${h.owasp} ${owaspNombre[h.owasp] ?? ""} · ${t(gravedadTexto[h.gravedad])}`,
-      h.title,
-      h.reason,
-      where ? `${t("Where")}: ${where}${h.evidencia.aviso ? ` (${h.evidencia.aviso})` : ""}` : "",
-      `${t("How to fix it")}: ${h.fix}`,
-      h.clase === "secreto" ? t("Revoking the secret and making a new one is the person's: take it out of the code, load it from a secret, and say in the delivery that it must be revoked.") : "",
+      ...g.lista.map((x) => {
+        const w = donde(x);
+        return `- ${x.owasp} ${owaspNombre[x.owasp] ?? ""} · ${t(gravedadTexto[x.gravedad])} · ${x.title}${w ? ` · ${w}` : ""}${x.evidencia.aviso ? ` (${x.evidencia.aviso})` : ""}`;
+      }),
+      g.lista.length === 1 ? h.reason : "",
+      `${t("How to fix it")}: ${g.paquete && g.arreglo ? t("update {package} to {v} or later{file}.", { package: g.paquete, v: g.arreglo, file: g.archivo ? ` (${g.archivo})` : "" }) : h.fix}`,
+      secreto ? t("Revoking the secret and making a new one is the person's: take it out of the code, load it from a secret, and say in the delivery that it must be revoked.") : "",
       t("Fix it on a branch, test it there and hand it over with the link: a person merges it."),
     ].filter(Boolean).join("\n");
-    const title = t("Fix a security finding in {app}: {title}", { app: name, title: h.title });
+    const title = t("Fix a security finding in {app}: {title}", { app: name, title: g.paquete && g.arreglo ? `${g.paquete} → ${g.arreglo}` : tituloDe(g) });
     api.createEncargo({ title: title.length > 200 ? title.slice(0, 199) + "…" : title, body, app: name })
       .then((e) => navigate(`/ruta?tab=encargos#encargo-${e.id}`), (e) => { setBusy(false); setError(e); });
   };
   return (
-    <li className="seguridad-hallazgo">
-      <div className="row" style={{ flexWrap: "wrap", gap: 6, alignItems: "baseline" }}>
-        <span className={`badge ${gravedadTono[h.gravedad]}`}>{t(gravedadTexto[h.gravedad])}</span>
-        {h.detiene && !h.pase && <span className="badge bad">{t("stops the deploy")}</span>}
-        {h.pase && <span className="badge ok" title={h.pase.reason}>{t("let through by {who}", { who: h.pase.por })}</span>}
-        <strong>{h.title}</strong>
-        <span className="small muted" title={owaspNombre[h.owasp]}>{h.owasp} {owaspNombre[h.owasp]}</span>
-      </div>
+    <div>
+      <button type="button" className="et-boton chico" title={t("Creates an encargo for an agent to take: it fixes it on its branch, and a person merges it")} {...apagado(conexion, busy)} onClick={mandar}>
+        {busy ? t("Sending…") : costo ? t("Send an agent to fix it · ~{cost}", { cost: dollars(costo) }) : t("Send an agent to fix it")}
+      </button>
+      {error !== undefined && <ErrorBox error={error} />}
+    </div>
+  );
+}
+
+/** One finding with its reason, its evidence and its fix. */
+function Detalle({ h, solo }: { h: Hallazgo; solo: boolean }) {
+  const where = donde(h);
+  return (
+    <li>
+      <div className="seg-detalle-que">{!solo && <Gravedad1 g={h.gravedad} />}<strong>{h.title}</strong></div>
       <div className="small">{h.reason}</div>
       {(where || h.evidencia.muestra || h.evidencia.respuesta) && (
         <div className="small muted">
@@ -212,15 +298,8 @@ function HallazgoFila({ h, costo, app, name, runId }: { h: Hallazgo; costo?: num
         </div>
       )}
       <div className="small"><strong>{t("How to fix it")}:</strong> {h.fix}</div>
+      <div className="small muted">{h.owasp} {owaspNombre[h.owasp]}</div>
       {h.pase && <div className="small muted">{t("Let through by {who} {when}: {why}", { who: h.pase.por, when: timeAgo(h.pase.cuando), why: h.pase.reason })}</div>}
-      {app && mayActOnCopies(app) && (
-        <div>
-          <button type="button" className="small" title={t("Creates an encargo for an agent to take: it fixes it on its branch, and a person merges it")} {...apagado(conexion, busy)} onClick={mandar}>
-            {busy ? t("Sending…") : costo ? t("Send an agent to fix it · ~{cost}", { cost: dollars(costo) }) : t("Send an agent to fix it")}
-          </button>
-        </div>
-      )}
-      {error !== undefined && <ErrorBox error={error} />}
     </li>
   );
 }

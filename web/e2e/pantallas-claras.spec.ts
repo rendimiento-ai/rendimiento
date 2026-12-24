@@ -1,0 +1,195 @@
+import type { Page } from "@playwright/test";
+import { test, expect } from "./vigia";
+
+// Three pages that say what to do before anything else, on a phone and on a computer: an app's branches step by step
+// (Roads), with what its live copy does now; the findings of its security review by what fixes them; and the open
+// advisories by package. The test server has none of it, so the data is the browser's own; the app is one
+// nueva-app.spec.ts made in this language (this file runs after it). FOTOS=<folder> keeps pictures.
+const hace = (s: number) => new Date(Date.now() - s * 1000).toISOString();
+const corrida = (id: number, status: string, at: number, extra: object = {}) => ({ id, sha: String(id).padEnd(40, "a"), status, at: hace(at), ...(status === "running" ? {} : { end: hace(at - 120) }), ...extra });
+
+const caminos = {
+  defaultBranch: "main", from: hace(14 * 86400), to: hace(0),
+  main: [corrida(100, "succeeded", 5 * 86400, { release: 41 }), corrida(120, "succeeded", 86400, { release: 42 }), corrida(130, "running", 200)],
+  branches: [
+    { name: "feature/recibos", pr: 31, title: "Los recibos llegan por correo", state: "open", runs: [corrida(112, "failed", 9000), corrida(113, "succeeded", 7200)] },
+    { name: "feature/citas-en-linea", pr: 32, title: "Reservar una cita desde el teléfono", state: "open", runs: [corrida(128, "succeeded", 600)] },
+    { name: "arregla-el-pago", title: "", state: "open", runs: [corrida(118, "failed", 3600, { failed: ["web:test"] })] },
+    { name: "fotos-mas-ligeras", state: "open", runs: [corrida(119, "succeeded", 4000)] },
+    { name: "renovate/react-19.x", pr: 33, title: "Update react to v19", state: "open", runs: [corrida(110, "succeeded", 40000)] },
+    { name: "precios", pr: 29, title: "Una página de precios", state: "merged", mergedAt: hace(260), mergeSha: String(130).padEnd(40, "a"), runs: [corrida(126, "succeeded", 900)] },
+    { name: "menu", pr: 28, title: "El menú cabe en el teléfono", state: "merged", mergedAt: hace(86500), mergeSha: String(120).padEnd(40, "a"), runs: [corrida(117, "succeeded", 90000)] },
+    { name: "intento-viejo", state: "left", runs: [corrida(104, "failed", 6 * 86400)] },
+  ],
+};
+const steps = ["starting", "data", "tests", "measuring", "ready"];
+const copia = (pull: number, branch: string, title: string, run: number, extra: object) => ({
+  name: `app-pr-${pull}`, pull, title, branch, author: "ana", url: `https://app-pr-${pull}.example.com`, sha: "b".repeat(40), run, health: "Healthy", steps,
+  memoryMiB: 210, memoryFrom: "usage", madeAt: hace(300), pushedAt: hace(300), ...extra,
+});
+const copias = (paso: string) => ({
+  previews: { keep: 3, max: 3, data: "seed", maxKeep: 30, extend: 3 }, where: "cluster", gone: [], memoryMiB: 420, memoryFrom: "usage",
+  live: [
+    copia(31, "feature/recibos", "Los recibos llegan por correo", 113, { step: "ready", tests: { passed: 6, total: 6 } }),
+    copia(32, "feature/citas-en-linea", "Reservar una cita desde el teléfono", 128, { step: paso, stepAt: hace(70) }),
+  ],
+});
+
+const hallazgo = (n: number, paquete: string, version: string, arreglo: string, gravedad: string, extra: object = {}) => ({
+  huella: `${paquete}-${n}`, clase: "dependencia", owasp: "A06:2021", gravedad, title: `${paquete} ${version} has a known vulnerability`, reason: `A crafted file makes ${paquete} write outside its folder.`,
+  fix: `Update ${paquete} to ${arreglo} or later.`, evidencia: { paquete, version, archivo: "web/package-lock.json", aviso: `GHSA-0000-${paquete.slice(0, 4)}-${n}` }, ...extra,
+});
+const secreto = (linea: number, extra: object = {}) => ({ huella: `s${linea}`, clase: "secreto", owasp: "A07:2021", gravedad: "critica", title: "A secret in the code: token", reason: "Whoever reads the repository has it.", fix: "Revoke it and make a new one.", evidencia: { archivo: "api/auth.py", linea, muestra: "demo… (17)" }, detiene: true, ...extra });
+const pase = { id: 1, huella: "s2", titulo: "A secret in the code: token", reason: "Es de ejemplo", por: "ana", cuando: hace(86400) };
+const chicos = ["ws", "glob", "semver", "terser", "uuid", "nanoid", "parse5", "css-what", "image-size"];
+const seguridad = {
+  runId: 120, pases: [], costos: { dependencia: 40000 },
+  revision: {
+    detenida: false, cuando: hace(3600), revisado: ["dependencies", "secrets"], noRevisado: [],
+    hallazgos: [
+      ...Array.from({ length: 22 }, (_, i) => hallazgo(i, "tar", "7.5.24", i === 4 ? "8.0.2" : "8.0.0", i ? "alta" : "critica")),
+      ...Array.from({ length: 6 }, (_, i) => hallazgo(i, "postcss", "8.4.49", `8.5.${i + 9}`, "media")),
+      ...chicos.map((p, i) => hallazgo(i, p, "1.0.0", "1.0.1", i % 2 ? "media" : "baja")),
+      secreto(2, { pase }), secreto(3, { pase }),
+    ],
+  },
+};
+const aviso = (id: number, paquete: string, arreglo: string, gravedad: string, apps: string[], estado = "afectada") => ({
+  id, aviso: `GHSA-aaaa-${id}`, alias: [`CVE-2026-${id}`], ecosistema: "npm", paquete, rango: `<${arreglo}`, gravedad, resumen: `A crafted input makes ${paquete} hang.`, arreglo, fuente: "osv", estado: "abierto",
+  costoMicros: 60000, createdAt: hace(86400), updatedAt: hace(86400), puede: true, listas: 0, retenidas: 0,
+  apps: apps.map((app, i) => ({ appId: i + 1, app, version: "1.0.0", archivo: "web/package-lock.json", estado, intentos: 0, updatedAt: hace(3600) })),
+});
+const avisos = [
+  ...Array.from({ length: 22 }, (_, i) => aviso(100 + i, "tar", i === 9 ? "8.0.10" : `8.0.${i % 9}`, i === 3 ? "critica" : "alta", ["tienda"])),
+  ...Array.from({ length: 5 }, (_, i) => aviso(200 + i, "undici", `6.28.${i}`, "alta", ["tienda", "agenda"], "arreglando")),
+  aviso(300, "semver", "6.3.2", "media", ["agenda"]), aviso(301, "terser", "5.51.3", "baja", ["tienda"]),
+];
+
+async function unaApp(page: Page, idioma: string): Promise<string> {
+  const r = await page.request.get("/api/apps");
+  expect(r.ok()).toBeTruthy();
+  const app = ((await r.json()) as { name: string }[]).find((a) => a.name.endsWith(`-${idioma}`));
+  expect(app, "an app made by nueva-app.spec.ts").toBeTruthy();
+  return app!.name;
+}
+const conCopias = (page: Page, app: string) => page.route(`**/api/apps/${app}`, async (r) => {
+  const res = await r.fetch();
+  const a = await res.json();
+  await r.fulfill({ response: res, json: { ...a, role: "admin", spec: { ...a.spec, previews: { max: 3 } } } });
+});
+const foto = async (page: Page, nombre: string) => { if (process.env.FOTOS) await page.screenshot({ path: `${process.env.FOTOS}/${nombre}.png`, fullPage: true }); };
+async function cabe(page: Page, ancho: number, botones: string) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(ancho);
+  for (const b of await page.locator(botones).all()) if (await b.isVisible()) expect((await b.boundingBox())!.height, await b.innerText()).toBeGreaterThanOrEqual(43.5);
+}
+
+for (const ancho of [390, 1280]) {
+  test(`Roads says what waits for the person and what its copy does now, at ${ancho} px`, async ({ page, problemas }, info) => {
+    const es = info.project.name === "es", app = await unaApp(page, info.project.name);
+    let paso = "tests";
+    await conCopias(page, app);
+    await page.route(`**/api/apps/${app}/caminos`, (r) => r.fulfill({ json: caminos }));
+    await page.route(`**/api/apps/${app}/copias`, (r) => r.fulfill({ json: copias(paso) }));
+    await page.setViewportSize({ width: ancho, height: 844 });
+    await page.goto(`/apps/${app}/caminos`);
+
+    // Three wait for the person, each with its next step; the dependency update is folded apart.
+    const usted = page.locator("section[aria-labelledby=viajes-usted]");
+    await expect(usted.locator("> .viajes > .viaje")).toHaveCount(3);
+    const recibos = usted.locator(".viaje", { hasText: "Los recibos llegan por correo" });
+    await expect(recibos.getByRole("link", { name: es ? "Probar la copia" : "Try the copy" })).toHaveAttribute("href", "https://app-pr-31.example.com");
+    await expect(usted.locator(".viaje", { hasText: "arregla-el-pago" })).toContainText(es ? "Sus pruebas fallaron en web:test" : "Its tests failed at web:test");
+    await expect(usted.locator(".viaje", { hasText: "arregla-el-pago" }).getByRole("link", { name: es ? "Ver qué falló" : "See what failed" })).toHaveAttribute("href", `/apps/${app}/runs/118`);
+    await expect(usted.locator(".viaje", { hasText: "fotos-mas-ligeras" }).getByRole("link", { name: es ? "Abrir la solicitud" : "Open the pull request" })).toBeVisible();
+    await expect(usted.locator("summary")).toHaveText(es ? "1 actualización de dependencias" : "1 dependency update");
+
+    // On its way by itself: the copy under test, and the merge whose release is not out.
+    const va = page.locator("section[aria-labelledby=viajes-va]");
+    await expect(va.locator(".viaje")).toHaveCount(2);
+    const citas = va.locator(".viaje", { hasText: "Reservar una cita" });
+    await expect(citas).toContainText(es ? "están corriendo en la copia" : "running against the copy");
+    await expect(va.locator(".viaje", { hasText: "Una página de precios" })).toContainText(es ? "su versión todavía no sale" : "its release is not out yet");
+    await expect(page.locator(".caminos-pasos > div > .viajes-mas > summary")).toHaveText(es ? ["Una publicada en las últimas dos semanas", "Una se quedó sin integrar"] : ["One published in the last two weeks", "One left without merging"]);
+
+    // The copy's card says the same step, and moves on without reloading the page.
+    const ahora = page.locator("#copia-32 .copia-pasos [aria-current=step]");
+    await expect(ahora).toContainText(es ? "Probando" : "Testing");
+    await cabe(page, ancho, ".caminos-pasos a.et-boton, .caminos-pasos summary, .caminos-vistas button");
+    await foto(page, `caminos-${ancho}`);
+    paso = "ready";
+    await expect(ahora).toContainText(es ? "Lista" : "All done", { timeout: 15000 });
+    await expect(usted.locator("> .viajes > .viaje")).toHaveCount(4);
+
+    // The map is the other view, and it is remembered.
+    await page.getByRole("button", { name: es ? "Mapa" : "Road map", exact: true }).click();
+    await expect(page.locator(".caminos-stage")).toBeVisible();
+    await page.reload();
+    await expect(page.locator(".caminos-stage")).toBeVisible();
+    expect(problemas).toEqual([]);
+  });
+
+  test(`the findings of a review by what fixes them, at ${ancho} px`, async ({ page, problemas }, info) => {
+    const es = info.project.name === "es", app = await unaApp(page, info.project.name);
+    await conCopias(page, app);
+    await page.route(`**/api/apps/${app}/seguridad`, (r) => r.fulfill({ json: seguridad }));
+    let pedido: { title: string; body: string } | undefined;
+    await page.route("**/api/encargos", async (r) => {
+      if (r.request().method() !== "POST") return r.continue();
+      pedido = r.request().postDataJSON();
+      await r.fulfill({ status: 201, json: { id: 91, title: "", body: "", status: "pending" } });
+    });
+    await page.setViewportSize({ width: ancho, height: 844 });
+    await page.goto(`/apps/${app}/overview`);
+    const s = page.locator("section.seguridad");
+    await expect(s.locator(".seg-resumen")).toContainText(es ? "37 hallazgos, que se arreglan con 11 cambios." : "37 findings, that 11 changes fix.");
+    await expect(s.locator(".seg-parte .seg-grupos > li")).toHaveCount(8);
+    const tar = s.locator(".seg-grupo", { hasText: "tar" }).first();
+    await expect(tar.locator("summary")).toContainText(es ? "Actualizar a la 8.0.2: resuelve los 22" : "Update to 8.0.2: it fixes the 22");
+    await expect(s.locator(".seg-pasados > summary")).toHaveText(es ? "2 que una persona dejó pasar" : "2 that a person let through");
+    await cabe(page, ancho, ".seg-filtro button, .seg-grupo > summary, .seg-pasados > summary");
+    await foto(page, `hallazgos-${ancho}`);
+    await s.getByRole("button", { name: es ? "Mostrar los otros 3" : "Show the other 3" }).click();
+    await expect(s.locator(".seg-parte .seg-grupos > li")).toHaveCount(11);
+    await s.getByRole("button", { name: es ? /^Crítica/ : /^Critical/ }).click();
+    await expect(s.locator(".seg-parte .seg-grupos > li")).toHaveCount(1);
+    await s.getByRole("button", { name: es ? /^Todos/ : /^All/ }).click();
+
+    // One agent for the 22, with the version that fixes them all.
+    await tar.locator("summary").click();
+    await tar.getByRole("button", { name: es ? /Mandar un agente/ : /Send an agent/ }).click();
+    await expect.poll(() => pedido?.title).toContain("tar → 8.0.2");
+    expect(pedido!.body.split("\n").filter((l) => l.startsWith("- "))).toHaveLength(22);
+    expect(problemas).toEqual([]);
+  });
+
+  test(`the open advisories by package, at ${ancho} px`, async ({ page, problemas }, info) => {
+    const es = info.project.name === "es";
+    await page.route("**/api/seguridad/avisos*", (r) => r.fulfill({ json: avisos }));
+    let mandado = "";
+    await page.route("**/api/seguridad/avisos/*/mandar", async (r) => { mandado = r.request().url(); await r.fulfill({ json: {} }); });
+    await page.setViewportSize({ width: ancho, height: 844 });
+    await page.goto("/seguridad");
+    const filas = page.locator(".seg-lista > .seg-grupos > li");
+    await expect(filas).toHaveCount(4);
+    await expect(page.locator(".seg-lista .seg-resumen")).toContainText(es ? "29 avisos, en 4 paquetes." : "29 advisories, in 4 packages.");
+    await expect(filas.first().locator("summary").first()).toContainText(es ? "Actualizar a la 8.0.10: resuelve los 22" : "Update to 8.0.10: it fixes the 22");
+    await cabe(page, ancho, ".seg-filtro button, .seg-grupo > summary");
+    await foto(page, `avisos-${ancho}`);
+    await page.locator(".seg-filtros select").selectOption("agenda");
+    await expect(filas).toHaveCount(2);
+    await page.locator(".seg-filtros select").selectOption("");
+
+    // One agent, for the advisory whose version covers the others; undici, with an agent on it, offers none.
+    await filas.first().locator("summary").first().click();
+    await filas.first().locator(".seg-todos button").click();
+    await expect.poll(() => mandado).toContain("/avisos/109/mandar");
+    await filas.filter({ hasText: "undici" }).locator("summary").first().click();
+    await expect(filas.filter({ hasText: "undici" }).locator(".seg-todos")).toHaveCount(0);
+
+    // The bell's link opens the package of its advisory.
+    await page.goto("/problems");
+    await page.goto("/seguridad#aviso-300");
+    await expect(page.locator("#aviso-300")).toBeVisible();
+    expect(problemas).toEqual([]);
+  });
+}
