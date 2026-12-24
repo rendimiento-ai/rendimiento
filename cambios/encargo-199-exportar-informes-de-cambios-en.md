@@ -1,0 +1,1 @@
+- **Notebook:** Review and download selected sections of a change report as Markdown. Integrated requests are distinguished from verified releases. The report stays in the browser until you save it.

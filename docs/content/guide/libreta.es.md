@@ -75,3 +75,11 @@ Cuando rendimiento ve integrada una rama ligada (la integró él, o el aviso de 
 | Lo que se guarda de una rama | `store.MarkRutaMerged`, `store.MarkRutaReleased`, `store.KeepRutaBranch` (migración `0058_libreta_firme.sql`) |
 | La pestaña | `web/src/components/libreta.tsx` |
 | La API | `GET` y `POST /api/apps/{app}/libreta`; `POST /api/apps/{app}/libreta/{id}/discard` con `{"reason": "…"}` (vacío para retomarla) |
+
+## Descargar un informe de cambios {#change-report}
+
+En la **Libreta** de la aplicación, abra **Informe de cambios**. Elija todos los pedidos integrados y publicados o una versión verificada. El informe respeta **Incluir los de Renovate** en toda la libreta, aunque esté viendo solo los pedidos abiertos o hechos. Si la selección está vacía, revise ese filtro o espere a que se integre un pedido. Un pedido integrado cuenta como publicado cuando una versión que lo incluye pasa la verificación.
+
+Escriba un título público. **Qué cambió** cuenta por separado los pedidos publicados y los que solo se integraron. **Datos** cuenta pedidos, actualizaciones de dependencias con pedido propio y versiones verificadas distintas. Las cifras corresponden a renglones de la libreta, no a confirmaciones de código. Para describir **Qué se construyó** o **Mejoras**, seleccione el apartado y escriba lo que desea compartir. Desmarque cualquier apartado para omitirlo.
+
+Lea la vista previa exacta del texto en Markdown, incluida la fuente. **Descargar Markdown** guarda un archivo UTF-8 en su dispositivo. El navegador incluye solo el título, los apartados elegidos y la fuente. No copia títulos privados de pedidos, ramas, registros ni ajustes al archivo. Revise que su propio texto no contenga datos privados. No se configura ningún destino ni se envía el informe. Si el navegador bloquea la descarga, copie la vista previa antes de cerrar el informe.
