@@ -15,8 +15,8 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/choques"
 	"github.com/rendimiento-ai/rendimiento/internal/libreta"
 	"github.com/rendimiento-ai/rendimiento/internal/mesa"
-	"github.com/rendimiento-ai/rendimiento/internal/spec"
 	"github.com/rendimiento-ai/rendimiento/internal/revision"
+	"github.com/rendimiento-ai/rendimiento/internal/spec"
 	"github.com/rendimiento-ai/rendimiento/internal/store"
 	"github.com/rendimiento-ai/rendimiento/internal/vueltas"
 )
@@ -205,6 +205,7 @@ func TestPlataformaTools(t *testing.T) {
 	for i, k := range []store.AgentKey{
 		{Name: "colaborador", Role: store.RoleCollaborator},
 		{Name: "lector", Role: store.RoleReader},
+		{Name: "informes", Role: store.RoleReader, Apps: []string{"shop"}},
 		{Name: "solo-shop", Role: store.RoleCollaborator, Apps: []string{"shop"}},
 		// A key of a model outside, when blog's data does not leave (encargo 120).
 		{Name: "externa", Role: store.RoleReader, Modelo: store.ModeloExterno, Ocultas: []string{"blog"}},
@@ -262,6 +263,39 @@ func TestPlataformaTools(t *testing.T) {
 		t.Fatalf("reader's tools = %s", all)
 	}
 
+	t.Run("informe de una versión [encargo 202.1]", func(t *testing.T) {
+		reader := session("informes")
+		out, msg := call(t, reader, "informe_leer", map[string]any{"app": "shop", "version": 70})
+		if msg != "" || len(out) != 3 || out["version"] != float64(70) || out["pedidos"] != float64(1) || out["actualizaciones"] != float64(1) {
+			t.Fatalf("informe: %v %s", out, msg)
+		}
+		for _, args := range []map[string]any{{"app": "shop", "version": 0}, {"app": "shop", "version": 71}, {"app": "blog", "version": 70}} {
+			if _, msg := call(t, reader, "informe_leer", args); msg == "" {
+				t.Fatalf("unexpected access: %v", args)
+			}
+		}
+		if _, msg := call(t, session("externa"), "informe_leer", map[string]any{"app": "blog", "version": 70}); msg == "" {
+			t.Fatal("external access to local data")
+		}
+	})
+	t.Run("revocar el lector de informes [encargo 202.2]", func(t *testing.T) {
+		m.mu.Lock()
+		for hash, key := range m.keys {
+			if key.Name == "informes" {
+				now := time.Now()
+				key.RevokedAt = &now
+				m.keys[hash] = key
+			}
+		}
+		m.mu.Unlock()
+		if client, err := connect(t, srv.URL, tokens["informes"]); err == nil {
+			client.Close()
+			t.Fatal("revoked report key connected")
+		}
+		if _, msg := call(t, lector, "informe_leer", map[string]any{"app": "shop", "version": 70}); msg != "" {
+			t.Fatalf("independent access after revocation: %s", msg)
+		}
+	})
 	col := session("colaborador")
 	out, msg := call(t, col, "apps_listar", map[string]any{})
 	if msg != "" || len(out["apps"].([]any)) != 2 {
