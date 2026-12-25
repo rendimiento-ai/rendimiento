@@ -4,7 +4,13 @@
 FROM --platform=$BUILDPLATFORM node:24-alpine AS ui
 WORKDIR /web
 COPY web/package.json web/package-lock.json ./
-RUN --mount=type=cache,target=/root/.npm npm ci
+# rendimiento gives a build its mirrors' addresses when the cluster has them
+# (docs: environment/espejos). A mirror that fails does not fail the build:
+# the packages come from the public registry then. Without one, as always.
+ARG NPM_CONFIG_REGISTRY
+RUN --mount=type=cache,target=/root/.npm npm ci || { \
+      [ -n "$NPM_CONFIG_REGISTRY" ] && echo "npm ci failed with the mirror; trying registry.npmjs.org" && \
+      NPM_CONFIG_REGISTRY=https://registry.npmjs.org/ npm ci; }
 COPY web/ ./
 # Types and translations are checked here, so every image build checks the UI.
 RUN npm run typecheck && npm run build
@@ -15,7 +21,11 @@ WORKDIR /src
 # (cache mounts, not layers), so a change recompiles only what it touched
 # and the image's cache export stays small.
 COPY go.mod go.sum ./
-RUN --mount=type=cache,target=/go/pkg/mod go mod download
+# The mirror first, and the public proxy for whatever it cannot give (the
+# «|» goes on after any error, not only a module that is not there).
+ARG GOPROXY
+RUN --mount=type=cache,target=/go/pkg/mod \
+    GOPROXY="${GOPROXY:+$GOPROXY|}https://proxy.golang.org,direct" go mod download
 COPY . .
 COPY --from=ui /web/dist ./web/dist
 ARG GIT_SHA=""

@@ -52,6 +52,25 @@ RUN npm ci          # reads NPM_CONFIG_REGISTRY from the environment
 
 With Maven in a Dockerfile, write a `settings.xml` with a mirror to `$RENDIMIENTO_MAVEN_MIRROR` before `mvn`. A Railpack build gets them all, as its environment.
 
+Declared alone, a mirror that is down fails the build. To go on from the public registry instead, and to build the same where there is no mirror (rendimiento's own `Dockerfile` does this):
+
+```dockerfile
+ARG NPM_CONFIG_REGISTRY
+RUN npm ci || { [ -n "$NPM_CONFIG_REGISTRY" ] && \
+      NPM_CONFIG_REGISTRY=https://registry.npmjs.org/ npm ci; }
+
+ARG GOPROXY
+RUN GOPROXY="${GOPROXY:+$GOPROXY|}https://proxy.golang.org,direct" go mod download
+
+ARG RENDIMIENTO_MAVEN_MIRROR
+RUN if [ -n "$RENDIMIENTO_MAVEN_MIRROR" ]; then \
+      echo "<settings><mirrors><mirror><id>mirror</id><mirrorOf>*</mirrorOf><url>$RENDIMIENTO_MAVEN_MIRROR</url></mirror></mirrors></settings>"; \
+    else echo "<settings/>"; fi > /tmp/maven-settings.xml
+RUN mvn -B -s /tmp/maven-settings.xml dependency:go-offline || { \
+      [ -n "$RENDIMIENTO_MAVEN_MIRROR" ] && echo "<settings/>" > /tmp/maven-settings.xml && \
+      mvn -B -s /tmp/maven-settings.xml dependency:go-offline; }
+```
+
 ## Images {#images}
 
 Images are pulled by BuildKit (a build's `FROM`) and by each node's k3s (the image a step runs in). Point both at the image mirror, and tell the platform for What leaves here:
