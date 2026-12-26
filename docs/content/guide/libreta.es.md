@@ -91,3 +91,7 @@ Para una integración opcional, cree en **Ruta → Cuaderno → Llaves de acceso
 Consulte la herramienta MCP `informe_leer` con `{"app":"shop","version":70}`. Una respuesta como `{"version":70,"pedidos":4,"actualizaciones":1}` cuenta cuatro pedidos publicados, entre ellos una actualización de dependencias. Los números se calculan desde la libreta. El archivo Markdown editado queda en su equipo. La consulta no devuelve títulos privados ni registros, no configura destinos y no publica. Si no hay pedidos publicados para esa versión, revise el número y la verificación antes de volver a intentar.
 
 Revoque la llave en Llaves de acceso para detener consultas futuras. La descarga local de Markdown sigue funcionando con la sesión de la página sin usar esa llave.
+
+### Resumen mensual de versiones {#monthly-release-summary}
+
+Con la misma llave, use `informe_leer` con `{"app":"shop","mes":"2026-01"}` en lugar de una versión. La fecha de creación de cada versión se interpreta en UTC. Se incluyen únicamente pedidos publicados en versiones verificadas, sin reversiones. Los totales de pedidos y actualizaciones se desglosan por número en `versiones`. El informe puede ser parcial. La Libreta consulta 60 días de ejecuciones y las 100 versiones más recientes. Un mes sin coincidencias devuelve un error, no un total de cero.

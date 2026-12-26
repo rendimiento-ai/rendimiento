@@ -1,0 +1,1 @@
+- **Libreta:** Consulte los pedidos publicados por mes UTC con un desglose por versión verificada desde informe_leer.
