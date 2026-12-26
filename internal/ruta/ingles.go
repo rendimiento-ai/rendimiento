@@ -157,6 +157,7 @@ var camposEN = map[string]string{
 	"el identificador de la traza":                                                                                      "the trace's ID",
 	"el nombre de la aplicación":                                                                                        "the app's name",
 	"número de la versión verificada":                                                                                   "the verified release number",
+	"mes de publicación AAAA-MM en UTC en lugar de versión":                                                             "release month in UTC (YYYY-MM) instead of a release number",
 	"el nombre del puesto, como lo da mercado_puestos":                                                                  "the stall's name, as mercado_puestos gives it",
 	"el nombre que se ve en la página":                                                                                  "the name shown on the page",
 	"el número de la ejecución":                                                                                         "the run's number",
