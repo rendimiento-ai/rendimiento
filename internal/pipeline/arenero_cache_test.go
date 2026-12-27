@@ -3,6 +3,7 @@ package pipeline
 import (
 	"context"
 	"io/fs"
+	"log/slog"
 	"net"
 	"net/url"
 	"os"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	k8stesting "k8s.io/client-go/testing"
@@ -325,6 +327,111 @@ func TestSandboxCacheSeedSkipsBusyCI(t *testing.T) {
 		t.Fatal("a sandbox cache could be taken for a CI one")
 	}
 	s.Close("encargo-30")
+}
+
+// CI's cache is a folder of the nodes' disks: the seed pod goes to the node
+// a step used last, mounts that folder alone and read-only, and no old
+// volume is needed. A node «a ratos», one that is off, the control plane
+// and one where a step has the cache are left out; with none left, the
+// volume of before still serves, and without it the cache starts empty.
+func TestSandboxCacheSeededFromTheNodesDisk(t *testing.T) {
+	const cache = "cache-tienda-web"
+	ctx := context.Background()
+	nodo := func(name string, etiquetas map[string]string, listo corev1.ConditionStatus) *corev1.Node {
+		l := map[string]string{"kubernetes.io/hostname": name}
+		for k, v := range etiquetas {
+			l[k] = v
+		}
+		return &corev1.Node{ObjectMeta: metav1.ObjectMeta{Name: name, Labels: l}, Status: corev1.NodeStatus{
+			Allocatable: corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("4"), corev1.ResourceMemory: resource.MustParse("8Gi")},
+			Conditions:  []corev1.NodeCondition{{Type: corev1.NodeReady, Status: listo}}}}
+	}
+	ahora := time.Now()
+	for _, c := range []struct {
+		name            string
+		ocupado         []string // nodes where a step has the cache
+		volumen, apagar bool     // an old volume exists; TEST_CACHE_ON_NODES=false
+		nodo, dice      string   // where the seed goes ("" with a volume or none)
+	}{
+		{name: "the last used", nodo: "nuevo", dice: "seeded from CI's cache-tienda-web on nuevo"},
+		{name: "before a volume", volumen: true, nodo: "nuevo", dice: "on nuevo"},
+		{name: "a step has it there", ocupado: []string{"nuevo"}, nodo: "viejo", dice: "on viejo"},
+		{name: "steps have them all", ocupado: []string{"nuevo", "viejo"}, dice: "not seeded: cache-tienda-web is in use"},
+		{name: "the volume when the folders are busy", ocupado: []string{"nuevo", "viejo"}, volumen: true, dice: "seeded from CI's cache-tienda-web in"},
+		{name: "caches in volumes", apagar: true, volumen: true, dice: "seeded from CI's cache-tienda-web in"},
+		{name: "caches in volumes, none yet", apagar: true, dice: "the app's sandbox cache, new"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s, cs := sandboxes(t)
+			s.SeedWait = time.Minute
+			s.CacheSize = "10Gi"
+			s.Log = slog.New(slog.DiscardHandler)
+			s.K.CacheEnNodos = !c.apagar
+			s.K.Tibias = func(n string) map[string]time.Time {
+				if n != cache {
+					return nil
+				}
+				return map[string]time.Time{"viejo": ahora.Add(-2 * time.Hour), "nuevo": ahora.Add(-time.Hour),
+					"ratos": ahora, "caido": ahora, "control": ahora, "ya-no-esta": ahora}
+			}
+			for _, n := range []*corev1.Node{nodo("viejo", nil, corev1.ConditionTrue), nodo("nuevo", nil, corev1.ConditionTrue),
+				nodo("frio", nil, corev1.ConditionTrue), nodo("ratos", map[string]string{TaintARatos: "true"}, corev1.ConditionTrue),
+				nodo("caido", nil, corev1.ConditionFalse), nodo("control", map[string]string{"node-role.kubernetes.io/control-plane": "true"}, corev1.ConditionTrue)} {
+				if _, err := cs.CoreV1().Nodes().Create(ctx, n, metav1.CreateOptions{}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for _, n := range c.ocupado {
+				p := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "run-1-" + n, Namespace: "rendimiento-builds"}, Spec: corev1.PodSpec{NodeName: n,
+					Volumes: []corev1.Volume{{Name: "cache", VolumeSource: corev1.VolumeSource{HostPath: &corev1.HostPathVolumeSource{Path: CacheARatosDir + "/" + cache}}}}}}
+				if _, err := cs.CoreV1().Pods("rendimiento-builds").Create(ctx, p, metav1.CreateOptions{}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if c.volumen {
+				if _, err := cs.CoreV1().PersistentVolumeClaims("rendimiento-builds").Create(ctx, &corev1.PersistentVolumeClaim{
+					ObjectMeta: metav1.ObjectMeta{Name: cache, Namespace: "rendimiento-builds"}}, metav1.CreateOptions{}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			seeded := seeds(cs)
+			claim, note := s.takeCache(ctx, SandboxRun{App: "tienda", SeedFrom: CacheVolumes("tienda", "web:test")}, map[string]string{SandboxLabel: "encargo-1"})
+			if claim != "sandbox-cache-tienda" || !strings.Contains(note, c.dice) {
+				t.Fatalf("%q: %s", claim, note)
+			}
+			got := seeded()
+			if !strings.Contains(note, "seeded from") {
+				if len(got) != 0 {
+					t.Fatalf("%d seed pods", len(got))
+				}
+				return
+			}
+			if len(got) != 1 {
+				t.Fatalf("%d seed pods", len(got))
+			}
+			for _, m := range got[0].Spec.Containers[0].VolumeMounts {
+				if m.Name == "ci" && !m.ReadOnly {
+					t.Fatal("CI's cache is mounted writable")
+				}
+			}
+			for _, v := range got[0].Spec.Volumes {
+				switch {
+				case v.Name != "ci":
+				case c.nodo == "":
+					if v.PersistentVolumeClaim == nil || v.PersistentVolumeClaim.ClaimName != cache || !v.PersistentVolumeClaim.ReadOnly {
+						t.Fatalf("seeded from %+v, want the volume", v.VolumeSource)
+					}
+				case v.HostPath == nil || v.HostPath.Path != "/var/lib/rendimiento-cache/"+cache || *v.HostPath.Type != corev1.HostPathDirectory:
+					t.Fatalf("seeded from %+v, want that cache's folder alone", v.VolumeSource)
+				}
+			}
+			for _, n := range []string{"viejo", "nuevo", "frio"} {
+				if en := afin(got[0], *nodo(n, nil, corev1.ConditionTrue)); c.nodo != "" && en != (n == c.nodo) {
+					t.Errorf("the seed pod may run on %s: %v, want only %s", n, en, c.nodo)
+				}
+			}
+		})
+	}
 }
 
 // tree lists a folder's files with their mode and content.
