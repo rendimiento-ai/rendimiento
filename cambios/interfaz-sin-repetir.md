@@ -1,0 +1,1 @@
+- **Browser tests:** they no longer check the UI's types, which `platform:build` already does on the same push: about two minutes less in each language on a Raspberry Pi.
