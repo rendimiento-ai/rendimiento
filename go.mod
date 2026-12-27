@@ -5,7 +5,7 @@ go 1.27.1
 require (
 	github.com/go-logr/logr v1.4.4
 	github.com/google/jsonschema-go v0.4.4
-	github.com/jackc/pgx/v5 v5.14.0
+	github.com/jackc/pgx/v5 v5.14.1
 	github.com/minio/minio-go/v7 v7.4.1
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/pmezard/go-difflib v1.0.1-0.20181226105442-5d4384ee4fb2
