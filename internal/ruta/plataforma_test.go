@@ -83,7 +83,10 @@ func (f *fakePlataforma) GetRun(_ context.Context, id int64) (*store.Run, error)
 	}
 	return nil, store.ErrNotFound
 }
-func (f *fakePlataforma) ListReleases(context.Context, int64, int) ([]*store.Release, error) {
+func (f *fakePlataforma) ListReleases(_ context.Context, _ int64, limit int) ([]*store.Release, error) {
+	if limit == 100 {
+		return []*store.Release{{Number: 70, VerifyStatus: store.VerifyPassed, CreatedAt: time.Date(2025, 12, 31, 23, 30, 0, 0, time.FixedZone("west", -3600))}}, nil
+	}
 	return []*store.Release{{Number: 7, SHA: "abcdef123456", VerifyStatus: store.VerifyPassed},
 		{Number: 6, SHA: "0123456789ab", VerifyStatus: store.VerifyFailed, VerifyMessage: "the rollout failed"}}, nil
 }
@@ -268,6 +271,15 @@ func TestPlataformaTools(t *testing.T) {
 		out, msg := call(t, reader, "informe_leer", map[string]any{"app": "shop", "version": 70})
 		if msg != "" || len(out) != 3 || out["version"] != float64(70) || out["pedidos"] != float64(1) || out["actualizaciones"] != float64(1) {
 			t.Fatalf("informe: %v %s", out, msg)
+		}
+		out, msg = call(t, reader, "informe_leer", map[string]any{"app": "shop", "mes": "2026-01"})
+		if msg != "" || out["mes"] != "2026-01" || out["pedidos"] != float64(1) || out["actualizaciones"] != float64(1) || len(out) != 4 {
+			t.Fatalf("mes: %v %s", out, msg)
+		}
+		for _, args := range []map[string]any{{"app": "shop", "mes": "2025-12"}, {"app": "shop", "mes": "2026-13"}, {"app": "shop", "mes": "2026-01", "version": 70}, {"app": "blog", "mes": "2026-01"}} {
+			if _, msg := call(t, reader, "informe_leer", args); msg == "" {
+				t.Fatalf("invalid month or scope accepted: %v", args)
+			}
 		}
 		for _, args := range []map[string]any{{"app": "shop", "version": 0}, {"app": "shop", "version": 71}, {"app": "blog", "version": 70}} {
 			if _, msg := call(t, reader, "informe_leer", args); msg == "" {

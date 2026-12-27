@@ -91,3 +91,7 @@ For an optional integration, create a dedicated reader key under **Ruta → Jour
 Call the MCP tool `informe_leer` with `{"app":"shop","version":70}`. A response such as `{"version":70,"pedidos":4,"actualizaciones":1}` counts four shipped requests, including one dependency update. The numbers come from the notebook, not from a saved copy of the Markdown file. There are no private titles, logs, destinations or publishing actions. If no shipped requests match, check the release and its verification before retrying.
 
 Revoke the key in Access keys to stop future requests. The local Markdown download still works in the signed-in web interface without this key.
+
+### Monthly release summary
+
+With the same key, call `informe_leer` with `{"app":"shop","mes":"2026-01"}` instead of a release number. Release creation dates use UTC. Only shipped requests in verified releases count, excluding rollbacks. The `versiones` list breaks down request and dependency update totals by release number. Coverage may be partial. The notebook reads 60 days of runs and the latest 100 releases. A month without matching requests returns an error instead of a zero total.
