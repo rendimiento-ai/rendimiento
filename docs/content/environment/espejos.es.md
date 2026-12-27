@@ -71,6 +71,12 @@ RUN mvn -B -s /tmp/maven-settings.xml dependency:go-offline || { \
       mvn -B -s /tmp/maven-settings.xml dependency:go-offline; }
 ```
 
+La imagen del libro (`docs/Dockerfile`) toma sus paquetes de Python igual. Por http, declare también `PIP_TRUSTED_HOST`: sin él, pip ignora el espejo.
+
+### Mergiraf {#mergiraf}
+
+La imagen de la plataforma y sus pruebas también llevan [Mergiraf](https://mergiraf.org), un solo programa de codeberg.org que ningún espejo de paquetes guarda. `hack/mergiraf.sh` lo busca primero en el espejo de Maven, en `mergiraf/mergiraf/<versión>/`, y va a codeberg.org cuando no está ahí; en los dos casos su sha256 debe coincidir. Para construir sin internet, deje ahí una vez los dos archivos (arm64 y amd64, con el nombre que tienen en codeberg.org), con un token de Reposilite que pueda escribir en `releases`, y otra vez cuando `hack/mergiraf.sh` cambie de versión.
+
 ## Imágenes {#images}
 
 Las imágenes las baja BuildKit (el `FROM` de una construcción) y el k3s de cada nodo (la imagen en que corre un paso). Apunte los dos al espejo de imágenes, y avísele a la plataforma para Lo que sale de aquí:

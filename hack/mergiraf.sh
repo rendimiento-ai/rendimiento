@@ -4,6 +4,10 @@
 # architecture (amd64, arm64) into a folder, checked against its sha256.
 # The image's build uses it (Dockerfile), and the tests (hack/ci-test.sh).
 #
+# With a Maven mirror (docs: environment/espejos) it looks there first, at
+# mergiraf/mergiraf/<version>/<file>, where a person can leave the two
+# files once; whatever is missing or does not match comes from its source.
+#
 # It is a program of its own, run as a command, under GPL-3.0-only (the
 # image's git is GPL too): the notice beside it says where its source is.
 set -eu
@@ -17,9 +21,23 @@ case "$arch" in
 esac
 mkdir -p "$dir"
 tar=$dir/mergiraf.tar.gz
-url=$fuente/releases/download/$version/mergiraf_$triple.tar.gz
-if command -v curl >/dev/null 2>&1; then curl -fsSL --retry 3 -o "$tar" "$url"; else wget -qO "$tar" "$url"; fi
-echo "$sha  $tar" | sha256sum -c - >/dev/null || { rm -f "$tar"; echo "mergiraf: what $url gave is not $version"; exit 1; }
+archivo=mergiraf_$triple.tar.gz
+# A build gets the mirror's address; a test or task, Maven's settings with it.
+espejo=${RENDIMIENTO_MAVEN_MIRROR:-$(printf '%s' "${RENDIMIENTO_MAVEN_SETTINGS:-}" | sed -n 's:.*<url>\(.*\)</url>.*:\1:p')}
+
+# baja <address> <curl's options>: the file, only if it is the one expected.
+baja() {
+  url=$1; shift
+  if command -v curl >/dev/null 2>&1; then curl -fsSL "$@" -o "$tar" "$url" || return 1; else wget -T 10 -qO "$tar" "$url" || return 1; fi
+  echo "$sha  $tar" | sha256sum -c - >/dev/null 2>&1 || { echo "mergiraf: what $url gave is not $version"; return 1; }
+}
+
+if [ -n "$espejo" ] && baja "${espejo%/}/mergiraf/mergiraf/$version/$archivo" --connect-timeout 10 2>/dev/null; then
+  echo "mergiraf $version: from the mirror"
+else
+  [ -z "$espejo" ] || echo "mergiraf $version: not in the mirror; from $fuente"
+  baja "$fuente/releases/download/$version/$archivo" --retry 3 || { rm -f "$tar"; exit 1; }
+fi
 tar -xzf "$tar" -C "$dir" mergiraf
 rm -f "$tar"
 chmod 755 "$dir/mergiraf"

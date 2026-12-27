@@ -18,7 +18,14 @@ FROM python:3.15-slim AS site
 WORKDIR /src
 # Dependencies first: this layer is reused until requirements.txt changes.
 COPY docs/requirements.txt docs/requirements.txt
-RUN pip install --no-cache-dir -r docs/requirements.txt
+# The cluster's PyPI mirror, when it has one (docs: environment/espejos),
+# and PyPI itself if the mirror fails. PIP_TRUSTED_HOST comes with a mirror
+# over http: without it pip ignores that address.
+ARG PIP_INDEX_URL
+ARG PIP_TRUSTED_HOST
+RUN pip install --no-cache-dir -r docs/requirements.txt || { \
+      [ -n "$PIP_INDEX_URL" ] && echo "pip install failed with the mirror; trying pypi.org" && \
+      PIP_INDEX_URL=https://pypi.org/simple pip install --no-cache-dir -r docs/requirements.txt; }
 COPY . .
 COPY --from=codemap /code-map.md docs/content/reference/code-map.md
 RUN cd docs && mkdocs build --site-dir /site
