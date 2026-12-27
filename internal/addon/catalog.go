@@ -148,6 +148,18 @@ var Catalog = []CatalogEntry{
 		Values: reposiliteValues,
 	},
 	{
+		ID: "espejo-pypi", Title: M("PyPI mirror (devpi)"), Category: "mirrors", Kind: "helm", Namespace: "espejos",
+		Description: M("Keeps the Python packages builds install: pip and uv get them from home."),
+		Homepage:    "https://devpi.net",
+		Helm:        &HelmSourceTemplate{Repo: "https://bjw-s-labs.github.io/helm-charts", Chart: "app-template", Version: "5.5.1"},
+		Fields: []Field{
+			{Key: "persistence.data.size", Label: M("Space for the packages"), Type: "string", Default: "20Gi"},
+			{Key: "persistence.data.storageClass", Label: M("Storage class"), Type: "string", Description: M("Empty: the cluster's default. A mirror fills itself again from the internet, so a class with a single copy is enough.")},
+		},
+		Notes:  M("Then set ESPEJO_PIP on the platform to http://espejo-pypi.espejos.svc.cluster.local:3141/root/pypi/+simple/ (the address its Service shows). It only mirrors: nobody knows its administrator's password, which is made at random and not kept."),
+		Values: devpiValues,
+	},
+	{
 		ID: "custom-helm", Title: M("Any Helm chart"), Category: "", Kind: "custom-helm",
 		Description: M("Install a chart from any Helm repository by its URL, name and version, with your own values."),
 	},
@@ -251,6 +263,49 @@ deployment:
             }
       volumeMounts:
         - { name: data, mountPath: /app/data }
+`
+
+// devpiValues run devpi as a mirror of PyPI alone (Ruta 368): devpi has no
+// chart of its own, so a general one runs its image. The image's own start
+// wants an administrator's password; this makes a random one the first time
+// and keeps it nowhere, and --restrict-modify leaves changes to that
+// administrator only, so nobody can put a package of theirs in the mirror.
+// It keeps no search index: pip never asks for one, and making PyPI's takes
+// a core for a while. It runs as user 1000, with its data on a volume.
+const devpiValues = `defaultPodOptions:
+  automountServiceAccountToken: false
+  securityContext: { runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000, fsGroupChangePolicy: OnRootMismatch, seccompProfile: { type: RuntimeDefault } }
+controllers:
+  main:
+    strategy: Recreate
+    containers:
+      main:
+        image: { repository: jonasal/devpi-server, tag: 6.22.0-alpine }
+        command: ["sh", "-c"]
+        args:
+          - |
+            set -e
+            [ -f "$DEVPISERVER_SERVERDIR/.serverversion" ] || devpi-init --root-passwd "$(head -c 32 /dev/urandom | sha256sum | cut -c1-64)"
+            exec devpi-server --host 0.0.0.0 --port 3141 --restrict-modify=root --indexer-backend null
+        env: { HOME: /tmp }
+        securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+        resources:
+          requests: { cpu: 50m, memory: 256Mi }
+          limits: { memory: 1Gi }
+        probes:
+          startup: { enabled: true, custom: true, spec: { httpGet: { path: /+api, port: 3141 }, periodSeconds: 5, failureThreshold: 120 } }
+          readiness: { enabled: true, custom: true, spec: { httpGet: { path: /+api, port: 3141 }, periodSeconds: 10, timeoutSeconds: 5 } }
+          liveness: { enabled: true, custom: true, spec: { httpGet: { path: /+api, port: 3141 }, periodSeconds: 30, timeoutSeconds: 10, failureThreshold: 5 } }
+service:
+  main:
+    controller: main
+    ports: { http: { port: 3141 } }
+persistence:
+  data:
+    type: persistentVolumeClaim
+    accessMode: ReadWriteOnce
+    size: 20Gi
+    globalMounts: [{ path: /devpi/server }]
 `
 
 // zotValues run zot as a mirror of the public registries: each image is

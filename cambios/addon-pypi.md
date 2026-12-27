@@ -1,0 +1,1 @@
+- **Addons:** a mirror of PyPI (devpi), so builds install their Python packages from home. After installing it, set `ESPEJO_PIP`.
