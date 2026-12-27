@@ -88,10 +88,12 @@ Lea la vista previa exacta del texto en Markdown, incluida la fuente. **Descarga
 
 Para una integración opcional, cree en **Ruta → Cuaderno → Llaves de acceso** una llave exclusiva de lector, limitada a la aplicación elegida y de vigencia corta. La llave conserva las demás lecturas de su función. Guárdela en un servidor de confianza y nunca en el navegador. La aplicación debe permitir `platform_read`.
 
-Consulte la herramienta MCP `informe_leer` con `{"app":"shop","version":70}`. Una respuesta como `{"version":70,"pedidos":4,"actualizaciones":1}` cuenta cuatro pedidos publicados, entre ellos una actualización de dependencias. Los números se calculan desde la libreta. El archivo Markdown editado queda en su equipo. La consulta no devuelve títulos privados ni registros, no configura destinos y no publica. Si no hay pedidos publicados para esa versión, revise el número y la verificación antes de volver a intentar.
+Consulte la herramienta MCP `informe_leer` con `{"app":"shop","version":70}`. Una respuesta como `{"version":70,"pedidos":4,"actualizaciones":1}` cuenta cuatro pedidos publicados, entre ellos una actualización de dependencias. Los números se calculan desde la libreta. El archivo Markdown editado queda en su equipo. Esta consulta por omisión no devuelve títulos privados ni registros, no configura destinos y no publica. Si no hay pedidos publicados para esa versión, revise el número y la verificación antes de volver a intentar.
 
 Revoque la llave en Llaves de acceso para detener consultas futuras. La descarga local de Markdown sigue funcionando con la sesión de la página sin usar esa llave.
 
 ### Resumen mensual de versiones {#monthly-release-summary}
 
 Con la misma llave, use `informe_leer` con `{"app":"shop","mes":"2026-01"}` en lugar de una versión. La fecha de creación de cada versión se interpreta en UTC. Se incluyen únicamente pedidos publicados en versiones verificadas, sin reversiones. Los totales de pedidos y actualizaciones se desglosan por número en `versiones`. El informe puede ser parcial. La Libreta consulta 60 días de ejecuciones y las 100 versiones más recientes. Un mes sin coincidencias devuelve un error, no un total de cero.
+
+Para revisar títulos históricos, agregue `"titulos":true` a la consulta por mes o versión. Requiere el mismo permiso de lectura de la aplicación. Cada elemento de `titulos` contiene solo versión y título. Revise los datos privados antes de compartirlos. Se omiten los títulos vacíos, los de más de 500 caracteres y los que excedan 100 resultados. En esos casos aparece `parcial:true`. Los totales se conservan.

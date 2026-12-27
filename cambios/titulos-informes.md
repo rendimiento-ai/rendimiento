@@ -1,0 +1,1 @@
+- **Informes:** Los lectores autorizados pueden pedir títulos históricos por aplicación y mes o versión para revisarlos. Las consultas habituales conservan solo las cantidades.
