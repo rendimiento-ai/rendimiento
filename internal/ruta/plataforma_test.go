@@ -276,6 +276,20 @@ func TestPlataformaTools(t *testing.T) {
 		if msg != "" || out["mes"] != "2026-01" || out["pedidos"] != float64(1) || out["actualizaciones"] != float64(1) || len(out) != 4 {
 			t.Fatalf("mes: %v %s", out, msg)
 		}
+		for _, args := range []map[string]any{{"app": "shop", "mes": "2026-01", "titulos": true}, {"app": "shop", "version": 70, "titulos": true}} {
+			details, msg := call(t, reader, "informe_leer", args)
+			if msg != "" {
+				t.Fatal(msg)
+			}
+			titles := details["titulos"].([]any)
+			title := titles[0].(map[string]any)
+			if len(titles) != 1 || len(title) != 2 || title["titulo"] != "Spring Boot 4" || title["version"] != float64(70) {
+				t.Fatalf("titles: %v", titles)
+			}
+		}
+		if _, msg := call(t, reader, "informe_leer", map[string]any{"app": "blog", "mes": "2026-01", "titulos": true}); msg == "" {
+			t.Fatal("titles outside scope")
+		}
 		for _, args := range []map[string]any{{"app": "shop", "mes": "2025-12"}, {"app": "shop", "mes": "2026-13"}, {"app": "shop", "mes": "2026-01", "version": 70}, {"app": "blog", "mes": "2026-01"}} {
 			if _, msg := call(t, reader, "informe_leer", args); msg == "" {
 				t.Fatalf("invalid month or scope accepted: %v", args)

@@ -88,10 +88,12 @@ Read the exact Markdown preview, including the source. **Download Markdown** sav
 
 For an optional integration, create a dedicated reader key under **Ruta → Journal → Access keys**, restricted to the intended app. Use a short expiry. The key retains the other read permissions of its role. Keep it on a trusted server. Never embed it in a browser. The platform must allow `platform_read` for that app.
 
-Call the MCP tool `informe_leer` with `{"app":"shop","version":70}`. A response such as `{"version":70,"pedidos":4,"actualizaciones":1}` counts four shipped requests, including one dependency update. The numbers come from the notebook, not from a saved copy of the Markdown file. There are no private titles, logs, destinations or publishing actions. If no shipped requests match, check the release and its verification before retrying.
+Call the MCP tool `informe_leer` with `{"app":"shop","version":70}`. A response such as `{"version":70,"pedidos":4,"actualizaciones":1}` counts four shipped requests, including one dependency update. The numbers come from the notebook, not from a saved copy of the Markdown file. By default there are no private titles, logs, destinations or publishing actions. If no shipped requests match, check the release and its verification before retrying.
 
 Revoke the key in Access keys to stop future requests. The local Markdown download still works in the signed-in web interface without this key.
 
 ### Monthly release summary
 
 With the same key, call `informe_leer` with `{"app":"shop","mes":"2026-01"}` instead of a release number. Release creation dates use UTC. Only shipped requests in verified releases count, excluding rollbacks. The `versiones` list breaks down request and dependency update totals by release number. Coverage may be partial. The notebook reads 60 days of runs and the latest 100 releases. A month without matching requests returns an error instead of a zero total.
+
+To review historical titles, add `"titulos":true` to a month or release query. The same app read permission applies. Each entry in `titulos` contains only the release number and title. Check for private information before sharing. Empty titles, titles longer than 500 characters and results beyond 100 are omitted and set `parcial:true`. Counts are unchanged.

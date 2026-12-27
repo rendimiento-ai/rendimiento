@@ -11,6 +11,7 @@ import (
 )
 
 type informeIn struct {
+	Titulos bool   `json:"titulos,omitempty" jsonschema:"solicitar títulos históricos potencialmente privados"`
 	App     string `json:"app" jsonschema:"el nombre de la aplicación"`
 	Version int64  `json:"version,omitempty" jsonschema:"número de la versión verificada"`
 	Mes     string `json:"mes,omitempty" jsonschema:"mes de publicación AAAA-MM en UTC en lugar de versión"`
@@ -22,9 +23,16 @@ type resumenVersion struct {
 	Actualizaciones int   `json:"actualizaciones"`
 }
 
-// Only counts leave the notebook. Do not serialize the underlying items:
-// titles, branch names and links may contain private information.
+type tituloInforme struct {
+	Version int64  `json:"version"`
+	Titulo  string `json:"titulo"`
+}
+
+// Never serialize notebook items. Only explicitly requested titles may accompany counts.
 type informeOut struct {
+	Titulos []tituloInforme `json:"titulos,omitempty"`
+	Parcial bool            `json:"parcial,omitempty"`
+
 	Version         int64            `json:"version,omitempty"`
 	Mes             string           `json:"mes,omitempty"`
 	Versiones       []resumenVersion `json:"versiones,omitempty"`
@@ -70,6 +78,13 @@ func (s *Server) informeLeer(ctx context.Context, k store.AgentKey, in informeIn
 			continue
 		}
 		out.Pedidos++
+		if in.Titulos {
+			if len(out.Titulos) >= 100 || it.Title == "" || len([]rune(it.Title)) > 500 {
+				out.Parcial = true
+			} else {
+				out.Titulos = append(out.Titulos, tituloInforme{Version: it.Release, Titulo: it.Title})
+			}
+		}
 		if row := versions[it.Release]; row != nil {
 			row.Pedidos++
 			if it.Source == libreta.FromRenovate {
