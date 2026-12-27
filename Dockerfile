@@ -40,6 +40,7 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
 FROM --platform=$BUILDPLATFORM alpine/git:v2.56.1 AS mergiraf
 ARG TARGETARCH
 COPY hack/mergiraf.sh /mergiraf.sh
+ARG RENDIMIENTO_MAVEN_MIRROR
 RUN sh /mergiraf.sh "$TARGETARCH" /out
 
 # The internal publisher executes Git to update the approved refs atomically.

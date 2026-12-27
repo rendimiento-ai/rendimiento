@@ -1,0 +1,1 @@
+- **Mirrors:** the book's image takes its Python packages from the cluster's PyPI mirror when there is one (`ESPEJO_PIP`), and Mergiraf is looked for in the Maven mirror first. Without them, or when they fail, both come from the internet as before.

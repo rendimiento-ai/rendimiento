@@ -1,0 +1,1 @@
+- **Coding agent:** a new sandbox cache is seeded from the CI caches on the nodes' disks, read-only, instead of the old `cache-*` volumes, which nothing needs any more with `TEST_CACHE_ON_NODES` on (its default) but as a second choice.

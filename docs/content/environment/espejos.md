@@ -71,6 +71,12 @@ RUN mvn -B -s /tmp/maven-settings.xml dependency:go-offline || { \
       mvn -B -s /tmp/maven-settings.xml dependency:go-offline; }
 ```
 
+The book's image (`docs/Dockerfile`) takes its Python packages the same way. Over http, declare `PIP_TRUSTED_HOST` too: without it pip ignores the mirror.
+
+### Mergiraf {#mergiraf}
+
+The platform's image and its tests also carry [Mergiraf](https://mergiraf.org), one program from codeberg.org that no package mirror keeps. `hack/mergiraf.sh` looks for it in the Maven mirror first, at `mergiraf/mergiraf/<version>/`, and goes to codeberg.org when it is not there; either way its sha256 must match. To build without the internet, leave the two files (arm64 and amd64, named as codeberg.org has them) there once, with a token of Reposilite's that can write in `releases`, and again when `hack/mergiraf.sh` changes version.
+
 ## Images {#images}
 
 Images are pulled by BuildKit (a build's `FROM`) and by each node's k3s (the image a step runs in). Point both at the image mirror, and tell the platform for What leaves here:

@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"path"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -30,6 +32,10 @@ import (
 // CI cache read-only and copies its Go modules and npm cache in (Go checks
 // modules against go.sum when it downloads them; a copy of CI's is what CI
 // would have downloaded). Nothing is ever copied from a sandbox to CI.
+//
+// CI's cache is a folder of a node's disk (Ruta 374), so the seed pod goes
+// to a node that has it; a volume of the same name, from before that or
+// with TEST_CACHE_ON_NODES=false, is the second choice.
 //
 // The volume is ReadWriteOnce, and the coder never works on two encargos of
 // one app at once (agentes.Pick); should a second sandbox of the app start
@@ -58,8 +64,9 @@ func SandboxCacheName(app string) string {
 	return strings.TrimRight(n, "-")
 }
 
-// CacheVolumes are the CI cache volumes a test or task step keeps (its
-// first two slots), the ones a sandbox cache is seeded from.
+// CacheVolumes are the names of the CI caches a test or task step keeps
+// (its first two slots), the ones a sandbox cache is seeded from: a folder
+// on the nodes that ran it, or a volume.
 func CacheVolumes(app, stepID string) []string {
 	return []string{cacheName(Step{App: app, ID: stepID}), cacheName(Step{App: app, ID: stepID, CacheSlot: 1})}
 }
@@ -264,11 +271,32 @@ done
 exit 0
 `
 
+// semilla is where a CI cache is read from: the folder of a node's disk
+// (nodo), or the volume of that name when nodo is "".
+type semilla struct{ cache, nodo string }
+
+func (d semilla) String() string {
+	if d.nodo != "" {
+		return d.cache + " on " + d.nodo
+	}
+	return d.cache
+}
+
+// volumen mounts that CI cache alone, never the folder that holds every
+// app's. A folder must be there already: the seed never makes one.
+func (d semilla) volumen() corev1.VolumeSource {
+	if d.nodo != "" {
+		return corev1.VolumeSource{HostPath: &corev1.HostPathVolumeSource{
+			Path: path.Join(CacheARatosDir, d.cache), Type: ptr(corev1.HostPathDirectory)}}
+	}
+	return corev1.VolumeSource{PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{ClaimName: d.cache, ReadOnly: true}}
+}
+
 // seedPod is the short pod that seeds a sandbox cache: CI's cache mounted
-// read-only (the volume and the mount both say so), the sandbox cache
-// read-write, no network (isolate-sandbox holds it), hardened as a
-// sandbox, and gone after deadline.
-func (s *Sandboxes) seedPod(name string, labels map[string]string, ci, claim string, deadline time.Duration) *corev1.Pod {
+// read-only, the sandbox cache read-write, no network (isolate-sandbox
+// holds it), hardened as a sandbox, and gone after deadline. Its command
+// is the platform's own (sandboxSeedScript), never one a model chose.
+func (s *Sandboxes) seedPod(name string, labels map[string]string, de semilla, claim string, deadline time.Duration) *corev1.Pod {
 	k := s.K
 	life := int64(deadline.Seconds())
 	grace := int64(1)
@@ -282,7 +310,7 @@ func (s *Sandboxes) seedPod(name string, labels map[string]string, ci, claim str
 	}
 	l[sandboxSeedLabel] = "true"
 	onRoot := corev1.FSGroupChangeOnRootMismatch
-	return &corev1.Pod{
+	pod := &corev1.Pod{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: k.Namespace, Labels: l},
 		Spec: corev1.PodSpec{
 			RestartPolicy:                 corev1.RestartPolicyNever,
@@ -312,35 +340,109 @@ func (s *Sandboxes) seedPod(name string, labels map[string]string, ci, claim str
 				},
 			}},
 			Volumes: []corev1.Volume{
-				{Name: "ci", VolumeSource: corev1.VolumeSource{PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{ClaimName: ci, ReadOnly: true}}},
+				{Name: "ci", VolumeSource: de.volumen()},
 				{Name: "cache", VolumeSource: corev1.VolumeSource{PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{ClaimName: claim}}},
 			},
 		},
 	}
+	if de.nodo != "" {
+		fijarNodo(pod, de.nodo)
+	}
+	return pod
 }
 
-// seed copies the first of the CI caches that exists and no pod is using
+// nodosDeSemilla are the nodes whose disk has this CI cache and where a
+// seed pod may run now, the one a step used last first; ocupado says that
+// one was left out because a step has the cache there. A node «a ratos» is
+// left out: the sandbox cache is a volume, and those nodes mount none.
+func (s *Sandboxes) nodosDeSemilla(ctx context.Context, cache string) (nodos []string, ocupado bool) {
+	k := s.K
+	if !k.CacheEnNodos || !EsCacheCI(cache) {
+		return nil, false
+	}
+	tibios := k.cachesTibias(cache)
+	if len(tibios) == 0 {
+		return nil, false
+	}
+	f, err := k.mirar(ctx)
+	if err != nil {
+		return nil, false
+	}
+	_, pods, err := k.listas(ctx)
+	if err != nil {
+		return nil, false
+	}
+	enUso := map[string]bool{}
+	for _, p := range pods {
+		if termino(p) {
+			continue
+		}
+		if slices.Contains(limpiando(p), cache) {
+			enUso[p.Spec.NodeName] = true
+		}
+		for _, v := range p.Spec.Volumes {
+			if v.HostPath != nil && v.HostPath.Path == path.Join(CacheARatosDir, cache) {
+				enUso[p.Spec.NodeName] = true
+			}
+		}
+	}
+	prueba := s.seedPod("semilla", nil, semilla{cache: cache}, "", time.Minute)
+	c, m := Pide(prueba)
+	for _, n := range f.nodos {
+		if _, ok := tibios[n.Name]; !ok || n.Labels[TaintARatos] == "true" || n.Spec.Unschedulable || !nodoListo(n) || !tolera(prueba, n) || !afin(prueba, n) {
+			continue
+		}
+		if enUso[n.Name] {
+			ocupado = true
+			continue
+		}
+		if l := f.libre[n.Name]; l[0] < c || l[1] < m {
+			continue
+		}
+		nodos = append(nodos, n.Name)
+	}
+	slices.SortFunc(nodos, func(a, b string) int { return tibios[b].Compare(tibios[a]) })
+	return nodos, ocupado
+}
+
+// semillas are the places the CI cache can be read from now, the best
+// first: a node's folder, then the volume; ocupada says one is in use.
+func (s *Sandboxes) semillas(ctx context.Context, cache string) (de []semilla, ocupada bool) {
+	nodos, ocupada := s.nodosDeSemilla(ctx, cache)
+	for _, n := range nodos {
+		de = append(de, semilla{cache, n})
+	}
+	if _, err := s.K.Client.CoreV1().PersistentVolumeClaims(s.K.Namespace).Get(ctx, cache, metav1.GetOptions{}); err == nil {
+		if live, leaving, err := s.claimUsers(ctx, cache); err != nil || len(live)+len(leaving) > 0 {
+			ocupada = true
+		} else {
+			de = append(de, semilla{cache: cache})
+		}
+	}
+	return de, ocupada
+}
+
+// seed copies the first of the CI caches that exists and no step is using
 // into the app's new sandbox cache, within SeedWait; it says what it did.
 // It never waits for a CI cache in use: the sandbox goes on without it.
 func (s *Sandboxes) seed(ctx context.Context, labels map[string]string, claim string, from []string) string {
 	k := s.K
-	pvcs := k.Client.CoreV1().PersistentVolumeClaims(k.Namespace)
 	var notes []string
 	for _, ci := range from {
 		if ci == "" || ci == claim {
 			continue
 		}
-		if _, err := pvcs.Get(ctx, ci, metav1.GetOptions{}); err != nil {
-			continue
-		}
-		if live, leaving, err := s.claimUsers(ctx, ci); err != nil || len(live)+len(leaving) > 0 {
-			notes = append(notes, ci+" is in use")
+		de, ocupada := s.semillas(ctx, ci)
+		if len(de) == 0 {
+			if ocupada {
+				notes = append(notes, ci+" is in use")
+			}
 			continue
 		}
 		start := time.Now()
 		name := "sbx-seed-" + SandboxKey(labels[SandboxLabel]) + "-" + randSuffix()
 		pods := k.Client.CoreV1().Pods(k.Namespace)
-		if err := k.createPod(ctx, s.seedPod(name, labels, ci, claim, s.SeedWait)); err != nil {
+		if err := k.createPod(ctx, s.seedPod(name, labels, de[0], claim, s.SeedWait)); err != nil {
 			return "not seeded: " + err.Error()
 		}
 		phase, log := s.waitSeed(ctx, name)
@@ -349,11 +451,11 @@ func (s *Sandboxes) seed(ctx context.Context, labels map[string]string, claim st
 		s.waitGone(context.WithoutCancel(ctx), name, 30*time.Second)
 		took := time.Since(start).Round(time.Second)
 		if phase != corev1.PodSucceeded {
-			s.Log.Info("sandbox: seed did not finish", "from", ci, "to", claim, "phase", phase, "log", log)
-			return fmt.Sprintf("not seeded from %s: it did not finish in %s", ci, took)
+			s.Log.Info("sandbox: seed did not finish", "from", de[0], "to", claim, "phase", phase, "log", log)
+			return fmt.Sprintf("not seeded from %s: it did not finish in %s", de[0], took)
 		}
-		s.Log.Info("sandbox: cache seeded", "from", ci, "to", claim, "took", took)
-		return fmt.Sprintf("seeded from CI's %s in %s %s", ci, took, strings.Join(strings.Fields(log), " "))
+		s.Log.Info("sandbox: cache seeded", "from", de[0], "to", claim, "took", took)
+		return fmt.Sprintf("seeded from CI's %s in %s %s", de[0], took, strings.Join(strings.Fields(log), " "))
 	}
 	if len(notes) > 0 {
 		return "not seeded: " + strings.Join(notes, ", ")

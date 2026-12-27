@@ -6,11 +6,18 @@ import (
 	"testing"
 )
 
-// rendimiento's own image uses the mirrors: a stage that downloads packages
-// declares its mirror's build arg first. Without the ARG the build works all
-// the same, from the internet, and nobody notices.
+// rendimiento's own images (the platform's and the book's) use the mirrors:
+// a stage that downloads packages declares its mirror's build arg first.
+// Without the ARG the build works all the same, from the internet, and
+// nobody notices.
 func TestDockerfileUsaLosEspejos(t *testing.T) {
-	b, err := os.ReadFile("../../Dockerfile")
+	for _, archivo := range []string{"Dockerfile", "docs/Dockerfile"} {
+		t.Run(archivo, func(t *testing.T) { dockerfileUsaLosEspejos(t, archivo) })
+	}
+}
+
+func dockerfileUsaLosEspejos(t *testing.T, archivo string) {
+	b, err := os.ReadFile("../../" + archivo)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -22,6 +29,8 @@ func TestDockerfileUsaLosEspejos(t *testing.T) {
 			{"npm install", "NPM_CONFIG_REGISTRY"},
 			{"go mod download", "GOPROXY"},
 			{"pip install", "PIP_INDEX_URL"},
+			{"pip install", "PIP_TRUSTED_HOST"},
+			{"/mergiraf.sh \"", "RENDIMIENTO_MAVEN_MIRROR"},
 			{"mvn ", "RENDIMIENTO_MAVEN_MIRROR"},
 		} {
 			if args[c.arg] == "" {
@@ -34,11 +43,11 @@ func TestDockerfileUsaLosEspejos(t *testing.T) {
 			vistos++
 			if !strings.Contains(antes, "\nARG "+c.arg+"\n") {
 				nombre, _, _ := strings.Cut(etapa, "\n")
-				t.Errorf("Dockerfile, FROM %s: %q without «ARG %s» before it: it would download from the internet", nombre, c.orden, c.arg)
+				t.Errorf(archivo+", FROM %s: %q without «ARG %s» before it: it would download from the internet", nombre, c.orden, c.arg)
 			}
 		}
 	}
 	if vistos == 0 {
-		t.Error("no stage of the Dockerfile downloads packages: this test looks at nothing")
+		t.Errorf("no stage of %s downloads packages: this test looks at nothing", archivo)
 	}
 }
