@@ -14,11 +14,15 @@ Each mirror is an addon (**Addons**, category *mirrors*), installed in the names
 | **npm mirror (Verdaccio)** | npm packages, for npm, pnpm and yarn | `ESPEJO_NPM=http://espejo-npm-verdaccio.espejos.svc.cluster.local:4873/` |
 | **Go module mirror (Athens)** | Go modules, and answers for `sum.golang.org` | `ESPEJO_GO=http://espejo-go-athens-proxy.espejos.svc.cluster.local` |
 | **Maven mirror (Reposilite)** | Maven packages: it comes already pointing at Maven Central ([below](#maven)) | `ESPEJO_MAVEN=http://espejo-maven-reposilite.espejos.svc.cluster.local:8080/releases` |
-| PyPI: [devpi](https://devpi.net) of your own (there is no addon yet) | Python packages | `ESPEJO_PIP=http://devpi.espejos.svc.cluster.local:3141/root/pypi/+simple/` |
+| **PyPI mirror (devpi)** | Python packages, for pip and uv | `ESPEJO_PIP=http://espejo-pypi.espejos.svc.cluster.local:3141/root/pypi/+simple/` |
 
 Each mirror's **Storage class** can stay empty (the cluster's default), but a mirror fills itself again from the internet: a class that keeps a single copy is enough, and saves space.
 
 The settings go in the platform's ConfigMap (`rendimiento`), or in the Helm chart's `espejos:` values, and take effect when the platform starts again. Use the address the addon's Service shows if you named it otherwise.
+
+## PyPI {#pypi}
+
+The PyPI addon only mirrors: its administrator's password is made at random and kept nowhere, so nobody can put a package of their own in it. It keeps each package the first time a build asks for it, and looks for new versions again after 30 minutes. Without the internet it answers with what it has, after waiting five seconds for PyPI for each package: the book's packages took under 3 minutes to install that way, 24 seconds with the internet.
 
 ## Maven {#maven}
 

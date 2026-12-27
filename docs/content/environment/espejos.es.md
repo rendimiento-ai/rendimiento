@@ -14,11 +14,15 @@ Cada espejo es un addon (**Addons**, categoría *mirrors*), instalado en el espa
 | **Espejo de npm (Verdaccio)** | paquetes de npm, para npm, pnpm y yarn | `ESPEJO_NPM=http://espejo-npm-verdaccio.espejos.svc.cluster.local:4873/` |
 | **Espejo de módulos de Go (Athens)** | módulos de Go, y responde por `sum.golang.org` | `ESPEJO_GO=http://espejo-go-athens-proxy.espejos.svc.cluster.local` |
 | **Espejo de Maven (Reposilite)** | paquetes de Maven: viene ya apuntando a Maven Central ([abajo](#maven)) | `ESPEJO_MAVEN=http://espejo-maven-reposilite.espejos.svc.cluster.local:8080/releases` |
-| PyPI: un [devpi](https://devpi.net) propio (todavía no hay addon) | paquetes de Python | `ESPEJO_PIP=http://devpi.espejos.svc.cluster.local:3141/root/pypi/+simple/` |
+| **Espejo de PyPI (devpi)** | paquetes de Python, para pip y uv | `ESPEJO_PIP=http://espejo-pypi.espejos.svc.cluster.local:3141/root/pypi/+simple/` |
 
 La **clase de almacenamiento** de cada espejo puede quedar vacía (la predeterminada del clúster), pero un espejo se vuelve a llenar desde internet: basta una clase que guarde una sola copia, y ahorra espacio.
 
 Los valores van en el ConfigMap de la plataforma (`rendimiento`), o en los valores `espejos:` del chart de Helm, y cuentan cuando la plataforma vuelve a arrancar. Use la dirección que muestra el Service del addon si le puso otro nombre.
+
+## PyPI {#pypi}
+
+El addon de PyPI solo sirve de espejo: la contraseña de su administrador se crea al azar y no se guarda en ningún lado, así que nadie puede meter en él un paquete suyo. Guarda cada paquete la primera vez que una construcción lo pide, y vuelve a buscar versiones nuevas a los 30 minutos. Sin internet responde con lo que tiene, después de esperar a PyPI cinco segundos por cada paquete: así, los paquetes del libro tardaron menos de 3 minutos en instalarse; con internet, 24 segundos.
 
 ## Maven {#maven}
 
