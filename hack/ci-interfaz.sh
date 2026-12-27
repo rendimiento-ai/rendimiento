@@ -43,11 +43,16 @@ fi
 export PATH=$GOROOT_DIR/bin:$PATH GOTOOLCHAIN=local
 go version
 
+# Vite alone, without `npm run build`'s tsc: platform:build checks the types
+# on the same push (Dockerfile, npm run typecheck), and here it took two
+# minutes of a Raspberry Pi in each language.
 section 'build the UI'
-(cd web && npm ci --no-audit --no-fund && npm run build)
+(cd web && npm ci --no-audit --no-fund && npx vite build)
 
+# Without the debugger's tables (-s -w) it links sooner; a panic still says
+# its file and line.
 section 'build the test server'
-go build -o /tmp/interfaz ./hack/interfaz
+go build -ldflags='-s -w' -o /tmp/interfaz ./hack/interfaz
 
 section 'start the test server'
 log=/tmp/interfaz.log
