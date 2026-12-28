@@ -1514,10 +1514,20 @@ func sortedEnv(m map[string]string) []corev1.EnvVar {
 // run 1953, twice, with every node fine minutes later).
 var cacheGrace = 2 * time.Minute
 
-// waitStarted blocks until the container is running or has terminated,
-// failing fast on image pull errors.
+// pullGrace is how long an image may keep failing to download for the
+// network before the step fails: the kubelet tries again by itself, after 10,
+// 20, 40 and 80 seconds, and a name that did not resolve once does the next
+// time (seen on run 3271 of an app: failed at once, downloaded 14 seconds
+// later).
+var pullGrace = 3 * time.Minute
+
+// waitStarted blocks until the container is running or has terminated. An
+// image that cannot be downloaded fails at once (it does not exist, or its
+// registry wants a password), unless it was the network: then the kubelet
+// has pullGrace to get it.
 func (k *KubeExecutor) waitStarted(ctx context.Context, pod, container string) error {
-	var cacheSince time.Time
+	var cacheSince, pullSince time.Time
+	var pullError string // what the network said, which the back-off may not repeat
 	for {
 		p, err := k.Client.CoreV1().Pods(k.Namespace).Get(ctx, pod, metav1.GetOptions{})
 		if err != nil {
@@ -1538,6 +1548,21 @@ func (k *KubeExecutor) waitStarted(ctx context.Context, pod, container string) e
 				}
 				if time.Since(cacheSince) < cacheGrace {
 					continue
+				}
+			}
+			if w != nil && (w.Reason == "ErrImagePull" || w.Reason == "ImagePullBackOff") {
+				if imagenSinRed(w.Message) {
+					pullError = w.Message
+					if pullSince.IsZero() {
+						pullSince = time.Now()
+					}
+				}
+				// Kubelets before 1.32 say only «Back-off pulling image "x"» between tries.
+				if pullError != "" && (imagenSinRed(w.Message) || soloEspera(w.Message)) {
+					if time.Since(pullSince) < pullGrace {
+						continue
+					}
+					return fmt.Errorf("%s: the network failed for %s: %s", w.Reason, pullGrace, pullError)
 				}
 			}
 			if w != nil && (w.Reason == "ErrImagePull" || w.Reason == "ImagePullBackOff" || w.Reason == "InvalidImageName" || w.Reason == "CreateContainerConfigError") {

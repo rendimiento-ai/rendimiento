@@ -228,7 +228,9 @@ Two of the cluster's stumbles need nobody: rendimiento runs the step again **by 
 - **Its cache stopped answering:** the volume behind `/cache` was cut off mid-step (`input/output error` in `/cache`, npm's `EIO`, or a program that dies of `SIGBUS`), which storage too slow under load does. The step runs again with another of its caches, or without one, and on another node when there is one. A task that reads secrets is left failed: it may have already published something, and a person decides.
 - **Its node could not reach the repository:** the clone is tried three times, and then the step goes to another node when there is one.
 
-Each one is also a warning on the [Problems](problems.md) page, with the node and the volume: a step that passes the second time does not hide a disk or a network that needs a look. Everything else that fails waits for a person:
+**An image the network did not let in** does not fail its step at once either: the node tries to download it again by itself, and the step waits up to 3 minutes for it. If it never arrives, the step fails with what the network said. An image that does not exist, or that its registry refuses, fails at once.
+
+Each step that ran again is also a warning on the [Problems](problems.md) page, with the node and the volume: a step that passes the second time does not hide a disk or a network that needs a look. Everything else that fails waits for a person:
 
 - **Who:** collaborators on a branch. A run of the main branch deploys, so only the app's administrators retry it, and only the branch's latest run (an older one would deploy an older commit). Agents retry runs of branches with `ejecucion_reintentar`, never the main branch's. Each retry is in the bitácora.
 - **At most twice** per run; after that, push a commit or build it again.

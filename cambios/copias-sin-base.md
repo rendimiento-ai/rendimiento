@@ -1,0 +1,1 @@
+- **Previews:** a moment without the database no longer deletes live preview copies as if their app were gone.
