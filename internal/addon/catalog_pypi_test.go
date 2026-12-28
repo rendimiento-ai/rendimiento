@@ -34,6 +34,9 @@ func TestDevpiValues(t *testing.T) {
 	if len(c.Args) != 1 || !strings.Contains(c.Args[0], "/dev/urandom") || !strings.Contains(c.Args[0], "--restrict-modify=root") {
 		t.Errorf("args %q: want a random administrator's password and no changes by others", c.Args)
 	}
+	if set, start := strings.Index(c.Args[0], "mirror_no_project_list=True"), strings.Index(c.Args[0], "exec devpi-server"); set < 0 || set > start {
+		t.Errorf("args %q: want the mirror told not to read PyPI's whole list before it starts", c.Args)
+	}
 	if _, ok := c.Env["DEVPI_PASSWORD"]; ok {
 		t.Error("a password is written in the values")
 	}

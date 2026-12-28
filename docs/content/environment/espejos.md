@@ -24,6 +24,8 @@ The settings go in the platform's ConfigMap (`rendimiento`), or in the Helm char
 
 The PyPI addon only mirrors: its administrator's password is made at random and kept nowhere, so nobody can put a package of their own in it. It keeps each package the first time a build asks for it, and looks for new versions again after 30 minutes. Without the internet it answers with what it has, after waiting five seconds for PyPI for each package: the book's packages took under 3 minutes to install that way, 24 seconds with the internet.
 
+It does not read PyPI's list of every project, which took a Raspberry Pi more time and memory than it had: every package then came back as «not found». A mirror installed before this keeps its old definition: in the add-on's page, **Edit definition**, and copy the `args` of a new one from the catalog. Its packages stay.
+
 ## Maven {#maven}
 
 The Maven addon needs no step in Reposilite's dashboard: its values give Reposilite its Maven settings from the first start (an init container writes them to its volume, and `REPOSILITE_OPTS=--shared-configuration=…` points Reposilite at them). The repository `releases`:

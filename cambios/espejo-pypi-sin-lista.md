@@ -1,0 +1,1 @@
+- **Add-ons:** the PyPI mirror no longer reads PyPI's list of every project. On a Raspberry Pi it took longer than the mirror waits, and more than its memory, so every package came back as «not found» and Python steps failed. A mirror already installed needs its new `args` in **Edit definition** (the mirrors' page of the book says how).
