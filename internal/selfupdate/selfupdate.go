@@ -130,12 +130,39 @@ const (
 )
 
 // Status says which release runs (by the pod's image digest) and whether
-// the newest release holds another image.
+// the newest release holds another image. The kept answer is given only
+// while the newest version is still the one it names: a release that came
+// out after it is read at once, or the page would offer the one before.
 func (u *Updater) Status(ctx context.Context) (*Status, error) {
 	u.once.Do(func() {
 		u.statuses.TTL, u.statuses.Stale, u.statuses.Build, u.statuses.Parallel = statusTTL, statusStale, 30*time.Second, 1
 	})
-	return u.statuses.Get(ctx, struct{}{}, u.status)
+	st, err := u.statuses.Get(ctx, struct{}{}, u.status)
+	if err != nil {
+		return nil, err
+	}
+	if _, versions, err := u.versions(ctx); err == nil && newest(versions) != newest(latestOf(st)) {
+		u.statuses.Forget()
+		return u.statuses.Get(ctx, struct{}{}, u.status)
+	}
+	return st, nil
+}
+
+// latestOf is the version st offers, as a list of one, or none.
+func latestOf(st *Status) []Version {
+	if st.Latest == nil {
+		return nil
+	}
+	return []Version{*st.Latest}
+}
+
+// newest is what tells the first version from another: its release or its
+// import, and its image.
+func newest(versions []Version) [3]any {
+	if len(versions) == 0 {
+		return [3]any{}
+	}
+	return [3]any{versions[0].Release, versions[0].Importada, versions[0].Image}
 }
 
 // status reads Status anew.

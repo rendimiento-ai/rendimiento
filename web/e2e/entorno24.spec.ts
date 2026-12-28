@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { informe, llenar } from "./entorno-lleno";
+import { informe, llenar, version } from "./entorno-lleno";
 import { test, expect } from "./vigia";
 
 const ancho = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth);
@@ -109,15 +109,25 @@ test("updates: the version, what is pending, and it asks before it restarts", as
   await expect(hojas.first()).toContainText("#508");
   await expect(hojas.first()).toContainText("deploy/rbac.yaml");
   const actualizar = hojas.nth(1).getByRole("button", { name: /508/ });
-  page.once("dialog", (d) => void d.dismiss());
-  await actualizar.click();
+  // It looks for the newest release first, so the question comes a moment after the click.
+  const responde = async (boton: typeof actualizar, si: boolean) => {
+    // Answered as it opens: a click does not end while a question is open.
+    const pregunta = new Promise<string>((listo) => page.once("dialog", (d) => { void (si ? d.accept() : d.dismiss()); listo(d.message()); }));
+    await boton.click();
+    return pregunta;
+  };
+  await responde(actualizar, false);
+  await expect(actualizar).toHaveAttribute("aria-busy", "false");
   expect(pedida).toBeUndefined();
-  page.once("dialog", (d) => void d.accept());
-  await actualizar.click();
+  await responde(actualizar, true);
   await expect.poll(() => pedida).toEqual({ release: 508 });
   // It was refused: the page says why, and the button stays.
   await expect(hojas.nth(1)).toContainText("outside this fixture");
   await expect(actualizar).toBeVisible();
+  // A release came out while the page was open: the question names it, and it is the one asked for.
+  await page.route("**/api/platform/version", (r) => r.fulfill({ json: { ...version, status: { ...version.status, latest: { ...version.status.latest, release: 509, sha: "3333333aaaaabbbb" } } } }));
+  expect(await responde(hojas.nth(1).getByRole("button", { name: /50[89]/ }), true)).toContain("509");
+  await expect.poll(() => pedida).toEqual({ release: 509 });
 });
 
 test("someone who does not run the platform sees no settings nor its buttons", async ({ page }, info) => {

@@ -55,7 +55,22 @@ export function useActualizar() {
       setFailed(e instanceof Error ? e.message : String(e));
     }
   };
-  return { data, error, target, failed, update };
+  // The button: a release may have come out since the page last asked, so it asks again and the question names the newest.
+  const [buscando, setBuscando] = useState(false);
+  const updateNewest = async () => {
+    setFailed(undefined);
+    setBuscando(true);
+    try {
+      const v = await envApi.version();
+      setData(v);
+      if (v.status?.available && v.status.latest) await update(v.status.latest);
+    } catch (e) {
+      setFailed(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBuscando(false);
+    }
+  };
+  return { data, error, target, failed, update, updateNewest, buscando };
 }
 
 /** What this tab is updating to: a release (n), or an imported version (i, its import's id). */
@@ -90,14 +105,14 @@ function guardarEspera(e: Espera | undefined) {
 
 /** The update button of the Environment page's «Updates»: only when a newer release is ready and an administrator looks. */
 export function BotonActualizar() {
-  const { data, target, failed, update } = useActualizar();
+  const { data, target, failed, updateNewest, buscando } = useActualizar();
   const conexion = useConexion();
   const st = data?.status;
   if (!session.operator || !st?.available || !st.latest) return null;
   if (target) return <span className="badge warn">{t("Updating… the page reloads when the new version answers")}</span>;
   return (
     <>
-      <button className="primary pildora" {...apagado(conexion)} onClick={() => void update(st.latest!)}>
+      <button className="primary pildora" {...apagado(conexion)} aria-busy={buscando} onClick={() => { if (!buscando) void updateNewest(); }}>
         {st.latest.importada ? t("Update to {v}", { v: st.latest.version || t("this version") }) : t("Update to release #{n}", { n: st.latest.release ?? 0 })}
       </button>
       {failed && <span className="small" style={{ color: "var(--bad)" }}>{failed}</span>}

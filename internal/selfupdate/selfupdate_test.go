@@ -235,6 +235,21 @@ func TestStatusIsKept(t *testing.T) {
 	}
 }
 
+// A release that comes out while an answer is kept is offered at once, and
+// not the one before it.
+func TestStatusOffersARecentRelease(t *testing.T) {
+	ctx := context.Background()
+	u := updater(t, old)
+	if st, err := u.Status(ctx); err != nil || st.Latest.Release != 2 {
+		t.Fatalf("first: %+v, %v", st, err)
+	}
+	image := "registry.example.lan:5000/rendimiento-platform@sha256:cccc"
+	u.Releases = append(releases{{Number: 4, SHA: "c4", Images: map[string]string{"build:platform": image}, CreatedAt: time.Now()}}, u.Releases.(releases)...)
+	if st, err := u.Status(ctx); err != nil || st.Latest.Release != 4 || !st.Available {
+		t.Errorf("after release 4: %+v, %v", st.Latest, err)
+	}
+}
+
 // importadas is a fake store of imported packages.
 type importadas []importar.Importacion
 
