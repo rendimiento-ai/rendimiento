@@ -228,7 +228,9 @@ Dos tropiezos del clúster no necesitan a nadie: rendimiento vuelve a correr el 
 - **Su caché dejó de responder:** el volumen detrás de `/cache` se desconectó a medio paso (`input/output error` en `/cache`, el `EIO` de npm, o un programa que muere por `SIGBUS`), como pasa cuando el almacenamiento es demasiado lento con mucha carga. El paso corre otra vez con otra de sus cachés, o sin ninguna, y en otro nodo si lo hay. Una tarea que lee secretos se queda como fallida: quizá ya publicó algo, y eso lo decide una persona.
 - **Su nodo no pudo llegar al repositorio:** la descarga se intenta tres veces, y luego el paso va a otro nodo si lo hay.
 
-Cada uno es también un aviso en la página de [Problemas](problems.md), con el nodo y el volumen: un paso que pasa a la segunda no esconde un disco o una red que hay que revisar. Todo lo demás que falla espera a una persona:
+**Una imagen que la red no dejó bajar** tampoco hace fallar su paso de inmediato: el nodo vuelve a intentar la descarga por su cuenta, y el paso la espera hasta 3 minutos. Si nunca llega, el paso falla con lo que dijo la red. Una imagen que no existe, o que su registro rechaza, falla de inmediato.
+
+Cada paso que volvió a correr es también un aviso en la página de [Problemas](problems.md), con el nodo y el volumen: un paso que pasa a la segunda no esconde un disco o una red que hay que revisar. Todo lo demás que falla espera a una persona:
 
 - **Quién:** los colaboradores, en una rama. Una ejecución de la rama principal despliega, así que solo la reintentan los administradores de la aplicación, y solo la última de esa rama (una anterior desplegaría un commit más viejo). Los agentes reintentan ejecuciones de ramas con `ejecucion_reintentar`, nunca de la principal. Cada reintento queda en la bitácora.
 - **Dos veces como máximo** por ejecución; después, envíe un commit o constrúyala otra vez.

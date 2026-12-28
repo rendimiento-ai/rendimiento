@@ -1,0 +1,1 @@
+- **Builds:** a step whose image could not be downloaded because the network failed for a moment waits up to 3 minutes while the node tries again, instead of failing at once. An image that does not exist still fails at once.

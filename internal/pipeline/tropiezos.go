@@ -66,6 +66,20 @@ var busError = regexp.MustCompile(`(^|: )\s*(\d+ )?bus error\b`)
 
 func sinRed(linea string) bool { return redCaidaRe.MatchString(linea) }
 
+// imagenCaidaRe are containerd's words (Go's) for a network that did not
+// answer while it downloaded an image, or a registry that was down for a
+// moment. Not a registry's answer: «not found» and «unauthorized» stay as they
+// are however long one waits.
+var imagenCaidaRe = regexp.MustCompile(`(?i)dial tcp|: lookup |i/o timeout|tls handshake timeout|(connection|operation) timed out|connection (refused|reset)|network is unreachable|no route to host|context deadline exceeded|client\.timeout|unexpected eof|: eof\b|unexpected status.*: 5[0-9][0-9]\b`)
+
+func imagenSinRed(mensaje string) bool { return imagenCaidaRe.MatchString(mensaje) }
+
+// soloEspera says whether a kubelet only says that it waits to try an image
+// again, without why.
+func soloEspera(mensaje string) bool {
+	return strings.HasPrefix(mensaje, "Back-off pulling image") && !strings.Contains(mensaje, "ErrImagePull")
+}
+
 // oido passes a container's log on to w and listens for a line that busca
 // knows, without keeping the log.
 type oido struct {
