@@ -1,0 +1,1 @@
+- **Environment:** **Update** offers the newest release as soon as it is out, and its question names the one that will be installed. The page could go on offering the one before for up to ten minutes.
