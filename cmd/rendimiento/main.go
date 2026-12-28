@@ -1126,6 +1126,16 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 		if srv.SenalesRecibir {
 			clas = &agentes.Clasificador{Store: st, Model: srv.IA, BookURL: os.Getenv("BOOK_URL"), Log: log.With("component", "agents")}
 		}
+		// The explorer uses a pull request's copy when a person asks (Ruta 400).
+		explorador := &agentes.Explorador{Store: st, Model: srv.IA, Log: log.With("component", "explorer"),
+			Abrir: func(ctx context.Context, app *store.App, pull int, most time.Duration) (*agentes.CopiaAbierta, error) {
+				n, err := p.AbrirNavegador(ctx, app, pull, most)
+				if err != nil {
+					return nil, err
+				}
+				return &agentes.CopiaAbierta{Browser: n, Run: n.Run, SHA: n.SHA, Cuentas: n.Secrets, Cerrar: n.Cerrar,
+					Vigente: func(ctx context.Context) bool { return n.Vigente(ctx, app.Name, pull) }}, nil
+			}}
 		// The agents run with their lock's context: if the lock is lost (its
 		// connection dropped, encargo 70), they stop, and this process waits
 		// for it again.
@@ -1133,6 +1143,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 			log.Info("starting the agents: the diagnostician, the estimator and the coding agent")
 			go est.Run(ctx)
 			go coder.Run(ctx)
+			go explorador.Run(ctx)
 			if srv.Sembrador != nil {
 				go srv.Sembrador.Run(ctx) // one process seeds and checks them
 			}

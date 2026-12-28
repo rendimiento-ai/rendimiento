@@ -37,6 +37,8 @@ export function Campana({ role, operator, buzon }: { role?: string; operator?: b
   // What used to be strips on the home page: a newer rendimiento, and the señales until an operator saw them.
   const { data: publicada } = usePoll(() => (operator ? envApi.published().catch(() => undefined) : Promise.resolve(undefined as Published | undefined)), [operator], 30 * 60000);
   const { data: senales } = usePoll(() => (operator ? api.senales().catch(() => undefined) : Promise.resolve(undefined as SenalesView | undefined)), [operator], 10 * 60000);
+  // The explorations this person asked for that ended (Ruta 400), until their page is opened.
+  const { data: exploradas } = usePoll(() => (actua ? api.exploracionesListas().catch(() => []) : Promise.resolve([])), [actua], 60000);
   const historial = useHistorial();
   const [abierta, setAbierta] = useState(false);
   const [donde, setDonde] = useState<CSSProperties>({});
@@ -93,6 +95,13 @@ export function Campana({ role, operator, buzon }: { role?: string; operator?: b
         ? t("{agent} answered your comment on encargo #{n}", { agent: c.author, n: c.encargoId })
         : t("{agent} answered your comment on cargo #{n}", { agent: c.author, n: c.cargoId ?? 0 }),
       a: c.encargoId ? "/ruta?tab=encargos" : "/ruta?tab=cargos",
+    })),
+    ...(exploradas ?? []).map((x) => ({
+      clave: `exploracion-${x.id}`,
+      texto: x.estado === "fallo"
+        ? t("The exploration of {app}'s copy #{n} could not finish: see why", { app: x.app, n: x.pull })
+        : tn(x.hallazgos, "The exploration of {app}'s copy #{pull} ended: it found {n} thing", "The exploration of {app}'s copy #{pull} ended: it found {n} things", { app: x.app, pull: x.pull }),
+      a: `/apps/${x.app}/copias/${x.pull}/explorar`,
     })),
     ...porMandar(avisosSeg).filter((a) => a.puede).map((a) => ({
       clave: `vulnerabilidad-${a.id}`,

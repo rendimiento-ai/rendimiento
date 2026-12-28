@@ -121,7 +121,7 @@ export function TablaExternos({ v, setData }: { v: ExternosVista; setData: (v: E
 
 /** The agents' names, as the AI page calls them. */
 const nombreAgente: Record<string, string> = {
-  "agent: diagnostician": "The diagnostician", "agent: coder": "The coding agent", "agent: estimator": "The estimator",
+  "agent: diagnostician": "The diagnostician", "agent: coder": "The coding agent", "agent: explorer": "The explorer", "agent: estimator": "The estimator",
   "agent: al día": "Al día", "agent: conversation": "Conversations", "agent: summary": "The day's summary",
 };
 

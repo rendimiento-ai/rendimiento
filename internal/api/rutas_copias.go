@@ -13,4 +13,6 @@ func (s *Server) rutasCopias(r *rutas) {
 	r.auth(store.MemberGuest, "GET /api/apps/{app}/choques", s.appChoques)
 	// Its live copies, on the Caminos tab (copias.go).
 	s.copiasRoutes(r)
+	// Its exploratory tests (exploracion.go).
+	s.exploracionRoutes(r)
 }

@@ -101,6 +101,21 @@ previews:
 
 La última revisión de cada solicitud, con sus imágenes, se guarda 30 días. Una imagen muestra lo que muestra la copia, a quien puede ver la aplicación: datos de ejemplo, nunca los de producción.
 
+## Explorarla {#explore}
+
+Las pruebas revisan lo que alguien pensó. **Explorarla**, en la tarjeta de una copia, le pide a un agente que la use como lo haría una persona y busque lo que nadie pensó: un total que sale negativo, un formulario que olvida lo escrito, un botón que no dice nada.
+
+- **Usted la pide.** Diga qué debe intentar, cuánto tiempo (10, 20 o 40 minutos) y el gasto máximo (de $0.10 a $10.00). Nunca empieza sola. La pide quien puede integrar; lo que encontró lo lee quien puede ver la aplicación.
+- **Qué hace.** El navegador de la imagen de las pruebas abre la copia, y el agente abre páginas, escribe, da clic, regresa, recarga, cambia a la pantalla de un teléfono y corta la conexión. Lee el texto de la página, no imágenes. Entra con los `secretEnv` de las pruebas cuando la copia tiene esos Secrets; el navegador escribe sus valores y el modelo solo ve sus nombres.
+- **Qué no puede hacer.** El navegador se queda en la copia: no abre un enlace que lleva afuera, regresa si la copia lo manda a otro sitio y no envía formularios a otra dirección. No tiene nada de producción: ni datos ni Secrets. Lo que el propio servidor de la copia haga con un servicio de fuera depende de la aplicación.
+- **Cuánto cuesta.** Cada paso llama al modelo de IA, en el gasto de la organización y dentro de sus topes. Antes de cada llamada, rendimiento calcula lo más que podría costar, con los precios de lista, y se detiene si rebasaría lo que usted permitió.
+- **Mientras explora**, la página muestra el minuto, el dinero, cada paso y lo último que encontró. **Detener y ver lo que hay** la termina y conserva lo encontrado. Solo corre una exploración a la vez, así que otra espera su turno. Un cambio en la rama cambia la copia y también la termina.
+- **Lo que encontró.** Cada hallazgo dice qué tan grave es (*grave*, *molesto* o *por confirmar*, si se vio una sola vez), cómo verlo, y trae una imagen de la página. **Crear encargo** lo manda a trabajar, **Abrir en la copia** lo lleva ahí y **No es problema** lo aparta. Al final dice qué funcionó y qué no alcanzó a probar. La campana le avisa a quien la pidió.
+
+**Solo informa**: nada de esto detiene una ejecución ni impide integrar. Un agente puede equivocarse, así que siga sus pasos antes de arreglar algo.
+
+Necesita una copia en un clúster, pruebas propias de la aplicación (`tests:`) en una imagen con Playwright para Node, y un modelo de Anthropic. No se explora una aplicación que solo ve un modelo local. Si no puede empezar, la página dice por qué. Cada copia conserva sus últimas exploraciones durante 30 días.
+
 ## Cuándo se borran {#when-deleted}
 
 - Al **cerrar o integrar** la solicitud, de inmediato (el espacio de nombres y el registro DNS).

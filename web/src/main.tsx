@@ -39,6 +39,7 @@ const Registro = perezosa(() => import("./pages/Registro").then((m) => m.Registr
 const NewApp = perezosa(() => import("./pages/NewApp").then((m) => m.NewApp));
 const AppPage = perezosa(() => import("./pages/AppPage").then((m) => m.AppPage));
 const RunPage = perezosa(() => import("./pages/RunPage").then((m) => m.RunPage));
+const Explorar = perezosa(() => import("./pages/Explorar").then((m) => m.Explorar));
 const Bandeja = perezosa(() => import("./pages/Bandeja").then((m) => m.Bandeja));
 const SeguridadPage = perezosa(() => import("./pages/SeguridadPage").then((m) => m.SeguridadPage));
 const Environment = perezosa(() => import("./pages/Environment").then((m) => m.Environment));
@@ -202,6 +203,7 @@ function Shell() {
           <Route path="/apps/:name" element={<AppPage />} />
           <Route path="/apps/:name/:tab" element={<AppPage />} />
           <Route path="/apps/:name/runs/:id" element={<RunPage />} />
+          <Route path="/apps/:name/copias/:pull/explorar" element={<Explorar />} />
           <Route path="/setup" element={<Navigate to="/" />} />
           <Route path="/entrar" element={<Navigate to="/" />} />
           <Route path="/pronto" element={<Navigate to="/" />} />

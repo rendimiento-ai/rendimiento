@@ -113,5 +113,6 @@ Agents read the same numbers in `app_estado`, field `integracion`, with the last
 | The live copies: what each runs, its memory, those deleted and why | `platform/copias_vista.go` (`CopiasOf`, `RemakeCopy`, `ExtendCopy`, `DeleteCopy`), `store.Copias` (table `copias`) |
 | How long a copy's paths take, and the default branch's | `platform/velocidad.go`, `internal/velocidad` (`Medir`, `Comparar`), `store.SaveVelocidad` (table `velocidad`) |
 | What is hard to use on a copy's pages, and only what is new | `platform/usabilidad.go`, `internal/usable` (`revisar.js`, `Parse`, `Compare`), `store.SaveMirada` (tables `usabilidad`, `usabilidad_capturas`) |
+| Exploring a copy, and what was found | `internal/explora` (`explorar.js`), `platform/explorar.go`, `agentes/explorador.go`, `api/exploracion.go`, `store/exploraciones.go`, `web/src/pages/Explorar.tsx` |
 | Their API | `GET /api/apps/{app}/copias`; `POST …/copias/{n}/rehacer`, `POST …/copias/{n}/extender`, `DELETE …/copias/{n}` |
 | Their section | `web/src/components/copias.tsx` |

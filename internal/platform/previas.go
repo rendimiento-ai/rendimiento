@@ -447,17 +447,23 @@ func (p *Platform) previewFromRun(ctx context.Context, a *store.App, number int,
 			return false
 		}
 	}
-	sp := a.Spec
-	if raw, err := p.repos(a).FileAt(ctx, a.InstallationID, a.Repo, spec.FileName, run.SHA); err == nil {
-		if s, err := spec.Parse(raw); err == nil {
-			sp = *s
-		}
-	}
+	sp := p.specDe(ctx, a, run)
 	if sp.Previews == nil {
 		return false
 	}
 	p.deployPreviewOf(ctx, a, run, sp, p.imagesOfRun(ctx, a, run, sp), number, false)
 	return true
+}
+
+// specDe is the app as run's commit declares it (as it is now, when that
+// cannot be read).
+func (p *Platform) specDe(ctx context.Context, a *store.App, run *store.Run) spec.Spec {
+	if raw, err := p.repos(a).FileAt(ctx, a.InstallationID, a.Repo, spec.FileName, run.SHA); err == nil {
+		if s, err := spec.Parse(raw); err == nil {
+			return *s
+		}
+	}
+	return a.Spec
 }
 
 // catchUpPreviews makes the copies a lost "opened" event left out: an open

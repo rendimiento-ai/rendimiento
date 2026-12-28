@@ -123,6 +123,9 @@ type Platform struct {
 	Notify *notify.Notifier
 	// Destino is where releases run (nil: the cluster, through Kube).
 	Destino destino.Destino
+	// Direccion replaces where a task answers inside the cluster (tests;
+	// nil: the destination says it).
+	Direccion func(ctx context.Context, app, task string, release int64, port int) (string, error)
 	// OpenBao is where the apps' secrets come from in the cluster, when the
 	// installation keeps them there (OPENBAO_ADDR, encargo 175; nil: off).
 	OpenBao *openbao.Fuente
