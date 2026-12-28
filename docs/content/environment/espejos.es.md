@@ -24,6 +24,8 @@ Los valores van en el ConfigMap de la plataforma (`rendimiento`), o en los valor
 
 El addon de PyPI solo sirve de espejo: la contraseña de su administrador se crea al azar y no se guarda en ningún lado, así que nadie puede meter en él un paquete suyo. Guarda cada paquete la primera vez que una construcción lo pide, y vuelve a buscar versiones nuevas a los 30 minutos. Sin internet responde con lo que tiene, después de esperar a PyPI cinco segundos por cada paquete: así, los paquetes del libro tardaron menos de 3 minutos en instalarse; con internet, 24 segundos.
 
+No lee la lista de todos los proyectos de PyPI, que le pedía a una Raspberry Pi más tiempo y memoria de los que tenía: cada paquete salía entonces como «no encontrado». Un espejo instalado antes de esto conserva su definición anterior: en la página del complemento, **Editar la definición**, y copie los `args` de uno nuevo del catálogo. Sus paquetes se quedan.
+
 ## Maven {#maven}
 
 El addon de Maven no necesita ningún paso en el panel de Reposilite: sus valores le dan a Reposilite sus ajustes de Maven desde el primer arranque (un contenedor de inicio los escribe en su volumen, y `REPOSILITE_OPTS=--shared-configuration=…` le dice a Reposilite dónde están). El repositorio `releases`:

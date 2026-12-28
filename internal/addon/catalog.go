@@ -270,6 +270,11 @@ deployment:
 // wants an administrator's password; this makes a random one the first time
 // and keeps it nowhere, and --restrict-modify leaves changes to that
 // administrator only, so nobody can put a package of theirs in the mirror.
+// Before each start it tells the mirror not to read PyPI's list of every
+// project (mirror_no_project_list): on a Raspberry Pi that took longer than
+// devpi waits and more than its memory, and every package was «not found»
+// (runs 3292 and 3293). In devpi's own database and not over its API, so an
+// installed mirror, whose password nobody has, gets it too.
 // It keeps no search index: pip never asks for one, and making PyPI's takes
 // a core for a while. It runs as user 1000, with its data on a volume.
 const devpiValues = `defaultPodOptions:
@@ -286,6 +291,13 @@ controllers:
           - |
             set -e
             [ -f "$DEVPISERVER_SERVERDIR/.serverversion" ] || devpi-init --root-passwd "$(head -c 32 /dev/urandom | sha256sum | cut -c1-64)"
+            python - <<'PY'
+            from devpi_server.config import get_pluginmanager, parseoptions
+            from devpi_server.main import xom_from_config
+            xom = xom_from_config(parseoptions(get_pluginmanager(), ["devpi-server"]))
+            with xom.keyfs.write_transaction():
+                xom.model.getstage("root/pypi").modify(mirror_no_project_list=True)
+            PY
             exec devpi-server --host 0.0.0.0 --port 3141 --restrict-modify=root --indexer-backend null
         env: { HOME: /tmp }
         securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
