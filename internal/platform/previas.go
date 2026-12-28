@@ -2,6 +2,7 @@ package platform
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -639,8 +640,14 @@ func (p *Platform) sweepPreviews(ctx context.Context, now time.Time) {
 // why in words; "" to keep it).
 func (p *Platform) previewGone(ctx context.Context, c copia, now time.Time) (string, string) {
 	app, err := p.Store.GetApp(ctx, c.App)
-	if err != nil {
+	if errors.Is(err, store.ErrNotFound) {
 		return store.CopiaApp, M("its app is gone")
+	}
+	if err != nil {
+		// The database did not answer: that says nothing of the app, and
+		// the next sweep asks again.
+		p.Log.Warn("previews: reading the app of a copy", "copy", c.name(), "err", err)
+		return "", ""
 	}
 	if c.Run != 0 {
 		// Its run deletes it once the checks end; one left behind (the

@@ -16,7 +16,10 @@ import (
 // (the object itself holds only the services), so the controller gives it
 // each one's preview variant; a short copy's does too.
 func TestCopyNamesItsSecrets(t *testing.T) {
-	_, _, _, kube := setup(t)
+	// Without its workers: their sweep of copies starts with them, and
+	// this app is in no database, so it deleted the copies at times before
+	// they were read (runs 3246, 3263 and 3273).
+	_, _, _, kube, _ := setupParado(t)
 	ctx := context.Background()
 	sp, err := spec.Parse([]byte(`services:
   - name: web
