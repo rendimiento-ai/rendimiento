@@ -42,7 +42,7 @@ type LlaveIA struct {
 }
 
 // agentesIA are the agents that read an app's data, in the order shown.
-var agentesIA = []string{agentes.Source, agentes.CoderSource, agentes.EstimateSource, agentes.AlDiaSource, agentes.PlaticaSource, agentes.SummarySource}
+var agentesIA = []string{agentes.Source, agentes.CoderSource, agentes.EstimateSource, agentes.AlDiaSource, agentes.PlaticaSource, agentes.SummarySource, agentes.ExploraSource}
 
 // alcanceIA is what leaves to an AI for the organization.
 func (s *Server) alcanceIA(ctx context.Context, org int64) (*AlcanceIA, error) {

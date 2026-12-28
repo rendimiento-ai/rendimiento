@@ -101,6 +101,21 @@ previews:
 
 The last look at each pull request, with its pictures, is kept for 30 days. A picture shows what the copy shows, to whoever can see the app: sample data, never production's.
 
+## Exploring it {#explore}
+
+Tests check what somebody thought of. **Explore it**, on a copy's card, asks an agent to use the copy as a person would and look for what nobody did: a total that goes below zero, a form that forgets what was typed, a button that says nothing.
+
+- **You ask for it.** Say what to try, for how long (10, 20 or 40 minutes) and the most it may spend (from $0.10 to $10.00). It never starts by itself. Whoever may merge can ask; everyone who sees the app can read what it found.
+- **What it does.** The browser of the tests' image opens the copy, and the agent opens pages, types, presses, goes back, reloads, changes to a phone's screen and cuts the connection. It reads the page's text, not pictures. It signs in with the tests' `secretEnv` when the copy has those Secrets; the browser types their values and the model sees only their names.
+- **What it cannot do.** The browser stays in the copy: a link that leads out is not opened, a redirect that leads out brings it back, and it sends no form to another address. It has nothing of production: no data, no Secrets. What the copy's own server does with an outside service is the app's.
+- **What it costs.** Each step calls the AI model, on the organization's AI and within its caps. Before each call rendimiento works out the most that one could cost, at the list prices, and stops if it would go past what you allowed.
+- **While it goes** the page shows the minute, the money, each step and the last thing it found. **Stop and see what there is** ends it and keeps what it found. Only one exploration runs at a time, so another waits its turn. A push to the branch changes the copy and ends it too.
+- **What it found.** Each finding says how bad it is (*serious*, *annoying* or *to be confirmed*, when it was seen only once), how to see it, and has a picture of the page. **Create an encargo** sends it to work, **Open in the copy** takes you there and **It is no problem** sets it aside. At the end it says what worked and what it did not get to try. The bell tells whoever asked for it.
+
+**It only informs**: nothing here stops a run or a merge. An agent can be wrong, so follow its steps before you fix something.
+
+It needs a copy in a cluster, tests of the app's own (`tests:`) in an image with Playwright for Node, and an Anthropic model. An app only seen by a local model is not explored. If it cannot start, the page says why. Each copy keeps its last explorations for 30 days.
+
 ## When they are deleted {#when-deleted}
 
 - On **closing or merging** the pull request, at once (the namespace and the DNS record).

@@ -87,4 +87,18 @@ var _ = textos("copias", map[string]string{
 	"%s has no name, so a screen reader cannot say what it is":               "%s no tiene nombre, así que un lector de pantalla no puede decir qué es",
 	"%s hardly stands out from what is behind it (contrast %s; it needs %s)": "%s casi no se distingue de su fondo (contraste %s; necesita %s)",
 	"%s has very small letters (%s px; 12 is the least)":                     "%s tiene letras muy pequeñas (%s px; lo mínimo es 12)",
+
+	// Exploratory tests (Ruta 400).
+	"copies are explored only in a cluster, for now":                                          "por ahora las copias solo se exploran en un clúster",
+	"this app is only seen by agents with a local model, and exploring needs a model outside": "a esta aplicación solo la ven agentes con modelo local, y explorar necesita un modelo de fuera",
+	"the platform restarted while it explored":                                                "la plataforma se reinició mientras exploraba",
+	"the copy's first page did not open: %s":                                                  "la primera página de la copia no abrió: %s",
+	"the model refused to go on":                                                              "el modelo se negó a seguir",
+	"the copy's browser took too long to start":                                               "el navegador de la copia tardó demasiado en arrancar",
+	"say what it should try, in 5 to 1,000 characters":                                        "diga qué debe intentar, en 5 a 1,000 caracteres",
+	"the time must be 10, 20 or 40 minutes":                                                   "el tiempo debe ser de 10, 20 o 40 minutos",
+	"the most it may spend must be between $0.10 and $10.00":                                  "el gasto máximo debe estar entre $0.10 y $10.00",
+	"this copy is already being explored":                                                     "esta copia ya se está explorando",
+	"this exploration is no longer there":                                                     "esta exploración ya no está",
+	"bad number":                                                                              "número no válido",
 })

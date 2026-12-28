@@ -243,7 +243,78 @@ export interface BranchKinds {
   github: boolean;
 }
 
+// ---- exploratory tests of a copy (Ruta 400) ----
+
+export type ExploraGravedad = "grave" | "molesto" | "confirmar";
+/** What kind of thing it is, for its lotería card. */
+export type ExploraClase = "cuentas" | "olvido" | "lento" | "roto" | "confuso" | "colado";
+
+export interface ExploraHallazgo {
+  id: number;
+  at: string;
+  gravedad: ExploraGravedad;
+  clase: ExploraClase;
+  titular: string;
+  que: string;
+  pasos: string[];
+  veces: number;
+  ruta?: string;
+  aparato?: string; // phone, computer
+  foto: boolean;
+  noEs?: boolean; // a person said it is no problem
+  encargo?: number;
+}
+
+export interface Exploracion {
+  id: number;
+  pull: number;
+  run?: number;
+  sha?: string;
+  objetivo: string;
+  minutos: number;
+  topeMicros: number;
+  gastoMicros: number;
+  estado: "cola" | "explorando" | "terminada" | "fallo";
+  /** Why it ended: it was done, its time or its money ran out, a person stopped it, or the copy changed. */
+  fin?: "completa" | "tiempo" | "tope" | "persona" | "copia";
+  note?: string; // why it failed
+  funciono: string[];
+  falto: string[];
+  detener?: boolean; // asked to stop
+  pedidaPor: string;
+  creada: string;
+  empezo?: string;
+  termino?: string;
+  pasos: { at: string; tipo: string; texto: string }[];
+  hallazgos: ExploraHallazgo[];
+}
+
+/** A copy's exploration page: whether it can be explored (reason: why not), and its last exploration. */
+export interface ExploracionView {
+  pull: number;
+  title?: string;
+  url?: string;
+  reason?: string;
+  datos: boolean; // it has sample data
+  cuenta: boolean; // its tests bring an account
+  exploracion?: Exploracion;
+}
+
+/** An exploration this person asked for that ended, not seen yet. */
+export interface ExploracionLista { id: number; app: string; pull: number; estado: string; hallazgos: number }
+
+/** The picture of a finding. */
+export const fotoHallazgoURL = (app: string, pull: number, id: number) => `/api/apps/${encodeURIComponent(app)}/copias/${pull}/hallazgos/${id}/foto`;
+
 export default {
+  exploracion: (app: string, pull: number) => request<ExploracionView>("GET", `/api/apps/${app}/copias/${pull}/exploracion`),
+  explorar: (app: string, pull: number, objetivo: string, minutos: number, topeMicros: number) =>
+    request<Exploracion>("POST", `/api/apps/${app}/copias/${pull}/exploracion`, { objetivo, minutos, topeMicros }),
+  /** Stops it; what it found stays. */
+  detenerExploracion: (app: string, pull: number, id: number) => request<void>("POST", `/api/apps/${app}/copias/${pull}/exploracion/${id}/detener`),
+  encargoDeHallazgo: (app: string, pull: number, id: number) => request<{ encargo: number; nuevo: boolean }>("POST", `/api/apps/${app}/copias/${pull}/hallazgos/${id}/encargo`),
+  hallazgoNoEs: (app: string, pull: number, id: number, noEs: boolean) => request<void>("POST", `/api/apps/${app}/copias/${pull}/hallazgos/${id}/no-es`, { noEs }),
+  exploracionesListas: () => request<ExploracionLista[]>("GET", "/api/exploraciones/listas"),
   caminos: (app: string) => request<Caminos>("GET", `/api/apps/${app}/caminos`),
   abiertas: (app: string) => request<Abiertas>("GET", `/api/apps/${app}/abiertas`),
   /** Merges the default branch into an open one and tests it; sha is the commit the person saw. */

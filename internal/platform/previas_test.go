@@ -342,10 +342,10 @@ func (f *fakeCopias) PutShort(_ context.Context, a *store.App, _ string, _ spec.
 	return nil
 }
 
-func (f *fakeCopias) Put(_ context.Context, a *store.App, _ string, _ spec.Spec, images map[string]string, _ *store.Run, number int, commentID int64) error {
+func (f *fakeCopias) Put(_ context.Context, a *store.App, _ string, _ spec.Spec, images map[string]string, run *store.Run, number int, commentID int64) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.copies[PreviewName(a.Name, number)] = copia{App: a.Name, Number: number, PushedAt: time.Now(), CommentID: commentID}
+	f.copies[PreviewName(a.Name, number)] = copia{App: a.Name, Number: number, PushedAt: time.Now(), CommentID: commentID, Release: run.ID}
 	f.images[PreviewName(a.Name, number)] = images
 	return nil
 }

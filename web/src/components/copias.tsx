@@ -232,6 +232,7 @@ function CopiaCard({ app, c, keep, extend, data, may, onChange }: { app: App; c:
           {failed && c.run
             ? <Link className="et-boton" to={`/apps/${app.name}/runs/${c.run}`}>{t("See what failed")}</Link>
             : <a className="et-boton" href={pullURL(app, pull)} target="_blank" rel="noreferrer">{pullLabel(app, pull)}</a>}
+          {may && <Link className="et-boton" to={`/apps/${app.name}/copias/${pull}/explorar`}>{t("Explore it")}</Link>}
           {may && <Menu label={t("More for the copy of #{n}", { n: pull })} items={items} disabled={busy !== ""} />}
         </div>
       )}

@@ -5,10 +5,13 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
+	"net"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -245,6 +248,31 @@ func (k Kubernetes) waitTaskPod(ctx context.Context, ns, job string) string {
 		}
 	}
 	return ""
+}
+
+// DireccionDeTarea is where a task of the app that is running answers, on
+// a port, inside the cluster ("": it is not running yet).
+func (k Kubernetes) DireccionDeTarea(ctx context.Context, app, task string, release int64, port int) (string, error) {
+	if k.Clientset == nil {
+		return "", errors.New("the platform's Kubernetes clientset is not set up")
+	}
+	pods, err := k.Clientset.CoreV1().Pods(app).List(ctx, metav1.ListOptions{
+		LabelSelector: fmt.Sprintf("rendimiento.ai/task=%s,rendimiento.ai/release=%d", task, release)})
+	if err != nil {
+		return "", err
+	}
+	// The newest: an earlier one may still be ending.
+	var last *corev1.Pod
+	for i, pod := range pods.Items {
+		if pod.Status.Phase == corev1.PodRunning && pod.Status.PodIP != "" && pod.DeletionTimestamp == nil &&
+			(last == nil || last.CreationTimestamp.Before(&pod.CreationTimestamp)) {
+			last = &pods.Items[i]
+		}
+	}
+	if last == nil {
+		return "", nil
+	}
+	return "http://" + net.JoinHostPort(last.Status.PodIP, strconv.Itoa(port)), nil
 }
 
 // jobFailed reports whether Kubernetes marked the task's Job failed.
