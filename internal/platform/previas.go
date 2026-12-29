@@ -190,9 +190,12 @@ func (p *Platform) deployPreviewOf(ctx context.Context, app *store.App, run *sto
 			defer p.pasoCopia(ctx, app.ID, number, run.ID, "")
 			if sp.Tests != nil {
 				section = p.testPreview(ctx, app, run, sp, copy, images, number, commentID)
-			} else if why := p.prepararCopia(ctx, app, copia{App: app.Name, Number: number}, copy, sp.Previews, &store.Release{Number: run.ID, SHA: run.SHA, Images: images, Spec: copy}); why != "" {
-				section = datosSection(why)
-				p.sayOnPull(ctx, app, run, sp, url, number, commentID, section)
+			} else {
+				p.waitCopia(ctx, app, number, run.ID) // what follows says why when it is not healthy
+				if why := p.prepararCopia(ctx, app, copia{App: app.Name, Number: number}, copy, sp.Previews, &store.Release{Number: run.ID, SHA: run.SHA, Images: images, Spec: copy}); why != "" {
+					section = datosSection(why)
+					p.sayOnPull(ctx, app, run, sp, url, number, commentID, section)
+				}
 			}
 			p.medirSolicitud(ctx, app, run, sp, number, images, section)
 		}()
@@ -212,7 +215,7 @@ func (p *Platform) testPreview(ctx context.Context, app *store.App, run *store.R
 		p.sayOnPull(ctx, app, run, sp, url, number, commentID, section)
 		return section
 	}
-	if ok, why := p.waitRollout(ctx, name, run.ID); !ok {
+	if ok, why := p.waitCopia(ctx, app, number, run.ID); !ok {
 		if why == errGone.Error() {
 			log.Info("preview not tested: it was deleted before it was healthy", "run", run.ID)
 			return ""

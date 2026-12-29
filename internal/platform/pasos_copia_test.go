@@ -25,6 +25,8 @@ func TestPasoDeUnaCopia(t *testing.T) {
 		{"done", store.Copia{}, "Healthy", &CopiaDry{}, PasoLista},
 		{"asleep is done", store.Copia{}, "Suspended", nil, PasoLista},
 		{"left halfway", store.Copia{Paso: PasoMide, PasoAt: hace(time.Hour)}, "Healthy", nil, PasoParada},
+		{"a certificate can take hours", store.Copia{Paso: PasoCertificado, PasoAt: hace(2 * time.Hour)}, "Progressing", nil, PasoCertificado},
+		{"and not forever", store.Copia{Paso: PasoCertificado, PasoAt: hace(5 * time.Hour)}, "Progressing", nil, PasoParada},
 		{"broken is not ready", store.Copia{}, "Degraded", nil, ""},
 	} {
 		if got := pasoDeCopia(c.row, c.health, c.dry, now); got != c.want {

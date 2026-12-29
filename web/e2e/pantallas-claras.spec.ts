@@ -399,3 +399,25 @@ for (const ancho of [390, 1280]) {
     expect(problemas).toEqual([]);
   });
 }
+
+for (const ancho of [390, 1280]) {
+  test(`a copy that lacks its certificate says so and when it is tried again, at ${ancho}`, async ({ page }, info) => {
+    const es = info.project.name === "es";
+    const app = await unaApp(page, info.project.name);
+    await page.setViewportSize({ width: ancho, height: 900 });
+    await conCopias(page, app);
+    await page.route(`**/api/apps/${app}/caminos`, (r) => r.fulfill({ json: caminos }));
+    const v = copias("certificate");
+    Object.assign(v.live[1], { health: "Progressing", certificate: { failedAt: hace(600), retryAt: hace(-3000), why: "404 urn:ietf:params:acme:error:malformed: Certificate not found" } });
+    await page.route(`**/api/apps/${app}/copias`, (r) => r.fulfill({ json: v }));
+    await page.goto(`/apps/${app}/caminos`);
+    const pasos = page.locator("#copia-32 .copia-pasos");
+    await expect(pasos).toContainText(es ? /espera su certificado: el último intento falló y a las \d.* se repite solo\./ : /waits for its certificate: the last try failed, and at \d.* it is tried again by itself\./);
+    await expect(pasos).toContainText(es ? "Sus pruebas corren solas cuando llegue" : "Its tests run by themselves when it arrives");
+    await expect(pasos.locator("[aria-current=step]")).toContainText(es ? "Arrancando" : "Starting");
+    await pasos.locator("summary").click();
+    await expect(pasos).toContainText("Certificate not found");
+    await cabe(page, ancho, "#copia-32 summary");
+    if (process.env.FOTOS) await page.locator("#copia-32").screenshot({ path: `${process.env.FOTOS}/certificado-${ancho}.png` });
+  });
+}

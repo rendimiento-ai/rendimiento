@@ -121,6 +121,9 @@ type CopiaLive struct {
 	Step   string     `json:"step,omitempty"`
 	StepAt *time.Time `json:"stepAt,omitempty"`
 	Steps  []string   `json:"steps,omitempty"`
+	// Certificate is what is known of the one it waits for, at the step
+	// PasoCertificado.
+	Certificate *CopiaCertificado `json:"certificate,omitempty"`
 	// Tests is its own tests' result against it (nil: none ran yet).
 	Tests *CopiaTests `json:"tests,omitempty"`
 	// DataNote is why its sample data was not loaded (previews.seed).
@@ -320,6 +323,14 @@ func (p *Platform) copiaLive(ctx context.Context, app *store.App, c copia, row s
 		v.Step, v.Steps = pasoDeCopia(row, v.Health, v.Dry, now), pasosDe(app.Spec)
 		if row.Paso != "" {
 			v.StepAt = row.PasoAt
+		}
+		if v.Step == PasoArranca || v.Step == PasoCertificado {
+			v.Step = PasoArranca
+			if cc, ok := p.copias().(conCertificado); ok {
+				if cert, falta := cc.Certificado(ctx, c.name()); falta {
+					v.Step, v.Certificate = PasoCertificado, cert
+				}
+			}
 		}
 	}
 	if row.DataNote != nil {

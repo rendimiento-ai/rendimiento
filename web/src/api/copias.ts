@@ -100,8 +100,8 @@ export interface CopiaTests {
   failed?: string[];
 }
 
-/** A copy's steps (platform.PasoArranca...): comparing is measuring the default branch; stopped, left halfway by a restart. */
-export type CopiaPaso = "starting" | "data" | "tests" | "measuring" | "comparing" | "ready" | "stopped";
+/** A copy's steps (platform.PasoArranca...): certificate is starting, with all but its certificate ready; comparing is measuring the default branch; stopped, left halfway by a restart. */
+export type CopiaPaso = "starting" | "certificate" | "data" | "tests" | "measuring" | "comparing" | "ready" | "stopped";
 
 /** What its run checked en seco against the copy. */
 export interface CopiaDry {
@@ -198,6 +198,8 @@ export interface CopiaLive {
   step?: CopiaPaso; // what it does now
   stepAt?: string;
   steps?: CopiaPaso[]; // those its app's copies go through
+  /** At the step certificate: its last failed try, when it is tried again by itself, and what its issuer answered. */
+  certificate?: { failedAt?: string; retryAt?: string; why?: string };
   tests?: CopiaTests;
   speed?: CopiaSpeed;
   usability?: CopiaUsability;
