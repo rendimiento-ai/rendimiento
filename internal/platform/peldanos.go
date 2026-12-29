@@ -37,7 +37,7 @@ func (p *Platform) peldanoDe(ctx context.Context, app *store.App, run *store.Run
 	case run.ListaPor != "":
 		// Someone who may merge it said it is ready (a_pedido.go).
 		return spec.RungReady
-	case run.Event == store.IntegrationCandidateEvent || run.Event == store.IntegrationPublicationEvent,
+	case run.Event == store.IntegrationCandidateEvent || run.Event == store.IntegrationPublicationEvent || run.Event == store.JuntasEvent,
 		strings.HasPrefix(run.Branch, mergeQueuePrefix), run.Event == "manual":
 		return spec.RungReady
 	}

@@ -64,6 +64,18 @@ When more pull requests passed than copies fit (`max`), none is deleted to make 
 
 A branch whose checks need the copy to run [en seco](tasks.md#dry-runs-against-a-copy) does not wait: one sleeps for it at once, unless all are busy, and then the run says those checks did not run.
 
+### Trying several together {#together}
+
+With more branches than places, **Try several together**, under the line, makes one copy with several of them. **Choose which** lists the branches whose last commit passed and that do not conflict with the default branch; dependency updates start unchecked. Up to 8 at once.
+
+- **It merges nothing.** rendimiento joins them, on top of the default branch, in a temporary branch of its own. Your branches, their pull requests and the default branch stay as they are.
+- **One that conflicts is left out,** and the page says with which. At least two must fit together.
+- **They are tested together** in one run. If it passes, the copy takes one place, ahead of the line, and its card names the branches it carries. You can use it, explore it, put it to sleep or delete it like any other. No comment is written on their pull requests.
+- **If it does not pass,** each one passed on its own, so one probably breaks something of another. The run says what failed; choose fewer to find which.
+- **It is a picture of that moment.** When one of its branches gets a new commit, the page says so; join them again to include it. Joining others takes the place of these.
+
+The temporary branch goes with the copy: when you choose **Stop trying them**, when all its branches are merged, after `keep` days, or a day after a run that did not pass. To merge, use each branch's own card.
+
 ## Telling the story {#telling-the-story}
 
 **Tell the story** walks the two weeks: a burro with its load goes down every vereda that is on its way, stumbles (dust, spilled maize) where a run failed, every merge rings the camino real, and the caravan with its *arriero* reaches the market with confetti (or fireflies at night) at each release. Choose the pace (*stroll*, 3 minutes; *trot*; *gallop*, 45 seconds), pause it, or tap the strip under the map to jump to a date.

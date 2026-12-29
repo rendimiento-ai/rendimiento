@@ -126,6 +126,9 @@ func (p *Platform) PorExplorar(ctx context.Context, app *store.App, number int) 
 			}
 		}
 	}
+	if store.EsJuntas(number) {
+		out.Title = M("Several branches together")
+	}
 	if pv := app.Spec.Previews; pv != nil {
 		out.Datos = pv.Data == spec.PreviewSeed
 	}

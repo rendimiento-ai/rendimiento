@@ -72,6 +72,33 @@ func TestIntegrationCandidateChecksParents(t *testing.T) {
 	}
 }
 
+// GitHub answers 204 when the base has the commit already: that is said, and
+// the temporary branch goes.
+func TestIntegrationCandidateAlreadyIn(t *testing.T) {
+	const branch = "rendimiento-integracion/1-0123456789abcdef"
+	deleted := false
+	a, _ := newApp(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method + " " + r.URL.Path {
+		case "POST /app/installations/42/access_tokens":
+			_ = json.NewEncoder(w).Encode(map[string]string{"token": "test-token", "expires_at": time.Now().Add(time.Hour).Format(time.RFC3339)})
+		case "POST /repos/owner/repo/git/refs":
+			w.WriteHeader(http.StatusCreated)
+		case "POST /repos/owner/repo/merges":
+			w.WriteHeader(http.StatusNoContent)
+		case "DELETE /repos/owner/repo/git/refs/heads/" + branch:
+			deleted = true
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			t.Errorf("unexpected request to %s %s", r.Method, r.URL.Path)
+		}
+	}))
+	client := &Client{app: a, installation: 42}
+	_, err := client.createIntegrationCandidate(context.Background(), "owner/repo", branch, strings.Repeat("a", 40), strings.Repeat("b", 40), "x")
+	if !errors.Is(err, forja.ErrAlreadyIn) || !deleted {
+		t.Fatalf("error %v, deleted %t", err, deleted)
+	}
+}
+
 // The tree of a commit, which says whether two commits hold the same files
 // (the integration queue, encargo 184).
 func TestTreeSHA(t *testing.T) {

@@ -111,7 +111,7 @@ func (p *Platform) deployPreview(ctx context.Context, app *store.App, run *store
 	if sp.Previews == nil || p.copias() == nil || run.Deploy {
 		return
 	}
-	number := p.copiedPull(ctx, app, run.Branch)
+	number := p.copiaDeRun(ctx, app, run)
 	if number == 0 {
 		return
 	}
@@ -149,7 +149,8 @@ func (p *Platform) deployPreviewOf(ctx context.Context, app *store.App, run *sto
 	before, _ := copias.Get(ctx, app.Name, number)
 	commentID := before.CommentID
 	until := p.copyDeadline(ctx, app.ID, number, time.Now(), sp.Previews.KeepDays())
-	if p.Forja != nil {
+	juntas := store.EsJuntas(number) // no pull request to say it in
+	if p.Forja != nil && !juntas {
 		body := inForjaWords(app, previewComment(number, url, run, p.Config.BaseURL, app.Name, until))
 		if id, err := p.repos(app).Comment(ctx, app.InstallationID, app.Repo, number, commentID, body); err == nil {
 			commentID = id
@@ -165,7 +166,7 @@ func (p *Platform) deployPreviewOf(ctx context.Context, app *store.App, run *sto
 		log.Warn("preview: recording it", "err", err)
 	}
 	log.Info("preview deployed", "run", run.ID, "url", url)
-	if len(run.SHA) == 40 && p.Forja != nil {
+	if len(run.SHA) == 40 && p.Forja != nil && !juntas {
 		_, err := p.repos(app).CreateCheck(ctx, app.InstallationID, app.Repo, forja.Check{
 			Name: "preview: " + app.Name, HeadSHA: run.SHA, Status: "completed", Conclusion: "success", DetailsURL: url,
 			Output: forja.CheckOutput(M("Live at %s", url),
@@ -601,6 +602,7 @@ func (p *Platform) sweepPreviews(ctx context.Context, now time.Time) {
 			p.Log.Info("preview deleted", "copy", name, "why", why)
 		}
 	}
+	p.barrerJuntas(ctx, now)
 }
 
 // previewGone says why a copy should go (kind for the Caminos tab, and

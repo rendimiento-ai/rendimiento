@@ -142,7 +142,9 @@ test("a person explores the published site, where the agent only looks", async (
   expect(await cabe(page), "Roads fits a phone").toBe(true);
   await vista("sitio-caminos");
   await entrar.click();
-  await expect(page.getByRole("heading", { level: 1, name: es ? "Explorar el sitio publicado" : "Explore the published site" })).toBeVisible();
+  // It is a section of the app, beside Roads.
+  await expect(page.getByRole("heading", { name: es ? "Explorar el sitio publicado" : "Explore the published site" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: es ? "Entregas" : "Deliveries" }).getByRole("link", { name: es ? "Explorar" : "Explore" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByText(es ? "Iniciar sesión, comprar ni enviar formularios" : "Sign in, buy or send forms", { exact: true })).toBeVisible();
   await expect(page.getByText(es ? "Mira la versión 12" : "It looks at version 12")).toBeVisible();
   expect(await cabe(page), "it fits a phone").toBe(true);
@@ -151,7 +153,7 @@ test("a person explores the published site, where the agent only looks", async (
   await page.setViewportSize({ width: 1280, height: 900 });
   await vista("sitio-pedir");
   await page.getByRole("button", { name: es ? "Empezar a explorar" : "Start exploring" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: es ? "Explorando el sitio publicado" : "Exploring the published site" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: es ? "Explorando el sitio publicado" : "Exploring the published site" })).toBeVisible();
   expect(String(pedida.objetivo)).toContain(es ? "coinciden" : "agree");
 
   e = { ...e, estado: "terminada", fin: "copia", hallazgos: [hallazgo(21, { titular: "Dos calificaciones distintas", foto: false, ruta: "/acciones" })] };

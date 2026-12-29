@@ -99,6 +99,23 @@ var _ = textos("copias", map[string]string{
 	"%s hardly stands out from what is behind it (contrast %s; it needs %s)": "%s casi no se distingue de su fondo (contraste %s; necesita %s)",
 	"%s has very small letters (%s px; 12 is the least)":                     "%s tiene letras muy pequeñas (%s px; lo mínimo es 12)",
 
+	// Several branches tried together (Ruta 409).
+	"branches of this repository cannot be joined from here": "desde aquí no se pueden juntar las ramas de este repositorio",
+	"say which branches":           "diga cuáles ramas",
+	"choose from 2 to %d branches": "escoja de 2 a %d ramas",
+	"branch %s cannot be joined now: its last commit has not passed, or it conflicts": "la rama %s no se puede juntar ahora: su último commit no ha pasado, o choca",
+	"fewer than two of these branches go together, so there is nothing to try: %s":    "menos de dos de estas ramas se pueden juntar, así que no hay qué probar: %s",
+	"%s conflicts with %s":                           "%s choca con %s",
+	"%s conflicts with the others together":          "%s choca con las demás juntas",
+	"the last commit of %s has not passed yet":       "el último commit de %s todavía no pasa",
+	"the default branch already has them":            "la rama principal ya las tiene",
+	"%s of these branches together is not valid: %s": "%s de estas ramas juntas no es válido: %s",
+	"other branches are tried together in its place": "en su lugar se prueban juntas otras ramas",
+	"its branches were merged":                       "sus ramas se integraron",
+	"these branches did not pass together":           "estas ramas no pasaron juntas",
+	"these branches are no longer tried together":    "estas ramas ya no se prueban juntas",
+	"Several branches together":                      "Varias ramas juntas",
+
 	// Exploratory tests (Ruta 400).
 	"exploring works only in a cluster, for now": "por ahora solo se puede explorar en un clúster",
 	"the app is not published yet":               "la aplicación todavía no está publicada",

@@ -38,6 +38,8 @@ type EnFila struct {
 	Run    int64  `json:"run"`
 	// Asleep: it has a copy, of an earlier commit, that sleeps.
 	Asleep bool `json:"asleep,omitempty"`
+	// Together: several branches tried together, not a pull request.
+	Together bool `json:"together,omitempty"`
 	// soloLibre: it had its turn, so it only enters a free place.
 	soloLibre bool
 }
@@ -252,6 +254,9 @@ func (p *Platform) fila(ctx context.Context, a *store.App, copies []copia) ([]En
 		}
 		return out[i].Run < out[j].Run
 	})
+	if e, ok := p.juntasEnFila(ctx, a, suya); ok {
+		out = append([]EnFila{e}, out...) // a person asked for them
+	}
 	return out, true
 }
 
@@ -341,13 +346,13 @@ func (p *Platform) TryCopy(ctx context.Context, app *store.App, number int, who 
 	if has && c.Dormida.IsZero() {
 		return &CopyTried{Run: c.Release, Ready: true}, nil
 	}
-	pr, open := p.pullAbierta(ctx, app, number)
-	if !open {
-		return nil, &CopiaNo{M("pull request #%d is not open", number)}
+	branch, err := p.ramaDeCopia(ctx, app, number)
+	if err != nil {
+		return nil, err
 	}
-	run, err := p.Store.LastPassedRunOf(ctx, app.ID, pr.Head.Ref)
+	run, err := p.Store.LastPassedRunOf(ctx, app.ID, branch)
 	if errors.Is(err, store.ErrNotFound) {
-		return nil, &CopiaNo{M("no run of branch %s passed: there is no commit to make the copy with", pr.Head.Ref)}
+		return nil, &CopiaNo{M("no run of branch %s passed: there is no commit to make the copy with", branch)}
 	}
 	if err != nil {
 		return nil, err

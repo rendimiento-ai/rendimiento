@@ -5,7 +5,7 @@
 // which asks first on the card itself. Every target is at least 44 px; it fits a 390 px phone.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { api, ApiError, timeAgo, type App, type CopiaGone, type CopiaLive, type Copias, type CopiaWhy, type MemoryFrom } from "../api";
+import { api, ApiError, esJuntas, timeAgo, type App, type CopiaGone, type CopiaLive, type Copias, type CopiaWhy, type MemoryFrom } from "../api";
 import { locale, t, tn } from "../i18n";
 import { pullLabel, pullURL } from "../forja";
 import { CopiaPasos } from "./copia-pasos";
@@ -14,6 +14,7 @@ import { Usabilidad } from "./copia-usabilidad";
 import { Velocidad } from "./copia-velocidad";
 import { Confirmar } from "./encargos";
 import { Esqueleto, Hueso } from "./esqueleto";
+import { nombreDeCopia, ProbarJuntas } from "./juntas";
 
 const fmtDay = new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric" });
 const fmtHour = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" });
@@ -92,6 +93,7 @@ export function CopiasVivas({ app, data, onChange }: { app: App; data: Copias; o
       </div>
 
       <FilaDeCopias app={app} data={data} may={may} onChange={onChange} />
+      <ProbarJuntas app={app} may={may} awake={vivas.some((c) => esJuntas(c.pull))} onChange={onChange} />
 
       <details className="viajes-mas copias-numeros"><summary>{t("Memory and settings of the copies")}</summary>
       <div className="copias-cifras">
@@ -140,7 +142,7 @@ function Cifra({ label, value, note, warn, code }: { label: string; value: strin
 
 function Ida({ g }: { g: CopiaGone }) {
   const why = g.why ? t(WHY[g.why]) : "";
-  return <>#{g.pull} {why}{g.why === "person" && g.by ? ` (${g.by})` : ""} <span className="muted">({timeAgo(g.goneAt)})</span></>;
+  return <>{nombreDeCopia(g.pull ?? 0)} {why}{g.why === "person" && g.by ? ` (${g.by})` : ""} <span className="muted">({timeAgo(g.goneAt)})</span></>;
 }
 
 /** When a pull request's copy goes, in words. */
@@ -196,7 +198,7 @@ function CopiaCard({ app, c, keep, extend, data, may, onChange }: { app: App; c:
   const borrar = () => act("borrar", async () => {
     await api.borrarCopia(app.name, pull);
     setConfirma(false);
-    return t("Deleted. The next push to its branch makes it again.");
+    return c.together ? t("Deleted. The branches stay as they are.") : t("Deleted. The next push to its branch makes it again.");
   });
   const dormir = () => act("dormir", async () => {
     await api.dormirCopia(app.name, pull);
@@ -211,10 +213,11 @@ function CopiaCard({ app, c, keep, extend, data, may, onChange }: { app: App; c:
   return (
     <article className="card copias-card" id={copiaAnchor(pull)} tabIndex={-1} aria-labelledby={`copia-titulo-${pull}`} aria-busy={busy !== "" || undefined}>
       <div className="copias-cabeza">
-        <h3 id={`copia-titulo-${pull}`}>#{pull}{c.title ? ` · ${c.title}` : ""}{c.bot && c.author && <span className="badge copias-bot">{c.author.replace(/\[bot\]$/, "")}</span>}</h3>
+        <h3 id={`copia-titulo-${pull}`}>{c.together ? t("Several branches together") : `#${pull}${c.title ? ` · ${c.title}` : ""}`}{c.bot && c.author && <span className="badge copias-bot">{c.author.replace(/\[bot\]$/, "")}</span>}</h3>
         <span className={`badge ${h.cls}`} title={c.message || undefined}>{t(h.label)}</span>
       </div>
       {c.url && <a className="copias-url" href={c.url} target="_blank" rel="noreferrer">{c.url.replace(/^https?:\/\//, "")} ↗</a>}
+      {c.together && <ul className="juntas-ramas">{c.together.map((r) => <li key={r.branch}>{r.title || r.branch}{r.pull ? <span className="muted"> #{r.pull}</span> : null}</li>)}</ul>}
       <CopiaPasos c={c} main={app.defaultBranch} />
       <Pruebas c={c} />
       {c.speed && <Velocidad s={c.speed} main={app.defaultBranch} />}
@@ -226,7 +229,7 @@ function CopiaCard({ app, c, keep, extend, data, may, onChange }: { app: App; c:
       <details className="copias-datos"><summary>{t("Its branch, commit and memory")}</summary>
       <div className="small muted copias-meta">
         {[
-          c.branch && t("branch {name}", { name: c.branch }),
+          c.branch && !c.together && t("branch {name}", { name: c.branch }),
           c.sha && t("commit {sha}", { sha: c.sha.slice(0, 7) }),
           c.run && t("run {id}", { id: c.run }),
           c.author && !c.bot && t("by {who}", { who: c.author }),
@@ -238,18 +241,18 @@ function CopiaCard({ app, c, keep, extend, data, may, onChange }: { app: App; c:
       </details>
 
       {confirma ? (
-        <Confirmar pregunta={t("Delete the copy of #{n}?", { n: pull })} si={busy === "borrar" ? t("Deleting…") : t("Delete it")} onSi={borrar} onNo={() => setConfirma(false)} />
+        <Confirmar pregunta={c.together ? t("Delete the copy of these branches together?") : t("Delete the copy of #{n}?", { n: pull })} si={busy === "borrar" ? t("Deleting…") : t("Delete it")} onSi={borrar} onNo={() => setConfirma(false)} />
       ) : (
         <div className="copias-acciones">
           {c.url && <a className="et-boton principal" href={c.url} target="_blank" rel="noreferrer">{t("Open the copy")}</a>}
-          {failed && c.run
-            ? <Link className="et-boton" to={`/apps/${app.name}/runs/${c.run}`}>{t("See what failed")}</Link>
+          {(failed || c.together) && c.run
+            ? <Link className="et-boton" to={`/apps/${app.name}/runs/${c.run}`}>{failed ? t("See what failed") : t("See the run")}</Link>
             : <a className="et-boton" href={pullURL(app, pull)} target="_blank" rel="noreferrer">{pullLabel(app, pull)}</a>}
           {may && <Link className="et-boton" to={`/apps/${app.name}/copias/${pull}/explorar`}>{t("Explore it")}</Link>}
-          {may && <Menu label={t("More for the copy of #{n}", { n: pull })} items={items} disabled={busy !== ""} />}
+          {may && <Menu label={c.together ? t("More for the copy of several branches") : t("More for the copy of #{n}", { n: pull })} items={items} disabled={busy !== ""} />}
         </div>
       )}
-      {confirma && <p className="small muted">{t("Its namespace goes, with its database. The pull request stays open; the next push makes the copy again.")}</p>}
+      {confirma && <p className="small muted">{c.together ? t("Its namespace goes, with its database and its temporary branch. The branches stay as they are.") : t("Its namespace goes, with its database. The pull request stays open; the next push makes the copy again.")}</p>}
       {msg && <p className={`small ${msg.ok ? "muted" : "copias-mal"}`} role="status">{msg.text}</p>}
     </article>
   );

@@ -4,7 +4,7 @@
 // published site (Ruta 409), where the agent only looks.
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
-import { api, dollars, fotoHallazgoURL, type App, type Exploracion, type ExploracionView, type ExploraHallazgo } from "../api";
+import { api, dollars, esJuntas, fotoHallazgoURL, type App, type Exploracion, type ExploracionView, type ExploraHallazgo } from "../api";
 import { mayActOnCopies } from "../components/copias";
 import { Esqueleto, Hueso } from "../components/esqueleto";
 import { Falla } from "../components/falla";
@@ -18,7 +18,8 @@ const SITIO = 0;
 
 const viva = (e?: Exploracion) => e?.estado === "cola" || e?.estado === "explorando";
 
-export function Explorar() {
+/** en: inside the app's page, as its section, which already has the title, the way back and the town. */
+export function Explorar({ en }: { en?: boolean }) {
   const { name = "", pull: n = String(SITIO) } = useParams();
   const pull = Number(n), sitio = pull === SITIO;
   const { data: app, error: appError } = usePoll(() => api.app(name), [name], 60000);
@@ -38,11 +39,11 @@ export function Explorar() {
     : hallados ? tn(hallados, "¡Lotería! It found {n} thing", "¡Lotería! It found {n} things") : t("It found nothing wrong");
   return (
     <div className="explora-xp24">
-      <PapelExplora />
+      {!en && <PapelExplora />}
       <header>
         <div>
-          <nav aria-label={t("Where you are")}>{sitio ? <><Link to={`/apps/${name}`}>{name}</Link> › {t("Published site")}</> : <><Link to={`/apps/${name}/caminos#copias`}>{name}</Link> › {t("Live copies")} › {t("Pull request {n}", { n: pull })}</>}</nav>
-          <h1 data-listo="">{titulo}</h1>
+          {!en && <nav aria-label={t("Where you are")}>{sitio ? <><Link to={`/apps/${name}`}>{name}</Link> › {t("Published site")}</> : <><Link to={`/apps/${name}/caminos#copias`}>{name}</Link> › {t("Live copies")} › {esJuntas(pull) ? t("Several branches together") : t("Pull request {n}", { n: pull })}</>}</nav>}
+          {en ? <h2>{titulo}</h2> : <h1 data-listo="">{titulo}</h1>}
           <p>{pide ? (sitio ? t("An agent walks through your site as a visitor would and looks for what is wrong. It only looks: it signs in nowhere, buys nothing and sends no form.") : t("An agent uses the copy as a person would, and looks for failures nobody thought to test. It does not touch your published site.")) : va ? e.objetivo : resumen(e, sitio)}</p>
         </div>
         <ColibriExplora />

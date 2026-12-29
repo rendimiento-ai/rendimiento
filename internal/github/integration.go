@@ -76,6 +76,9 @@ func (c *Client) createIntegrationCandidate(ctx context.Context, repo, branch, b
 	err := c.do(ctx, http.MethodPost, path+"/merges", map[string]string{
 		"base": branch, "head": head, "commit_message": message,
 	}, &candidate)
+	if err == nil && candidate.SHA == "" {
+		err = forja.ErrAlreadyIn // GitHub answers 204, with no commit
+	}
 	if err == nil && (!integrationSHA.MatchString(candidate.SHA) || candidate.SHA == base || candidate.SHA == head ||
 		len(candidate.Parents) != 2 || candidate.Parents[0].SHA != base || candidate.Parents[1].SHA != head) {
 		err = errors.New("GitHub did not return a merge of the two expected commits")

@@ -257,7 +257,7 @@ func (a *App) do(ctx context.Context, auth, method, path string, body, out any) 
 		}
 		return e
 	}
-	if out == nil {
+	if out == nil || resp.StatusCode == http.StatusNoContent {
 		return nil
 	}
 	return json.NewDecoder(resp.Body).Decode(out)

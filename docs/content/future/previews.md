@@ -118,7 +118,7 @@ It needs a copy in a cluster, tests of the app's own (`tests:`) in an image with
 
 ## Exploring the published site {#explore-live}
 
-**Explore the published site**, in Roads and in the app's overview, sends the same agent to the site people are using. There it **only looks**: it opens pages, follows links, searches, filters and looks at them as on a phone. Use it to find what only real data shows, like a number that says one thing on one page and another on the next.
+**Explore**, beside Roads in an app's Deliveries, sends the same agent to the site people are using. There it **only looks**: it opens pages, follows links, searches, filters and looks at them as on a phone. Use it to find what only real data shows, like a number that says one thing on one page and another on the next.
 
 - **Its browser sends nothing.** rendimiento starts it in a mode that lets only reads out, whatever the page or the agent tries: a form, a vote, a purchase or a message is stopped before it leaves. It writes only in searches and filters, and closes the boxes that ask to confirm something.
 - **It does not sign in.** It gets none of the app's Secrets, not even its tests' account, so it sees what a visitor sees.

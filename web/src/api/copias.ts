@@ -187,6 +187,7 @@ export interface CopiaLive {
   title?: string;
   author?: string;
   bot?: boolean;
+  together?: JuntasRama[]; // the branches it carries, when several are tried together
   url?: string;
   branch?: string;
   sha?: string;
@@ -228,7 +229,22 @@ export interface CopiaGone {
 }
 
 /** A pull request that waits for a place for its copy; asleep: it has one, of an earlier commit. */
-export interface CopiaEnFila { pull: number; title?: string; branch: string; run: number; asleep?: boolean }
+export interface CopiaEnFila { together?: boolean; pull: number; title?: string; branch: string; run: number; asleep?: boolean }
+
+// ---- several branches tried together (Ruta 409) ----
+
+/** Whether a copy's number is that of several branches joined (internal/store.JuntasDesde), not a pull request's. */
+export const esJuntas = (pull?: number) => (pull ?? 0) > 900000;
+
+/** A branch asked for; out: why it was left out (main, other: it conflicts, `with` which; moved: a commit that has not passed). */
+export interface JuntasRama { branch: string; pull?: number; title?: string; sha: string; out?: "main" | "other" | "moved"; with?: string }
+
+/** What may be joined, and what is joined now; moved: those with newer changes since. */
+export interface Juntas {
+  can: { branch: string; pull?: number; title?: string; deps?: boolean }[];
+  max: number;
+  now?: { pull: number; run: number; status: string; message?: string; branches: JuntasRama[]; by: string; at: string; moved?: string[] };
+}
 
 /** What «try this one now» did: ready (it was awake), woke, or being made; and whose copies sleep for it. */
 export interface CopiaProbada { run: number; ready?: boolean; woke?: boolean; slept?: number[] }
@@ -338,6 +354,10 @@ export default {
   choque: (app: string, branch: string) => request<Choque>("GET", `/api/apps/${app}/choque?${new URLSearchParams({ rama: branch })}`),
   traerMain: (app: string, branch: string, sha: string) => request<Traido>("POST", `/api/apps/${app}/abiertas/traer`, { branch, sha }),
   copias: (app: string) => request<Copias>("GET", `/api/apps/${app}/copias`),
+  juntas: (app: string) => request<Juntas>("GET", `/api/apps/${app}/juntas`),
+  /** Joins the branches in a temporary one, tests it and gives it one copy. Nothing is merged. */
+  probarJuntas: (app: string, branches: string[]) => request<NonNullable<Juntas["now"]>>("POST", `/api/apps/${app}/juntas`, { branches }),
+  dejarJuntas: (app: string) => request<void>("DELETE", `/api/apps/${app}/juntas`),
   /** Makes the copy again with its branch's last commit whose run passed (restarts it when that is the one it runs). */
   rehacerCopia: (app: string, pull: number) => request<{ run: number; restarted?: boolean }>("POST", `/api/apps/${app}/copias/${pull}/rehacer`),
   /** Keeps the copy 3 more days, up to previews' most. */

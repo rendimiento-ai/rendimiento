@@ -64,6 +64,18 @@ Cuando pasaron más solicitudes de las copias que caben (`max`), no se borra nin
 
 Una rama cuyas comprobaciones necesitan la copia para correr [en seco](tasks.md#dry-runs-against-a-copy) no espera: una se duerme enseguida para darle lugar, salvo que todas estén ocupadas, y entonces la ejecución dice que esas comprobaciones no corrieron.
 
+### Probar varias juntas {#together}
+
+Cuando hay más ramas que lugares, **Probar varias juntas**, debajo de la fila, hace una sola copia con varias. **Escoger cuáles** muestra las ramas cuyo último commit pasó y que no chocan con la principal; las actualizaciones de dependencias empiezan sin marcar. Hasta 8 a la vez.
+
+- **No integra nada.** rendimiento las junta, sobre la rama principal, en una rama temporal suya. Sus ramas, sus solicitudes y la principal quedan como están.
+- **La que choca se queda fuera,** y la página dice con cuál. Al menos dos deben poder juntarse.
+- **Se prueban juntas** en una sola ejecución. Si pasa, la copia ocupa un lugar, antes que la fila, y su tarjeta dice qué ramas lleva. Se puede usar, explorar, dormir o borrar como cualquier otra. No se escribe ningún comentario en sus solicitudes.
+- **Si no pasa,** cada una pasó sola, así que es probable que una descomponga algo de otra. La ejecución dice qué falló; escoja menos para encontrar cuál.
+- **Es una foto de ese momento.** Cuando una de sus ramas recibe un commit nuevo, la página lo dice; júntelas otra vez para incluirlo. Si junta otras, toman el lugar de éstas.
+
+La rama temporal se va con la copia: cuando usted escoge **Dejar de probarlas**, cuando todas sus ramas se integran, tras `keep` días, o un día después de una ejecución que no pasó. Para integrar, use la tarjeta de cada rama.
+
 ## Contar la historia {#telling-the-story}
 
 **Contar la historia** recorre las dos semanas: un burro con su carga avanza por cada vereda que va en camino y tropieza (polvo, maíz regado) donde falló una ejecución; cada integración deja un anillo en el camino real, y la caravana con su arriero llega al mercado con confeti (o luciérnagas de noche) en cada versión. Elija el ritmo (*paseo*, 3 minutos; *trote*; *galope*, 45 segundos), páusela o toque la franja de abajo para saltar a una fecha.

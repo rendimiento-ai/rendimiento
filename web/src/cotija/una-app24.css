@@ -50,7 +50,7 @@
 /* The sections of a tab: tiles where each needs a word (Deliveries), a line of names where the name says it (Live). */
 .partes-app24 {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
   gap: 9px;
   margin-bottom: 18px;
 }

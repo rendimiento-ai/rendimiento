@@ -105,10 +105,13 @@ type CopiaLive struct {
 	Title  string `json:"title,omitempty"`
 	Author string `json:"author,omitempty"`
 	Bot    bool   `json:"bot,omitempty"`
-	URL    string `json:"url,omitempty"`
-	Branch string `json:"branch,omitempty"`
-	SHA    string `json:"sha,omitempty"`
-	Run    int64  `json:"run,omitempty"` // the run whose images it runs
+	// Together are the branches it carries, when several are tried
+	// together (juntas.go).
+	Together []store.JuntasRama `json:"together,omitempty"`
+	URL      string             `json:"url,omitempty"`
+	Branch   string             `json:"branch,omitempty"`
+	SHA      string             `json:"sha,omitempty"`
+	Run      int64              `json:"run,omitempty"` // the run whose images it runs
 	// Health is the copy's phase (Healthy, Progressing, Degraded...), with
 	// the controller's words.
 	Health  string `json:"health"`
@@ -293,6 +296,11 @@ func (p *Platform) copiaLive(ctx context.Context, app *store.App, c copia, row s
 		v.Title, v.Author, v.Bot = pr.Title, pr.User.Login, pr.User.Type == "Bot"
 		if v.Branch == "" {
 			v.Branch = pr.Head.Ref
+		}
+	}
+	if store.EsJuntas(c.Number) {
+		if j, err := p.Store.JuntasDeRun(ctx, v.Run); err == nil {
+			v.Together = j.Dentro()
 		}
 	}
 	if run, err := p.Store.GetRun(ctx, v.Run); err == nil {
@@ -661,6 +669,11 @@ func copyTestsSection(row store.Copia) string {
 // it now»): its comment says who, and that the next push makes it again;
 // until then the sweep does not.
 func (p *Platform) DeleteCopy(ctx context.Context, app *store.App, number int, who string) error {
+	if store.EsJuntas(number) {
+		if j, err := p.Store.JuntasDe(ctx, app.ID); err == nil && j.Number() == number {
+			return p.LeaveJoined(ctx, app, who)
+		}
+	}
 	c, err := p.liveCopy(ctx, app, number)
 	if err != nil {
 		return err

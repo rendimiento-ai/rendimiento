@@ -180,7 +180,7 @@ func (p *Platform) medirTrasEnSeco(ctx context.Context, app *store.App, run *sto
 	}
 	go func() {
 		ctx := context.WithoutCancel(ctx)
-		number := p.copiedPull(ctx, app, run.Branch)
+		number := p.copiaDeRun(ctx, app, run)
 		if number == 0 || !p.copiaDespierta(ctx, app, number, run.ID) {
 			return // or it waits in line: it is measured when it is made
 		}

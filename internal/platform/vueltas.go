@@ -34,7 +34,7 @@ func (p *Platform) Vueltas(ctx context.Context, app *store.App, tz *time.Locatio
 // holds, the first time it runs: when it changes from one run of the branch
 // to the next, the default branch was brought in, merged or rebased onto.
 func (p *Platform) anotarBase(ctx context.Context, app *store.App, run *store.Run) {
-	if run.Deploy || run.Branch == app.DefaultBranch || run.Event == store.IntegrationCandidateEvent {
+	if run.Deploy || run.Branch == app.DefaultBranch || run.Event == store.IntegrationCandidateEvent || run.Event == store.JuntasEvent {
 		return
 	}
 	if sha, err := p.Store.RunBase(ctx, run.ID); err != nil || sha != "" {

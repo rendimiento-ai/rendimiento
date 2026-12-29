@@ -118,7 +118,7 @@ Necesita una copia en un clúster, pruebas propias de la aplicación (`tests:`) 
 
 ## Explorar el sitio publicado {#explore-live}
 
-**Explorar el sitio publicado**, en Caminos y en el vistazo de la aplicación, manda al mismo agente al sitio que la gente está usando. Ahí **solo mira**: abre páginas, sigue enlaces, busca, filtra y las ve como en un teléfono. Sirve para encontrar lo que solo se nota con datos reales, como un número que dice una cosa en una página y otra en la siguiente.
+**Explorar**, junto a Caminos en las Entregas de la aplicación, manda al mismo agente al sitio que la gente está usando. Ahí **solo mira**: abre páginas, sigue enlaces, busca, filtra y las ve como en un teléfono. Sirve para encontrar lo que solo se nota con datos reales, como un número que dice una cosa en una página y otra en la siguiente.
 
 - **Su navegador no envía nada.** rendimiento lo arranca en un modo que solo deja salir lecturas, sin importar lo que intenten la página o el agente: un formulario, un voto, una compra o un mensaje se detienen antes de salir. Solo escribe en búsquedas y filtros, y cierra los cuadros que piden confirmar algo.
 - **No inicia sesión.** No recibe ningún Secret de la aplicación, ni la cuenta de sus pruebas, así que ve lo que ve un visitante.

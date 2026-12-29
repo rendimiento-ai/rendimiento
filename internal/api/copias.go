@@ -21,6 +21,9 @@ import (
 func (s *Server) copiasRoutes(r *rutas) {
 	r.auth(store.MemberGuest, "GET /api/apps/{app}/copias", s.appCopias)
 	r.auth(store.MemberGuest, "GET /api/apps/{app}/copias/{n}/capturas/{look}", s.capturaCopia)
+	r.auth(store.MemberGuest, "GET /api/apps/{app}/juntas", s.appJuntas)
+	r.auth(store.MemberCollaborator, "POST /api/apps/{app}/juntas", s.probarJuntas)
+	r.auth(store.MemberCollaborator, "DELETE /api/apps/{app}/juntas", s.dejarJuntas)
 	r.auth(store.MemberCollaborator, "POST /api/apps/{app}/copias/{n}/rehacer", s.rehacerCopia)
 	r.auth(store.MemberCollaborator, "POST /api/apps/{app}/copias/{n}/extender", s.extenderCopia)
 	r.auth(store.MemberCollaborator, "POST /api/apps/{app}/copias/{n}/probar", s.probarCopia)

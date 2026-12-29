@@ -98,6 +98,9 @@ type Platform struct {
 	// lugares lets one at a time decide which copies are awake
 	// (copias_fila.go).
 	lugares sync.Mutex
+	// juntando lets one at a time join branches to be tried together
+	// (juntas.go).
+	juntando sync.Mutex
 	// historiales keeps each app's steps' history (olfato.go, Peldaños 3).
 	historiales historiales
 	// mesaInMain keeps whether each branch commit the work board asked
@@ -631,7 +634,7 @@ func (p *Platform) HandlePush(ctx context.Context, e PushEvent) ([]*store.Run, e
 // QueueRun reads rendimiento.yaml at the commit, plans the steps and queues
 // the run. An empty sha means "the branch head" (manual runs).
 func (p *Platform) QueueRun(ctx context.Context, app *store.App, branch, sha, event string) (*store.Run, error) {
-	if forja.ReservedIntegrationBranch(branch) || event == store.IntegrationCandidateEvent {
+	if forja.ReservedIntegrationBranch(branch) || event == store.IntegrationCandidateEvent || event == store.JuntasEvent {
 		return nil, fmt.Errorf("reserved integration candidate branch")
 	}
 	var headErr error // why the branch head could not be read, for a manual run's answer
@@ -1026,6 +1029,7 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 	p.publishRun(app, run.ID)
 
 	candidate := run.Event == store.IntegrationCandidateEvent
+	juntas := run.Event == store.JuntasEvent // several branches tried together (juntas.go)
 	sp := app.Spec
 	if internal {
 		sp, err = p.Store.IntegrationPublicationSpec(ctx, run.ID)
@@ -1274,12 +1278,12 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 	if status == store.RunSucceeded && !run.Deploy {
 		branchChanged, complete, known = p.branchFiles(ctx, app, run)
 	}
-	if status == store.RunSucceeded && !run.Deploy && !candidate && !esperaBuild(waiting) {
+	if status == store.RunSucceeded && !run.Deploy && !candidate && !juntas && !esperaBuild(waiting) {
 		p.openPassedPull(ctx, app, run) // before its copy, which is its pull request's
 	}
-	testsEnSeco, exige := false, false
+	testsEnSeco, exige := false, juntas // a person asked for it: it does not wait in line
 	if status == store.RunSucceeded && !run.Deploy && !candidate && sp.Previews != nil && !esperaBuild(waiting) {
-		if known && complete {
+		if known && complete && !juntas {
 			testsEnSeco, exige = p.testsOnCopy(ctx, app, sp, branchChanged)
 		}
 		p.deployPreview(ctx, app, run, sp, runImages(sp, append(toRun, keptSteps...), results, reuse), testsEnSeco, exige)
@@ -1290,7 +1294,7 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 		// failure only warns. A dependency update is tested running on a
 		// short copy of itself, whatever it changed. An integration
 		// candidate runs nothing en seco.
-		if deps := !candidate && p.depsUpdate(ctx, app, run.Branch); !esperaBuild(waiting) && (deps || (known && complete && !candidate)) {
+		if deps := !candidate && p.depsUpdate(ctx, app, run.Branch); !esperaBuild(waiting) && (deps || (known && complete && !candidate && !juntas)) {
 			p.dryRun(runCtx, app, run, sp, branchChanged, runImages(sp, append(toRun, keptSteps...), results, reuse), deps)
 		}
 		if testsEnSeco {
@@ -1332,19 +1336,19 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 		run.Status = status
 		p.subir(ctx, app, run)
 	}
-	if status == store.RunSucceeded && !run.Deploy && !candidate && conPoliticas(app) && run.Branch != app.DefaultBranch {
+	if status == store.RunSucceeded && !run.Deploy && !candidate && !juntas && conPoliticas(app) && run.Branch != app.DefaultBranch {
 		p.politicaDe(ctx, app, run, nil) // what its policies say, for the run's page (encargo 116)
 	}
 	if status == store.RunSucceeded && !run.Deploy && !candidate && run.Espera == 0 && mergesItself(app) {
 		p.MergeReady(ctx, app) // after the check: GitHub may ask for it before merging
 	}
-	if !internal && !candidate && (status == store.RunSucceeded || status == store.RunFailed) {
+	if !internal && !candidate && !juntas && (status == store.RunSucceeded || status == store.RunFailed) {
 		if len(bases) == 0 { // one that waits for its base image gets it when it runs, or when the wait ends
 			go p.pedirAlDia(context.WithoutCancel(ctx), app, run, status == store.RunFailed) // a dependency update's report (decision 191)
 		}
 		go p.marcarFijadas(context.WithoutCancel(ctx), app, run) // pins without a retention (encargo 143)
 	}
-	if status == store.RunFailed && !run.Deploy && !candidate && len(bases) == 0 && p.Fixes != nil {
+	if status == store.RunFailed && !run.Deploy && !candidate && !juntas && len(bases) == 0 && p.Fixes != nil {
 		// Minutes in a pod of its own: the worker goes on to the next run.
 		go p.fixRenovate(context.WithoutCancel(ctx), app, run, toRun, results)
 	}

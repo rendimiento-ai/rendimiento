@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { LoQueCorre } from "../components/lo-que-corre";
 import { addonsApi, api, appSecretNames, duration, isLibrary, session, subscribe, timeAgo, universeApi, type App, type AppAccess, type AutoEncargo, type BranchKind, type DesvioCampo, type GitOpsForma, type GitOpsMode, type GitOpsVista, type LugarGitOps, type MemberRole, type PasoAmbiente, type PlanGit, type Release, type ReleasePolicy, type ReleaseSignature, type ReleaseTask, type ReleaseTest, type RenovateGitVista, type Run } from "../api";
@@ -12,6 +12,7 @@ import { VisitsTab } from "../components/visits";
 import { CaminosTab } from "../components/caminos-tab";
 import { AbiertasTab } from "../components/abiertas-tab";
 import { IntegracionTab } from "../components/integracion-tab";
+import { mayActOnCopies } from "../components/copias";
 import { LibretaTab } from "../components/libreta";
 import { tecnicoPrimero, Vistazo } from "../components/vistazo";
 import { MesaTab } from "../components/mesa";
@@ -39,6 +40,8 @@ import { G24, Loza24, Volver24, type Glifo24 } from "../cotija/Piezas24";
 import { Pueblo, type Motivo } from "../cotija/Pueblo";
 import "../cotija/una-app24.css";
 
+const Explorar = lazy(() => import("./Explorar").then((m) => ({ default: m.Explorar })));
+
 // The app's sections, each at its own address (/apps/<name>/<id>), so every link that ever pointed at one still does.
 const tabs = [
   { id: "", label: "At a glance" }, // labels are translated where shown
@@ -51,6 +54,7 @@ const tabs = [
   { id: "overview", label: "Services" },
   { id: "reliability", label: "Reliability" },
   { id: "visits", label: "Visits" },
+  { id: "explorar", label: "Explore" },
   { id: "libreta", label: "Notebook" },
   { id: "settings", label: "Settings" },
 ] as const;
@@ -66,7 +70,7 @@ type Seccion = (typeof tabs)[number]["id"];
 const grupos: { id: string; label: string; caption: string; icon: Glifo24; mark: string; motivo: Motivo; secciones: Seccion[] }[] = [
   { id: "hoy", label: "Today", caption: "How the app is doing", icon: "sun", mark: "maiz-pz24", motivo: "serenata", secciones: [""] },
   { id: "mesa", label: "Work board", caption: "Branches and encargos", icon: "tablero", mark: "nopal-pz24", motivo: "telares", secciones: ["mesa"] },
-  { id: "entregas", label: "Deliveries", caption: "Tests and deployments", icon: "box", mark: "orbit", motivo: "papalote", secciones: ["runs", "caminos", "abiertas", "integracion", "releases"] },
+  { id: "entregas", label: "Deliveries", caption: "Tests and deployments", icon: "box", mark: "orbit", motivo: "papalote", secciones: ["runs", "caminos", "abiertas", "integracion", "releases", "explorar"] },
   { id: "envivo", label: "Running live", caption: "Metrics and services", icon: "activity", mark: "nopal-pz24", motivo: "faroles", secciones: ["overview", "reliability", "visits"] },
   { id: "libreta", label: "Notebook", caption: "Notes about this app", icon: "libreta", mark: "bot", motivo: "rollos", secciones: ["libreta"] },
   { id: "ajustes", label: "Settings", caption: "How it is set up", icon: "gear", mark: "arena-app24", motivo: "engranes", secciones: ["settings"] },
@@ -78,15 +82,18 @@ const partes: Partial<Record<Seccion, { de: Glifo24; color: "maiz" | "anil" | "n
   abiertas: { de: "pull", color: "rosa", caption: "Changes to review" },
   integracion: { de: "mezcla", color: "teja", caption: "Conflicts and turns" },
   releases: { de: "package", color: "maiz", caption: "Which one is live" },
+  explorar: { de: "ojo", color: "nopal", caption: "An agent looks for failures" },
   overview: { de: "server", color: "nopal" },
   reliability: { de: "activity", color: "anil" },
   visits: { de: "ojo", color: "rosa" },
 };
+/** The published site can be explored by whoever may merge, when the app has browser tests of its own. */
+const puedeExplorar = (app: App) => !!app.status.release && !!app.spec.tests && mayActOnCopies(app);
 const grupoDe = (sec: string) => grupos.find((g) => (g.secciones as string[]).includes(sec)) ?? grupos[0];
 
 /** How each section is noted in the interface's use (uso.ts): only its name. */
 const usoDe: Record<Seccion, Accion> = {
-  "": "open_glance", mesa: "open_board", runs: "open_runs", caminos: "open_roads", abiertas: "open_open", integracion: "open_merging", releases: "open_releases",
+  "": "open_glance", mesa: "open_board", runs: "open_runs", caminos: "open_roads", abiertas: "open_open", integracion: "open_merging", releases: "open_releases", explorar: "open_explore",
   overview: "open_services", reliability: "open_reliability", visits: "open_visits", libreta: "open_notebook", settings: "open_settings",
 };
 
@@ -177,7 +184,7 @@ export function AppPage() {
       </div>
       {grupo.secciones.length > 1 && (
         <nav className={`partes-app24 ${grupo.id}`} aria-label={t(grupo.label)}>
-          {grupo.secciones.map((sec) => {
+          {grupo.secciones.filter((sec) => sec !== "explorar" || tab === sec || puedeExplorar(app)).map((sec) => {
             const p = partes[sec]!;
             return (
               <Link key={sec} to={`/apps/${name}/${sec}`} aria-current={tab === sec ? "page" : undefined}>
@@ -211,6 +218,7 @@ export function AppPage() {
       {tab === "caminos" && <CaminosTab name={name} app={app} />}
       {tab === "abiertas" && <AbiertasTab app={app} />}
       {tab === "integracion" && <IntegracionTab app={app} />}
+      {tab === "explorar" && <Suspense fallback={<EsqBloques alturas={[320]} />}><Explorar en /></Suspense>}
       {tab === "libreta" && <LibretaTab key={app.name} app={app} />}
       {tab === "releases" && (app.spec.environments?.length ?? 0) > 0 && <Ambientes app={app} />}
       {tab === "releases" && !isLibrary(app.spec) && <LoQueCorre app={app} role={app.role ?? session.role} />}
