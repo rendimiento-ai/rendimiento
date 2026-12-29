@@ -263,6 +263,7 @@ func runLocal(ctx context.Context, log *slog.Logger, problemLog *problems.Record
 		AppName: env("GITHUB_APP_NAME", "rendimiento"), UI: web.Dist(), Settings: settings,
 	}
 	srv.DiasOSV, _ = strconv.Atoi(os.Getenv("OSV_ESPEJO_DIAS"))
+	srv.OSVEnCasa = avisosEnCasa(avisos)
 	srv.Fuera = fuera
 	srv.IA = &ia.Gateway{Store: st, Keys: aiKeys, Fuera: fuera,
 		LocalURL: os.Getenv("AI_LOCAL_URL"), LocalModel: env("AI_LOCAL_MODEL", ia.DefaultLocalModel),
@@ -374,7 +375,8 @@ func runLocal(ctx context.Context, log *slog.Logger, problemLog *problems.Record
 		go (&agentes.AlDia{Store: st, Model: srv.IA, Diag: diag, Est: est, OSV: avisos, Lang: lang, Log: log.With("component", "agents")}).Run(ctx)
 		// The mirror of OSV at home reads the dumps people upload (encargo 169).
 		diasOSV, _ := strconv.Atoi(os.Getenv("OSV_ESPEJO_DIAS"))
-		go (&osv.Cargador{Store: st, Dias: diasOSV, Log: log.With("component", "osv-espejo")}).Run(ctx)
+		go (&osv.Cargador{Store: st, Dias: diasOSV, EnUso: avisosEnCasa(avisos), AlDia: cerrarVolcadoViejo(st, log),
+			Log: log.With("component", "osv-espejo")}).Run(ctx)
 		go srv.Vigia.Run(ctx) // the weekly review
 		// The security agent: it reads the advisories and follows the fixes.
 		go srv.Seguridad.Run(ctx)

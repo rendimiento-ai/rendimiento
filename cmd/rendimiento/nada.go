@@ -15,6 +15,7 @@ import (
 	"github.com/rendimiento-ai/rendimiento/internal/imagen"
 	"github.com/rendimiento-ai/rendimiento/internal/osv"
 	"github.com/rendimiento-ai/rendimiento/internal/senales"
+	"github.com/rendimiento-ai/rendimiento/internal/store"
 )
 
 // nadaExterno is the mode «nothing external» (NADA_EXTERNO=1, encargo 111,
@@ -93,6 +94,16 @@ func imagenBase(g *externos.Guardia, insecure bool, e espejos.Espejos) func(ctx 
 func avisosEnCasa(a agentes.Avisador) bool {
 	c, ok := a.(*osv.Client)
 	return ok && c != nil && c.Casa
+}
+
+// cerrarVolcadoViejo closes the Problems page's warning of an old dump of
+// the mirror once it no longer holds (encargo 207).
+func cerrarVolcadoViejo(st *store.Store, log *slog.Logger) func(ctx context.Context, porque string) {
+	return func(ctx context.Context, porque string) {
+		if _, err := st.ResolveProblems(ctx, store.ProblemMatch{Message: osv.MsgVolcadoViejo}, porque); err != nil {
+			log.Warn("osv mirror: closing the warning of an old dump", "err", err)
+		}
+	}
 }
 
 // nadaSinSenalesNiVersiones turns off, in the mode «nothing external», the

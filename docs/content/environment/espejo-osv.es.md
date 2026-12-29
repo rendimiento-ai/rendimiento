@@ -35,7 +35,7 @@ Un volcado que no se puede leer (no es un zip, o es de otro ecosistema) dice **f
 
 Vuelva a subir el `all.zip` del ecosistema: el volcado nuevo reemplaza al viejo de una vez, en un solo paso, y nunca se contesta con uno a medio cargar.
 
-A un volcado de más de 7 días le faltan los avisos más nuevos, así que una revisión contra él puede verse más limpia de lo que está. La plataforma lo avisa en su registro, que sale en la página **Problemas** y en la campana, cada pocas horas hasta que se sube uno más nuevo; la página Entorno lo marca como **viejo**. `OSV_ESPEJO_DIAS` cambia los 7 días.
+A un volcado de más de 7 días le faltan los avisos más nuevos, así que una revisión contra él puede verse más limpia de lo que está. La plataforma lo avisa en su registro, que sale en la página **Problemas** y en la campana, cada pocas horas hasta que se sube uno más nuevo, y con eso se cierra el aviso; la página Entorno lo marca como **viejo**. Solo avisa mientras contesta el espejo: si los avisos vienen de osv.dev, o están apagados, la página dice **El espejo no está en uso**, los volcados solo quedan guardados y no hay nada que subir. `OSV_ESPEJO_DIAS` cambia los 7 días.
 
 Los volcados también llegan con las actualizaciones de la plataforma: cada versión publica `rendimiento-<versión>-osv.paquete`, con los volcados de npm, PyPI y Go de ese día, firmado como la versión misma. Impórtelo en **Entorno → Actualizaciones → Importar versión** ([Actualizar sin internet](importar.md)), y cada volcado que trae reemplaza el de su ecosistema. Para otro ecosistema, o un volcado más nuevo, súbalo a mano como arriba.
 

@@ -27,7 +27,14 @@ type Cargador struct {
 	Store CargadorStore
 	// Dias is how old a dump may be before it warns (DiasViejo when 0).
 	Dias int
-	Log  *slog.Logger
+	// EnUso says the mirror at home answers the advisories. When osv.dev
+	// does, a dump kept from before is read by nobody, and its age is no
+	// problem of anyone.
+	EnUso bool
+	// AlDia, when set, hears that no dump in use is old, so the warnings of
+	// before are closed.
+	AlDia func(ctx context.Context, porque string)
+	Log   *slog.Logger
 	// Ahora is the clock (time.Now when nil).
 	Ahora func() time.Time
 }
@@ -76,6 +83,7 @@ func (c *Cargador) CargarPendientes(ctx context.Context) {
 		}
 		c.Log.Info("osv mirror: dump loaded", "ecosystem", eco, "date", v.Fecha.Format(time.DateOnly), "advisories", v.Avisos,
 			"by", por, "took", time.Since(inicio).Round(time.Second))
+		c.AvisarViejos(ctx) // a newer dump closes the warning now, not in hours
 	}
 }
 
@@ -93,10 +101,18 @@ func Viejos(vs []Volcado, dias int, now time.Time) []Volcado {
 	return out
 }
 
+// MsgVolcadoViejo is the warning of an old dump in use.
+const MsgVolcadoViejo = "osv mirror: a dump is old; upload a newer one on the Environment page"
+
 // AvisarViejos warns, once per old dump, on the Problems page and the
 // bell (a warning of the platform's log): an old mirror misses the newest
-// advisories, so a review against it can look cleaner than it is.
+// advisories, so a review against it can look cleaner than it is. It says
+// nothing of dumps nobody reads (EnUso).
 func (c *Cargador) AvisarViejos(ctx context.Context) {
+	if !c.EnUso {
+		c.alDia(ctx, "the advisories come from outside the mirror: its dumps are not in use")
+		return
+	}
 	vs, err := c.Store.VolcadosOSV(ctx)
 	if err != nil {
 		c.Log.Warn("osv mirror: reading its dumps", "err", err)
@@ -106,8 +122,18 @@ func (c *Cargador) AvisarViejos(ctx context.Context) {
 	if c.Ahora != nil {
 		now = c.Ahora()
 	}
-	for _, v := range Viejos(vs, c.Dias, now) {
-		c.Log.Warn("osv mirror: a dump is old; upload a newer one on the Environment page", "ecosystem", v.Ecosistema,
+	viejos := Viejos(vs, c.Dias, now)
+	if len(viejos) == 0 {
+		c.alDia(ctx, "no dump in use is old")
+	}
+	for _, v := range viejos {
+		c.Log.Warn(MsgVolcadoViejo, "ecosystem", v.Ecosistema,
 			"date", v.Fecha.Format(time.DateOnly), "days", int(now.Sub(v.Fecha).Hours()/24))
+	}
+}
+
+func (c *Cargador) alDia(ctx context.Context, porque string) {
+	if c.AlDia != nil {
+		c.AlDia(ctx, porque)
 	}
 }
