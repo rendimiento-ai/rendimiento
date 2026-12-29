@@ -94,6 +94,7 @@ for (const ancho of [390, 1280]) {
     await page.goto(`/apps/${app}/caminos`);
 
     // Three wait for the person, each with its next step; the dependency update is folded apart.
+    await expect(page.getByRole("heading", { name: es ? "3 cambios lo esperan" : "3 changes wait for you" })).toBeVisible();
     const usted = page.locator("section[aria-labelledby=viajes-usted]");
     await expect(usted.locator("> .viajes > .viaje")).toHaveCount(3);
     const recibos = usted.locator(".viaje", { hasText: "Los recibos llegan por correo" });
@@ -197,6 +198,25 @@ for (const ancho of [390, 1280]) {
     await recibos.getByRole("button", { name: es ? "Sí, integrar" : "Yes, merge it" }).click();
     await expect(recibos.locator(".viaje-panel")).toHaveCount(0);
     expect(integrada).toBe(1);
+    expect(problemas).toEqual([]);
+  });
+
+  // Nothing waits, as in an app whose changes are all in: the page says so, with its free places and the last one published.
+  test(`Roads with nothing waiting is not an empty page, at ${ancho} px`, async ({ page, problemas }, info) => {
+    const es = info.project.name === "es", app = await unaApp(page, info.project.name);
+    await conCopias(page, app);
+    await page.route(`**/api/apps/${app}/caminos`, (r) => r.fulfill({ json: { ...caminos, main: caminos.main.slice(0, 2), branches: caminos.branches.filter((b) => b.name === "menu" || b.name.startsWith("renovate/")) } }));
+    await page.route(`**/api/apps/${app}/copias`, (r) => r.fulfill({ json: { ...copias("ready"), live: [], memoryMiB: 0 } }));
+    await page.setViewportSize({ width: ancho, height: 844 });
+    await page.goto(`/apps/${app}/caminos`);
+    await expect(page.getByRole("heading", { name: es ? "Ningún cambio lo espera" : "No change waits for you" })).toBeVisible();
+    await expect(page.getByText(es ? "Está al día" : "You are up to date")).toBeVisible();
+    await expect(page.getByRole("link", { name: es ? "Que se abran solas" : "Have them opened by themselves" })).toHaveAttribute("href", `/apps/${app}/settings`);
+    await expect(page.locator(".viaje", { hasText: "Update react to v19" })).toBeVisible();
+    await expect(page.locator(".copias-libre")).toHaveCount(3);
+    await expect(page.locator("section[aria-labelledby=viajes-ultima] .viaje")).toContainText("El menú cabe en el teléfono");
+    await cabe(page, ancho, ".caminos-pasos .et-boton, .caminos-pasos summary, .caminos-titular a");
+    await foto(page, `caminos-nada-${ancho}`);
     expect(problemas).toEqual([]);
   });
 

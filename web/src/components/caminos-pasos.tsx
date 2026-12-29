@@ -44,7 +44,8 @@ export function viajeDe(b: CaminosBranch, main: CaminosRun[], previews: boolean,
 const encargoDe = (b: CaminosBranch, abiertos: Encargo[], rama?: Abierta) =>
   abiertos.find((e) => (e.runId && b.runs.some((r) => r.id === e.runId)) || (rama?.encargo && e.id === rama.encargo));
 
-export function CaminosPasos({ app, data, copias, fila, onChange }: { app: App; data: Caminos; copias: CopiaLive[]; fila?: Copias; onChange: () => void }) {
+/** mandos are the page's own buttons, beside its title; children, the copies, go after what waits for the person. */
+export function CaminosPasos({ app, data, copias, fila, onChange, mandos, children }: { app: App; data: Caminos; copias: CopiaLive[]; fila?: Copias; onChange: () => void; mandos?: ReactNode; children?: ReactNode }) {
   const previews = !!app.spec?.previews;
   // Which ones conflict, and what was asked for each: the page works without either.
   const { data: abiertas } = usePoll(() => api.abiertas(app.name), [app.name], 60000);
@@ -59,21 +60,37 @@ export function CaminosPasos({ app, data, copias, fila, onChange }: { app: App; 
   const de = (g: Grupo) => viajes.filter((v) => v.grupo === g);
   const usted = de("usted").filter((v) => !esDependencia(v.b)), deps = de("usted").filter((v) => esDependencia(v.b));
   const lista = (l: Viaje[]) => <ul className="viajes">{l.map((v) => <Fila key={v.b.name} app={app} v={v} encargo={encargoDe(v.b, abiertos, ramas.get(v.b.name))} onChange={cambio} />)}</ul>;
+  const publicadas = de("publicada"), ultima = usted.length + de("va").length === 0 ? publicadas[0] : undefined;
   return (
     <div className="caminos-pasos">
+      <header className="caminos-titular">
+        <div>
+          <h2>{usted.length ? tn(usted.length, "{n} change waits for you", "{n} changes wait for you") : t("No change waits for you")}</h2>
+          <p>{app.opensPulls ? t("The rest moves on without you. Each branch that passes its tests gets its pull request by itself.")
+            : <>{t("The rest moves on without you. You open each branch's pull request.")} {mayActOnCopies(app) && <Link to={`/apps/${app.name}/settings`}>{t("Have them opened by themselves")}</Link>}</>}</p>
+        </div>
+        {mandos}
+      </header>
       <section aria-labelledby="viajes-usted">
-        <h2 id="viajes-usted">{t("Waiting for you")} <span className="muted">· {usted.length}</span></h2>
-        {usted.length ? lista(usted) : <p className="muted">{t("Nothing: no branch needs you now.")}</p>}
-        {deps.length > 0 && <details className="viajes-mas"><summary>{tn(deps.length, "{n} dependency update", "{n} dependency updates")}</summary>{lista(deps)}</details>}
+        <h2 id="viajes-usted">{t("For you to decide")}</h2>
+        {usted.length ? lista(usted) : (
+          <div className="viajes-nada">
+            <span className="viaje-icono ok" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">{TRAZO.hecho}</svg></span>
+            <div><strong>{t("You are up to date")}</strong><p>{t("When a branch passes, fails or conflicts, its card appears here with what you can do.")}</p></div>
+          </div>
+        )}
+        {deps.length > 0 && <details className="viajes-mas" open={usted.length === 0 && deps.length < 4}><summary>{tn(deps.length, "{n} dependency update", "{n} dependency updates")}</summary>{lista(deps)}</details>}
       </section>
+      {children}
       {de("va").length > 0 && (
         <section aria-labelledby="viajes-va">
-          <h2 id="viajes-va">{t("On its way, by itself")} <span className="muted">· {de("va").length}</span></h2>
+          <h2 id="viajes-va">{t("On its way, by itself")}</h2>
           {lista(de("va"))}
         </section>
       )}
+      {ultima && <section aria-labelledby="viajes-ultima"><h2 id="viajes-ultima">{t("The last one published")}</h2>{lista([ultima])}</section>}
       <div>
-      {de("publicada").length > 0 && <details className="viajes-mas"><summary>{tn(de("publicada").length, "One published in the last two weeks", "{n} published in the last two weeks")}</summary>{lista(de("publicada"))}</details>}
+      {publicadas.length > 0 && <details className="viajes-mas"><summary>{tn(publicadas.length, "One published in the last two weeks", "{n} published in the last two weeks")}</summary>{lista(publicadas)}</details>}
       {de("parada").length > 0 && <details className="viajes-mas"><summary>{tn(de("parada").length, "One left without merging", "{n} left without merging")}</summary>{lista(de("parada"))}</details>}
       </div>
     </div>

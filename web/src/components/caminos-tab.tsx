@@ -67,24 +67,31 @@ export function CaminosTab({ name, app }: { name: string; app?: App }) {
   const [vista, setVista] = useState<Vista>(leerVista);
   const ver = (v: Vista) => { setVista(v); try { localStorage.setItem(VISTA, v); } catch { /* this visit only */ } };
   const copiasPart = !previews || !app ? null : copiasError ? <ErrorBox error={copiasError} /> : !copias ? <EsqCopias /> : <CopiasVivas app={app} data={copias} onChange={reload} />;
+  const mandos = (
+    <div className="caminos-mandos">
+      {app?.status.release && app.spec?.tests && mayActOnCopies(app) ? <Link className="et-boton chico" to={`/apps/${name}/explorar`}>{t("Explore the published site")}</Link> : null}
+      <div className="caminos-vistas" role="group" aria-label={t("How to see the branches")}>
+        <button type="button" aria-pressed={vista === "pasos"} onClick={() => ver("pasos")}>{t("Step by step")}</button>
+        <button type="button" aria-pressed={vista === "mapa"} onClick={() => ver("mapa")}>{t("Road map")}</button>
+      </div>
+    </div>
+  );
+  // Step by step has its own title, and the copies in their place among the branches.
+  const enPasos = vista === "pasos" && !!app && !!data && !error && data.main.length + data.branches.length > 0;
   let road;
   if (error) road = <ErrorBox error={error} />;
   else if (!data) road = <EsqBloques alturas={[420]} />;
   else if (data.main.length === 0 && data.branches.length === 0) road = <p className="muted">{t("No runs in the last two weeks yet: the road starts with the first push.")}</p>;
-  else road = vista === "mapa" || !app ? <CaminosView name={name} data={data} copias={vivas} /> : <CaminosPasos app={app} data={data} copias={vivas} fila={copias} onChange={() => { otraVez(); reload(); }} />;
+  else road = vista === "mapa" || !app ? <CaminosView name={name} data={data} copias={vivas} /> : <CaminosPasos app={app} data={data} copias={vivas} fila={copias} onChange={() => { otraVez(); reload(); }} mandos={mandos}>{copiasPart}</CaminosPasos>;
   // Roads draws two weeks: say when open branches are older than that (Ruta 263).
   const aviso = data ? <AvisoAbiertas app={name} desde={data.from} /> : null;
   return (
     <>
-      <div className="caminos-intro">
+      {!enPasos && <div className="caminos-intro">
         <p>{previews ? t("Every change makes the same trip: its branch, its tests, a copy to try, the default branch and its release. Here you see where each one is and what it waits for.") : t("Every change makes the same trip: its branch, its tests, the default branch and its release. Here you see where each one is and what it waits for.")}</p>
-        <div className="caminos-vistas" role="group" aria-label={t("How to see the branches")}>
-          <button type="button" aria-pressed={vista === "pasos"} onClick={() => ver("pasos")}>{t("Step by step")}</button>
-          <button type="button" aria-pressed={vista === "mapa"} onClick={() => ver("mapa")}>{t("Road map")}</button>
-        </div>
-        {app?.status.release && app.spec?.tests && mayActOnCopies(app) ? <Link className="et-boton chico" to={`/apps/${name}/explorar`}>{t("Explore the published site")}</Link> : null}
-      </div>
-      {road}{aviso}{copiasPart}{app && <AlDiaInformes app={app} />}{app && <Retenciones app={app} />}
+        {mandos}
+      </div>}
+      {road}{aviso}{!enPasos && copiasPart}{app && <AlDiaInformes app={app} />}{app && <Retenciones app={app} />}
     </>
   );
 }

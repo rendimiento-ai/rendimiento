@@ -6,11 +6,11 @@ La pestaña tiene dos vistas, y recuerda la que usted eligió: **Paso a paso**, 
 
 ## Paso a paso {#step-by-step}
 
-Cada cambio hace el mismo viaje: su rama, sus pruebas, una copia para probarlo (en una aplicación con [`previews:`](../future/previews.md)), la rama principal y su versión. Cada rama es una tarjeta: cómo está, una frase con lo que espera y un botón para hacerlo.
+Cada cambio hace el mismo viaje: su rama, sus pruebas, una copia para probarlo (en una aplicación con [`previews:`](../future/previews.md)), la rama principal y su versión. Arriba dice cuántos cambios lo esperan; si no hay ninguno, muestra el último que se publicó. Cada rama es una tarjeta: cómo está, una frase con lo que espera y un botón para hacerlo.
 
 | Grupo | Qué contiene |
 |---|---|
-| **Esperan su atención** | una ejecución que falló, una rama que choca con la principal, una que pasó y no tiene solicitud (*Abrir la solicitud*), una cuya copia está lista (*Probar la copia*) y una integración cuya versión falló. Las actualizaciones de dependencias van plegadas aparte |
+| **Le toca a usted** | una ejecución que falló, una rama que choca con la principal, una que pasó y no tiene solicitud (*Abrir la solicitud*), una cuya copia está lista (*Probar la copia*) y una integración cuya versión falló. Las actualizaciones de dependencias van plegadas aparte |
 | **Van solas, no haga nada** | pruebas corriendo, una copia que se hace, se prueba o se mide, y una integración cuya versión todavía no sale. Sus pasos dicen en qué va |
 | **Publicadas** y **sin integrar** | plegadas, con cuántas son: las últimas dos semanas |
 
@@ -42,9 +42,10 @@ Toque una parada o una vereda para ver su historia en el panel: cuándo y de dó
 
 ## Copias vivas {#live-copies}
 
-Una aplicación con [`previews:`](../future/previews.md) tiene una sección debajo de las ramas, **Copias vivas · N de max**: hasta `max` despiertas a la vez, una por cada solicitud de incorporación cuya rama pasó, y las copias cortas que hacen sus ejecuciones solo para correr sus comprobaciones [en seco](tasks.md#dry-runs-against-a-copy) (cuentan para `max`). El vistazo tiene una etiqueta, **N copias vivas**, que lleva aquí.
+Una aplicación con [`previews:`](../future/previews.md) tiene una sección debajo de las ramas, **Copias para probar · N de max**: hasta `max` despiertas a la vez, una por cada solicitud de incorporación cuya rama pasó, y las copias cortas que hacen sus ejecuciones solo para correr sus comprobaciones [en seco](tasks.md#dry-runs-against-a-copy) (cuentan para `max`). El vistazo tiene una etiqueta, **N copias vivas**, que lleva aquí.
 
-- **Cuatro cifras:** cuántas copias viven del `max` de la aplicación; la memoria que ocupan (la que usan sus pods, según el servidor de métricas, o la que piden cuando este no dice; la cifra dice cuál); la parte de la memoria del clúster que ocupan las copias de **todas** las aplicaciones, contra el tope de 10 % (en una computadora no hay clúster que compartir); y el `keep` y el `max` de la aplicación, que se cambian en `rendimiento.yaml`.
+- **Sus lugares:** también se dibujan los libres, para la siguiente solicitud que pase.
+- **Memoria y ajustes de las copias**, plegada, con cuatro cifras: cuántas copias viven del `max` de la aplicación; la memoria que ocupan (la que usan sus pods, según el servidor de métricas, o la que piden cuando este no dice; la cifra dice cuál); la parte de la memoria del clúster que ocupan las copias de **todas** las aplicaciones, contra el tope de 10 % (en una computadora no hay clúster que compartir); y el `keep` y el `max` de la aplicación, que se cambian en `rendimiento.yaml`.
 - **Una tarjeta por copia:** el número, el título y el autor de su solicitud, su dirección, la rama, el commit y la ejecución que muestra, su salud, lo que hace en este momento (*arrancando, cargando datos, probando, midiendo, lista*), el resultado de sus pruebas propias (cuántas pasaron y el nombre de las que fallaron) y de sus comprobaciones en seco, cuánto tardan las rutas de [`previews.speed`](../future/previews.md#speed) junto a la rama principal, qué hay nuevo y difícil de usar en las páginas de [`previews.usability`](../future/previews.md#usability), con una imagen, la memoria que ocupa y el día en que se borra (`keep` días después de su último envío, o al integrar o cerrar la solicitud). La tarjeta de una copia corta es punteada y enlaza a su ejecución.
 - **En la fila o dormidas:** las solicitudes que [esperan un lugar](#line), en orden, y las copias que duermen.
 - **Borradas hace poco:** las copias de los últimos 7 días y por qué se fue cada una: al integrar, al cerrar, sin envíos durante `keep` días, para dejar lugar entre las dormidas, o por una persona.
