@@ -6,15 +6,21 @@ The tab has two views, and remembers the one you chose: **Step by step**, which 
 
 ## Step by step {#step-by-step}
 
-Every change makes the same trip: its branch, its tests, a copy to try (in an app with [`previews:`](../future/previews.md)), the default branch and its release. Each branch is a row with those steps, one sentence with what it waits for, and a button for it.
+Every change makes the same trip: its branch, its tests, a copy to try (in an app with [`previews:`](../future/previews.md)), the default branch and its release. Each branch is a card: how it stands, one sentence with what it waits for, and a button for it.
 
 | Group | What is in it |
 |---|---|
-| **Waiting for you** | a run that failed (*See what failed*), a branch that passed and has no pull request (*Open the pull request*), one whose copy is ready (*Try the copy*), and a merge whose release failed. Dependency updates are folded apart |
-| **On its way, by itself** | tests running, a copy being made, tested or measured, and a merge whose release is not out yet: nothing to do |
+| **Waiting for you** | a run that failed, a branch that conflicts with the default one, one that passed and has no pull request (*Open the pull request*), one whose copy is ready (*Try the copy*), and a merge whose release failed. Dependency updates are folded apart |
+| **On its way, by itself** | tests running, a copy being made, tested or measured, and a merge whose release is not out yet: nothing to do. Its steps show how far it is |
 | **Published** and **left without merging** | folded, with how many: the last two weeks |
 
-Merging is done in the pull request: **Its pull request** opens it.
+A collaborator does the rest from the card itself:
+
+- **Ask for a fix**, on a branch that failed. What failed is already written; change it if you like. It makes an [encargo](agents.md) about that run, worked on the same branch. The [coding agent](agents.md#the-coding-agent) takes it by itself when the AI page lets it and it is cheap; otherwise the card says about how much it would cost, with **Send it to the agent**. From then on the card says who has it, or what it asks you. Then the tests run again, and nothing is merged without you.
+- **Resolve the conflict**, on one that conflicts. It shows the lines of each side (the first three places of up to five files) and asks what to keep: both, the default branch's or this branch's. **Have the agent resolve it** makes the encargo with your choice. When both sides only added lines, **Join them and test** does it without an agent, as [Bring main in and test](#waiting) does.
+- **Merge it**, where rendimiento merges [what a person approves](builds.md#merging-by-itself). It asks first, and says when no step tested part of the change or a check did not pass en seco. In other apps **Its pull request** opens it, and it is merged there.
+
+If the agent cannot do it, the card says so and links to why; the branch stays as it was.
 
 ## What you see {#what-you-see}
 

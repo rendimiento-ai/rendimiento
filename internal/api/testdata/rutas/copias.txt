@@ -3,6 +3,7 @@ GET /api/apps/{app}/abiertas org guest
 POST /api/apps/{app}/abiertas/traer org collaborator
 GET /api/apps/{app}/branch-kinds org guest
 GET /api/apps/{app}/caminos org guest
+GET /api/apps/{app}/choque org collaborator
 GET /api/apps/{app}/choques org guest
 GET /api/apps/{app}/copias org guest
 DELETE /api/apps/{app}/copias/{n} org collaborator

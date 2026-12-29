@@ -51,9 +51,9 @@ type Config struct {
 	InternalGitOrigins map[int64]string
 	// InternalGitRepositories maps pilot app IDs to server-owned bare repositories.
 	InternalGitRepositories map[int64]string
-	Registry string // registry.example.lan:5000
-	BaseURL  string // public URL of the UI, for check-run links
-	Zone     string // default DNS zone for generated domains
+	Registry                string // registry.example.lan:5000
+	BaseURL                 string // public URL of the UI, for check-run links
+	Zone                    string // default DNS zone for generated domains
 	// Railpack means build pods can build services that have no Dockerfile.
 	Railpack bool
 	// OrgQuota is the most an organization other than the platform's may
@@ -81,7 +81,7 @@ type Platform struct {
 	Log       *slog.Logger
 	// Firmas signs what the platform builds and releases (encargo 117);
 	// nil signs nothing.
-	Firmas   *procedencia.Firmante
+	Firmas *procedencia.Firmante
 
 	// RevisarCopia reviews a branch's running copy from outside
 	// (revision.RevisarViva); nil reviews none.
@@ -92,6 +92,9 @@ type Platform struct {
 	// branchPullsCache keeps what GitHub said of each app's pull requests,
 	// for the kinds of branch on the Runs tab.
 	branchPullsCache branchPullsCache
+	// abriendo lets one pull request at a time get its first copy
+	// (OpenedPreview): opening it here also brings the forja's event.
+	abriendo sync.Mutex
 	// historiales keeps each app's steps' history (olfato.go, Peldaños 3).
 	historiales historiales
 	// mesaInMain keeps whether each branch commit the work board asked
@@ -1267,6 +1270,9 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 	var complete, known bool
 	if status == store.RunSucceeded && !run.Deploy {
 		branchChanged, complete, known = p.branchFiles(ctx, app, run)
+	}
+	if status == store.RunSucceeded && !run.Deploy && !candidate && !esperaBuild(waiting) {
+		p.openPassedPull(ctx, app, run) // before its copy, which is its pull request's
 	}
 	testsEnSeco := false
 	if status == store.RunSucceeded && !run.Deploy && !candidate && sp.Previews != nil && !esperaBuild(waiting) {

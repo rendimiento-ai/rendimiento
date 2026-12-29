@@ -1111,7 +1111,35 @@ function AutoMergeSetting({ app }: { app: App }) {
       </label>
       {mode === "approved" && <span className="small muted">{t("Your yes is given in rendimiento: Merge this branch on the run's page, or accepting the encargo that delivered the branch. rendimiento opens the pull request into {branch} if there is none, merges it once the run passes and deletes the branch; the merge deploys as always. A pull request opened in GitHub waits for that yes. If it conflicts, or GitHub asks for a review first, it is not merged and the run says so.", { branch: app.defaultBranch })}</span>}
       {mode === "any" && <span className="small muted">{t("Opening the pull request into {branch} is the yes, whoever opens it: anyone who can push a branch to the repository can have it merged once its run passes. A fork's pull request is never merged, a dependency update that Renovate left open waits for a person's yes, and a branch without a pull request is only tested. If it conflicts, or GitHub asks for a review first, it is not merged and the run says so.", { branch: app.defaultBranch })}</span>}
+      <AbreSolicitudes app={app} admin={admin} any={mode === "any"} />
       {mode !== "off" && <ColaIntegraSetting app={app} admin={admin} />}
+    </div>
+  );
+}
+
+/**
+ * Whether rendimiento opens the pull request of each branch that passes. It never merges it, and one a person closed is not
+ * opened again. Where any open pull request is merged, opening it would merge it: there it does nothing.
+ */
+function AbreSolicitudes({ app, admin, any }: { app: App; admin: boolean; any: boolean }) {
+  const [on, setOn] = useState(!!app.opensPulls);
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="stack" style={{ gap: 4 }}>
+      <label className="row" style={{ gap: 8, minHeight: 44 }}>
+        <input id="opens-pulls" type="checkbox" checked={on} disabled={!admin || busy || (any && !on)} onChange={(e) => {
+          const v = e.target.checked;
+          setBusy(true);
+          api.setAppOpensPulls(app.name, v).then(() => { setBusy(false); setOn(v); }, (err: Error) => { setBusy(false); alert(err.message); });
+        }} />
+        <span>{t("Open the pull request of each branch that passes")}</span>
+      </label>
+      <span className="small muted">
+        {any
+          ? t("Not here: this app merges any open pull request, so opening one would merge it.")
+          : t("rendimiento opens it once and never merges it: that is your yes. If you close it, it is not opened again, even if the branch changes. Dependency updates are left to their own tool.")}
+        {!any && app.spec?.previews && <> {t("Each open one asks for a copy, and there are {n} at most: a new one takes the oldest one's place.", { n: app.spec.previews.max ?? 3 })}</>}
+      </span>
     </div>
   );
 }

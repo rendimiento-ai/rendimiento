@@ -6,15 +6,21 @@ La pestaña tiene dos vistas, y recuerda la que usted eligió: **Paso a paso**, 
 
 ## Paso a paso {#step-by-step}
 
-Cada cambio hace el mismo viaje: su rama, sus pruebas, una copia para probarlo (en una aplicación con [`previews:`](../future/previews.md)), la rama principal y su versión. Cada rama es un renglón con esos pasos, una frase con lo que espera y un botón para hacerlo.
+Cada cambio hace el mismo viaje: su rama, sus pruebas, una copia para probarlo (en una aplicación con [`previews:`](../future/previews.md)), la rama principal y su versión. Cada rama es una tarjeta: cómo está, una frase con lo que espera y un botón para hacerlo.
 
 | Grupo | Qué contiene |
 |---|---|
-| **Esperan su atención** | una ejecución que falló (*Ver qué falló*), una rama que pasó y no tiene solicitud (*Abrir la solicitud*), una cuya copia está lista (*Probar la copia*) y una integración cuya versión falló. Las actualizaciones de dependencias van plegadas aparte |
-| **Van solas, no haga nada** | pruebas corriendo, una copia que se hace, se prueba o se mide, y una integración cuya versión todavía no sale |
+| **Esperan su atención** | una ejecución que falló, una rama que choca con la principal, una que pasó y no tiene solicitud (*Abrir la solicitud*), una cuya copia está lista (*Probar la copia*) y una integración cuya versión falló. Las actualizaciones de dependencias van plegadas aparte |
+| **Van solas, no haga nada** | pruebas corriendo, una copia que se hace, se prueba o se mide, y una integración cuya versión todavía no sale. Sus pasos dicen en qué va |
 | **Publicadas** y **sin integrar** | plegadas, con cuántas son: las últimas dos semanas |
 
-Se integra en la solicitud de incorporación: **Su solicitud** la abre.
+Un colaborador hace lo demás desde la misma tarjeta:
+
+- **Pedir que lo arreglen**, en una rama que falló. Lo que falló ya está escrito; cámbielo si quiere. Hace un [encargo](agents.md) sobre esa ejecución, que se trabaja en la misma rama. El [agente de código](agents.md#the-coding-agent) lo toma solo si la página IA lo permite y es barato; si no, la tarjeta dice cerca de cuánto costaría, con **Mandarlo al agente**. Desde ahí la tarjeta dice quién lo tiene, o qué le pregunta. Después las pruebas corren otra vez, y nada se integra sin usted.
+- **Resolver el choque**, en una que choca. Muestra las líneas de cada lado (los tres primeros lugares de hasta cinco archivos) y pregunta qué se conserva: los dos, lo de la principal o lo de esta rama. **Que lo resuelva el agente** hace el encargo con lo que usted eligió. Cuando los dos lados solo agregaron líneas, **Juntarlos y probar** lo hace sin agente, como [Traer main y probar](#waiting).
+- **Integrarla**, donde rendimiento integra [lo que una persona aprueba](builds.md#merging-by-itself). Primero pregunta, y dice si ningún paso probó una parte del cambio o si una comprobación no pasó en seco. En las demás aplicaciones, **Su solicitud** la abre, y se integra ahí.
+
+Si el agente no puede, la tarjeta lo dice y enlaza al porqué; la rama queda como estaba.
 
 ## Qué se ve {#what-you-see}
 

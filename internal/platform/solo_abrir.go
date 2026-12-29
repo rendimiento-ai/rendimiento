@@ -13,9 +13,9 @@ import (
 // Beside "Merge this branch", a person may only open the branch's pull
 // request: the same one ApproveMerge would open (its title and body), but
 // nobody's yes is written and nothing is merged. Where the app asks for
-// previews, the pull request's "opened" event makes its copy as for any
-// other (OpenedPreview), and catchUpPreviews makes it when that event is
-// lost: nothing more is needed here. In an app where any open pull request
+// previews its copy is made at once (OpenedPreview), without waiting for the
+// "opened" event: a GitHub App not subscribed to it never sends one, and the
+// copy then waited for the next sweep, up to ten minutes. In an app where any open pull request
 // is the yes (MergeAny), opening it would merge it: it is refused there,
 // except for a run that waits for a person anyway (what no step tests, a
 // check that failed en seco).
@@ -70,5 +70,8 @@ func (p *Platform) OpenPull(ctx context.Context, runID int64, who string) (*Pull
 		return nil, &NotApprovable{Why: inForjaWords(app, M("GitHub did not open the pull request: %s", says))}
 	}
 	p.Log.Info("pull request opened, not merged", "app", app.Name, "branch", run.Branch, "run", run.ID, "pull", number, "by", who)
+	if app.Spec.Previews != nil {
+		go p.OpenedPreview(context.WithoutCancel(ctx), app.Repo, number, run.Branch, app.Repo)
+	}
 	return &PullOpened{Number: number, URL: forja.PullURL(app.ForjaOf(), app.Repo, number)}, nil
 }

@@ -410,11 +410,14 @@ func (p *Platform) OpenedPreview(ctx context.Context, repo string, number int, b
 	if err != nil {
 		return
 	}
+	p.abriendo.Lock() // one at a time: opening it here also brings its event
+	defer p.abriendo.Unlock()
 	for _, a := range apps {
 		// The pull request is new: what GitHub said before does not have it.
-		p.branchPullsCache.mu.Lock()
-		delete(p.branchPullsCache.byApp, a.ID)
-		p.branchPullsCache.mu.Unlock()
+		p.forgetPulls(a.ID)
+		if _, has := p.copias().Get(ctx, a.Name, number); has {
+			continue // OpenPull made it, and then the event came (or the other way)
+		}
 		p.previewFromLastRun(ctx, a, number, branch)
 	}
 }

@@ -128,6 +128,78 @@ for (const ancho of [390, 1280]) {
     expect(problemas).toEqual([]);
   });
 
+  test(`from Roads: ask for a fix, resolve a conflict seeing both sides, and merge, at ${ancho} px`, async ({ page, problemas }, info) => {
+    const es = info.project.name === "es", app = await unaApp(page, info.project.name);
+    await page.route(`**/api/apps/${app}`, async (r) => {
+      const res = await r.fetch();
+      const a = await res.json();
+      await r.fulfill({ response: res, json: { ...a, role: "admin", autoMerge: true, mergeAny: false, spec: { ...a.spec, previews: { max: 3 } } } });
+    });
+    await page.route(`**/api/apps/${app}/caminos`, (r) => r.fulfill({ json: caminos }));
+    await page.route(`**/api/apps/${app}/copias`, (r) => r.fulfill({ json: copias("ready") }));
+    await page.route(`**/api/apps/${app}/abiertas`, (r) => r.fulfill({ json: { defaultBranch: "main", dormantDays: 30, ramas: [{ name: "feature/citas-en-linea", sha: "c".repeat(40), pr: 32, conflicts: true, moved: hace(600) }] } }));
+    await page.route(`**/api/apps/${app}/choque?*`, (r) => r.fulfill({ json: { files: [{ path: "web/precios.ts", places: [{ line: 42, branch: "return precio * (1 - descuento)", main: "return Math.round(precio)" }], more: 1 }] } }));
+    const encargos: Record<string, unknown>[] = [], pedidos: { title: string; body: string; runId: number }[] = [], mandados: number[] = [];
+    let integrada = 0;
+    await page.route(/\/api\/encargos(\?.*)?$/, async (r) => {
+      if (r.request().method() === "GET") return r.fulfill({ json: encargos });
+      const p = r.request().postDataJSON() as (typeof pedidos)[number];
+      pedidos.push(p);
+      const e = { id: 700 + pedidos.length, title: p.title, body: p.body, app, runId: p.runId, status: "pending", createdBy: "ana", byAgent: false, links: [], categoria: "", estimateMicros: 220000, route: "platform", createdAt: hace(0), updatedAt: hace(0) };
+      encargos.push(e);
+      return r.fulfill({ status: 201, json: e });
+    });
+    await page.route("**/api/encargos/do", (r) => { mandados.push(...(r.request().postDataJSON() as { ids: number[] }).ids); encargos[0].doNow = true; return r.fulfill({ json: { sent: 1 } }); });
+    await page.route("**/api/runs/113", (r) => r.fulfill({ json: { id: 113, app, branch: "feature/recibos", status: "succeeded", steps: [], untested: ["docs/nota.txt"] } }));
+    await page.route("**/api/runs/113/merge", (r) => { integrada++; return r.fulfill({ json: { id: 113, approvedBy: "ana" } }); });
+    await page.setViewportSize({ width: ancho, height: 844 });
+    await page.goto(`/apps/${app}/caminos`);
+    const usted = page.locator("section[aria-labelledby=viajes-usted]");
+
+    // A failed branch: what failed is already written; nothing is sent until the person says so.
+    const pago = usted.locator(".viaje", { hasText: "arregla-el-pago" });
+    await pago.getByRole("button", { name: es ? "Pedir que lo arreglen" : "Ask for a fix" }).click();
+    await expect(pago.getByRole("textbox")).toHaveValue(/web:test/);
+    await page.keyboard.press("Escape");
+    await expect(pago.getByRole("textbox")).toHaveCount(0);
+    expect(pedidos).toHaveLength(0);
+    await pago.getByRole("button", { name: es ? "Pedir que lo arreglen" : "Ask for a fix" }).click();
+    await pago.getByRole("textbox").fill("Que el botón de pagar aparezca");
+    await foto(page, `caminos-arreglo-${ancho}`);
+    await pago.getByRole("button", { name: es ? "Pedir el arreglo" : "Ask for the fix" }).click();
+    await expect(pago.locator(".viaje-pedido")).toContainText("$0.22");
+    expect(pedidos[0].runId).toBe(118);
+    expect(pedidos[0].body).toContain("Que el botón de pagar aparezca");
+    expect(mandados).toEqual([]);
+    await pago.getByRole("button", { name: es ? "Mandarlo al agente" : "Send it to the agent" }).click();
+    await expect(pago.locator(".viaje-pedido")).toContainText(es ? "Espera su turno" : "waits its turn");
+    expect(mandados).toEqual([701]);
+
+    // A conflict: both sides, and what to keep; it cannot be merged meanwhile.
+    const citas = usted.locator(".viaje", { hasText: "Reservar una cita" });
+    await expect(citas.getByRole("button", { name: es ? "Integrarla" : "Merge it", exact: true })).toHaveCount(0);
+    await citas.getByRole("button", { name: es ? "Resolver el choque" : "Resolve the conflict" }).click();
+    await expect(citas.locator("pre")).toHaveText(["return Math.round(precio)", "return precio * (1 - descuento)"]);
+    await citas.getByText(es ? "Conservar lo de main" : "Keep main's").click();
+    await cabe(page, ancho, ".caminos-pasos .et-boton, .choque-como label");
+    await foto(page, `caminos-choque-${ancho}`);
+    await citas.getByRole("button", { name: es ? "Que lo resuelva el agente" : "Have the agent resolve it" }).click();
+    await expect(citas.locator(".viaje-pedido")).toBeVisible();
+    expect(pedidos[1].body).toContain("web/precios.ts");
+    expect(pedidos[1].body).toContain(es ? "conserva lo que tiene main" : "keep what main has");
+
+    // Merging asks first, and says what no step tested.
+    const recibos = usted.locator(".viaje", { hasText: "Los recibos llegan por correo" });
+    await recibos.getByRole("button", { name: es ? "Integrarla" : "Merge it", exact: true }).click();
+    await expect(recibos.locator(".viaje-ojo")).toContainText(es ? "Ningún paso probó" : "No step tested");
+    expect(integrada).toBe(0);
+    await foto(page, `caminos-integrar-${ancho}`);
+    await recibos.getByRole("button", { name: es ? "Sí, integrar" : "Yes, merge it" }).click();
+    await expect(recibos.locator(".viaje-panel")).toHaveCount(0);
+    expect(integrada).toBe(1);
+    expect(problemas).toEqual([]);
+  });
+
   test(`the findings of a review by what fixes them, at ${ancho} px`, async ({ page, problemas }, info) => {
     const es = info.project.name === "es", app = await unaApp(page, info.project.name);
     await conCopias(page, app);
