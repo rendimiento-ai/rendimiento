@@ -82,7 +82,18 @@ export function CopiasVivas({ app, data, onChange }: { app: App; data: Copias; o
   const gone = data.gone.slice(0, 6);
   return (
     <section className="copias" id="copias" tabIndex={-1} aria-labelledby="copias-titulo">
-      <h2 id="copias-titulo">{t("Live copies")} <span className="muted">· {t("{n} of {max}", { n, max: p.max })}</span></h2>
+      <h2 id="copias-titulo">{t("Copies to try")} <span className="muted">· {t("{n} of {max}", { n, max: p.max })}</span></h2>
+      <p className="muted copias-que">{tn(p.max, "There is {n} place. Each pull request that passes gets a copy; when the place is taken, the rest wait in line and you may choose which one goes next.", "There are {n} places. Each pull request that passes gets a copy; when the places are taken, the rest wait in line and you may choose which one goes next.")}</p>
+      <div className="copias-lista">
+        {vivas.map((c) => (c.short ? <CopiaCorta key={c.name} app={app} c={c} /> : <CopiaCard key={c.name} app={app} c={c} keep={p.keep} extend={p.extend} data={p.data} may={may} onChange={onChange} />))}
+        {Array.from({ length: Math.max(0, p.max - n) }, (_, i) => (
+          <div className="copias-libre" key={`libre-${i}`}><strong>{t("Free place")}</strong><span className="muted">{t("For the next pull request that passes.")}</span></div>
+        ))}
+      </div>
+
+      <FilaDeCopias app={app} data={data} may={may} onChange={onChange} />
+
+      <details className="viajes-mas copias-numeros"><summary>{t("Memory and settings of the copies")}</summary>
       <div className="copias-cifras">
         <Cifra label={t("Live copies")} value={t("{n} of {max}", { n, max: p.max })} note={data.waiting?.length ? tn(data.waiting.length, "{n} in line", "{n} in line") : t("awake now")} />
         <Cifra label={t("Memory they hold")} value={mib(data.memoryMiB)} note={memWord(data.memoryFrom)} />
@@ -94,16 +105,7 @@ export function CopiasVivas({ app, data, onChange }: { app: App; data: Copias; o
         )}
         <Cifra label={t("How previews are asked for")} value={`keep: ${p.keep}, max: ${p.max}`} note={t("Change it in rendimiento.yaml")} code />
       </div>
-
-      {n === 0 ? (
-        <p className="muted">{t("No live copy now. A pull request whose branch passed gets one; it goes when the pull request is merged or closed, or after {n} days without a push.", { n: p.keep })}</p>
-      ) : (
-        <div className="copias-lista">
-          {vivas.map((c) => (c.short ? <CopiaCorta key={c.name} app={app} c={c} /> : <CopiaCard key={c.name} app={app} c={c} keep={p.keep} extend={p.extend} data={p.data} may={may} onChange={onChange} />))}
-        </div>
-      )}
-
-      <FilaDeCopias app={app} data={data} may={may} onChange={onChange} />
+      </details>
 
       {gone.length > 0 && (
         <p className="copias-idas small">
@@ -213,6 +215,15 @@ function CopiaCard({ app, c, keep, extend, data, may, onChange }: { app: App; c:
         <span className={`badge ${h.cls}`} title={c.message || undefined}>{t(h.label)}</span>
       </div>
       {c.url && <a className="copias-url" href={c.url} target="_blank" rel="noreferrer">{c.url.replace(/^https?:\/\//, "")} ↗</a>}
+      <CopiaPasos c={c} main={app.defaultBranch} />
+      <Pruebas c={c} />
+      {c.speed && <Velocidad s={c.speed} main={app.defaultBranch} />}
+      {c.usability && <Usabilidad app={app.name} pull={pull} u={c.usability} main={app.defaultBranch} />}
+      {c.dataNote && <div className="small copias-mal">{t("Its sample data was not loaded, so its pages may be empty: {why}. The next push tries again.", { why: c.dataNote.replace(/\.$/, "") })}</div>}
+      {c.nextFrom && <div className="small">{new Date(c.nextFrom).getTime() > Date.now() ? t("Others wait in line: from {time} on it may go to sleep. It keeps its data.", { time: fmtHour.format(new Date(c.nextFrom)) }) : t("Others wait in line: it may go to sleep any moment. It keeps its data.")}</div>}
+      {c.deletesOn && <div className="small">{deletes(c, keep)}</div>}
+      {(c.missingSecrets?.length ?? 0) > 0 && <div className="small copias-mal">{tn(c.missingSecrets!.length, "It does not have the secret {names}.", "It does not have the secrets {names}.", { names: c.missingSecrets!.join(", ") })}</div>}
+      <details className="copias-datos"><summary>{t("Its branch, commit and memory")}</summary>
       <div className="small muted copias-meta">
         {[
           c.branch && t("branch {name}", { name: c.branch }),
@@ -221,17 +232,10 @@ function CopiaCard({ app, c, keep, extend, data, may, onChange }: { app: App; c:
           c.author && !c.bot && t("by {who}", { who: c.author }),
         ].filter(Boolean).join(" · ")}
       </div>
-      <CopiaPasos c={c} main={app.defaultBranch} />
-      <Pruebas c={c} />
-      {c.speed && <Velocidad s={c.speed} main={app.defaultBranch} />}
-      {c.usability && <Usabilidad app={app.name} pull={pull} u={c.usability} main={app.defaultBranch} />}
       <div className="small muted">
         {[t("1 replica per service"), `${mib(c.memoryMiB)} ${memWord(c.memoryFrom)}`.trim(), data === "seed" ? t("sample data") : t("empty database")].join(" · ")}
       </div>
-      {c.dataNote && <div className="small copias-mal">{t("Its sample data was not loaded, so its pages may be empty: {why}. The next push tries again.", { why: c.dataNote.replace(/\.$/, "") })}</div>}
-      {c.nextFrom && <div className="small">{new Date(c.nextFrom).getTime() > Date.now() ? t("Others wait in line: from {time} on it may go to sleep. It keeps its data.", { time: fmtHour.format(new Date(c.nextFrom)) }) : t("Others wait in line: it may go to sleep any moment. It keeps its data.")}</div>}
-      {c.deletesOn && <div className="small">{deletes(c, keep)}</div>}
-      {(c.missingSecrets?.length ?? 0) > 0 && <div className="small copias-mal">{tn(c.missingSecrets!.length, "It does not have the secret {names}.", "It does not have the secrets {names}.", { names: c.missingSecrets!.join(", ") })}</div>}
+      </details>
 
       {confirma ? (
         <Confirmar pregunta={t("Delete the copy of #{n}?", { n: pull })} si={busy === "borrar" ? t("Deleting…") : t("Delete it")} onSi={borrar} onNo={() => setConfirma(false)} />

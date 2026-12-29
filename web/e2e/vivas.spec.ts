@@ -78,8 +78,11 @@ test("live copies on the Caminos tab, on a phone", async ({ page, problemas }, i
 
   // The section: its title, its four figures, a card per copy, those deleted and the Secret they lack.
   const seccion = page.locator("section#copias");
-  await expect(seccion.locator("h2")).toHaveText(es ? "Copias vivas · 2 de 2" : "Live copies · 2 of 2");
+  await expect(seccion.locator("h2")).toHaveText(es ? "Copias para probar · 2 de 2" : "Copies to try · 2 of 2");
   await expect(seccion.locator(".copias-cifra")).toHaveCount(4);
+  await expect(seccion.locator(".copias-libre")).toHaveCount(0);
+  await seccion.locator(".copias-numeros > summary").click();
+  await expect(seccion.locator(".copias-cifra").nth(2)).toBeVisible();
   await expect(seccion.locator(".copias-cifra").nth(2)).toContainText(es ? "4 % de 10 %" : "4% of 10%");
   const tarjeta = seccion.locator("#copia-31");
   await expect(tarjeta).toContainText("#31 · Reservas con recordatorio");
