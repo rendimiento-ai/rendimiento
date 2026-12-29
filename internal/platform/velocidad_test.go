@@ -120,7 +120,7 @@ func TestVelocidadDeUnaCopia(t *testing.T) {
 			time.Sleep(50 * time.Millisecond)
 		}
 	}
-	p.deployPreview(ctx, app, run, *sp, images, false)
+	p.deployPreview(ctx, app, run, *sp, images, false, false)
 	comment("measured 1 of the 5 times needed")
 	mu.Lock()
 	order := strings.Join(steps, ", ")

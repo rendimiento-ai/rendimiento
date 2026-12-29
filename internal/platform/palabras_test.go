@@ -20,7 +20,8 @@ func TestInForjaWordsOutsideMerging(t *testing.T) {
 		spanish bool
 	}{
 		{gl, i18n.M("**Preview of #%d:** deleted, %s.", 7, i18n.M("the pull request was closed")), "**Preview of !7:** deleted, the merge request was closed.", true},
-		{gl, i18n.M("to make room for a newer pull request's copy"), "to make room for a newer merge request's copy", true},
+		{gl, i18n.M("**Preview of #%d:** asleep, %s. Its data is kept: wake it from [Roads](%s/apps/%s/caminos).", 7, i18n.M("to make room for another pull request's copy"), "https://r.example.com", "a"),
+			"**Preview of !7:** asleep, to make room for another merge request's copy. Its data is kept: wake it from [Roads](https://r.example.com/apps/a/caminos).", true},
 		{gl, i18n.M("GitHub did not close the pull request: %s", "no"), "GitLab did not close the merge request: no", true},
 		{gl, i18n.M("GitHub did not delete the branch: %s", "no"), "GitLab did not delete the branch: no", true},
 		{bb, i18n.M("GitHub did not close the pull request: %s", "no"), "Bitbucket did not close the pull request: no", true},

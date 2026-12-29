@@ -9,6 +9,7 @@ import { api, ApiError, timeAgo, type App, type CopiaGone, type CopiaLive, type 
 import { locale, t, tn } from "../i18n";
 import { pullLabel, pullURL } from "../forja";
 import { CopiaPasos } from "./copia-pasos";
+import { despiertas, FilaDeCopias } from "./copias-fila";
 import { Usabilidad } from "./copia-usabilidad";
 import { Velocidad } from "./copia-velocidad";
 import { Confirmar } from "./encargos";
@@ -76,14 +77,14 @@ export function CopiasVivas({ app, data, onChange }: { app: App; data: Copias; o
     if (loc.hash.startsWith("#copia")) goToCopia(loc.hash.slice(1));
   }, [loc.hash]);
   if (!p) return null;
-  const n = data.live.length;
+  const vivas = despiertas(data), n = vivas.length;
   const may = mayActOnCopies(app);
   const gone = data.gone.slice(0, 6);
   return (
     <section className="copias" id="copias" tabIndex={-1} aria-labelledby="copias-titulo">
       <h2 id="copias-titulo">{t("Live copies")} <span className="muted">· {t("{n} of {max}", { n, max: p.max })}</span></h2>
       <div className="copias-cifras">
-        <Cifra label={t("Live copies")} value={t("{n} of {max}", { n, max: p.max })} note={t("one per pull request")} />
+        <Cifra label={t("Live copies")} value={t("{n} of {max}", { n, max: p.max })} note={data.waiting?.length ? tn(data.waiting.length, "{n} in line", "{n} in line") : t("awake now")} />
         <Cifra label={t("Memory they hold")} value={mib(data.memoryMiB)} note={memWord(data.memoryFrom)} />
         {data.cluster ? (
           <Cifra label={t("Of the cluster, all apps")} value={t("{n}% of {cap}%", { n: (data.cluster.percent < 10 ? Number(data.cluster.percent.toFixed(1)) : Math.round(data.cluster.percent)).toLocaleString(locale), cap: data.cluster.cap })}
@@ -98,9 +99,11 @@ export function CopiasVivas({ app, data, onChange }: { app: App; data: Copias; o
         <p className="muted">{t("No live copy now. A pull request whose branch passed gets one; it goes when the pull request is merged or closed, or after {n} days without a push.", { n: p.keep })}</p>
       ) : (
         <div className="copias-lista">
-          {data.live.map((c) => (c.short ? <CopiaCorta key={c.name} app={app} c={c} /> : <CopiaCard key={c.name} app={app} c={c} keep={p.keep} extend={p.extend} data={p.data} may={may} onChange={onChange} />))}
+          {vivas.map((c) => (c.short ? <CopiaCorta key={c.name} app={app} c={c} /> : <CopiaCard key={c.name} app={app} c={c} keep={p.keep} extend={p.extend} data={p.data} may={may} onChange={onChange} />))}
         </div>
       )}
+
+      <FilaDeCopias app={app} data={data} may={may} onChange={onChange} />
 
       {gone.length > 0 && (
         <p className="copias-idas small">
@@ -118,7 +121,7 @@ export function CopiasVivas({ app, data, onChange }: { app: App; data: Copias; o
             : t("A copy reads its secrets in its own namespace, and nothing copies them there: it starts, but what needs them does not work.")}
         </div>
       )}
-      {!may && n > 0 && <p className="muted small">{t("Only people who may merge can make a copy again, keep it longer or delete it.")}</p>}
+      {!may && n > 0 && <p className="muted small">{t("Only people who may merge can wake a copy, make it again, keep it longer or delete it.")}</p>}
     </section>
   );
 }
@@ -193,9 +196,14 @@ function CopiaCard({ app, c, keep, extend, data, may, onChange }: { app: App; c:
     setConfirma(false);
     return t("Deleted. The next push to its branch makes it again.");
   });
+  const dormir = () => act("dormir", async () => {
+    await api.dormirCopia(app.name, pull);
+    return t("It is asleep and keeps its data.");
+  });
   const items = [
     { label: t("Make it again with the last commit"), onClick: rehacer },
     ...(c.canExtend ? [{ label: tn(extend, "Keep it {n} more day", "Keep it {n} more days"), onClick: extender }] : []),
+    { label: t("Put it to sleep"), onClick: dormir },
     { label: t("Delete it now"), onClick: () => setConfirma(true), peligro: true },
   ];
   return (
@@ -221,6 +229,7 @@ function CopiaCard({ app, c, keep, extend, data, may, onChange }: { app: App; c:
         {[t("1 replica per service"), `${mib(c.memoryMiB)} ${memWord(c.memoryFrom)}`.trim(), data === "seed" ? t("sample data") : t("empty database")].join(" · ")}
       </div>
       {c.dataNote && <div className="small copias-mal">{t("Its sample data was not loaded, so its pages may be empty: {why}. The next push tries again.", { why: c.dataNote.replace(/\.$/, "") })}</div>}
+      {c.nextFrom && <div className="small">{new Date(c.nextFrom).getTime() > Date.now() ? t("Others wait in line: from {time} on it may go to sleep. It keeps its data.", { time: fmtHour.format(new Date(c.nextFrom)) }) : t("Others wait in line: it may go to sleep any moment. It keeps its data.")}</div>}
       {c.deletesOn && <div className="small">{deletes(c, keep)}</div>}
       {(c.missingSecrets?.length ?? 0) > 0 && <div className="small copias-mal">{tn(c.missingSecrets!.length, "It does not have the secret {names}.", "It does not have the secrets {names}.", { names: c.missingSecrets!.join(", ") })}</div>}
 

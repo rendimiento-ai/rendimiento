@@ -928,11 +928,6 @@ func (l *Local) GuardarSecreto(ctx context.Context, app, nombre string, valores 
 func (l *Local) Recargar(ctx context.Context, apps []*store.App) {
 	rutas, specs := map[string]string{}, map[string]*spec.Spec{}
 	for _, a := range apps {
-		sp := a.Spec
-		first := map[string]bool{}
-		if len(a.Spec.Services) > 0 {
-			first[a.Spec.Services[0].Name] = true
-		}
 		// The app's own containers, and those of its pull requests' copies,
 		// which answer at their own names and never at the app's domains.
 		nombres := []string{a.Name}
@@ -941,31 +936,42 @@ func (l *Local) Recargar(ctx context.Context, apps []*store.App) {
 			nombres = append(nombres, NombreCopia(a.Name, c.Numero))
 		}
 		for _, nombre := range nombres {
-			for _, info := range l.servicios(ctx, nombre) {
-				p := info.Etiquetas[etPuerto]
-				if info.Etiquetas[etParte] != "service" || p == "" || !info.Corriendo {
-					continue
-				}
-				name := info.Etiquetas[etServicio]
-				svc := spec.Service{Name: name}
-				for _, s := range a.Spec.Services {
-					if s.Name == name {
-						svc = s
-					}
-				}
-				if nombre != a.Name {
-					svc.Domain, svc.Routes = "", nil
-				}
-				for _, h := range hosts(nombre, svc, first[name]) {
-					rutas[h] = "127.0.0.1:" + p
-					specs[h] = &sp
-				}
-			}
+			l.rutasDe(ctx, a, nombre, rutas, specs)
 		}
 	}
 	l.mu.Lock()
 	l.rutas, l.specs = rutas, specs
 	l.mu.Unlock()
+}
+
+// rutasDe adds the routes of the containers of nombre that run: app a, or
+// one of its copies.
+func (l *Local) rutasDe(ctx context.Context, a *store.App, nombre string, rutas map[string]string, specs map[string]*spec.Spec) {
+	sp := a.Spec
+	first := ""
+	if len(sp.Services) > 0 {
+		first = sp.Services[0].Name
+	}
+	for _, info := range l.servicios(ctx, nombre) {
+		p := info.Etiquetas[etPuerto]
+		if info.Etiquetas[etParte] != "service" || p == "" || !info.Corriendo {
+			continue
+		}
+		name := info.Etiquetas[etServicio]
+		svc := spec.Service{Name: name}
+		for _, s := range sp.Services {
+			if s.Name == name {
+				svc = s
+			}
+		}
+		if nombre != a.Name {
+			svc.Domain, svc.Routes = "", nil
+		}
+		for _, h := range hosts(nombre, svc, first == name) {
+			rutas[h] = "127.0.0.1:" + p
+			specs[h] = &sp
+		}
+	}
 }
 
 // Ruta is where the proxy sends a host ("" when nothing runs there).

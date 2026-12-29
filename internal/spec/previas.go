@@ -21,8 +21,8 @@ type Previews struct {
 	Seed string `json:"seed,omitempty"`
 	// Keep is how many days a copy lives without a push (default 7, up to 30).
 	Keep int `json:"keep,omitempty"`
-	// Max is how many copies the app keeps at once (default 3, up to 5): a
-	// new one replaces the one idle longest.
+	// Max is how many copies the app keeps awake at once (default 3, up to
+	// 5): the rest wait in line, or sleep with their data.
 	Max int `json:"max,omitempty"`
 	// Speed is the paths (GET) whose time is measured in each copy after the
 	// app's own tests, and compared with the default branch's, measured the

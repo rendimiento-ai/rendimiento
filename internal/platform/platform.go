@@ -95,6 +95,9 @@ type Platform struct {
 	// abriendo lets one pull request at a time get its first copy
 	// (OpenedPreview): opening it here also brings the forja's event.
 	abriendo sync.Mutex
+	// lugares lets one at a time decide which copies are awake
+	// (copias_fila.go).
+	lugares sync.Mutex
 	// historiales keeps each app's steps' history (olfato.go, Peldaños 3).
 	historiales historiales
 	// mesaInMain keeps whether each branch commit the work board asked
@@ -1274,10 +1277,12 @@ func (p *Platform) execute(ctx context.Context, run *store.Run) {
 	if status == store.RunSucceeded && !run.Deploy && !candidate && !esperaBuild(waiting) {
 		p.openPassedPull(ctx, app, run) // before its copy, which is its pull request's
 	}
-	testsEnSeco := false
+	testsEnSeco, exige := false, false
 	if status == store.RunSucceeded && !run.Deploy && !candidate && sp.Previews != nil && !esperaBuild(waiting) {
-		testsEnSeco = known && complete && p.testsOnCopy(ctx, app, sp, branchChanged)
-		p.deployPreview(ctx, app, run, sp, runImages(sp, append(toRun, keptSteps...), results, reuse), testsEnSeco)
+		if known && complete {
+			testsEnSeco, exige = p.testsOnCopy(ctx, app, sp, branchChanged)
+		}
+		p.deployPreview(ctx, app, run, sp, runImages(sp, append(toRun, keptSteps...), results, reuse), testsEnSeco, exige)
 	}
 	if status == store.RunSucceeded && !run.Deploy {
 		// A branch that changes its checks or the app runs them en seco,

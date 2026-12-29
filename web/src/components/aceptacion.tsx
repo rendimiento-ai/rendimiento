@@ -77,7 +77,7 @@ function SuCopia({ e, onChange }: { e: Encargo; onChange: () => void }) {
   const rama = ramaDe(e);
   const [trabaja, setTrabaja] = useState(false);
   const { data } = usePoll(() => (e.app && rama ? api.copias(e.app) : Promise.resolve(undefined)), [e.app, rama, trabaja], trabaja ? 8000 : 30000);
-  const c = data?.live.find((x) => !x.short && x.branch === rama);
+  const c = data?.live.find((x) => !x.short && !x.asleep && x.branch === rama);
   const ahora = copiaTrabaja(c);
   const antes = useRef(false);
   useEffect(() => {
@@ -88,6 +88,7 @@ function SuCopia({ e, onChange }: { e: Encargo; onChange: () => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ahora]);
   if (!e.app || !rama || !data?.previews) return null;
+  if (!c && (data.waiting?.some((x) => x.branch === rama) || data.live.some((x) => x.asleep && x.branch === rama))) return <p className="small muted">{t("The copy of its branch waits in line or is asleep.")} <Link to={`/apps/${e.app}/caminos#copias`}>{t("Try it now")}</Link></p>;
   if (!c) return <p className="small muted">{t("Its tests run in the copy of its branch, which is made when its pull request is opened.")}</p>;
   return (
     <div className="frases-copia">

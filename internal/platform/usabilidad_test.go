@@ -95,7 +95,7 @@ func TestUsabilidadDeUnaCopia(t *testing.T) {
 			"\n" + `@@usable	{"path":"/precios","width":390,"findings":[],"error":"HTTP 404"}` + "\n@@usable-fin\n"}
 	}
 	run := newRun("c", "boton")
-	p.deployPreview(ctx, app, run, *sp, images, false)
+	p.deployPreview(ctx, app, run, *sp, images, false, false)
 	want := "new and hard to use, that main does not have: 1."
 	for deadline := time.Now().Add(60 * time.Second); ; time.Sleep(50 * time.Millisecond) {
 		fake.mu.Lock()

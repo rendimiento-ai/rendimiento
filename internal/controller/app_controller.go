@@ -206,8 +206,12 @@ func (r *AppReconciler) sync(ctx context.Context, app *v1alpha1.App, st *v1alpha
 	if err != nil {
 		return ctrl.Result{}, err
 	}
+	dormida := app.Spec.Preview > 0 && app.Annotations[render.AnnotationDormida] != ""
 	var ingresses []metav1.Object
 	for _, obj := range objs.List() {
+		if dep, ok := obj.(*appsv1.Deployment); ok && dormida {
+			dep.Spec.Replicas = new(int32) // its volumes and its address stay
+		}
 		if _, isNS := obj.(*corev1.Namespace); isNS {
 			if !app.Spec.SharedNamespace { // otherwise someone else owns it: never label, own or delete it
 				if err := r.apply(ctx, app, obj); err != nil {
@@ -266,6 +270,10 @@ func (r *AppReconciler) sync(ctx context.Context, app *v1alpha1.App, st *v1alpha
 		return ctrl.Result{}, err
 	}
 	st.Release = app.Spec.Release
+	if dormida {
+		st.Phase, st.Message = v1alpha1.PhaseSuspended, M("asleep: its data is kept")
+		return ctrl.Result{}, nil
+	}
 
 	healthy := true
 	// The app's services, then the database and cache its needs run.

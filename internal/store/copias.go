@@ -41,20 +41,24 @@ type Copia struct {
 	// when there was none to load, or not yet).
 	DataNote *string `json:"-"`
 	// Paso is what it does now ("": nothing), and PasoAt since when.
-	Paso     string     `json:"-"`
-	PasoAt   *time.Time `json:"-"`
-	GoneAt   *time.Time `json:"goneAt,omitempty"`
-	GoneWhy  string     `json:"why,omitempty"`
-	GoneNote string     `json:"note,omitempty"`
-	GoneBy   string     `json:"by,omitempty"`
+	Paso   string     `json:"-"`
+	PasoAt *time.Time `json:"-"`
+	// DormidaAt is since when it sleeps (nil: awake), and DespiertaAt when a
+	// person last woke it.
+	DormidaAt   *time.Time `json:"-"`
+	DespiertaAt *time.Time `json:"-"`
+	GoneAt      *time.Time `json:"goneAt,omitempty"`
+	GoneWhy     string     `json:"why,omitempty"`
+	GoneNote    string     `json:"note,omitempty"`
+	GoneBy      string     `json:"by,omitempty"`
 }
 
-const copiaCols = `id, app_id, pull, seco_run, run_id, branch, made_at, keep_until, tests_passed, tests_total, tests_failed, datos_nota, COALESCE(paso, ''), paso_at, gone_at, gone_why, gone_note, gone_by`
+const copiaCols = `id, app_id, pull, seco_run, run_id, branch, made_at, keep_until, tests_passed, tests_total, tests_failed, datos_nota, COALESCE(paso, ''), paso_at, dormida_at, despierta_at, gone_at, gone_why, gone_note, gone_by`
 
 func scanCopia(row pgx.Row) (Copia, error) {
 	var c Copia
 	err := row.Scan(&c.ID, &c.AppID, &c.Pull, &c.SecoRun, &c.RunID, &c.Branch, &c.MadeAt, &c.KeepUntil,
-		&c.TestsPassed, &c.TestsTotal, &c.TestsFailed, &c.DataNote, &c.Paso, &c.PasoAt, &c.GoneAt, &c.GoneWhy, &c.GoneNote, &c.GoneBy)
+		&c.TestsPassed, &c.TestsTotal, &c.TestsFailed, &c.DataNote, &c.Paso, &c.PasoAt, &c.DormidaAt, &c.DespiertaAt, &c.GoneAt, &c.GoneWhy, &c.GoneNote, &c.GoneBy)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return c, ErrNotFound
 	}
@@ -64,7 +68,7 @@ func scanCopia(row pgx.Row) (Copia, error) {
 // CopiaMade records that a copy was made or written again from run (a new
 // push): its live row, made the first time. A new commit's tests have not
 // run yet, so the last ones are forgotten; a day a person moved its
-// deletion to stays.
+// deletion to stays. A copy that slept is awake.
 func (s *Store) CopiaMade(ctx context.Context, appID int64, pull int, secoRun, runID int64, branch string) error {
 	_, err := s.pool.Exec(ctx, `INSERT INTO copias (app_id, pull, seco_run, run_id, branch) VALUES ($1, $2, $3, $4, $5)
 		ON CONFLICT (app_id, pull, seco_run) WHERE gone_at IS NULL DO UPDATE SET
@@ -73,6 +77,7 @@ func (s *Store) CopiaMade(ctx context.Context, appID int64, pull int, secoRun, r
 			tests_failed = CASE WHEN copias.run_id = $4 THEN copias.tests_failed ELSE '{}' END,
 			datos_nota = CASE WHEN copias.run_id = $4 THEN copias.datos_nota END,
 			paso = CASE WHEN copias.run_id = $4 THEN copias.paso END,
+			dormida_at = NULL,
 			run_id = $4, branch = $5`, appID, pull, secoRun, runID, branch)
 	return err
 }

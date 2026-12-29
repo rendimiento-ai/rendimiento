@@ -13,6 +13,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
+	"github.com/rendimiento-ai/rendimiento/api/v1alpha1"
 	"github.com/rendimiento-ai/rendimiento/internal/forja"
 	"github.com/rendimiento-ai/rendimiento/internal/spec"
 	"github.com/rendimiento-ai/rendimiento/internal/store"
@@ -59,6 +60,8 @@ type CopiasView struct {
 	Where string        `json:"where"`
 	Live  []CopiaLive   `json:"live"`
 	Gone  []store.Copia `json:"gone"`
+	// Waiting are the pull requests in line for a place, in order.
+	Waiting []EnFila `json:"waiting"`
 	// MemoryMiB is what the live copies hold together, and MemoryFrom
 	// where it was read (MemUsage, MemRequests or MemMixed).
 	MemoryMiB  int64  `json:"memoryMiB"`
@@ -94,6 +97,10 @@ type CopiaLive struct {
 	Name  string `json:"name"`
 	Pull  int    `json:"pull,omitempty"`
 	Short bool   `json:"short,omitempty"` // a short copy en seco (Run is its run)
+	// Asleep is since when it sleeps, its data kept (nil: awake). NextFrom
+	// is when it may give its place to the next in line (nil: nobody waits).
+	Asleep   *time.Time `json:"asleep,omitempty"`
+	NextFrom *time.Time `json:"nextFrom,omitempty"`
 	// Title and Author are its pull request's, when the forja said.
 	Title  string `json:"title,omitempty"`
 	Author string `json:"author,omitempty"`
@@ -158,7 +165,7 @@ func (e *CopiaNo) Error() string { return e.Why }
 
 // CopiasOf is what the Caminos tab shows of app's copies.
 func (p *Platform) CopiasOf(ctx context.Context, app *store.App) (*CopiasView, error) {
-	out := &CopiasView{Where: "cluster", Live: []CopiaLive{}, Gone: []store.Copia{}}
+	out := &CopiasView{Where: "cluster", Live: []CopiaLive{}, Gone: []store.Copia{}, Waiting: []EnFila{}}
 	copias := p.copias()
 	_, inCluster := copias.(kubeCopias)
 	if !inCluster {
@@ -185,9 +192,12 @@ func (p *Platform) CopiasOf(ctx context.Context, app *store.App) (*CopiasView, e
 	if copias == nil {
 		return out, nil
 	}
-	live, err := copias.List(ctx, app.Name)
+	live, err := p.listarCopias(ctx, app.Name)
 	if err != nil {
 		return nil, err
+	}
+	if fila, ok := p.fila(ctx, app, live); ok {
+		out.Waiting = fila
 	}
 	pulls := map[int]forja.Change{}
 	if got, ok := p.recentPulls(ctx, app); ok {
@@ -203,8 +213,14 @@ func (p *Platform) CopiasOf(ctx context.Context, app *store.App) (*CopiasView, e
 	froms := map[string]bool{}
 	for _, c := range live {
 		v := p.copiaLive(ctx, app, c, rowOf[[2]int64{int64(c.Number), c.Run}], pulls[c.Number], inCluster, now)
+		if v.Asleep == nil {
+			froms[v.MemoryFrom] = true
+			if len(out.Waiting) > 0 && !v.Short {
+				from := p.despiertaDesde(ctx, app, c).Add(CopiaDespiertaMin)
+				v.NextFrom = &from
+			}
+		}
 		out.MemoryMiB += v.MemoryMiB
-		froms[v.MemoryFrom] = true
 		for _, s := range v.MissingSecrets {
 			missing[s] = true
 		}
@@ -289,6 +305,9 @@ func (p *Platform) copiaLive(ctx context.Context, app *store.App, c copia, row s
 	if st, err := p.Target().Situacion(ctx, c.name()); err == nil && st.Status.Phase != "" {
 		v.Health, v.Message = string(st.Status.Phase), st.Status.Message
 	}
+	if !c.Dormida.IsZero() {
+		v.Asleep, v.Health, v.Message = &c.Dormida, string(v1alpha1.PhaseSuspended), ""
+	}
 	if !v.Short {
 		v.Step, v.Steps = pasoDeCopia(row, v.Health, v.Dry, now), pasosDe(app.Spec)
 		if row.Paso != "" {
@@ -321,7 +340,9 @@ func (p *Platform) copiaLive(ctx context.Context, app *store.App, c copia, row s
 		v.Extended = on.After(c.PushedAt.AddDate(0, 0, keep))
 		v.CanExtend = on.Before(c.PushedAt.AddDate(0, 0, spec.PreviewMaxKeep))
 	}
-	v.MemoryMiB, v.MemoryFrom = p.copyMemory(ctx, c.name(), sp, inCluster)
+	if v.Asleep == nil {
+		v.MemoryMiB, v.MemoryFrom = p.copyMemory(ctx, c.name(), sp, inCluster)
+	}
 	v.MissingSecrets = p.copySecretsMissing(ctx, app, c, sp, inCluster)
 	return v
 }
@@ -425,14 +446,14 @@ func (p *Platform) copiesShare(ctx context.Context) *CopiasCluster {
 	if total <= 0 {
 		return nil
 	}
-	all, err := p.copias().List(ctx, "")
+	all, err := p.listarCopias(ctx, "")
 	if err != nil {
 		return nil
 	}
 	out := &CopiasCluster{ClusterMiB: total >> 20, Cap: PreviewClusterCap}
 	froms := map[string]bool{}
 	apps := map[string]*store.App{}
-	for _, c := range all {
+	for _, c := range despiertas(all) {
 		a, ok := apps[c.App]
 		if !ok {
 			a, _ = p.Store.GetApp(ctx, c.App)
@@ -480,12 +501,11 @@ func (p *Platform) copySecretsMissing(ctx context.Context, app *store.App, c cop
 // liveCopy is app's pull request number's copy, for a person's action on
 // it (store.ErrNotFound: none lives; a short copy is not acted on).
 func (p *Platform) liveCopy(ctx context.Context, app *store.App, number int) (copia, error) {
-	copias := p.copias()
-	if copias == nil {
+	if p.copias() == nil {
 		return copia{}, store.ErrNotFound
 	}
 	// The list leaves out a copy being deleted (its namespace takes a while).
-	all, err := copias.List(ctx, app.Name)
+	all, err := p.listarCopias(ctx, app.Name)
 	if err != nil {
 		return copia{}, err
 	}
@@ -532,6 +552,13 @@ func (p *Platform) RemakeCopy(ctx context.Context, app *store.App, number int, w
 	if err != nil {
 		return nil, err
 	}
+	if !c.Dormida.IsZero() {
+		got, err := p.TryCopy(ctx, app, number, who)
+		if err != nil {
+			return nil, err
+		}
+		return &CopyRemade{Run: got.Run, Restarted: got.Woke}, nil
+	}
 	branch := p.copyBranch(ctx, app, c)
 	if branch == "" {
 		return nil, &CopiaNo{M("the branch of pull request #%d is not known: push to it to make its copy again", number)}
@@ -550,6 +577,8 @@ func (p *Platform) RemakeCopy(ctx context.Context, app *store.App, number int, w
 		p.Log.Info("preview restarted by a person", "app", app.Name, "pull", number, "run", run.ID, "by", who)
 		return &CopyRemade{Run: run.ID, Restarted: true}, nil
 	}
+	p.lugares.Lock()
+	defer p.lugares.Unlock()
 	if !p.previewFromRun(ctx, app, number, run.ID) {
 		return nil, &CopiaNo{M("the commit of run %d asks for no previews", run.ID)}
 	}
@@ -585,22 +614,34 @@ func (p *Platform) ExtendCopy(ctx context.Context, app *store.App, number int, w
 		return time.Time{}, err
 	}
 	p.Log.Info("preview kept longer by a person", "app", app.Name, "pull", number, "until", next, "by", who)
-	if c.CommentID != 0 && p.Forja != nil {
-		if run, err := p.Store.GetRun(ctx, c.Release); err == nil {
-			body := previewComment(number, p.copias().URL(specOfCopy(app, c), c), run, p.Config.BaseURL, app.Name, next) +
-				"\n\n" + M("**Kept longer:** %s asked rendimiento to keep this copy until %s.", who, next.Format(time.DateOnly))
-			if row, err := p.Store.LiveCopia(ctx, app.ID, number, 0); err == nil {
-				body += copyTestsSection(row)
-			}
-			if text := p.medidoSection(ctx, app, number, run.ID); text != "" {
-				body += "\n\n" + text
-			}
-			if _, err := p.repos(app).Comment(ctx, app.InstallationID, app.Repo, number, c.CommentID, inForjaWords(app, body)); err != nil {
-				p.Log.Warn("preview: its comment", "app", app.Name, "pull", number, "err", err)
-			}
-		}
-	}
+	p.sayCopy(ctx, app, c, M("**Kept longer:** %s asked rendimiento to keep this copy until %s.", who, next.Format(time.DateOnly)))
 	return next, nil
+}
+
+// sayCopy writes copy c's comment again as it is now: its address, extra,
+// how its tests went and what was measured.
+func (p *Platform) sayCopy(ctx context.Context, app *store.App, c copia, extra string) {
+	if c.CommentID == 0 || p.Forja == nil || app.Spec.Previews == nil {
+		return
+	}
+	run, err := p.Store.GetRun(ctx, c.Release)
+	if err != nil {
+		return
+	}
+	until := p.copyDeadline(ctx, app.ID, c.Number, c.PushedAt, app.Spec.Previews.KeepDays())
+	body := previewComment(c.Number, p.copias().URL(specOfCopy(app, c), c), run, p.Config.BaseURL, app.Name, until)
+	if extra != "" {
+		body += "\n\n" + extra
+	}
+	if row, err := p.Store.LiveCopia(ctx, app.ID, c.Number, 0); err == nil {
+		body += copyTestsSection(row)
+	}
+	if text := p.medidoSection(ctx, app, c.Number, run.ID); text != "" {
+		body += "\n\n" + text
+	}
+	if _, err := p.repos(app).Comment(ctx, app.InstallationID, app.Repo, c.Number, c.CommentID, inForjaWords(app, body)); err != nil {
+		p.Log.Warn("preview: its comment", "app", app.Name, "pull", c.Number, "err", err)
+	}
 }
 
 // copyTestsSection is the comment's section of the copy's tests from what
@@ -628,5 +669,6 @@ func (p *Platform) DeleteCopy(ctx context.Context, app *store.App, number int, w
 		return err
 	}
 	p.Log.Info("preview deleted by a person", "app", app.Name, "pull", number, "by", who)
+	p.siguiente(ctx, app)
 	return nil
 }

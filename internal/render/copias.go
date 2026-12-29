@@ -12,6 +12,9 @@ const (
 	// PreviewSecretSuffix ends the name of the app's preview variant of a
 	// secret: X-preview, beside X in the app's namespace.
 	PreviewSecretSuffix = "-preview"
+	// AnnotationDormida is on the App object of a copy that sleeps: since
+	// when. Its pods are taken away; its volumes stay.
+	AnnotationDormida = "rendimiento.ai/dormida"
 	// LabelPreviewOf is on a copy's App object: the app it copies.
 	LabelPreviewOf = "rendimiento.ai/preview-of"
 	// LabelPreviewSecret marks a Secret in a copy's namespace made from

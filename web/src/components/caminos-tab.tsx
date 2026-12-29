@@ -11,6 +11,7 @@ import { CaminosMap, Layout, type CaminosSel, type CopiaMark, type PlayState } f
 import { CaminosPasos } from "./caminos-pasos";
 import { copiaTrabaja } from "./copia-pasos";
 import { copiaAnchor, CopiasVivas, EsqCopias, goToCopia } from "./copias";
+import { despiertas } from "./copias-fila";
 import { AlDiaInformes } from "./al-dia";
 import { Retenciones } from "./retenciones";
 import { AvisoAbiertas } from "./abiertas-tab";
@@ -60,7 +61,7 @@ export function CaminosTab({ name, app }: { name: string; app?: App }) {
   // While a copy starts, is tested or measured, its steps are asked for more often.
   const [trabaja, setTrabaja] = useState(false);
   const { data: copias, error: copiasError, reload } = usePoll(() => (previews ? api.copias(name) : Promise.resolve(undefined)), [name, previews, trabaja], trabaja ? 8000 : 30000);
-  const vivas = copias?.live ?? [];
+  const vivas = despiertas(copias);
   const alguna = vivas.some(copiaTrabaja);
   useEffect(() => setTrabaja(alguna), [alguna]);
   const [vista, setVista] = useState<Vista>(leerVista);
@@ -70,7 +71,7 @@ export function CaminosTab({ name, app }: { name: string; app?: App }) {
   if (error) road = <ErrorBox error={error} />;
   else if (!data) road = <EsqBloques alturas={[420]} />;
   else if (data.main.length === 0 && data.branches.length === 0) road = <p className="muted">{t("No runs in the last two weeks yet: the road starts with the first push.")}</p>;
-  else road = vista === "mapa" || !app ? <CaminosView name={name} data={data} copias={vivas} /> : <CaminosPasos app={app} data={data} copias={vivas} onChange={otraVez} />;
+  else road = vista === "mapa" || !app ? <CaminosView name={name} data={data} copias={vivas} /> : <CaminosPasos app={app} data={data} copias={vivas} fila={copias} onChange={() => { otraVez(); reload(); }} />;
   // Roads draws two weeks: say when open branches are older than that (Ruta 263).
   const aviso = data ? <AvisoAbiertas app={name} desde={data.from} /> : null;
   return (

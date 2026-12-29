@@ -1138,7 +1138,7 @@ function AbreSolicitudes({ app, admin, any }: { app: App; admin: boolean; any: b
         {any
           ? t("Not here: this app merges any open pull request, so opening one would merge it.")
           : t("rendimiento opens it once and never merges it: that is your yes. If you close it, it is not opened again, even if the branch changes. Dependency updates are left to their own tool.")}
-        {!any && app.spec?.previews && <> {t("Each open one asks for a copy, and there are {n} at most: a new one takes the oldest one's place.", { n: app.spec.previews.max ?? 3 })}</>}
+        {!any && app.spec?.previews && <> {t("Each open one asks for a copy, and {n} are awake at most: the others wait in line.", { n: app.spec.previews.max ?? 3 })}</>}
       </span>
     </div>
   );

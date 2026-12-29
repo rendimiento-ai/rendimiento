@@ -1660,6 +1660,13 @@ body { background-image: var(--bg-image); background-attachment: fixed; min-heig
 .copias-acciones { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 4px; }
 .copias-acciones .et-boton { min-height: 44px; }
 .copias-acciones .et-menu { margin-left: auto; }
+.copias-fila { display: flex; flex-direction: column; gap: 6px; }
+.copias-fila h3, .copias-fila p { margin: 0; }
+.copias-fila ol { list-style: none; margin: 0; padding: 0 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
+.copias-fila li { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; padding: 10px 0; scroll-margin-top: 80px; }
+.copias-fila li + li { border-top: 1px solid var(--border); }
+.copias-fila li > div { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 560px) { .copias-fila li > button { grid-column: 2; justify-self: start; } }
 .copias-idas { margin: 0; overflow-wrap: anywhere; }
 .copias-secretos { overflow-wrap: anywhere; }
 .badge.copia-viva { background: color-mix(in srgb, var(--nopal) 16%, transparent); color: var(--nopal); text-decoration: none; min-height: 28px; flex: none; }

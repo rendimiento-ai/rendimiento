@@ -82,6 +82,25 @@ func TestLocalCopias(t *testing.T) {
 		t.Fatalf("after a restart: copy %q, app %q", l.Ruta("tienda-pr-7.localhost"), l.Ruta("tienda.localhost"))
 	}
 
+	// Asleep, its containers stop and stay; awake, they answer again, also
+	// when the proxy started meanwhile and did not know of them.
+	if err := l.DormirCopia(ctx, "tienda", 7); err != nil {
+		t.Fatal(err)
+	}
+	if web.running || e.containers["tienda-pr-7-postgres"].running || !e.containers["tienda-web-r1"].running {
+		t.Fatal("sleeping stopped other containers than the copy's")
+	}
+	if got, err := l.Copias(ctx, "tienda"); err != nil || len(got) != 1 {
+		t.Fatalf("a sleeping copy is still a copy: %+v %v", got, err)
+	}
+	l.Recargar(ctx, []*store.App{{Name: "tienda", Spec: sp}})
+	if err := l.DespertarCopia(ctx, &store.App{Name: "tienda", Spec: sp}, 7); err != nil {
+		t.Fatal(err)
+	}
+	if !web.running || !e.containers["tienda-pr-7-postgres"].running || l.Ruta("tienda-pr-7.localhost") != ruta || l.Ruta("tienda.localhost") != app {
+		t.Fatalf("awake: copy %q, app %q", l.Ruta("tienda-pr-7.localhost"), l.Ruta("tienda.localhost"))
+	}
+
 	if err := l.QuitarCopia(ctx, "tienda", 7); err != nil {
 		t.Fatal(err)
 	}
