@@ -9,7 +9,7 @@ import { api, dollars, session, timeAgo, type AhoraLlave, type Cola, type Encarg
 import { ErrorBox, usePoll } from "./ui";
 import { t, tn } from "../i18n";
 import { doingText } from "./cola";
-import { BarraMandar, Dificultad, EscogerApp, fichaDe, porQueNo, routeLabel } from "./encargos";
+import { BarraMandar, Dificultad, EscogerApp, fichaDe, lugarDe, porQueNo, routeLabel, tieneLugar } from "./encargos";
 import { Ficha24, Ir24 } from "../cotija/Entorno24";
 import { Cifras24, G24, Loza24, Renglon24, type Glifo24 } from "../cotija/Piezas24";
 import { primera } from "./texto";
@@ -34,7 +34,7 @@ function Revision({ e }: { e: Encargo }) {
   const dicho = primera(e.result || e.body, 170);
   return (
     <article className="decide-ruta24">
-      <div className="alto-ruta24"><strong>{t("Encargo #{n}", { n: e.id })}{e.app ? ` · ${e.app}` : ""}</strong><Ficha24 tono="warn" de="alert">{t("To review")}</Ficha24></div>
+      <div className="alto-ruta24"><strong>{t("Encargo #{n}", { n: e.id })}{tieneLugar(e) ? ` · ${lugarDe(e)}` : ""}</strong><Ficha24 tono="warn" de="alert">{t("To review")}</Ficha24></div>
       <h3>{e.title}</h3>
       {dicho && <p>{dicho}</p>}
       <div className="fila-entorno24 entre-entorno24">
@@ -61,8 +61,8 @@ function SinQuien({ list, cola, chosen, setChosen, onChange }: { list: Encargo[]
         {list.slice(0, 8).map((e) => {
           const motivo = porQueNo(e, cola);
           return (
-            <li key={e.id} className={e.app ? "" : "falta"}>
-              {e.app ? (
+            <li key={e.id} className={tieneLugar(e) ? "" : "falta"}>
+              {tieneLugar(e) ? (
                 <label className="et-escoger" title={motivo || t("Choose it")}>
                   <input type="checkbox" checked={chosen.includes(e.id)} disabled={!!motivo}
                     aria-label={motivo ? t("Encargo {n} cannot be chosen: {why}", { n: e.id, why: motivo }) : t("Choose encargo {n}", { n: e.id })}
@@ -71,12 +71,12 @@ function SinQuien({ list, cola, chosen, setChosen, onChange }: { list: Encargo[]
               ) : <span className="pu-falta" aria-hidden="true">!</span>}
               <span className="pu-texto">
                 <strong><span className="muted">#{e.id}</span> {e.title}</strong>
-                {e.app ? (
-                  <span className="pu-meta">{e.app}{e.difficulty ? <> · <Dificultad d={e.difficulty} small /> · ~{dollars(e.estimateMicros ?? 0)}</> : null}
+                {tieneLugar(e) ? (
+                  <span className="pu-meta">{lugarDe(e)}{e.difficulty ? <> · <Dificultad d={e.difficulty} small /> · ~{dollars(e.estimateMicros ?? 0)}</> : null}
                     {e.route && <> · {t(routeLabel[e.route])}</>}</span>
                 ) : <span className="pu-meta falta">{t("It does not say which app it is about")}</span>}
               </span>
-              {e.app ? (
+              {tieneLugar(e) ? (
                 <Link className="et-boton redondo" to={fichaDe(e.id)} aria-label={t("More for encargo {n}", { n: e.id })} title={t("Open it")}>⋯</Link>
               ) : app === e.id ? <EscogerApp e={e} compacto onChange={() => { setApp(undefined); onChange(); }} />
                 : <button type="button" className="et-boton" onClick={() => setApp(e.id)}>{t("Choose app")}</button>}
@@ -122,7 +122,7 @@ export function Pregunta({ e, onDone }: { e: Encargo; onDone: (msg: string) => v
         <Loza24 de="bot" color="anil" />
         <span className="pu-texto">
           <strong id={`pu-pregunta-${e.id}`}>{t("The agent asks you · encargo #{n}", { n: e.id })}</strong>
-          <span>{e.title}{e.app ? ` · ${e.app}` : ""} · {timeAgo(q.askedAt)} · {t("it stopped to wait, spending nothing")}</span>
+          <span>{e.title}{tieneLugar(e) ? ` · ${lugarDe(e)}` : ""} · {timeAgo(q.askedAt)} · {t("it stopped to wait, spending nothing")}</span>
         </span>
       </div>
       <p className="pu-pregunta-texto">{q.question}</p>

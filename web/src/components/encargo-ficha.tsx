@@ -3,7 +3,7 @@
 // step: the same actions as its card on the list, what the agent asks, and the comments.
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { api, ApiError, timeAgo, type Cola, type Encargo, type EncargoLog } from "../api";
+import { api, ApiError, session, timeAgo, type Cola, type Encargo, type EncargoLog } from "../api";
 import { Ir24, Panel24, Pliegue24, type Tono } from "../cotija/Entorno24";
 import { Cronica24, Renglon24, Volver24, type Glifo24 } from "../cotija/Piezas24";
 import { branchURL, newPullURL, pullURL } from "../forja";
@@ -14,10 +14,11 @@ import { ChoquesFila } from "./choques";
 import { ColaLinea } from "./cola-integra";
 import { doingText } from "./cola";
 import { Comentarios, porTrabajo } from "./comentarios";
-import { AccionesEncargo, BarraMandar, costoDe, Dificultad, Escoger, EscogerApp, eventLabel, PorQueCuesta, routeLabel } from "./encargos";
+import { AccionesEncargo, BarraMandar, costoDe, Dificultad, Escoger, EscogerApp, eventLabel, lugarDe, PorQueCuesta, routeLabel, tieneLugar } from "./encargos";
 import { EsqTarjetas } from "./esqueleto";
 import { permisoName, usoKind } from "./permisos";
 import { Pregunta } from "./portada";
+import { FaltaRepoInfra } from "./repo-infra";
 import { TextoConFormato } from "./texto";
 import { ErrorBox, usePoll } from "./ui";
 import { ejecucionDe, EstadoEncargo } from "./vista-encargos";
@@ -51,11 +52,11 @@ function Evidencia({ e, cola, onChange }: { e: Encargo; cola?: Cola; onChange: (
   const ejecucion = ejecucionDe(e, cola);
   const estado = d?.merged ? t("merged") : d?.open ? t("open, not merged yet") : d?.pull && d.known ? t("closed without merging") : "";
   const links = e.links.filter((l) => !(d?.pull && l === pullURL(d, d.pull)) && !(d && l === branchURL(d, d.branch)));
-  const algo = !!d?.branch || !!fuera?.rama || !!(ejecucion && e.app) || links.length > 0;
+  const algo = !!d?.branch || !!(fuera?.rama && e.app) || !!(ejecucion && e.app) || links.length > 0;
   return (
     <Panel24 titulo={t("Evidence")} id="ficha-evidencia">
       {d?.branch && <Renglon24 a={branchURL(d, d.branch)} de="branch" titulo={d.branch} sub={t("The branch of its work")} />}
-      {!d?.branch && fuera?.rama && <Renglon24 a={`/apps/${e.app}`} de="branch" titulo={fuera.rama} sub={t("The branch of its work")} />}
+      {!d?.branch && fuera?.rama && e.app && <Renglon24 a={`/apps/${e.app}`} de="branch" titulo={fuera.rama} sub={t("The branch of its work")} />}
       {d?.pull && <Renglon24 a={pullURL(d, d.pull)} de="mezcla" titulo={t("Pull request #{n}", { n: d.pull })} sub={estado} />}
       {d?.branch && !d.pull && d.known && <Renglon24 a={newPullURL(d, d.branch)} de="mezcla" titulo={t("Open the pull request")} sub={t("no pull request yet")} />}
       {ejecucion && e.app && <Renglon24 a={`/apps/${e.app}/runs/${ejecucion}`} de="activity" titulo={t("Run #{n}", { n: ejecucion })}
@@ -88,7 +89,7 @@ export function FichaEncargo({ id, cola, onCola }: { id: number; cola?: Cola; on
       {e && (
         <>
           <section className="panel-entorno24 resumen-ruta24">
-            <small>{t("Encargo #{n}", { n: e.id })}{e.app ? <> · <Link to={`/apps/${e.app}`}>{e.app}</Link></> : ` · ${t("No app")}`}</small>
+            <small>{t("Encargo #{n}", { n: e.id })}{e.app ? <> · <Link to={`/apps/${e.app}`}>{e.app}</Link></> : ` · ${lugarDe(e) || t("No app")}`}</small>
             <h2>{e.title}</h2>
             {e.status === "taken" || e.status === "waiting" ? <p>{cola?.fuera?.find((w) => w.id === e.id)?.ultimoAvance?.note ?? doingText(e)}</p>
               : e.result ? <TextoConFormato text={e.result} /> : e.comment ? <p><strong>{t("Sent back:")}</strong> {e.comment}</p> : null}
@@ -115,8 +116,9 @@ export function FichaEncargo({ id, cola, onCola }: { id: number; cola?: Cola; on
               <Panel24 titulo={t("Next step")} id="ficha-paso">
                 {e.status === "asking" && e.question && <Pregunta e={e} onDone={(msg) => { setDicho(msg); reload(); }} />}
                 <div className="caja-ruta24 paso-ruta24">
-                  {e.status === "pending" && !e.app && <EscogerApp e={e} onChange={reload} />}
-                  {e.status === "pending" && e.app && <div className="escoge-ruta24"><Escoger e={e} cola={cola} chosen={escogido} onChoose={setEscogido} /> <span className="small">{t("Choose it, to send it from the bar below")}</span></div>}
+                  {e.status === "pending" && !tieneLugar(e) && <EscogerApp e={e} onChange={reload} />}
+                  {e.status === "pending" && e.infra && session.role === "admin" && cola && !cola.infraRepo && <FaltaRepoInfra />}
+                  {e.status === "pending" && tieneLugar(e) && <div className="escoge-ruta24"><Escoger e={e} cola={cola} chosen={escogido} onChoose={setEscogido} /> <span className="small">{t("Choose it, to send it from the bar below")}</span></div>}
                   <AccionesEncargo e={e} cola={cola} onChange={reload} />
                   {e.app && e.status === "delivered" && <Ir24 a={`/apps/${e.app}/mesa`}>{t("See what is ready in {app}", { app: e.app })}</Ir24>}
                 </div>

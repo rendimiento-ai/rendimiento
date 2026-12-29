@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"net/http"
 	"slices"
 	"strings"
@@ -187,6 +188,9 @@ type Cola struct {
 	Fuera      []store.EncargoTrabajo `json:"fuera"`
 	SpentToday int64                  `json:"spentTodayMicros"`
 	CapMicros  int64                  `json:"capMicros"`
+	// InfraRepo is the repository the encargos about the infrastructure are
+	// done in ("": nobody chose one, so they cannot be sent).
+	InfraRepo string `json:"infraRepo,omitempty"`
 }
 
 // cola answers the coding agent's queue (?hoy= as for portada).
@@ -231,8 +235,13 @@ func (s *Server) cola(w http.ResponseWriter, r *http.Request, _ string) {
 		httpError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	infra, err := s.Store.InfraRepoOf(ctx, org)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		httpError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
 	writeJSON(w, Cola{Mode: set.CodeAgent, Concurrency: max(set.CodeConcurrency, 1), Now: seen(now), Next: seen(next),
-		Delivered: seen(delivered), Returned: seen(returned), Fuera: seenTrabajo(acc, fuera), SpentToday: spent, CapMicros: set.CapMicros})
+		Delivered: seen(delivered), Returned: seen(returned), Fuera: seenTrabajo(acc, fuera), SpentToday: spent, CapMicros: set.CapMicros, InfraRepo: infra.Repo})
 }
 
 // seenTrabajo leaves out the work on apps the person does not enter.
@@ -263,7 +272,7 @@ func (s *Server) reorderCola(w http.ResponseWriter, r *http.Request, login strin
 	ids := in.IDs[:0:0]
 	for _, id := range in.IDs {
 		e, err := s.Store.Encargo(r.Context(), id)
-		if err != nil || e.OrgID != orgOf(r) || !s.mayActOn(r, e.App) {
+		if err != nil || e.OrgID != orgOf(r) || !s.mayActOn(r, e.App) || (e.Infra && !mayInfra(r)) {
 			continue
 		}
 		ids = append(ids, id)
@@ -296,11 +305,29 @@ func (s *Server) setEncargoApp(w http.ResponseWriter, r *http.Request, login str
 	}
 	var in struct {
 		App string `json:"app"`
+		// Infra, instead of an app: it is about the infrastructure.
+		Infra bool `json:"infra"`
 	}
 	if !readJSON(w, r, &in) {
 		return
 	}
 	in.App = strings.TrimSpace(in.App)
+	if in.Infra {
+		if in.App != "" {
+			httpError(w, http.StatusBadRequest, "say an app or the infrastructure, not both")
+			return
+		}
+		if !mayInfra(r) {
+			httpError(w, http.StatusForbidden, "your role here does not allow this; ask an administrator")
+			return
+		}
+		e, err := s.Store.SetEncargoInfra(r.Context(), id, login)
+		if err == nil {
+			s.Log.Info("encargo said to be about the infrastructure", "id", id, "by", login)
+		}
+		s.encargoAnswer(w, e, err)
+		return
+	}
 	a, err := s.Store.GetApp(r.Context(), in.App)
 	if in.App == "" || err != nil || a.OrgID != orgOf(r) || accessOf(r).Role(a) == "" {
 		httpError(w, http.StatusBadRequest, "no such app: "+in.App)

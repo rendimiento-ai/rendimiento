@@ -1,6 +1,7 @@
 import { request } from "./cliente";
 import type { Org } from "./acceso";
 import type { AutoEncargo, EncargoStatus } from "./encargos";
+import type { Forja } from "./forjas";
 import type { PlaticaIA } from "./ruta";
 
 // ---- el ayudante: a person's conversation with rendimiento's helper (api.AyudanteView) ----
@@ -364,7 +365,13 @@ export const leccionesApi = {
   estado: (id: number, estado: "confirmada" | "pausada" | "descartada") => request<Leccion>("POST", `/api/lecciones/${id}/estado`, { estado }),
 };
 
+/** The repository the encargos about the infrastructure are done in (store.InfraRepo); repo is "" when nobody chose one. */
+export interface InfraRepo { repo: string; forja: Forja; installation: number; defaultBranch: string; updatedBy: string; updatedAt: string }
+
 export default {
+  infraRepo: () => request<InfraRepo>("GET", "/api/ia/repo-infra"),
+  /** Without one, the choice is taken back. */
+  saveInfraRepo: (r?: Pick<InfraRepo, "repo" | "forja" | "installation" | "defaultBranch">) => request<InfraRepo>("PUT", "/api/ia/repo-infra", r ?? { repo: "" }),
   ia: () => request<IAView>("GET", "/api/ia"),
   iaCuentas: (days: number) => request<CuentasView>("GET", `/api/ia/cuentas?days=${days}`),
   diagnosis: (run: number, lang?: string) => request<Diagnosis>("GET", `/api/runs/${run}/diagnosis${lang ? `?lang=${lang}` : ""}`),

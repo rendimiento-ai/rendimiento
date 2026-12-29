@@ -190,7 +190,11 @@ func askVersion(t ia.Tool, perm string) ia.Tool {
 // some is off.
 func (j *job) permRule() string {
 	var off, ask []string
-	for _, perm := range []string{store.PermPlatformRead, store.PermInfraRead, store.PermSandbox, store.PermCopiesRead, store.PermEffects} {
+	perms := []string{store.PermPlatformRead, store.PermInfraRead, store.PermSandbox, store.PermCopiesRead, store.PermEffects}
+	if j.e.Infra { // the rest are about an app
+		perms = []string{store.PermSandbox}
+	}
+	for _, perm := range perms {
 		switch j.modo(perm) {
 		case store.ModoOff:
 			off = append(off, permName[perm])
@@ -438,7 +442,7 @@ func (j *job) bitacora(ctx context.Context, accion, perm, tool, que string) {
 
 // infraOffered says whether a tool of infraTools can be offered at all.
 func (j *job) infraOffered(name string) bool {
-	if j.c.Infra == nil {
+	if j.c.Infra == nil || j.e.Infra { // they are about an app
 		return false
 	}
 	if name == "remake_copy" {

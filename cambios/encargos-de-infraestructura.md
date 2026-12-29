@@ -1,0 +1,3 @@
+- **Encargos:** one that is of no app can say it is about the **infrastructure**, where its app is chosen (administrators only). The coding agent does it in the infrastructure's repository, on a branch of its own, and hands over the link; nothing tests that branch and nothing is applied, and the delivery says so. It only does the ones a person sends it, whatever its mode.
+- **AI:** in the coding agent's settings, **The infrastructure's repository** chooses where those encargos are done. Until there is one they can only be left to your own agent. A key limited to some apps does not see them.
+- **Database:** migration `20261229T2151_encargos_infra` adds the column `encargos.infra` and the table `infra_repos` (only adds).

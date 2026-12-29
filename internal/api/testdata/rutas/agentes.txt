@@ -17,6 +17,8 @@ PUT /api/ia/local platform admin
 POST /api/ia/local/probe platform admin
 GET /api/ia/orgs platform admin
 PUT /api/ia/orgs/{id}/allowance platform admin
+GET /api/ia/repo-infra org guest
+PUT /api/ia/repo-infra org admin
 POST /api/ia/test org collaborator
 GET /api/lecciones org guest
 POST /api/lecciones org collaborator

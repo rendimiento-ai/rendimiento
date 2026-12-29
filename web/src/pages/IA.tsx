@@ -13,6 +13,7 @@ import { TopePlatica } from "../components/platica";
 import { DibujoIA, Plaza, usePuestos } from "../components/ia-plaza";
 import { blocked, ModeloDelAgente, modelOf } from "../components/ia-ficha";
 import { AlDiaTarjeta } from "../components/al-dia";
+import { RepoInfra } from "../components/repo-infra";
 import { ReglasPermisos } from "../components/permisos-reglas";
 import { iconos } from "../cotija/Arte";
 import { Encabezado24 } from "../cotija/Metricas24";
@@ -509,6 +510,7 @@ export function Settings({ v, onSaved, parte }: { v: IAView; onSaved: () => void
             </label>
           </div>}
         </fieldset>
+        <RepoInfra />
         <div className="stack" style={{ gap: 4 }}>
           <div className="row between">
             <strong>{t("Run commands in a sandbox")}</strong>

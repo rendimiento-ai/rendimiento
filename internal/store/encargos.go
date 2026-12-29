@@ -27,10 +27,13 @@ var ErrEncargoState = errors.New("the encargo is not in a state that allows this
 
 // Encargo is work asked of agents.
 type Encargo struct {
-	ID         int64    `json:"id"`
-	Title      string   `json:"title"`
-	Body       string   `json:"body"`
-	App        string   `json:"app,omitempty"`
+	ID    int64  `json:"id"`
+	Title string `json:"title"`
+	Body  string `json:"body"`
+	App   string `json:"app,omitempty"`
+	// Infra: it is about the infrastructure, of no app (App is ""): done in
+	// the organization's infrastructure repository (InfraRepo).
+	Infra      bool     `json:"infra,omitempty"`
 	RunID      *int64   `json:"runId,omitempty"`
 	Status     string   `json:"status"`
 	CreatedBy  string   `json:"createdBy"`
@@ -107,7 +110,7 @@ const encargoCols = `e.id, e.title, e.body, e.app, e.run_id, e.status, e.created
 	` + openQuestionCol + `,
 	e.status = 'pending' AND COALESCE((SELECT gl.what FROM encargo_log gl WHERE gl.encargo_id = e.id
 		AND gl.what IN ('taken', 'released', 'returned', 'sent', 'routed', 'app') ORDER BY gl.id DESC LIMIT 1), '') = 'released',
-	e.categoria,
+	e.categoria, e.infra,
 	` + frasesCol
 
 const encargoFrom = ` FROM encargos e LEFT JOIN agent_keys k ON k.id = e.key_id`
@@ -117,7 +120,7 @@ const encargoFrom = ` FROM encargos e LEFT JOIN agent_keys k ON k.id = e.key_id`
 func encargoFields(e *Encargo, more ...any) []any {
 	return append([]any{&e.ID, &e.Title, &e.Body, &e.App, &e.RunID, &e.Status, &e.CreatedBy, &e.ByAgent, &e.KeyID, &e.KeyName,
 		&e.CargoID, &e.WaitingRun, &e.Result, &e.Links, &e.Comment, &e.CreatedAt, &e.UpdatedAt, &e.OrgID,
-		&e.Difficulty, &e.EstimateMicros, &e.EstimateReason, &e.Route, &e.DoNow, &e.SpentMicros, &e.QueuePos, &e.Doing, &e.StopAsked, &e.RouteChosen, &e.RunBranch, &e.Question, &e.GivenBack, &e.Categoria, &e.Acceptance}, more...)
+		&e.Difficulty, &e.EstimateMicros, &e.EstimateReason, &e.Route, &e.DoNow, &e.SpentMicros, &e.QueuePos, &e.Doing, &e.StopAsked, &e.RouteChosen, &e.RunBranch, &e.Question, &e.GivenBack, &e.Categoria, &e.Infra, &e.Acceptance}, more...)
 }
 
 func scanEncargo(row pgx.Row) (Encargo, error) {
@@ -137,8 +140,8 @@ func (s *Store) CreateEncargo(ctx context.Context, e Encargo) (Encargo, error) {
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	var id int64
-	if err := tx.QueryRow(ctx, `INSERT INTO encargos (title, body, app, run_id, created_by, by_agent, org_id, categoria) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-		e.Title, e.Body, e.App, e.RunID, e.CreatedBy, e.ByAgent, orgOr(e.OrgID), e.Categoria).Scan(&id); err != nil {
+	if err := tx.QueryRow(ctx, `INSERT INTO encargos (title, body, app, run_id, created_by, by_agent, org_id, categoria, infra) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+		e.Title, e.Body, e.App, e.RunID, e.CreatedBy, e.ByAgent, orgOr(e.OrgID), e.Categoria, e.Infra && e.App == "").Scan(&id); err != nil {
 		return e, err
 	}
 	if texts := e.frases(); len(texts) > 0 {
@@ -361,12 +364,15 @@ func (s *Store) ReestimateEncargo(ctx context.Context, id int64, who string) (En
 // one a person sent it, or, where the organization lets it, a cheap one
 // (route platform): in system mode only those about a run (fixing a
 // failed run, resolving a conflict: rendimiento opens them, by itself or
-// with a run page's button), in auto mode every one. coderOrder is the
+// with a run page's button), in auto mode every one. One about the
+// infrastructure only when a person sent it, whatever the mode, and there is
+// a repository to do it in. coderOrder is the
 // queue's order: a fix of a vulnerability first (the security agent's,
 // encargo 170: before any other update), then as a person ordered it,
 // then the ones sent, the oldest first.
 const (
-	coderWhere = `e.status = 'pending' AND e.app <> '' AND a.code_agent <> 'off'
+	coderWhere = `e.status = 'pending' AND a.code_agent <> 'off'
+			AND (e.app <> '' OR (e.infra AND e.do_now AND EXISTS (SELECT 1 FROM infra_repos ir WHERE ir.org_id = e.org_id)))
 			AND (e.do_now OR (e.route = 'platform' AND (a.code_agent = 'auto' OR (a.code_agent = 'system' AND e.run_id IS NOT NULL))))`
 	coderOrder = `EXISTS (SELECT 1 FROM seguridad_apps sa WHERE sa.encargo_id = e.id) DESC, e.queue_pos NULLS LAST, e.do_now DESC, e.id`
 )
@@ -445,7 +451,8 @@ func (s *Store) DoEncargosTold(ctx context.Context, orgID int64, ids []int64, no
 	n := 0
 	for _, id := range ids {
 		_, err := s.change(ctx, id, who, "sent", "", `UPDATE encargos SET do_now = true, route = 'platform', updated_at = now()
-			WHERE id = $1 AND org_id = $2 AND status = 'pending' AND app <> '' AND NOT do_now`, id, orgOr(orgID))
+			WHERE id = $1 AND org_id = $2 AND status = 'pending' AND NOT do_now
+				AND (app <> '' OR (infra AND EXISTS (SELECT 1 FROM infra_repos ir WHERE ir.org_id = $2)))`, id, orgOr(orgID))
 		if errors.Is(err, ErrEncargoState) || errors.Is(err, ErrNotFound) {
 			continue
 		}

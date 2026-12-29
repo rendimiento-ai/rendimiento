@@ -192,7 +192,7 @@ func (c *Coder) Run(ctx context.Context) {
 			}
 			picked := Pick(cands, c.running)
 			for _, e := range picked {
-				c.running[e.ID] = Slot{Org: e.OrgID, App: e.App}
+				c.running[e.ID] = Slot{Org: e.OrgID, App: e.App, Infra: e.Infra}
 			}
 			c.mu.Unlock()
 			for _, e := range picked {
@@ -226,10 +226,12 @@ func (c *Coder) Run(ctx context.Context) {
 	}
 }
 
-// Slot is an encargo the coding agent does: its organization and app.
+// Slot is an encargo the coding agent does: its organization and app, or
+// that it is about the infrastructure, which is of no app.
 type Slot struct {
-	Org int64
-	App string
+	Org   int64
+	App   string
+	Infra bool
 }
 
 // Pick chooses which candidates to start now, given the ones running (by
@@ -237,8 +239,8 @@ type Slot struct {
 // than its organization lets it at once (1 to store.MaxCodeConcurrency),
 // and never an encargo of an app it already does one of, in the same
 // organization: two branches of one repository at once would step on each
-// other's runs. A candidate whose app is busy waits; the next one, of
-// another app, may go first.
+// other's runs (the infrastructure counts as one more app). A candidate
+// whose app is busy waits; the next one, of another app, may go first.
 func Pick(cands []store.CoderCandidate, running map[int64]Slot) []store.Encargo {
 	inFlight := map[int64]int{}
 	busy := map[Slot]bool{}
@@ -249,8 +251,8 @@ func Pick(cands []store.CoderCandidate, running map[int64]Slot) []store.Encargo 
 	var out []store.Encargo
 	for _, c := range cands {
 		n := min(max(c.Concurrency, 1), store.MaxCodeConcurrency)
-		s := Slot{Org: c.OrgID, App: c.App}
-		if _, ok := running[c.ID]; ok || c.App == "" || inFlight[c.OrgID] >= n || busy[s] {
+		s := Slot{Org: c.OrgID, App: c.App, Infra: c.Infra}
+		if _, ok := running[c.ID]; ok || (c.App == "" && !c.Infra) || inFlight[c.OrgID] >= n || busy[s] {
 			continue
 		}
 		out = append(out, c.Encargo)
@@ -464,9 +466,9 @@ func (j *job) giveBack(ctx context.Context, why string) {
 // gives up, or runs out of turns or budget.
 func (j *job) work(ctx context.Context) error {
 	c := j.c
-	app, err := c.Store.GetApp(ctx, j.e.App)
-	if err != nil || app.OrgID != j.e.OrgID {
-		return fmt.Errorf("no app %q", j.e.App)
+	app, err := c.repoDe(ctx, j.e)
+	if err != nil {
+		return err
 	}
 	if app.DatosLocales() {
 		// The coding agent thinks with a model outside, which uses tools;
@@ -517,7 +519,7 @@ func (j *job) work(ctx context.Context) error {
 	if j.files, err = c.Repos.Files(ctx, app.InstallationID, app.Repo, j.branch, maxFileSize); err != nil {
 		return err
 	}
-	if c.Fixes != nil {
+	if c.Fixes != nil && !j.e.Infra {
 		if fixes, err := c.Fixes.Declared(ctx, app); err == nil {
 			j.fixes = fixes
 		}
@@ -562,7 +564,11 @@ func (j *job) work(ctx context.Context) error {
 			if nudged++; nudged > 2 {
 				return errors.New(c.say("el modelo dejó de usar sus herramientas", "the model stopped using its tools"))
 			}
-			turns = append(turns, ia.UserText("Keep going with your tools. When the run passed, call deliver; if you cannot finish, call give_up."))
+			keep := "Keep going with your tools. When the run passed, call deliver; if you cannot finish, call give_up."
+			if j.e.Infra {
+				keep = "Keep going with your tools. When your change is committed, call deliver; if you cannot finish, call give_up."
+			}
+			turns = append(turns, ia.UserText(keep))
 			continue
 		}
 		var results []ia.ToolResult
@@ -617,8 +623,12 @@ func (j *job) commitLeft(ctx context.Context) string {
 // own instructions for agents.
 func (j *job) brief() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Encargo %d: %s\n\nApp: %s (repository %s, default branch %s). You work on branch %s, made from %s.\n",
-		j.e.ID, j.e.Title, j.app.Name, j.app.Repo, j.app.DefaultBranch, j.branch, j.from)
+	what := "App: " + j.app.Name
+	if j.e.Infra {
+		what = "It is about the infrastructure, of no app"
+	}
+	fmt.Fprintf(&b, "Encargo %d: %s\n\n%s (repository %s, default branch %s). You work on branch %s, made from %s.\n",
+		j.e.ID, j.e.Title, what, j.app.Repo, j.app.DefaultBranch, j.branch, j.from)
 	switch {
 	case j.same:
 		fmt.Fprintf(&b, "That is the branch of run #%d: you commit on it directly, and its pull request is what gets merged. If it conflicts with %s, call merge_default_branch first.\n", *j.e.RunID, j.app.DefaultBranch)
@@ -670,6 +680,9 @@ func (j *job) fixList() string {
 // with them in its description.
 func (j *job) tools() []ia.Tool {
 	tools := j.gateTools(append(j.withTerminal(coderTools), j.moreTools()...))
+	if j.e.Infra {
+		return j.toolsInfra(tools)
+	}
 	if len(j.fixes) == 0 {
 		return tools
 	}
@@ -712,6 +725,9 @@ func (j *job) system() string {
 	lang := "English"
 	if j.c.Lang == "es" {
 		lang = "Mexican Spanish, using usted"
+	}
+	if j.e.Infra {
+		return j.systemInfra(lang)
 	}
 	return fmt.Sprintf(`You are rendimiento's coding agent. rendimiento is a platform that builds, tests and deploys apps. A person asked for an encargo (a piece of work) on one app, and you do it on your own branch of the app's repository, through tools: you read and change files, then commit and the platform's CI tests your branch.
 
@@ -768,9 +784,23 @@ func schema(props map[string]any, required ...string) map[string]any {
 func str(d string) map[string]any { return map[string]any{"type": "string", "description": d} }
 func num(d string) map[string]any { return map[string]any{"type": "integer", "description": d} }
 
-// tool runs one tool call, if its permission lets it (gate): its answer,
-// and whether it is an error. A use of a permission is kept (noteUse).
+// tool runs one tool call: its answer, naming the tools the job has, and
+// whether it is an error.
 func (j *job) tool(ctx context.Context, call ia.ToolCall) (string, bool) {
+	out, isErr := j.toolGated(ctx, call)
+	switch call.Name {
+	case "read_file", "search", "list_files": // the repository's own words
+	default:
+		if j.e.Infra {
+			out = sinPruebas(out)
+		}
+	}
+	return out, isErr
+}
+
+// toolGated runs one tool call, if its permission lets it (gate). A use of a
+// permission is kept (noteUse).
+func (j *job) toolGated(ctx context.Context, call ia.ToolCall) (string, bool) {
 	perm, gated := toolPerm[call.Name]
 	if !gated {
 		return j.runTool(ctx, call)
@@ -857,7 +887,13 @@ func (j *job) runTool(ctx context.Context, call ia.ToolCall) (string, bool) {
 		return j.runFix(ctx, in.Name)
 	case "run":
 		return j.run(ctx, call.Input)
-	case "commit_and_test":
+	case "commit_and_test", "commit":
+		if j.e.Infra {
+			return j.commitInfra(ctx, in.Message)
+		}
+		if call.Name == "commit" {
+			break
+		}
 		return j.commitAndTest(ctx, in.Message)
 	case "deliver":
 		if out := j.dejarAMano(ctx, call.Input); out != "" {
@@ -1362,17 +1398,24 @@ func (j *job) deliver(ctx context.Context, summary string) (string, bool) {
 	if len(j.changed) > 0 || len(j.removed) > 0 {
 		return "you have changes not committed; commit_and_test them first", true
 	}
-	if j.lastRun == nil || j.lastRun.Status != store.RunSucceeded {
+	if j.e.Infra {
+		if why := j.listoInfra(ctx); why != "" {
+			return why, true
+		}
+	} else if j.lastRun == nil || j.lastRun.Status != store.RunSucceeded {
 		return "the latest commit has no passing run yet; commit_and_test first", true
 	}
 	result := strings.TrimSpace(summary) + "\n\n" + c.say("Gastó %s (estimado: %s).", "Spent %s (estimated: %s).", ia.Dollars(j.spent), ia.Dollars(j.budget/2))
+	if j.e.Infra {
+		result += "\n\n" + j.avisoInfra()
+	}
 	// The pull request goes into the branch it was made from.
 	into := ""
 	if j.from != j.app.DefaultBranch && !j.same {
 		into = j.from
 	}
 	links := []string{forja.NewPullURL(j.app.ForjaOf(), j.app.Repo, into, j.branch)}
-	if c.BaseURL != "" {
+	if c.BaseURL != "" && !j.e.Infra {
 		links = append(links, fmt.Sprintf("%s/apps/%s/runs/%d", strings.TrimRight(c.BaseURL, "/"), j.app.Name, j.lastRun.ID))
 	}
 	if c.AlEntregar != nil {

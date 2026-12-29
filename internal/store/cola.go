@@ -80,7 +80,7 @@ func (s *Store) ReorderQueue(ctx context.Context, orgID int64, ids []int64) (int
 // was asked without one): the estimator rates it again, knowing the app,
 // unless a person chose who does it.
 func (s *Store) SetEncargoApp(ctx context.Context, id int64, who, app string) (Encargo, error) {
-	return s.change(ctx, id, who, "app", app, `UPDATE encargos SET app = $2, difficulty = NULL, estimate_micros = NULL, estimate_reason = '', estimated_at = NULL,
+	return s.change(ctx, id, who, "app", app, `UPDATE encargos SET app = $2, infra = false, difficulty = NULL, estimate_micros = NULL, estimate_reason = '', estimated_at = NULL,
 		route = CASE WHEN EXISTS (SELECT 1 FROM encargo_log WHERE encargo_id = $1 AND what = 'routed') THEN route ELSE '' END, updated_at = now()
 		WHERE id = $1 AND status = 'pending' AND key_id IS NULL`, id, app)
 }

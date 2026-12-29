@@ -16,7 +16,7 @@ import { ElegirCategoria, FiltroCategorias, pasaCategoria, type FiltroCategoria 
 import { ColaLinea } from "./cola-integra";
 import { porTrabajo } from "./comentarios";
 import { apagado } from "./conexion-aviso";
-import { BarraMandar, difficultyColor, EncargoCard, enFila, Escoger, EscogerApp, fichaDe, porQueNo, suma, useApps } from "./encargos";
+import { BarraMandar, difficultyColor, EncargoCard, enFila, Escoger, EscogerApp, fichaDe, INFRA, lugarDe, OpcionInfra, porQueNo, suma, tieneLugar, useApps } from "./encargos";
 import { EsqTarjetas } from "./esqueleto";
 import { primera } from "./texto";
 import { ErrorBox, usePoll } from "./ui";
@@ -36,11 +36,12 @@ function NuevoEncargo({ onCreated, onClose }: { onCreated: () => void; onClose: 
   const apps = useApps();
   const conexion = useConexion();
   const later = app === "-";
+  const infra = app === INFRA;
   return (
     <form className="panel-entorno24 stack nuevo-encargo" onSubmit={(ev) => {
       ev.preventDefault();
       setBusy(true); setErr(undefined);
-      api.createEncargo({ title: title.trim(), body, app: later ? undefined : app, categoria, acceptance: frases.map((f) => f.trim()).filter(Boolean) }).then(() => {
+      api.createEncargo({ title: title.trim(), body, app: later || infra ? undefined : app, infra: infra || undefined, categoria, acceptance: frases.map((f) => f.trim()).filter(Boolean) }).then(() => {
         setBusy(false); setTitle(""); setBody(""); setApp(""); setCategoria(""); setFrases([]); onCreated();
       }, (e) => { setBusy(false); setErr(e); });
     }}>
@@ -51,9 +52,11 @@ function NuevoEncargo({ onCreated, onClose }: { onCreated: () => void; onClose: 
         <select className="et-select" value={app} required onChange={(e) => setApp(e.target.value)}>
           <option value="">{t("Choose one…")}</option>
           {apps.map((a) => <option key={a.name} value={a.name}>{a.name}</option>)}
+          <OpcionInfra />
           <option value="-">{t("I do not know yet; I choose it later")}</option>
         </select>
         {later && <span className="small muted">{t("Without its app, the coding agent cannot take it; choose it later on its card.")}</span>}
+        {infra && <span className="small muted">{t("It is done in the infrastructure's repository, on a branch that nothing tests; you review it and apply it.")}</span>}
       </label>
       <label className="field"><span>{t("Detail")}</span>
         <textarea rows={3} value={body} onChange={(e) => setBody(e.target.value)} placeholder={t("What you know and where to look.")} />
@@ -164,11 +167,11 @@ function Tarjeta({ e, cola, chosen, onChoose, onChange }: { e: Encargo; cola?: C
         onChange={(c) => api.setEncargoCategoria(e.id, c).then(onChange, onChange)} />
       {choca ? <p className="choca-ruta24"><G24 de="alert" />{t("It conflicts with another branch")}</p> : null}
       {e.app && e.delivery?.cola && <ColaLinea app={e.app} branch="main" c={e.delivery.cola} />}
-      {e.app ? (
-        <div className="quien-ruta24"><b>{e.app}</b>{e.keyName || t("Nobody has it")}{ejecucion ? ` · ${t("Run #{n}", { n: ejecucion })}` : ""}</div>
+      {tieneLugar(e) ? (
+        <div className="quien-ruta24"><b>{lugarDe(e)}</b>{e.keyName || t("Nobody has it")}{ejecucion ? ` · ${t("Run #{n}", { n: ejecucion })}` : ""}</div>
       ) : <EscogerApp e={e} compacto onChange={onChange} />}
       <div className="pie-ruta24">
-        {e.status === "pending" && e.app && <Escoger e={e} cola={cola} chosen={chosen} onChoose={onChoose} />}
+        {e.status === "pending" && tieneLugar(e) && <Escoger e={e} cola={cola} chosen={chosen} onChoose={onChoose} />}
         <small>{e.difficulty ? `${e.difficulty}/10 · ~${dollars(e.estimateMicros ?? 0)}` : e.estimateReason ? t("No estimate") : t("Estimating…")}</small>
         <Link className="abre-ruta24" to={fichaDe(e.id)} aria-label={t("Open encargo {n}", { n: e.id })}>{t("Open card")} <span aria-hidden="true">→</span></Link>
       </div>
@@ -207,7 +210,7 @@ export function Encargos({ cola, onCola }: { cola?: Cola; onCola: () => void }) 
   const [categoria, setCategoria] = useState<FiltroCategoria>("");
   const todos = (data ?? []).slice(0, limite);
   const unicos = (xs: (string | undefined)[]) => [...new Set(xs.filter((x): x is string => !!x))].sort();
-  const list = todos.filter((e) => halla(e, q, cola) && (!app || e.app === app) && (!agente || (agente === "-" ? !e.keyName : e.keyName === agente)) && pasaCategoria(categoria, e.categoria));
+  const list = todos.filter((e) => halla(e, q, cola) && (!app || (app === INFRA ? !!e.infra : e.app === app)) && (!agente || (agente === "-" ? !e.keyName : e.keyName === agente)) && pasaCategoria(categoria, e.categoria));
   const filtrado = list.length < todos.length;
   const chosenList = todos.filter((e) => chosen.includes(e.id));
   const choosable = list.filter((e) => e.status === "pending" && !porQueNo(e, cola));
@@ -237,6 +240,7 @@ export function Encargos({ cola, onCola }: { cola?: Cola; onCola: () => void }) 
         <Busca24 valor={q} poner={setQ} pista={t("Number, title or run")} nombre={t("Search the encargos")} />
         <select aria-label={t("App")} value={app} onChange={(e) => setApp(e.target.value)}>
           <option value="">{t("Every app")}</option>
+          {todos.some((e) => e.infra) && <option value={INFRA}>{t("Infrastructure")}</option>}
           {unicos(todos.map((e) => e.app)).map((x) => <option key={x}>{x}</option>)}
         </select>
         <select aria-label={t("Agent")} value={agente} onChange={(e) => setAgente(e.target.value)}>

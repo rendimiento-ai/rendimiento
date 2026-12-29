@@ -73,7 +73,7 @@ func (s *Server) addComentarioTools(srv herramientas, write bool) {
 // visible reports whether the key may see a comment: its organization's,
 // and of an app it may see.
 func visible(c store.Comentario, k store.AgentKey) bool {
-	return c.OrgID == k.OrgID && (c.App == "" || k.AllowsApp(c.App))
+	return c.OrgID == k.OrgID && k.AllowsComentario(c)
 }
 
 // comentariosLeer (comentarios_leer) is the thread of a cargo or an encargo.

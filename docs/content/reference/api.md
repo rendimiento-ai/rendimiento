@@ -117,6 +117,8 @@ Each area registers its routes in `internal/api/rutas_<area>.go`, and `Server.Ha
 | PUT | `/api/ia/agentes` | the model each of the platform's agents uses (`agentes`: by agent, `local`, `own` or `platform`; one left out follows the organization's); administrators |
 | GET | `/api/ia` | the organization's AI: provider, model, cap, the end of its own key, this month's spending, the latest calls |
 | PUT | `/api/ia` | change it (`provider`: `local`, `own`, `platform`; `kind`, `baseUrl`, `model`, `capDollars`, `key`, `removeKey`, `autoDiagnose`, `escalateTo`: `own`, `platform` or empty, `escalateLimit`, `encargoAutoDollars`: the most an encargo may be estimated to cost for the platform's AI to take it, `codeAgent`: `off`, `asked` or `auto`, `autoEncargo`: `off`, `branches` or `all`); administrators |
+| GET | `/api/ia/repo-infra` | the repository the encargos about the infrastructure are done in (`repo` empty when nobody chose one) |
+| PUT | `/api/ia/repo-infra` | choose it (`forja`, `installation`, `repo`, `defaultBranch`), or take the choice back (`repo` empty); never an app's repository; administrators |
 | POST | `/api/ia/test` | ask the organization's model one question (`prompt`), measured; collaborators |
 | GET | `/api/ia/cuentas` | how the coding agent is doing: what it finished, gave back and why, what you answered, spent against the estimate, the factor the estimator applies, and a warning of three releases in a row for one cause (`days`: 7, 30 by default, 90, or 0 for all of it); every member |
 | GET | `/api/ia/orgs` | every organization's allowance of the platform's AI and spending, the allowances added up (`allowancesMicros`), and the platform's bill against its total (`capMicros`; `capSaved`: saved on the AI page rather than `AI_PLATFORM_CAP`); operators |
@@ -141,7 +143,7 @@ Each area registers its routes in `internal/api/rutas_<area>.go`, and `Server.Ha
 | POST | `/api/encargos/{id}/aceptacion` | change how you will know an open encargo is done (`phrases`); one that keeps its words keeps its number and its test |
 | POST | `/api/encargos/{id}/aceptacion/{n}/vista` | say you looked at a phrase no test proves (`seen`) |
 | POST | `/api/encargos/{id}/cancel` | drop an encargo (optional `reason`) |
-| POST | `/api/encargos/{id}/app` | the app a pending encargo nobody has is about (`app`); collaborators of that app |
+| POST | `/api/encargos/{id}/app` | the app a pending encargo nobody has is about (`app`); collaborators of that app. Or that it is about the infrastructure, of no app (`infra: true`); administrators |
 | POST | `/api/encargos/{id}/stop` | ask the coding agent to stop the encargo it does: it gives it back with what it did |
 | POST | `/api/encargos/{id}/answer` | answer what the coding agent asks about an encargo (`answer`): it goes on on its branch with the answer; a person's session only, never an agent key |
 | POST | `/api/encargos/{id}/pass` | pass an encargo the coding agent asks about to your own agent, with the question in its history |

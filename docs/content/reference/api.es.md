@@ -118,6 +118,8 @@ Cada tema registra sus rutas en `internal/api/rutas_<tema>.go`, y `Server.Handle
 | PUT | `/api/ia/agentes` | el modelo que usa cada agente de la plataforma (`agentes`: por agente, `local`, `own` o `platform`; uno que no se nombra sigue al de la organización); administradores |
 | GET | `/api/ia` | la IA de la organización: proveedor, modelo, tope, el final de su propia llave, el gasto del mes y las últimas llamadas |
 | PUT | `/api/ia` | cambiarla (`provider`: `local`, `own`, `platform`; `kind`, `baseUrl`, `model`, `capDollars`, `key`, `removeKey`, `autoDiagnose`, `escalateTo`: `own`, `platform` o vacío, `escalateLimit`, `encargoAutoDollars`: hasta cuánto puede costar, según la estimación, un encargo para que lo tome la IA de la plataforma, `codeAgent`: `off`, `asked` o `auto`, `autoEncargo`: `off`, `branches` o `all`); administradores |
+| GET | `/api/ia/repo-infra` | el repositorio donde se hacen los encargos de infraestructura (`repo` vacío si nadie escogió uno) |
+| PUT | `/api/ia/repo-infra` | escogerlo (`forja`, `installation`, `repo`, `defaultBranch`) o quitarlo (`repo` vacío); nunca el repositorio de una aplicación; administradores |
 | POST | `/api/ia/test` | hacerle una pregunta al modelo de la organización (`prompt`), medida; colaboradores |
 | GET | `/api/ia/cuentas` | cómo le va al agente de código: lo que terminó, soltó y por qué, lo que usted contestó, el gasto contra lo estimado, el factor que aplica el estimador y un aviso de tres soltados seguidos por una causa (`days`: 7, 30 si no se dice, 90, o 0 para todo); todos los miembros |
 | GET | `/api/ia/orgs` | la asignación de cada organización de la IA de la plataforma, su gasto, la suma de las asignaciones (`allowancesMicros`) y la cuenta de la plataforma contra su total (`capMicros`; `capSaved`: guardado en la página IA y no tomado de `AI_PLATFORM_CAP`); operadores |
@@ -142,7 +144,7 @@ Cada tema registra sus rutas en `internal/api/rutas_<tema>.go`, y `Server.Handle
 | POST | `/api/encargos/{id}/aceptacion` | cambiar cómo sabrá que quedó un encargo abierto (`phrases`); la que conserva sus palabras conserva su número y su prueba |
 | POST | `/api/encargos/{id}/aceptacion/{n}/vista` | decir que ya vio una frase que ninguna prueba comprueba (`seen`) |
 | POST | `/api/encargos/{id}/cancel` | descartar un encargo (`reason` opcional) |
-| POST | `/api/encargos/{id}/app` | de qué aplicación es un encargo pendiente que nadie tiene (`app`); colaboradores de esa aplicación |
+| POST | `/api/encargos/{id}/app` | de qué aplicación es un encargo pendiente que nadie tiene (`app`); colaboradores de esa aplicación. O que es de infraestructura, de ninguna aplicación (`infra: true`); administradores |
 | POST | `/api/encargos/{id}/stop` | pedirle al agente de código que se detenga en el encargo que hace: lo devuelve con lo que hizo |
 | POST | `/api/encargos/{id}/answer` | contestar lo que el agente de código pregunta sobre un encargo (`answer`): sigue en su rama con la respuesta; solo con la sesión de una persona, nunca con una llave de agente |
 | POST | `/api/encargos/{id}/pass` | pasarle a su propio agente un encargo sobre el que pregunta el agente de código, con la pregunta en su historial |

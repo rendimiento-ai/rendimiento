@@ -126,6 +126,9 @@ func (e *Estimator) Estimate(ctx context.Context, enc store.Encargo) error {
 	if enc.App != "" {
 		text += "App: " + enc.App + "\n"
 	}
+	if enc.Infra {
+		text += "It is about the infrastructure (the cluster's own configuration, in its repository), not about an app.\n"
+	}
 	if enc.Body != "" {
 		text += "\n" + truncate(enc.Body, 8000)
 	}

@@ -8,6 +8,9 @@ func (s *Server) rutasAgentes(r *rutas) {
 	r.auth(store.MemberGuest, "GET /api/ia", s.iaView)
 	r.auth(store.MemberAdmin, "PUT /api/ia", s.putIA)
 	r.auth(store.MemberAdmin, "PUT /api/ia/agentes", s.putIAAgentes)
+	// The repository of the infrastructure's encargos (infra_repo.go).
+	r.auth(store.MemberGuest, "GET /api/ia/repo-infra", s.getInfraRepo)
+	r.auth(store.MemberAdmin, "PUT /api/ia/repo-infra", s.putInfraRepo)
 	r.auth(store.MemberCollaborator, "POST /api/ia/test", s.testIA)
 	r.auth(store.MemberGuest, "GET /api/ia/cuentas", s.iaCuentas)
 	r.plat(store.MemberAdmin, "GET /api/ia/orgs", s.iaOrgs)
