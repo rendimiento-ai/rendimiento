@@ -116,6 +116,17 @@ Tests check what somebody thought of. **Explore it**, on a copy's card, asks an 
 
 It needs a copy in a cluster, tests of the app's own (`tests:`) in an image with Playwright for Node, and an Anthropic model. An app only seen by a local model is not explored. If it cannot start, the page says why. Each copy keeps its last explorations for 30 days.
 
+## Exploring the published site {#explore-live}
+
+**Explore the published site**, in Roads and in the app's overview, sends the same agent to the site people are using. There it **only looks**: it opens pages, follows links, searches, filters and looks at them as on a phone. Use it to find what only real data shows, like a number that says one thing on one page and another on the next.
+
+- **Its browser sends nothing.** rendimiento starts it in a mode that lets only reads out, whatever the page or the agent tries: a form, a vote, a purchase or a message is stopped before it leaves. It writes only in searches and filters, and closes the boxes that ask to confirm something.
+- **It does not sign in.** It gets none of the app's Secrets, not even its tests' account, so it sees what a visitor sees.
+- **It is a real visit.** It loads real pages, one at a time, and may show in your server's logs. A link that changes something just by being opened is the one thing it cannot tell apart; the agent is told to leave those alone.
+- **A page that needs to send something to work fails for it.** The agent knows and should not report it, but check its steps before you make an encargo.
+
+You ask for it the same way, with its time and its most money, and it ends the same way. Publishing a new version ends it. It needs the app published in a cluster, `tests:` in that version, and Playwright 1.48 or later in their image.
+
 ## When they are deleted {#when-deleted}
 
 - On **closing or merging** the pull request, at once (the namespace and the DNS record).

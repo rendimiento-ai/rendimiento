@@ -1,3 +1,4 @@
+import { mayActOnCopies } from "./copias";
 import { despiertas } from "./copias-fila";
 import { Link } from "react-router-dom";
 import { api, duration, isLibrary, type App, type Reliability, type Run, type Step, type Visits } from "../api";
@@ -95,6 +96,7 @@ export function Vistazo({ app, onBuilt }: { app: App; onBuilt?: () => void }) {
         <div className="vistazo-acciones">
           {puedeConstruir(app) && <BuildNow name={name} main={app.defaultBranch} onDone={() => onBuilt?.()} />}
           <Link className="btn" to={`/apps/${name}/runs`}>{t("See runs")}</Link>
+          {app.status.release && app.spec?.tests && mayActOnCopies(app) ? <Link className="btn" to={`/apps/${name}/explorar`}>{t("Explore the site")}</Link> : null}
         </div>
       </div>
 

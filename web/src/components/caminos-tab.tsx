@@ -10,7 +10,7 @@ import { locale, t, tn } from "../i18n";
 import { CaminosMap, Layout, type CaminosSel, type CopiaMark, type PlayState } from "./caminos";
 import { CaminosPasos } from "./caminos-pasos";
 import { copiaTrabaja } from "./copia-pasos";
-import { copiaAnchor, CopiasVivas, EsqCopias, goToCopia } from "./copias";
+import { copiaAnchor, CopiasVivas, EsqCopias, goToCopia, mayActOnCopies } from "./copias";
 import { despiertas } from "./copias-fila";
 import { AlDiaInformes } from "./al-dia";
 import { Retenciones } from "./retenciones";
@@ -82,6 +82,7 @@ export function CaminosTab({ name, app }: { name: string; app?: App }) {
           <button type="button" aria-pressed={vista === "pasos"} onClick={() => ver("pasos")}>{t("Step by step")}</button>
           <button type="button" aria-pressed={vista === "mapa"} onClick={() => ver("mapa")}>{t("Road map")}</button>
         </div>
+        {app?.status.release && app.spec?.tests && mayActOnCopies(app) ? <Link className="et-boton chico" to={`/apps/${name}/explorar`}>{t("Explore the published site")}</Link> : null}
       </div>
       {road}{aviso}{copiasPart}{app && <AlDiaInformes app={app} />}{app && <Retenciones app={app} />}
     </>

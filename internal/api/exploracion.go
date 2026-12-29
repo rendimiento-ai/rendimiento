@@ -17,6 +17,9 @@ import (
 
 // ---- exploratory tests of a pull request's copy (Ruta 294 and 400) ----
 //
+// {n} is the pull request's number, or 0 for the published site, where the
+// explorer only looks (Ruta 409).
+//
 // Whoever can see the app reads what an exploration did and found; whoever
 // may merge asks for one, with its time and the most it may cost, stops it,
 // and decides what to do with each finding. An agent's key can do none.
@@ -39,6 +42,15 @@ func (s *Server) exploracionRoutes(r *rutas) {
 	r.auth(store.MemberGuest, "GET /api/exploraciones/listas", s.exploracionesListas)
 }
 
+// exploraTarget reads the app and {n} of the URL: a pull request's copy, or
+// the published site.
+func (s *Server) exploraTarget(w http.ResponseWriter, r *http.Request) (*store.App, int) {
+	if r.PathValue("n") == strconv.Itoa(platform.SitioVivo) {
+		return s.app(w, r), platform.SitioVivo
+	}
+	return s.copiaTarget(w, r)
+}
+
 // ExploracionView is a copy's exploration page.
 type ExploracionView struct {
 	platform.CopiaPorExplorar
@@ -46,7 +58,7 @@ type ExploracionView struct {
 }
 
 func (s *Server) verExploracion(w http.ResponseWriter, r *http.Request, login string) {
-	a, n := s.copiaTarget(w, r)
+	a, n := s.exploraTarget(w, r)
 	if a == nil {
 		return
 	}
@@ -69,7 +81,7 @@ func (s *Server) verExploracion(w http.ResponseWriter, r *http.Request, login st
 }
 
 func (s *Server) pedirExploracion(w http.ResponseWriter, r *http.Request, login string) {
-	a, n := s.copiaTarget(w, r)
+	a, n := s.exploraTarget(w, r)
 	if a == nil {
 		return
 	}
@@ -108,7 +120,11 @@ func (s *Server) pedirExploracion(w http.ResponseWriter, r *http.Request, login 
 	e, err := s.Store.PedirExploracion(r.Context(), store.Exploracion{AppID: a.ID, Pull: n, Objetivo: in.Objetivo, Minutos: in.Minutos,
 		TopeMicros: in.TopeMicros, Idioma: string(i18n.FromRequest(r)), PedidaPor: login})
 	if errors.Is(err, store.ErrExplorando) {
-		httpError(w, http.StatusConflict, i18n.M("this copy is already being explored"))
+		why := i18n.M("this copy is already being explored")
+		if n == platform.SitioVivo {
+			why = i18n.M("the site is already being explored")
+		}
+		httpError(w, http.StatusConflict, why)
 		return
 	}
 	if err != nil {
@@ -121,7 +137,7 @@ func (s *Server) pedirExploracion(w http.ResponseWriter, r *http.Request, login 
 
 // delaExploracion reads the app, the pull request and {id} of the URL.
 func (s *Server) delaExploracion(w http.ResponseWriter, r *http.Request) (*store.App, int, int64) {
-	a, n := s.copiaTarget(w, r)
+	a, n := s.exploraTarget(w, r)
 	if a == nil {
 		return nil, 0, 0
 	}
@@ -228,12 +244,25 @@ func recortarTitulo(s string) string {
 	return s
 }
 
+// sitioDe names where a finding was seen.
+func sitioDe(pull int, es bool) string {
+	switch {
+	case pull == platform.SitioVivo && es:
+		return "el sitio publicado"
+	case pull == platform.SitioVivo:
+		return "the published site"
+	case es:
+		return fmt.Sprintf("la copia de la solicitud n.º %d", pull)
+	}
+	return fmt.Sprintf("the copy of pull request #%d", pull)
+}
+
 // cuerpoDeHallazgo is what an encargo says of a finding.
 func cuerpoDeHallazgo(h store.ExploracionHallazgo, pull int, es bool) string {
-	para, donde, visto := "To see it:", "In the copy of pull request #%d, at %s (%s).", "The explorer saw it %d times."
+	para, donde, visto := "To see it:", "In "+sitioDe(pull, false)+", at %s (%s).", "The explorer saw it %d times."
 	aparato := map[string]string{"phone": "phone", "computer": "computer"}[h.Aparato]
 	if es {
-		para, donde, visto = "Para verlo:", "En la copia de la solicitud n.º %d, en %s (%s).", "El explorador lo vio %d veces."
+		para, donde, visto = "Para verlo:", "En "+sitioDe(pull, true)+", en %s (%s).", "El explorador lo vio %d veces."
 		aparato = map[string]string{"phone": "teléfono", "computer": "computadora"}[h.Aparato]
 	}
 	var b strings.Builder
@@ -241,7 +270,7 @@ func cuerpoDeHallazgo(h store.ExploracionHallazgo, pull int, es bool) string {
 	for i, p := range h.Pasos {
 		fmt.Fprintf(&b, "%d. %s\n", i+1, p)
 	}
-	fmt.Fprintf(&b, "\n"+donde+" "+visto+"\n", pull, h.Ruta, aparato, h.Veces)
+	fmt.Fprintf(&b, "\n"+donde+" "+visto+"\n", h.Ruta, aparato, h.Veces)
 	return b.String()
 }
 

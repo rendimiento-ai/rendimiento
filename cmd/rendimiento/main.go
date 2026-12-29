@@ -1134,7 +1134,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 					return nil, err
 				}
 				return &agentes.CopiaAbierta{Browser: n, Run: n.Run, SHA: n.SHA, Cuentas: n.Secrets, Cerrar: n.Cerrar,
-					Vigente: func(ctx context.Context) bool { return n.Vigente(ctx, app.Name, pull) }}, nil
+					Vigente: func(ctx context.Context) bool { return n.Vigente(ctx, app, pull) }}, nil
 			}}
 		// The agents run with their lock's context: if the lock is lost (its
 		// connection dropped, encargo 70), they stop, and this process waits

@@ -3,9 +3,12 @@
 // with what a person would see, as text: what can be pressed or filled has a number, which the next action names.
 // It never leaves the copy: another site is not opened, and nothing is sent to one. The value of a test secret is typed
 // here and never said: an action names it {{NAME}}, and so does the text that comes back.
+// With EXPLORA_SOLO_MIRAR it is in the published site, and only looks: nothing but a read leaves the browser, whatever the
+// page or the agent tries, and it writes only where a search or a filter would be.
 const http = require("node:http");
 const base = process.env.BASE_URL, key = process.env.EXPLORA_LLAVE, port = Number(process.env.EXPLORA_PUERTO || 4199);
 const secrets = (process.env.EXPLORA_SECRETOS || "").split(",").filter(Boolean).map((n) => [n, process.env[n] || ""]).filter(([, v]) => v);
+const lookOnly = process.env.EXPLORA_SOLO_MIRAR === "1", place = lookOnly ? "site" : "copy";
 const sizes = { phone: { width: 390, height: 844 }, computer: { width: 1280, height: 800 } };
 const MOST = 9000; // characters of a page that are said
 const IDLE = 5 * 60e3; // without a word from the platform, it ends
@@ -31,7 +34,7 @@ function see(most) {
   };
   const name = (el) => {
     const by = clean((el.getAttribute("aria-labelledby") || "").split(" ").map((i) => document.getElementById(i)?.textContent || "").join(" "));
-    const label = clean([...(el.labels || [])].map((l) => l.textContent).join(" "));
+    const label = clean([...(el.labels || [])].map((l) => [...l.childNodes].filter((n) => !n.contains(el)).map((n) => n.textContent).join(" ") || l.textContent).join(" "));
     const field = /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName);
     return by || clean(el.getAttribute("aria-label")) || label || (field ? clean(el.placeholder) || clean(el.name) : clean(el.innerText)) || clean(el.querySelector("img[alt]")?.alt) || clean(el.title);
   };
@@ -79,21 +82,29 @@ process.on("unhandledRejection", (e) => console.log("(" + hide(String(e && e.mes
   const home = new URL(base);
   const browser = await pw.chromium.launch();
   let device = "computer", news = [], page;
-  const said = (s) => { if (news.length < 12) news.push(hide(String(s).replace(/\s+/g, " ")).slice(0, 240)); };
+  const said = (s) => { const n = hide(String(s).replace(/\s+/g, " ")).slice(0, 240); if (news.length < 12 && !news.includes(n)) news.push(n); };
   const context = await browser.newContext({ viewport: sizes.computer, ignoreHTTPSErrors: true, serviceWorkers: "block", acceptDownloads: false });
+  const NOT_SENT = "(the page tried to send something and it was not sent, because you only look: what fails for that is not a failure of the app)";
+  if (lookOnly) { // a socket brings what the server says, and takes nothing to it
+    if (!context.routeWebSocket) throw new Error("the tests' Playwright is too old to only look: it needs 1.48 or later");
+    // What the browser could talk through without being asked here; a page does without them.
+    await context.addInitScript(() => { for (const k of ["SharedWorker", "WebTransport", "RTCPeerConnection"]) delete window[k]; });
+    await context.routeWebSocket(/.*/, (ws) => { ws.connectToServer(); ws.onMessage(() => said(NOT_SENT)); });
+  }
   await context.route("**/*", (route) => {
     const q = route.request();
+    if (lookOnly && !/^(GET|HEAD|OPTIONS)$/.test(q.method())) { said(NOT_SENT); return route.abort(); }
     let out = true;
     try { const u = new URL(q.url()); out = /^https?:$/.test(u.protocol) && u.origin !== home.origin; } catch { /* data: and blob: stay */ }
     if (!out) return route.continue();
     let top = q.isNavigationRequest();
     try { top = top && !q.frame().parentFrame(); } catch { /* a new tab has no frame yet: it is one */ }
-    if (top) { said(`(it leads out of the copy, to ${new URL(q.url()).host}: not opened)`); return route.fulfill({ status: 204 }); }
+    if (top) { said(`(it leads out of the ${place}, to ${new URL(q.url()).host}: not opened)`); return route.fulfill({ status: 204 }); }
     if (!/^(GET|HEAD|OPTIONS)$/.test(q.method())) { said(`(it tried to send something to ${new URL(q.url()).host}: not sent)`); return route.abort(); }
     return route.continue();
   });
   const listen = (p) => {
-    p.on("dialog", (d) => { said(`(a box said «${d.message()}»: accepted)`); d.accept().catch(() => {}); });
+    p.on("dialog", (d) => { said(`(a box said «${d.message()}»: ${lookOnly ? "closed without accepting" : "accepted"})`); (lookOnly ? d.dismiss() : d.accept()).catch(() => {}); });
     p.on("pageerror", (e) => said(`(error in the page: ${e.message})`));
     p.on("response", (r) => { if (r.status() >= 500 && new URL(r.url()).origin === home.origin) said(`(the server answered ${r.status()} to ${r.request().method()} ${new URL(r.url()).pathname})`); });
   };
@@ -127,7 +138,7 @@ process.on("unhandledRejection", (e) => console.log("(" + hide(String(e && e.mes
   };
   const go = async (p) => {
     const u = new URL(p || "/", page.url().startsWith("http") ? page.url() : base);
-    if (u.origin !== home.origin) throw new Error("that is outside the copy");
+    if (u.origin !== home.origin) throw new Error(`that is outside the ${place}`);
     const r = await page.goto(u.href, { waitUntil: "domcontentloaded", timeout: 20000 });
     if (r && r.status() >= 400) said(`(the page answered ${r.status()})`);
   };
@@ -138,6 +149,8 @@ process.on("unhandledRejection", (e) => console.log("(" + hide(String(e && e.mes
     fill: async (a) => {
       const el = await element(a.ref), text = fill(a.text);
       const tag = await el.evaluate((e) => e.tagName + ":" + (e.type || ""));
+      if (lookOnly && await el.evaluate((e) => /^(password|email|tel|file)$/.test(e.type) || (e.form && (e.form.method === "post" || !!e.form.querySelector("input[type=password], input[type=email], input[type=tel], input[type=file]")))))
+        throw new Error("you only look at this site: that field sends someone's data, so nothing is written in it");
       if (tag.startsWith("SELECT")) await el.selectOption({ label: text });
       else if (/^INPUT:(number|date|time|month|week|range|color)/.test(tag)) await el.evaluate((e, v) => { // what a script, or a paste, can put there
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(e, v);
@@ -177,13 +190,14 @@ process.on("unhandledRejection", (e) => console.log("(" + hide(String(e && e.mes
           await quiet();
           let u = new URL(page.url());
           if (/^https?:$/.test(u.protocol) && u.origin !== home.origin) { // the copy's own server sent it out
-            said(`(it leads out of the copy, to ${u.host}: back to the copy)`);
+            said(`(it leads out of the ${place}, to ${u.host}: back to it)`);
             await page.goto(base, { waitUntil: "domcontentloaded", timeout: 20000 });
             await quiet();
             u = new URL(page.url());
-            if (u.origin !== home.origin) throw new Error("the copy sends its first page outside");
+            if (u.origin !== home.origin) throw new Error(`the ${place} sends its first page outside`);
           }
-          out.path = u.origin === home.origin ? hide(u.pathname + u.search + u.hash) : ""; // "": the browser's own page, nothing opened out.title = hide(await page.title());
+          out.path = u.origin === home.origin ? hide(u.pathname + u.search + u.hash) : ""; // "": the browser's own page, nothing opened
+          out.title = hide(await page.title());
           out.text = hide(await page.evaluate(see, MOST));
         } catch (e) { out.error ??= hide(String(e.message).split("\n")[0]).slice(0, 300); }
         out.device = device; out.news = news;

@@ -21,7 +21,7 @@ function nombre(ruta: string): string {
     "/addons": t("Add-ons"), "/addons/:name": t("An add-on"), "/problems": t("Problems"), "/integrar": t("To merge"), "/ruta": t("Ruta"), "/bitacora": t("Bitácora"),
     "/senales": t("Señales de vida"), "/ia": t("AI"), "/buzon": t("Comments"), "/escribir": t("Write to the team"), "/members": t("Members"), "/accesos/permisos": t("Permissions"), "/cuentas": t("Your accounts"), "/registro": t("Technical log"), "/seguridad": t("Security"), "/instalacion": t("The first administrators"),
     "/services/:ns/:name": t("A service"), "/apps/:name": t("An app"), "/apps/:name/:tab": t("A tab of an app"),
-    "/apps/:name/runs/:id": t("A run"), "/apps/:name/copias/:pull/explorar": t("Explore this copy"), "/uso": t("Use of the interface"), "/numeros": t("Numbers"), [DESCONOCIDA]: t("A page that does not exist"),
+    "/apps/:name/runs/:id": t("A run"), "/apps/:name/copias/:pull/explorar": t("Explore this copy"), "/apps/:name/explorar": t("Explore the published site"), "/uso": t("Use of the interface"), "/numeros": t("Numbers"), [DESCONOCIDA]: t("A page that does not exist"),
   };
   return n[ruta] ?? ruta;
 }

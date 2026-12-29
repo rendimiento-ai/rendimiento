@@ -98,10 +98,13 @@ export function Campana({ role, operator, buzon }: { role?: string; operator?: b
     })),
     ...(exploradas ?? []).map((x) => ({
       clave: `exploracion-${x.id}`,
-      texto: x.estado === "fallo"
+      texto: x.pull === 0
+        ? x.estado === "fallo" ? t("The exploration of {app}'s site could not finish: see why", { app: x.app })
+          : tn(x.hallazgos, "The exploration of {app}'s site ended: it found {n} thing", "The exploration of {app}'s site ended: it found {n} things", { app: x.app })
+        : x.estado === "fallo"
         ? t("The exploration of {app}'s copy #{n} could not finish: see why", { app: x.app, n: x.pull })
         : tn(x.hallazgos, "The exploration of {app}'s copy #{pull} ended: it found {n} thing", "The exploration of {app}'s copy #{pull} ended: it found {n} things", { app: x.app, pull: x.pull }),
-      a: `/apps/${x.app}/copias/${x.pull}/explorar`,
+      a: x.pull === 0 ? `/apps/${x.app}/explorar` : `/apps/${x.app}/copias/${x.pull}/explorar`,
     })),
     ...porMandar(avisosSeg).filter((a) => a.puede).map((a) => ({
       clave: `vulnerabilidad-${a.id}`,

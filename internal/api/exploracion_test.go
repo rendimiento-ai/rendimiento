@@ -128,4 +128,34 @@ func TestExplorarUnaCopia(t *testing.T) {
 	if got := leer().Exploracion.Hallazgos[0]; got.NoEs || got.EncargoID == nil || *got.EncargoID != made.Encargo {
 		t.Errorf("%+v", got)
 	}
+
+	// The published site is number 0, apart from the copies; nothing else of
+	// the copies takes that number.
+	const sitio = "/api/apps/explorada/copias/0"
+	if r, body := e.do(t, "GET", sitio+"/exploracion", "", guest, nil); r.StatusCode != 200 || !strings.Contains(body, "not published") {
+		t.Errorf("not published: %d %s", r.StatusCode, body)
+	}
+	if err := e.store.CreateRelease(ctx, &store.Release{AppID: app.ID, RunID: &run.ID, SHA: run.SHA, Spec: *sp, Images: map[string]string{}}); err != nil {
+		t.Fatal(err)
+	}
+	var v ExploracionView
+	if r, body := e.do(t, "GET", sitio+"/exploracion", "", guest, nil); r.StatusCode != 200 || json.Unmarshal([]byte(body), &v) != nil ||
+		v.Reason != "" || v.URL != "https://explorada.example.com" || v.Version != 1 || v.Exploracion != nil {
+		t.Errorf("the site: %d %s", r.StatusCode, body)
+	}
+	if r, _ := e.do(t, "POST", sitio+"/exploracion", pide, guest, nil); r.StatusCode != 403 {
+		t.Errorf("a guest asked for the site: %d", r.StatusCode)
+	}
+	if r, body := e.do(t, "POST", sitio+"/exploracion", pide, collab, nil); r.StatusCode != 201 {
+		t.Errorf("the site: %d %s", r.StatusCode, body)
+	}
+	if r, body := e.do(t, "POST", sitio+"/exploracion", pide, collab, nil); r.StatusCode != 409 || !strings.Contains(body, "the site is already") {
+		t.Errorf("the site twice: %d %s", r.StatusCode, body)
+	}
+	if r, _ := e.do(t, "POST", sitio+"/borrar", "", collab, nil); r.StatusCode == 200 || r.StatusCode == 204 {
+		t.Errorf("a copy numbered 0: %d", r.StatusCode)
+	}
+	if got := cuerpoDeHallazgo(store.ExploracionHallazgo{Ruta: "/x", Aparato: "phone", Veces: 2}, 0, true); !strings.Contains(got, "En el sitio publicado, en /x (teléfono)") {
+		t.Errorf("an encargo of the site: %s", got)
+	}
 }
