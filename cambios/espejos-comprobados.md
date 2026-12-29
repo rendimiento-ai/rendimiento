@@ -1,0 +1,1 @@
+- **Environment:** a new check, **Package and image mirrors**, downloads a small package from each mirror set up (npm, Go, pip, Maven) as a build would, and asks the image mirrors whether they answer. When one does not serve, the page says which, why and what to do, before a build fails without naming it.

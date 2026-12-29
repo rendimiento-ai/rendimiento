@@ -1038,6 +1038,10 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	srv.Environment.Config.Admision = os.Getenv("ADMISION_IMAGENES")
 	srv.Environment.Config.NadaExterno = nada.Activa()
 	srv.Environment.Config.Encabezados = renderOpts.Encabezados
+	if mirrors.Alguno() {
+		cliente := clienteDeEspejos(nada)
+		srv.Environment.Config.Espejos = func(ctx context.Context) []espejos.Resultado { return mirrors.Comprobar(ctx, cliente) }
+	}
 	srv.Environment.Config.Bitacora = func(ctx context.Context) (map[int64]ancla.Estado, error) {
 		orgs, err := st.OrgsConBitacora(ctx)
 		if err != nil {

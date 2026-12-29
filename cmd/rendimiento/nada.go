@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"log/slog"
+	"net/http"
 	"os"
 
 	"github.com/rendimiento-ai/rendimiento/internal/actualizar"
@@ -87,6 +88,25 @@ func imagenBase(g *externos.Guardia, insecure bool, e espejos.Espejos) func(ctx 
 		}
 	}
 	return l.Tiene
+}
+
+// clienteDeEspejos is what the Environment page checks the mirrors with. In
+// the mode «nothing external» it asks nothing outside, wherever a mirror's
+// answer points.
+func clienteDeEspejos(g *externos.Guardia) *http.Client {
+	if !g.Activa() {
+		return &http.Client{}
+	}
+	return &http.Client{Transport: soloEnCasa{g}}
+}
+
+type soloEnCasa struct{ g *externos.Guardia }
+
+func (s soloEnCasa) RoundTrip(r *http.Request) (*http.Response, error) {
+	if no := s.g.Revisar(r.Context(), "espejos", r.URL.String(), "ESPEJO_*"); no != nil {
+		return nil, no
+	}
+	return http.DefaultTransport.RoundTrip(r)
 }
 
 // avisosEnCasa says whether the advisories come from the mirror at home.

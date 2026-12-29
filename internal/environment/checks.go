@@ -66,6 +66,9 @@ func (c *Checker) checks(s *snapshot) []checkFunc {
 		// set up: nothing changes for the rest.
 		checks = slices.Insert(checks, 8, checkFunc(c.checkOpenBao))
 	}
+	if c.Config.Espejos != nil {
+		checks = append(checks, c.checkEspejos)
+	}
 	if c.Config.CertificadoAPI != nil {
 		// After the nodes: the cluster's own certificates (Ruta 299).
 		checks = slices.Insert(checks, 2, checkFunc(func(ctx context.Context) Check { return c.checkCertificadosCluster(ctx, s) }))

@@ -116,6 +116,8 @@ Build pods may reach DNS, BuildKit, the public internet and, since encargo 114, 
 
 ## Checking it {#checking-it}
 
+**Environment → Every check** has **Package and image mirrors** when any is set up. rendimiento asks each package mirror for a small package and downloads its file, as a build would, because a mirror can answer, and even list a package, without serving it; an image mirror is asked whether it answers. When one fails, the page says which, why, and what to do, and it goes to **What needs you**. The platform asks while someone looks at the page, once a minute at most. A package the mirror already keeps comes from its disk, so the check does not say whether the mirror still reaches the internet.
+
 With the mirrors full, close the builds' namespace to the internet (drop the `ipBlock` rule of `isolate-builds`, or use [`deploy/nada-externo`](sin-nada-externo.md#checking-it)) and run an app: it passes from home. **Test what gets out**, in **Infrastructure → Network and services**, shows the internet closed, and What leaves here shows each mirror local.
 
 rendimiento's own Go steps (`hack/ci-test.sh`) look at their mirror first: when it does not answer they say so in one line and download from `proxy.golang.org`, and when it answers the public proxy stays behind it for any error, so one mirror that fails halfway does not fail a run. Set `GO_SOLO_ESPEJO=1` in a step's `env` to keep the mirror alone. They also download again a module that a cut download left half in their kept cache (a `.zip` without its `.ziphash`), instead of failing every run with «module X found, but does not contain package X».
