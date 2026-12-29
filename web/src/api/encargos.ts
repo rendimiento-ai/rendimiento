@@ -75,6 +75,8 @@ export interface Encargo {
   title: string;
   body: string;
   app?: string;
+  /** It is about the infrastructure, of no app: done in the infrastructure's repository. */
+  infra?: boolean;
   runId?: number;
   status: EncargoStatus;
   createdBy: string;
@@ -180,6 +182,8 @@ export interface Cola {
   fuera?: EncargoTrabajo[];
   spentTodayMicros: number;
   capMicros: number;
+  /** The repository of the encargos about the infrastructure; missing: nobody chose one, and they cannot be sent. */
+  infraRepo?: string;
 }
 
 // ---- the libreta: what was asked for an app and whether it is done (libreta.Libreta) ----
@@ -268,7 +272,7 @@ export default {
   },
   /** One encargo with its history; with entregas, its branch, pull request, conflicts and turn too (its own page). */
   encargo: (id: number, entregas = false) => request<Encargo>("GET", `/api/encargos/${id}${entregas ? "?entregas=1" : ""}`),
-  createEncargo: (e: { title: string; body: string; app?: string; runId?: number; categoria?: Categoria | ""; acceptance?: string[] }) => request<Encargo>("POST", "/api/encargos", e),
+  createEncargo: (e: { title: string; body: string; app?: string; infra?: boolean; runId?: number; categoria?: Categoria | ""; acceptance?: string[] }) => request<Encargo>("POST", "/api/encargos", e),
   /** How the person will know it is done; a changed phrase counts as new. */
   setFrases: (id: number, phrases: string[]) => request<Encargo>("POST", `/api/encargos/${id}/aceptacion`, { phrases }),
   verFrase: (id: number, n: number, seen: boolean) => request<Encargo>("POST", `/api/encargos/${id}/aceptacion/${n}/vista`, { seen }),
@@ -278,6 +282,8 @@ export default {
   /** A person lets go of an agent's encargo, pending again for another agent. */
   soltarEncargo: (id: number, reason?: string) => request<Encargo>("POST", `/api/encargos/${id}/soltar`, reason ? { reason } : undefined),
   setEncargoApp: (id: number, app: string) => request<Encargo>("POST", `/api/encargos/${id}/app`, { app }),
+  /** It is about the infrastructure, of no app. */
+  setEncargoInfra: (id: number) => request<Encargo>("POST", `/api/encargos/${id}/app`, { infra: true }),
   /** A person's choice of an encargo's category (Ruta 277), in any state; "" leaves it without one. */
   setEncargoCategoria: (id: number, categoria: Categoria | "") => request<Encargo>("POST", `/api/encargos/${id}/categoria`, { categoria }),
   stopEncargo: (id: number) => request<Encargo>("POST", `/api/encargos/${id}/stop`),

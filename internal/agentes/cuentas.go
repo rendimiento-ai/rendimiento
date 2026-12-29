@@ -48,7 +48,7 @@ func (j *job) errCause(err error) string {
 	case errors.Is(err, context.DeadlineExceeded), len(j.costs) >= maxTurns:
 		return store.CauseOther
 	case len(j.costs) == 0:
-		if strings.HasPrefix(err.Error(), "no app ") {
+		if strings.HasPrefix(err.Error(), "no app ") || (j.e.Infra && j.app == nil) {
 			return store.CauseOther
 		}
 		return store.CauseForgeError

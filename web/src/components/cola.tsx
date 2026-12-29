@@ -12,7 +12,7 @@ import { locale, t } from "../i18n";
 import { EstimateBar } from "./boleta";
 import { Ficha24, Ir24, Pliegue24 } from "../cotija/Entorno24";
 import { G24, Renglon24 } from "../cotija/Piezas24";
-import { Confirmar, DevolverForm, Dificultad, eventLabel, fichaDe, Reenviar } from "./encargos";
+import { Confirmar, DevolverForm, Dificultad, eventLabel, fichaDe, lugarDe, Reenviar } from "./encargos";
 import { EsqCola, EsqRenglones } from "./esqueleto";
 import { OtrosAgentes } from "./fuera";
 import { TextoConFormato } from "./texto";
@@ -42,6 +42,7 @@ export function doingText(e: Encargo): string {
     case "delete_file": return t("Deleting {x}", { x: what });
     case "merge_default_branch": return t("Merging the default branch into its own");
     case "commit_and_test": return t("Testing its change with the platform's CI");
+    case "commit": return t("Committing its change on its branch");
     case "run_fix": return t("Running the fix {x}", { x: what });
     case "run": return t("Running «{x}» in its sandbox", { x: what });
     case "runs": return t("Looking at the app's runs");
@@ -79,7 +80,7 @@ function Ahora({ e, onChange }: { e: Encargo; onChange: () => void }) {
   return (
     <article className="cola-ahora">
       <div className="et-insignias">
-        {e.app && <Link className="et-insignia app" to={`/apps/${e.app}`}>{e.app}</Link>}
+        {e.app ? <Link className="et-insignia app" to={`/apps/${e.app}`}>{e.app}</Link> : e.infra && <span className="et-insignia app">{lugarDe(e)}</span>}
         {e.stopAsked && <span className="badge warn live">{t("Stopping…")}</span>}
       </div>
       <strong className="et-nombre"><Link to={fichaDe(e.id)}><span className="muted">#{e.id}</span> {e.title}</Link></strong>
@@ -154,7 +155,7 @@ function Siguen({ next, onChange }: { next: Encargo[]; onChange: () => void }) {
             <span className="cola-cosa">
               <strong><Link to={fichaDe(e.id)}><span className="muted">#{e.id}</span> {e.title}</Link></strong>
               <span className="small muted cola-meta">
-                {e.app}{e.difficulty ? <> · <Dificultad d={e.difficulty} small /> · ~{dollars(e.estimateMicros ?? 0)}</> : null}
+                {lugarDe(e)}{e.difficulty ? <> · <Dificultad d={e.difficulty} small /> · ~{dollars(e.estimateMicros ?? 0)}</> : null}
               </span>
               <Pedido e={e} />
               {descartar === e.id && (
@@ -186,7 +187,7 @@ function Terminado({ e, onChange }: { e: Encargo; onChange: () => void }) {
   return (
     <article className="cola-fin">
       <strong className="et-nombre"><Link to={fichaDe(e.id)}><span className="muted">#{e.id}</span> {e.title}</Link></strong>
-      <span className="small muted">{e.app} · {t("spent {spent} of about {estimate}", { spent: dollars(e.spentMicros ?? 0), estimate: dollars(e.estimateMicros ?? 0) })} · {timeAgo(e.updatedAt)}</span>
+      <span className="small muted">{lugarDe(e)} · {t("spent {spent} of about {estimate}", { spent: dollars(e.spentMicros ?? 0), estimate: dollars(e.estimateMicros ?? 0) })} · {timeAgo(e.updatedAt)}</span>
       {e.links.map((l) => <a key={l} className="small" href={l} target="_blank" rel="noreferrer">{l}</a>)}
       <ErrorBox error={err} />
       {devolver ? <DevolverForm onNo={() => setDevolver(false)} onSi={(c) => { setDevolver(false); api.reviewEncargo(e.id, false, c).then(onChange, setErr); }} /> : (
@@ -209,7 +210,7 @@ function Devuelto({ e, onChange }: { e: Encargo; onChange: () => void }) {
     <article className="cola-fin devuelto">
       <strong className="et-nombre"><Link to={fichaDe(e.id)}><span className="muted">#{e.id}</span> {e.title}</Link></strong>
       {porque ? <TextoConFormato text={porque} className="small" /> : null}
-      <span className="small muted">{e.app} · {t("spent {spent}", { spent: dollars(e.spentMicros ?? 0) })} · {timeAgo(e.updatedAt)}</span>
+      <span className="small muted">{lugarDe(e)} · {t("spent {spent}", { spent: dollars(e.spentMicros ?? 0) })} · {timeAgo(e.updatedAt)}</span>
       <ErrorBox error={err} />
       <Reenviar e={e} onChange={onChange} setErr={setErr} otraVez />
     </article>

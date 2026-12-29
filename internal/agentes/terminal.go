@@ -130,9 +130,13 @@ func (j *job) run(ctx context.Context, input json.RawMessage) (string, bool) {
 	if tg.Cache && tg.StepID != "" {
 		seed = pipeline.CacheVolumes(j.app.Name, tg.StepID)
 	}
+	cache := j.app.Name // its sandbox cache is kept by app: the infrastructure has none
+	if j.e.Infra {
+		cache = ""
+	}
 	res, err := t.Sandbox.Run(rctx, pipeline.SandboxRun{Key: key, Src: src, Image: tg.Image, ImageFrom: tg.From,
 		Folder: folder, Command: in.Command, Pending: j.changed, Removed: removed,
-		App: j.app.Name, SeedFrom: seed, Postgres: tg.Postgres})
+		App: cache, SeedFrom: seed, Postgres: tg.Postgres})
 	if err != nil {
 		_ = t.Store.NoteEncargoRun(context.WithoutCancel(ctx), j.e.ID, CoderName,
 			c.say("%s: no se pudo correr: %v", "%s: could not run: %v", truncate(in.Command, 200), err))

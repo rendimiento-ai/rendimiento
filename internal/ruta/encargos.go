@@ -58,24 +58,29 @@ var sucesos = map[string]string{
 	"created": "creado", "taken": "tomado", "waiting": "esperando", "resumed": "terminó la espera", "delivered": "entregado",
 	"reviewed": "revisado", "routed": "encaminado", "estimate": "pidió estimarlo otra vez", "sent": "lo mandó al agente de código", "returned": "devuelto", "released": "soltado", "cancelled": "cancelado",
 	"asked": "preguntó a la persona", "answered": "la persona contestó", "told": "la persona le dijo", "avance": "avance",
-	"categoria": "cambió su categoría", "frases": "cambió cómo sabrá que quedó",
+	"categoria": "cambió su categoría", "infra": "dijo que es de infraestructura", "frases": "cambió cómo sabrá que quedó",
 }
 
 // EncargoOut is an encargo as agents see it.
 type EncargoOut struct {
-	ID         int64    `json:"id"`
-	Titulo     string   `json:"titulo"`
-	Cuerpo     string   `json:"cuerpo,omitempty"`
-	App        string   `json:"app,omitempty"`
-	Categoria  string   `json:"categoria,omitempty"` // its main theme (store.Categorias)
-	Ejecucion  *int64   `json:"ejecucion,omitempty"`
-	Estado     string   `json:"estado"`
-	CreadoPor  string   `json:"creado_por"`
-	Agente     string   `json:"agente,omitempty"`
-	EsperaA    *int64   `json:"espera_a,omitempty"`
-	Resultado  string   `json:"resultado,omitempty"`
-	Enlaces    []string `json:"enlaces,omitempty"`
-	Comentario string   `json:"comentario,omitempty"`
+	ID     int64  `json:"id"`
+	Titulo string `json:"titulo"`
+	Cuerpo string `json:"cuerpo,omitempty"`
+	App    string `json:"app,omitempty"`
+	// Infraestructura: it is of no app, but of the infrastructure; Repositorio
+	// is where it is done (in encargo_leer and encargo_tomar), when an
+	// administrator chose one.
+	Infraestructura bool     `json:"infraestructura,omitempty"`
+	Repositorio     string   `json:"repositorio,omitempty"`
+	Categoria       string   `json:"categoria,omitempty"` // its main theme (store.Categorias)
+	Ejecucion       *int64   `json:"ejecucion,omitempty"`
+	Estado          string   `json:"estado"`
+	CreadoPor       string   `json:"creado_por"`
+	Agente          string   `json:"agente,omitempty"`
+	EsperaA         *int64   `json:"espera_a,omitempty"`
+	Resultado       string   `json:"resultado,omitempty"`
+	Enlaces         []string `json:"enlaces,omitempty"`
+	Comentario      string   `json:"comentario,omitempty"`
 	// Rama is the branch to work on: fix/encargo-<n>-… for an encargo about
 	// a failure, feature/encargo-<n>-… otherwise (store.RamaDeEncargo).
 	Rama string `json:"rama,omitempty"`
@@ -126,13 +131,13 @@ type SucesoOut struct {
 }
 
 func encargoOut(e store.Encargo, full bool) EncargoOut {
-	o := EncargoOut{ID: e.ID, Titulo: e.Title, App: e.App, Categoria: e.Categoria, Ejecucion: e.RunID, Estado: estados[e.Status], CreadoPor: e.CreatedBy,
+	o := EncargoOut{ID: e.ID, Titulo: e.Title, App: e.App, Infraestructura: e.Infra, Categoria: e.Categoria, Ejecucion: e.RunID, Estado: estados[e.Status], CreadoPor: e.CreatedBy,
 		Agente: e.KeyName, EsperaA: e.WaitingRun, Resultado: e.Result, Enlaces: e.Links, Comentario: e.Comment, Actualizado: e.UpdatedAt,
 		Dificultad: e.Difficulty, Razon: e.EstimateReason, Para: rutas[e.Route]}
 	if e.EstimateMicros != nil {
 		o.Estimado = fmt.Sprintf("$%.2f", float64(*e.EstimateMicros)/1e6)
 	}
-	if e.App != "" {
+	if e.App != "" || e.Infra {
 		o.Rama = store.RamaDeEncargo(e)
 	}
 	if full {
@@ -237,7 +242,10 @@ func (s *Server) encargoFor(ctx context.Context, k store.AgentKey, id int64) (st
 	if err != nil {
 		return e, err
 	}
-	if e.App != "" && !k.AllowsApp(e.App) {
+	if e.Infra && !k.AllowsEncargo(e) {
+		return e, fmt.Errorf("el encargo %d es de infraestructura, y esta llave es solo de algunas aplicaciones", id)
+	}
+	if !k.AllowsEncargo(e) {
 		return e, fmt.Errorf("esta llave no tiene acceso a la aplicación %s del encargo %d", e.App, id)
 	}
 	return e, nil
@@ -251,6 +259,22 @@ func stateErr(e store.Encargo, k store.AgentKey, want string) error {
 	default:
 		return fmt.Errorf("el encargo %d está %s; %s", e.ID, estados[e.Status], want)
 	}
+}
+
+// repoInfra is the repository an encargo about the infrastructure is done in
+// ("" for any other, or when nobody chose one).
+func (s *Server) repoInfra(ctx context.Context, e store.Encargo) string {
+	st, ok := s.Encargos.(interface {
+		InfraRepoOf(ctx context.Context, orgID int64) (store.InfraRepo, error)
+	})
+	if !ok || !e.Infra {
+		return ""
+	}
+	r, err := st.InfraRepoOf(ctx, e.OrgID)
+	if err != nil {
+		return ""
+	}
+	return r.Repo
 }
 
 // encargosListar (encargos_listar) lists encargos the key may see.
@@ -272,7 +296,7 @@ func (s *Server) encargosListar(ctx context.Context, k store.AgentKey, in encarg
 		if cat != nil && (e.Categoria != *cat || len(out.Encargos) >= 50) {
 			continue
 		}
-		if e.App == "" || k.AllowsApp(e.App) {
+		if k.AllowsEncargo(e) {
 			out.Encargos = append(out.Encargos, encargoOut(e, false))
 		}
 	}
@@ -286,6 +310,7 @@ func (s *Server) encargoLeer(ctx context.Context, k store.AgentKey, in encargoIn
 		return EncargoOut{}, err
 	}
 	out := encargoOut(e, true)
+	out.Repositorio = s.repoInfra(ctx, e)
 	out.Choques = s.choquesDe(ctx, k, e)
 	out.Atraso = s.atrasoDe(ctx, k, e)
 	out.PuebloVivo = puebloVivo(e)
@@ -363,6 +388,7 @@ func (s *Server) encargoTomar(ctx context.Context, k store.AgentKey, in encargoI
 		return EncargoOut{}, err
 	}
 	out := encargoOut(taken, true)
+	out.Repositorio = s.repoInfra(ctx, taken)
 	out.PuebloVivo = puebloVivo(taken)
 	if out.Comentarios, err = s.hiloEncargo(ctx, k, taken.ID); err != nil {
 		return out, err
@@ -579,7 +605,7 @@ func (s *Server) encargosDe(ctx context.Context, k store.AgentKey) (pendientes, 
 	}
 	pendientes, suyos = []EncargoOut{}, []EncargoOut{}
 	for _, e := range list {
-		if e.App != "" && !k.AllowsApp(e.App) {
+		if !k.AllowsEncargo(e) {
 			continue
 		}
 		switch {

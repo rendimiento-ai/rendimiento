@@ -19,6 +19,8 @@ type NewEncargo struct {
 	Title string `json:"title"`
 	Body  string `json:"body"`
 	App   string `json:"app"`
+	// Infra, instead of an app: it is about the infrastructure.
+	Infra bool   `json:"infra"`
 	RunID *int64 `json:"runId"`
 	// Categoria is its main theme ("" leaves it to the estimator).
 	Categoria string `json:"categoria"`
@@ -240,6 +242,16 @@ func (s *Server) createEncargo(w http.ResponseWriter, r *http.Request, login str
 	if !ok {
 		return
 	}
+	if in.Infra {
+		if in.App != "" || in.RunID != nil {
+			httpError(w, http.StatusBadRequest, "say an app or the infrastructure, not both")
+			return
+		}
+		if !mayInfra(r) {
+			httpError(w, http.StatusForbidden, "your role here does not allow this; ask an administrator")
+			return
+		}
+	}
 	var run *store.Run
 	if in.RunID != nil {
 		var err error
@@ -295,7 +307,7 @@ func (s *Server) createEncargo(w http.ResponseWriter, r *http.Request, login str
 			}
 		}
 	}
-	e, err := s.Store.CreateEncargo(r.Context(), store.Encargo{Title: in.Title, Body: in.Body, App: in.App, RunID: in.RunID, CreatedBy: login, OrgID: orgOf(r), Categoria: in.Categoria, Acceptance: store.Frases(frases)})
+	e, err := s.Store.CreateEncargo(r.Context(), store.Encargo{Title: in.Title, Body: in.Body, App: in.App, Infra: in.Infra, RunID: in.RunID, CreatedBy: login, OrgID: orgOf(r), Categoria: in.Categoria, Acceptance: store.Frases(frases)})
 	if err != nil {
 		httpError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -305,7 +317,8 @@ func (s *Server) createEncargo(w http.ResponseWriter, r *http.Request, login str
 }
 
 // encargoID reads {id} of an encargo of the person's organization, or
-// answers 400 or 404.
+// answers 400 or 404 (403 when it is about the infrastructure and the
+// person, who may read it, may not change it).
 func (s *Server) encargoID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
@@ -314,6 +327,9 @@ func (s *Server) encargoID(w http.ResponseWriter, r *http.Request) (int64, bool)
 	}
 	if e, err := s.Store.Encargo(r.Context(), id); err == nil && (e.OrgID != orgOf(r) || !accessOf(r).Sees(e.App)) {
 		httpError(w, http.StatusNotFound, "no such encargo")
+		return 0, false
+	} else if err == nil && e.Infra && r.Method != http.MethodGet && !mayInfra(r) {
+		httpError(w, http.StatusForbidden, "your role here does not allow this; ask an administrator")
 		return 0, false
 	}
 	return id, true
@@ -446,6 +462,19 @@ func (s *Server) doEncargos(w http.ResponseWriter, r *http.Request, login string
 		e, err := s.Store.Encargo(r.Context(), id)
 		if err != nil || e.OrgID != orgOf(r) {
 			continue
+		}
+		if e.Infra {
+			if !mayInfra(r) {
+				httpError(w, http.StatusForbidden, "your role here does not allow this; ask an administrator")
+				return
+			}
+			if _, err := s.Store.InfraRepoOf(r.Context(), orgOf(r)); errors.Is(err, store.ErrNotFound) {
+				httpError(w, http.StatusConflict, "the infrastructure has no repository yet; an administrator chooses it on the AI page")
+				return
+			} else if err != nil {
+				httpError(w, http.StatusInternalServerError, err.Error())
+				return
+			}
 		}
 		if e.App != "" {
 			if a, err := s.Store.GetApp(r.Context(), e.App); err != nil ||

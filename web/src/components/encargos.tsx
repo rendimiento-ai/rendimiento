@@ -5,7 +5,7 @@
 // the bottom. Every target is at least 44 px.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { api, dollars, timeAgo, type Cola, type Comentario, type Encargo, type EncargoDelivery, type EncargoStatus } from "../api";
+import { api, dollars, session, timeAgo, type Cola, type Comentario, type Encargo, type EncargoDelivery, type EncargoStatus } from "../api";
 import { branchURL, forjaOf, newPullURL, pullURL } from "../forja";
 import { ErrorBox, usePoll } from "./ui";
 import { t, tn } from "../i18n";
@@ -21,6 +21,7 @@ import { useConexion } from "../conexion";
 import { apagado } from "./conexion-aviso";
 import { UsoLinea } from "./permisos";
 import { PuebloVivo } from "./pueblo-vivo";
+import { FaltaRepoInfra } from "./repo-infra";
 
 export const statusLabel: Record<EncargoStatus, string> = {
   pending: "Pending", taken: "Taken", waiting: "Waiting", asking: "Asks you", delivered: "Delivered", reviewed: "Reviewed", cancelled: "Dropped",
@@ -31,7 +32,7 @@ export const statusClass: Record<EncargoStatus, string> = {
 export const eventLabel: Record<string, string> = {
   created: "created", taken: "taken", waiting: "waiting", resumed: "done waiting", delivered: "delivered",
   reviewed: "reviewed", routed: "routed", estimate: "asked to estimate it again", sent: "sent it to the coding agent", returned: "sent back", released: "let go", cancelled: "dropped",
-  noted: "added to it", fixed: "ran a fix", ran: "ran a command", app: "chose its app", stop: "asked the coding agent to stop",
+  noted: "added to it", fixed: "ran a fix", ran: "ran a command", app: "chose its app", infra: "said it is about the infrastructure", stop: "asked the coding agent to stop",
   asked: "asked a question", answered: "answered the question", told: "told it", avance: "said how it goes",
   categoria: "changed its category", frases: "changed how to know it is done",
 };
@@ -56,6 +57,21 @@ export function Dificultad({ d, small }: { d: number; small?: boolean }) {
 /** Whether the coding agent will take it by itself: in its queue (the queue's page lists them). */
 export const enFila = (e: Encargo, cola?: Cola) => !!cola?.next.some((x) => x.id === e.id);
 
+/** What the lists that choose an app take for the infrastructure; no app has that name. */
+export const INFRA = "*infra";
+
+/** Whether an encargo says where it is done: an app, or the infrastructure. */
+export const tieneLugar = (e: Encargo) => !!e.app || !!e.infra;
+
+/** Its app's name, or that it is about the infrastructure. */
+export const lugarDe = (e: Encargo) => e.app || (e.infra ? t("Infrastructure") : "");
+
+/** Whether the person may act on it: the infrastructure's are an administrator's. */
+const esSuyo = (e: Encargo) => !e.infra || session.role === "admin";
+
+/** The option for the infrastructure in the lists that choose an app, for administrators. */
+export const OpcionInfra = () => session.role === "admin" ? <option value={INFRA}>{t("Infrastructure (of no app)")}</option> : null;
+
 /**
  * Why an encargo cannot be chosen to send to the coding agent, or "" when it can. The checkbox only
  * shows for pending ones; when it is off, this is said beside it.
@@ -63,9 +79,11 @@ export const enFila = (e: Encargo, cola?: Cola) => !!cola?.next.some((x) => x.id
 export function porQueNo(e: Encargo, cola?: Cola): string {
   if (e.status === "asking") return t("the coding agent asks you something");
   if (e.status !== "pending") return e.status === "taken" || e.status === "waiting" ? t("{agent} has it", { agent: e.keyName || t("an agent") }) : "";
-  if (!e.app) return t("its app is missing");
+  if (!tieneLugar(e)) return t("its app is missing");
+  if (!esSuyo(e)) return t("only an administrator sends what is about the infrastructure");
   if (enFila(e, cola)) return t("it is in the queue already");
   if (!cola || cola.mode === "off") return t("the coding agent is off");
+  if (e.infra && !cola.infraRepo) return t("the infrastructure has no repository yet");
   return "";
 }
 
@@ -82,14 +100,15 @@ export function EscogerApp({ e, onChange, compacto }: { e: Encargo; onChange: ()
   const id = `app-de-${e.id}${compacto ? "-p" : ""}`;
   return (
     <div className={compacto ? "et-app compacto" : "et-falta"}>
-      {!compacto && <span><strong>{t("It does not say which app it is about.")}</strong> {t("The agent works in an app's repository; without one it cannot be sent.")}</span>}
+      {!compacto && <span><strong>{t("It does not say which app it is about.")}</strong> {t("The agent works in a repository: an app's, or the infrastructure's. Without one it cannot be sent.")}</span>}
       <label htmlFor={id} className={compacto ? "sr-only" : "et-etiqueta"}>{compacto ? t("App of encargo {n}", { n: e.id }) : t("App")}</label>
       <select id={id} className="et-select" value="" {...apagado(conexion)} onChange={(ev) => {
         if (!ev.target.value) return;
         setErr(undefined);
-        api.setEncargoApp(e.id, ev.target.value).then(onChange, setErr);
+        (ev.target.value === INFRA ? api.setEncargoInfra(e.id) : api.setEncargoApp(e.id, ev.target.value)).then(onChange, setErr);
       }}>
         <option value="">{compacto ? t("Choose its app…") : t("Choose one…")}</option>
+        {!e.runId && <OpcionInfra />}
         {apps.map((a) => <option key={a.name} value={a.name}>{a.name}</option>)}
       </select>
       <ErrorBox error={err} />
@@ -220,7 +239,9 @@ export function AccionesEncargo({ e, cola, onChange, antes, menuMas = [] }: {
   const agentOn = !!cola && cola.mode !== "off";
   const delCoder = esDelCoder(e, cola);
   // Given back by an agent: what it should know, sent along with it (Reenviar).
-  const reenviar = pending && !!e.givenBack && !!e.app;
+  const reenviar = pending && !!e.givenBack && tieneLugar(e);
+  // The infrastructure without its repository: only the person's own agent can do it.
+  const sinRepo = !!e.infra && !cola?.infraRepo;
 
   // The one main action.
   let principal: ReactNode = null;
@@ -230,9 +251,9 @@ export function AccionesEncargo({ e, cola, onChange, antes, menuMas = [] }: {
     principal = <Link className="et-boton principal" to="/ruta?tab=agente">{t("See what it does")}</Link>;
   } else if (pending && enFila(e, cola)) {
     principal = <Link className="et-boton principal suave" to="/ruta?tab=agente">{t("See the queue")}</Link>;
-  } else if (pending && e.app && e.route === "local" && !e.routeChosen) {
+  } else if (pending && (e.route === "local" || sinRepo) && tieneLugar(e) && !(e.route === "local" && e.routeChosen)) {
     principal = <button type="button" className="et-boton principal anil" {...apagado(conexion)} onClick={() => act(api.routeEncargo(e.id, "local"))}>{t("Leave it to my agent")}</button>;
-  } else if (pending && e.app && agentOn) {
+  } else if (pending && tieneLugar(e) && agentOn && !sinRepo) {
     principal = <button type="button" className="et-boton principal" {...apagado(conexion)} onClick={() => act(api.doEncargos([e.id]))}>{t("Send to the agent")}</button>;
   }
 
@@ -246,7 +267,10 @@ export function AccionesEncargo({ e, cola, onChange, antes, menuMas = [] }: {
   if (delCoder && !e.stopAsked) menu.push({ label: t("Stop the agent"), onClick: () => act(api.stopEncargo(e.id)) });
   menu.push(...menuMas);
   if (open) menu.push({ label: t("Drop it"), onClick: () => setConfirma("soltar"), peligro: true });
-  const mas = <Menu label={t("More for encargo {n}", { n: e.id })} items={menu} />;
+  // Who may only read it keeps what the place adds (its history), and nothing that the server would refuse.
+  const mio = esSuyo(e);
+  const mas = <Menu label={t("More for encargo {n}", { n: e.id })} items={mio ? menu : menuMas} />;
+  if (!mio) return <div className="et-acciones">{antes}{mas}</div>;
 
   return (
     <>
@@ -257,7 +281,7 @@ export function AccionesEncargo({ e, cola, onChange, antes, menuMas = [] }: {
       ) : confirma === "devolver" ? (
         <DevolverForm onNo={() => setConfirma(undefined)} onSi={(c) => { setConfirma(undefined); act(api.reviewEncargo(e.id, false, c)); }} />
       ) : reenviar ? (
-        <Reenviar e={e} onChange={onChange} setErr={setErr} otraVez={agentOn}>{antes}{mas}</Reenviar>
+        <Reenviar e={e} onChange={onChange} setErr={setErr} otraVez={agentOn && !sinRepo}>{antes}{mas}</Reenviar>
       ) : (
         <div className="et-acciones">
           {principal}
@@ -312,7 +336,7 @@ export function EncargoCard({ e, cola, onChange, chosen, onChoose, comentarios }
         {pending && <Escoger e={e} cola={cola} chosen={chosen} onChoose={onChoose} />}
         <div className="et-titulo">
           <div className="et-insignias">
-            {e.app ? <Link className="et-insignia app" to={`/apps/${e.app}`}>{e.app}</Link> : <span className="et-insignia sin-app">{t("No app")}</span>}
+            {e.app ? <Link className="et-insignia app" to={`/apps/${e.app}`}>{e.app}</Link> : e.infra ? <span className="et-insignia app">{lugarDe(e)}</span> : <span className="et-insignia sin-app">{t("No app")}</span>}
             {open ? <ElegirCategoria compacto value={e.categoria} label={t("Category of encargo {n}", { n: e.id })} disabled={conexion.sin}
               onChange={(c) => api.setEncargoCategoria(e.id, c).then(onChange, onChange)} /> : <InsigniaCategoria c={e.categoria} />}
             {pending && e.route && <span className={`et-insignia ruta-${e.route}`}>{t(routeLabel[e.route])}</span>}
@@ -320,13 +344,14 @@ export function EncargoCard({ e, cola, onChange, chosen, onChoose, comentarios }
             {fila && <span className="et-insignia fila">{t("in the queue")}</span>}
           </div>
           <strong className="et-nombre"><Link to={fichaDe(e.id)}><span className="muted">#{e.id}</span> {e.title}</Link></strong>
-          {pending && motivo && e.app && (
+          {pending && motivo && tieneLugar(e) && (
             <span className="et-porque">{t("Cannot be chosen: {why}.", { why: motivo })}
               {cola?.mode === "off" && <> <Link to="/ia">{t("Turn the agent on")}</Link></>}</span>
           )}
         </div>
       </div>
-      {pending && !e.app && <EscogerApp e={e} onChange={onChange} />}
+      {pending && !tieneLugar(e) && <EscogerApp e={e} onChange={onChange} />}
+      {pending && e.infra && esSuyo(e) && cola && !cola.infraRepo && <FaltaRepoInfra />}
       <div className="et-costo">
         {e.difficulty ? <Dificultad d={e.difficulty} /> : <span className="dif-cuadro vacio" aria-hidden="true">?</span>}
         <span className="et-costo-texto">

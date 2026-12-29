@@ -30,6 +30,10 @@ func (j *job) frases() string {
 	for _, f := range j.e.Acceptance {
 		fmt.Fprintf(&b, "%d. %s (test mark: %s)\n", f.N, f.Text, pruebas.Marca(j.e.ID, f.N))
 	}
+	if j.e.Infra {
+		b.WriteString("No test of rendimiento can prove them in this repository: name each in deliver's by_hand, with how the person checks it once the change is applied.\n")
+		return b.String()
+	}
 	b.WriteString("Write one test for each among the app's own tests (tests: in its rendimiento.yaml), with its mark in the test's name, checking what the phrase says and no less: the platform runs them against your branch's preview copy and shows the person each result. If the app has no own tests or copies, or no test can prove one, name it in deliver's by_hand with why.\n")
 	return b.String()
 }

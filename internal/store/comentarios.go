@@ -44,10 +44,11 @@ type Comentario struct {
 	RelevoAt      *time.Time `json:"relevoAt,omitempty"`
 
 	answeredAuthor string // the author of the comment it answers
+	infra          bool   // its encargo is about the infrastructure (Encargo.Infra)
 }
 
 const comentarioCols = `c.id, c.org_id, c.cargo_id, c.encargo_id, c.responde_a, c.author, c.by_agent, c.body, c.created_at, c.answered_at, c.seen_at,
-	COALESCE(e.title, cg.purpose, ''), COALESCE(e.app, ''), COALESCE(e.key_id, cg.key_id), COALESCE(p.author, ''),
+	COALESCE(e.title, cg.purpose, ''), COALESCE(e.app, ''), COALESCE(e.infra, false), COALESCE(e.key_id, cg.key_id), COALESCE(p.author, ''),
 	c.relevo_encargo_id, c.relevo_at`
 
 const comentarioFrom = ` FROM comentarios c LEFT JOIN cargos cg ON cg.id = c.cargo_id LEFT JOIN encargos e ON e.id = c.encargo_id
@@ -57,7 +58,7 @@ const comentarioFrom = ` FROM comentarios c LEFT JOIN cargos cg ON cg.id = c.car
 func scanComentario(row pgx.Row, login string) (Comentario, error) {
 	var c Comentario
 	err := row.Scan(&c.ID, &c.OrgID, &c.CargoID, &c.EncargoID, &c.AnswersTo, &c.Author, &c.ByAgent, &c.Body, &c.CreatedAt, &c.AnsweredAt, &c.SeenAt,
-		&c.About, &c.App, &c.WorkOf, &c.answeredAuthor, &c.RelevoEncargo, &c.RelevoAt)
+		&c.About, &c.App, &c.infra, &c.WorkOf, &c.answeredAuthor, &c.RelevoEncargo, &c.RelevoAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return c, ErrNotFound
 	}

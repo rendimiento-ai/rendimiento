@@ -201,6 +201,10 @@ func (j *job) resumeBrief() string {
 	if p.Notes != "" {
 		fmt.Fprintf(&b, "\nYour notes from before:\n%s\n", p.Notes)
 	}
+	if j.e.Infra {
+		fmt.Fprintf(&b, "\nYou go on on the same branch, %s, with what you committed; you had spent %s.\n", j.branch, ia.Dollars(p.SpentMicros))
+		return b.String()
+	}
 	fmt.Fprintf(&b, "\nYou go on on the same branch, %s, with what you committed; you had spent %s. If nothing changes after the answer, commit_and_test with no changes waits for the run of the branch's last commit.\n", j.branch, ia.Dollars(p.SpentMicros))
 	return b.String()
 }
@@ -306,6 +310,9 @@ func (j *job) moreTools() []ia.Tool {
 
 // sees says whether a read-only tool can be offered.
 func (j *job) sees(name string) bool {
+	if j.e.Infra { // they are about an app
+		return false
+	}
 	switch name {
 	case "runs":
 		return true
