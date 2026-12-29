@@ -55,10 +55,13 @@ func (p *Platform) Caminos(ctx context.Context, a *store.App) (*caminos.History,
 	}
 	c.mu.Unlock()
 
-	list := make([]caminos.Run, len(runs))
-	for i, r := range runs {
-		list[i] = caminos.Run{ID: r.ID, SHA: r.SHA, Branch: r.Branch, Status: r.Status, Message: r.Message,
-			Failed: r.Failed, Release: r.Release, At: r.CreatedAt, End: r.FinishedAt}
+	list := make([]caminos.Run, 0, len(runs))
+	for _, r := range runs {
+		if forja.ReservedIntegrationBranch(r.Branch) {
+			continue // rendimiento's own temporary branches are nobody's work
+		}
+		list = append(list, caminos.Run{ID: r.ID, SHA: r.SHA, Branch: r.Branch, Status: r.Status, Message: r.Message,
+			Failed: r.Failed, Release: r.Release, At: r.CreatedAt, End: r.FinishedAt})
 	}
 	src := &ghSource{p: p, f: p.repos(a), inst: a.InstallationID, repo: a.Repo}
 	h := caminos.Build(ctx, src, a.DefaultBranch, list, from, now)

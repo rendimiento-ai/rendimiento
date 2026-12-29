@@ -19,6 +19,9 @@ type IntegrationMerger interface {
 	CreateIntegrationCandidate(ctx context.Context, installation int64, repo, branch, base, head string) (string, error)
 }
 
+// ErrAlreadyIn is a merge with nothing to do: the base has the commit.
+var ErrAlreadyIn = errors.New("the base already has this commit")
+
 // ErrMoved is a branch that has a newer commit than the one asked for.
 var ErrMoved = errors.New("the branch moved")
 

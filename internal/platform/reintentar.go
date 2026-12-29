@@ -43,6 +43,11 @@ func (p *Platform) retryRun(ctx context.Context, id int64, max int) (*store.Run,
 	if run.Event == store.IntegrationCandidateEvent {
 		return nil, &NotRetryable{Why: M("request a new integration candidate instead of retrying this run")}
 	}
+	if run.Event == store.JuntasEvent {
+		if j, err := p.Store.JuntasDeRun(ctx, run.ID); err != nil || j.Cerrada != nil {
+			return nil, &NotRetryable{Why: M("these branches are no longer tried together")}
+		}
+	}
 	if run.Deploy {
 		app, err := p.Store.GetAppByID(ctx, run.AppID)
 		if err != nil {

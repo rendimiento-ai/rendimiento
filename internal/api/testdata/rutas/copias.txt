@@ -18,5 +18,8 @@ GET /api/apps/{app}/copias/{n}/hallazgos/{id}/foto org guest
 POST /api/apps/{app}/copias/{n}/hallazgos/{id}/no-es org collaborator
 POST /api/apps/{app}/copias/{n}/probar org collaborator
 POST /api/apps/{app}/copias/{n}/rehacer org collaborator
+DELETE /api/apps/{app}/juntas org collaborator
+GET /api/apps/{app}/juntas org guest
+POST /api/apps/{app}/juntas org collaborator
 GET /api/apps/{app}/vueltas org guest
 GET /api/exploraciones/listas org guest

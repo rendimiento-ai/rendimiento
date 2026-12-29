@@ -220,6 +220,66 @@ for (const ancho of [390, 1280]) {
     expect(problemas).toEqual([]);
   });
 
+  // Several branches in one copy: which ones, what was left out and why, how their run goes, and their copy.
+  test(`trying several branches together, at ${ancho} px`, async ({ page, problemas }, info) => {
+    const es = info.project.name === "es", app = await unaApp(page, info.project.name);
+    await conCopias(page, app);
+    const ramas = [{ branch: "feature/recibos", pull: 31, title: "Los recibos llegan por correo", sha: "a" }, { branch: "fotos-mas-ligeras", sha: "b" }, { branch: "precios-nuevos", pull: 34, title: "Precios nuevos", sha: "c", out: "other", with: "feature/recibos" }];
+    const can = [...ramas.map(({ branch, pull, title }) => ({ branch, pull, title })), { branch: "renovate/react-19.x", pull: 33, title: "Update react to v19", deps: true }];
+    let now: object | undefined, pedidas: string[] = [], quitadas = 0;
+    await page.route(`**/api/apps/${app}/copias`, (r) => r.fulfill({ json: copias("ready") }));
+    await page.route(`**/api/apps/${app}/juntas`, async (r) => {
+      if (r.request().method() === "DELETE") { quitadas++; now = undefined; return r.fulfill({ status: 204 }); }
+      if (r.request().method() === "POST") {
+        pedidas = r.request().postDataJSON().branches;
+        now = { pull: 900007, run: 140, status: "running", branches: ramas, by: "ana", at: new Date().toISOString() };
+        return r.fulfill({ json: now });
+      }
+      return r.fulfill({ json: { can, max: 8, now } });
+    });
+    await page.setViewportSize({ width: ancho, height: 844 });
+    await page.goto(`/apps/${app}/caminos`);
+    const juntas = page.locator(".copias-juntas");
+    await expect(juntas.getByRole("heading", { name: es ? "Probar varias juntas" : "Try several together" })).toBeVisible();
+    await juntas.getByRole("button", { name: es ? "Escoger cuáles" : "Choose which" }).click();
+    // All that passed but the dependency update.
+    await expect(juntas.getByRole("checkbox")).toHaveCount(4);
+    await expect(juntas.getByRole("checkbox", { name: "Update react to v19" })).not.toBeChecked();
+    await expect(juntas.getByRole("checkbox", { checked: true })).toHaveCount(3);
+    await cabe(page, ancho, ".copias-juntas button, .copias-juntas label");
+    await foto(page, `juntas-escoger-${ancho}`);
+    const probar = juntas.locator("button[type=submit]");
+    await juntas.getByRole("checkbox", { name: "fotos-mas-ligeras" }).uncheck();
+    await juntas.getByRole("checkbox", { name: "Precios nuevos" }).uncheck();
+    await expect(probar).toBeDisabled();
+    await juntas.getByRole("checkbox", { name: "fotos-mas-ligeras" }).check();
+    await juntas.getByRole("checkbox", { name: "Precios nuevos" }).check();
+    await probar.click();
+    await expect(juntas.getByRole("heading", { name: es ? "2 ramas juntas" : "2 branches together" })).toBeVisible();
+    expect(pedidas).toEqual(["feature/recibos", "fotos-mas-ligeras", "precios-nuevos"]);
+    await expect(juntas).toContainText(es ? "«Precios nuevos» se quedó fuera: choca con feature/recibos." : "«Precios nuevos» was left out: it conflicts with feature/recibos.");
+    await expect(juntas.getByRole("link", { name: es ? "Ver cómo va" : "See how it goes" })).toHaveAttribute("href", `/apps/${app}/runs/140`);
+
+    // They passed: one copy, which names its branches and links to no pull request.
+    now = { ...now, status: "succeeded", moved: ["fotos-mas-ligeras"] };
+    const conJuntas = copias("ready");
+    conJuntas.live = [{ ...conJuntas.live[0], name: "app-pr-900007", pull: 900007, title: undefined, run: 140, branch: "rendimiento-integracion/0-0123456789abcdef", together: ramas.slice(0, 2) } as (typeof conJuntas.live)[number]];
+    await page.route(`**/api/apps/${app}/copias`, (r) => r.fulfill({ json: conJuntas }));
+    await page.reload();
+    const copia = page.locator("#copia-900007");
+    await expect(copia.getByRole("heading")).toHaveText(es ? "Varias ramas juntas" : "Several branches together");
+    await expect(copia.locator(".juntas-ramas li")).toHaveCount(2);
+    await expect(copia.getByRole("link", { name: es ? "Ver la ejecución" : "See the run" })).toBeVisible();
+    await expect(page.locator("#copias")).not.toContainText("900007");
+    await expect(juntas).toContainText(es ? "fotos-mas-ligeras tiene cambios más nuevos" : "fotos-mas-ligeras has newer changes");
+    await cabe(page, ancho, ".copias-juntas button, .copias-juntas a");
+    await foto(page, `juntas-copia-${ancho}`);
+    await juntas.getByRole("button", { name: es ? "Dejar de probarlas" : "Stop trying them" }).click();
+    await expect(juntas.getByRole("heading", { name: es ? "Probar varias juntas" : "Try several together" })).toBeVisible();
+    expect(quitadas).toBe(1);
+    expect(problemas).toEqual([]);
+  });
+
   // One place and three pull requests: one awake, one asleep and one in line; the person tries the one asleep, and the
   // one awake sleeps for it (Ruta 409).
   test(`Roads: the line for the copies, and trying one now, at ${ancho} px`, async ({ page, problemas }, info) => {

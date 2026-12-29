@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
-import { api, envApi, timeAgo, type Published, type SenalesView } from "../api";
+import { esJuntas, api, envApi, timeAgo, type Published, type SenalesView } from "../api";
 import { lang, t, tn } from "../i18n";
 import { usePoll } from "./ui";
 import { useHistorial } from "./avisos";
@@ -101,6 +101,9 @@ export function Campana({ role, operator, buzon }: { role?: string; operator?: b
       texto: x.pull === 0
         ? x.estado === "fallo" ? t("The exploration of {app}'s site could not finish: see why", { app: x.app })
           : tn(x.hallazgos, "The exploration of {app}'s site ended: it found {n} thing", "The exploration of {app}'s site ended: it found {n} things", { app: x.app })
+        : esJuntas(x.pull)
+        ? x.estado === "fallo" ? t("The exploration of {app}'s branches together could not finish: see why", { app: x.app })
+          : tn(x.hallazgos, "The exploration of {app}'s branches together ended: it found {n} thing", "The exploration of {app}'s branches together ended: it found {n} things", { app: x.app })
         : x.estado === "fallo"
         ? t("The exploration of {app}'s copy #{n} could not finish: see why", { app: x.app, n: x.pull })
         : tn(x.hallazgos, "The exploration of {app}'s copy #{pull} ended: it found {n} thing", "The exploration of {app}'s copy #{pull} ended: it found {n} things", { app: x.app, pull: x.pull }),

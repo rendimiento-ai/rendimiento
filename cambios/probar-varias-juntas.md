@@ -1,0 +1,2 @@
+- **Roads:** «Try several together» makes one copy with several branches that passed, for when there are more branches than places. One that conflicts is left out and the page says with which. Nothing is merged, and the temporary branch goes with the copy.
+- **Explore** is a section of the app now, beside Roads, for apps with browser tests of their own.

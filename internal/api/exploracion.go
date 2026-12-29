@@ -217,7 +217,13 @@ func (s *Server) encargoDeHallazgo(w http.ResponseWriter, r *http.Request, login
 	num, made, err := s.Store.EncargoDeHallazgo(r.Context(), a.ID, n, id, login, func(ctx context.Context, h store.ExploracionHallazgo, run int64) (int64, error) {
 		title, body := recortarTitulo(h.Titulo), cuerpoDeHallazgo(h, n, es)
 		e := store.Encargo{Title: title, Body: body, App: a.Name, CreatedBy: login, OrgID: a.OrgID}
-		if rn, err := s.Store.GetRun(ctx, run); err == nil && rn.AppID == a.ID {
+		if rn, err := s.Store.GetRun(ctx, run); err == nil && rn.AppID == a.ID && rn.Event == store.JuntasEvent {
+			// Its temporary branch goes with the copy: the encargo names
+			// the branches it had, and is about none of them.
+			if j, err := s.Store.JuntasDeRun(ctx, rn.ID); err == nil {
+				e.Body += ramasJuntas(j, es)
+			}
+		} else if err == nil && rn.AppID == a.ID {
 			e.RunID = &rn.ID
 			if rn.Branch != a.DefaultBranch {
 				if open, err := s.Store.OpenEncargoOnBranch(ctx, a, rn.Branch); err == nil {
@@ -244,6 +250,18 @@ func recortarTitulo(s string) string {
 	return s
 }
 
+// ramasJuntas says which branches a copy of several had.
+func ramasJuntas(j store.Juntas, es bool) string {
+	var names []string
+	for _, r := range j.Dentro() {
+		names = append(names, "`"+r.Branch+"`")
+	}
+	if es {
+		return "\nLa copia tenía juntas estas ramas; puede venir de una de ellas o de su mezcla: " + strings.Join(names, ", ") + ".\n"
+	}
+	return "\nThe copy had these branches together; it may come from one of them or from their mix: " + strings.Join(names, ", ") + ".\n"
+}
+
 // sitioDe names where a finding was seen.
 func sitioDe(pull int, es bool) string {
 	switch {
@@ -251,6 +269,10 @@ func sitioDe(pull int, es bool) string {
 		return "el sitio publicado"
 	case pull == platform.SitioVivo:
 		return "the published site"
+	case store.EsJuntas(pull) && es:
+		return "la copia de varias ramas juntas"
+	case store.EsJuntas(pull):
+		return "the copy of several branches together"
 	case es:
 		return fmt.Sprintf("la copia de la solicitud n.º %d", pull)
 	}
