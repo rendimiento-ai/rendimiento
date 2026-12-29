@@ -200,6 +200,60 @@ for (const ancho of [390, 1280]) {
     expect(problemas).toEqual([]);
   });
 
+  // One place and three pull requests: one awake, one asleep and one in line; the person tries the one asleep, and the
+  // one awake sleeps for it (Ruta 409).
+  test(`Roads: the line for the copies, and trying one now, at ${ancho} px`, async ({ page, problemas }, info) => {
+    const es = info.project.name === "es", app = await unaApp(page, info.project.name);
+    let despierta = 31;
+    const pedidas: string[] = [];
+    const lista = () => ({
+      ...copias("ready"), previews: { keep: 3, max: 1, data: "seed", maxKeep: 30, extend: 3 },
+      live: [
+        copia(31, "feature/recibos", "Los recibos llegan por correo", 113, { step: "ready", tests: { passed: 6, total: 6 } }),
+        copia(32, "feature/citas-en-linea", "Reservar una cita desde el teléfono", 128, { step: "ready" }),
+      ].map((c) => (c.pull === despierta ? { ...c, nextFrom: hace(-5400) } : { ...c, asleep: hace(4000), health: "Suspended", memoryMiB: 0 })),
+      waiting: [{ pull: 34, title: "Fotos más ligeras", branch: "fotos-mas-ligeras", run: 119 }],
+    });
+    await conCopias(page, app);
+    await page.route(`**/api/apps/${app}/caminos`, (r) => r.fulfill({ json: { ...caminos, branches: caminos.branches.map((b) => (b.name === "fotos-mas-ligeras" ? { ...b, pr: 34, title: "Fotos más ligeras" } : b)) } }));
+    await page.route(`**/api/apps/${app}/copias`, (r) => r.fulfill({ json: lista() }));
+    await page.route(`**/api/apps/${app}/copias/*/probar`, (r) => {
+      pedidas.push(r.request().url().split("/").at(-2)!);
+      if (pedidas.length === 1) return r.fulfill({ status: 409, json: { error: es ? "las copias despiertas se están probando o explorando: inténtelo en unos minutos" : "the copies awake are being tested or explored now: try again in a few minutes" } });
+      despierta = 32;
+      return r.fulfill({ json: { run: 128, woke: true, slept: [31] } });
+    });
+    await page.setViewportSize({ width: ancho, height: 844 });
+    await page.goto(`/apps/${app}/caminos`);
+
+    // Each branch says where its copy is; the page counts only the ones awake.
+    const probar = es ? /^Probar ésta ahora/ : /^Try this one now/;
+    const usted = page.locator("section[aria-labelledby=viajes-usted]");
+    const citas = usted.locator(".viaje", { hasText: "Reservar una cita" }), fotos = usted.locator(".viaje", { hasText: "Fotos más ligeras" });
+    await expect(citas).toContainText(es ? "está dormida y conserva sus datos" : "is asleep and keeps its data");
+    await expect(citas.getByRole("link", { name: es ? "Probar la copia" : "Try the copy" })).toHaveCount(0);
+    await expect(fotos).toContainText(es ? "es la que sigue en la fila" : "is next in line");
+    await expect(page.locator("#copias-titulo")).toContainText(es ? "1 de 1" : "1 of 1");
+    await expect(page.locator(".copias-card")).toHaveCount(1);
+    await expect(page.locator("#copia-31")).toContainText(es ? "Otras hacen fila" : "Others wait in line");
+    const fila = page.locator(".copias-fila li");
+    await expect(fila).toHaveCount(2);
+    await expect(fila.nth(0)).toContainText("Fotos más ligeras");
+    await cabe(page, ancho, ".caminos-pasos .et-boton, .copias-fila .et-boton");
+    await foto(page, `caminos-fila-${ancho}`);
+
+    // While the one awake is being tested there is no place: it says so, and nothing moved.
+    await fila.nth(1).getByRole("button", { name: probar }).click();
+    await expect(page.locator(".copias-fila [role=status]")).toContainText(es ? "se están probando o explorando" : "being tested or explored");
+    // Then it wakes, and the page says who sleeps for it.
+    await citas.getByRole("button", { name: probar }).click();
+    await expect(citas.getByRole("status")).toContainText(es ? "La copia de #31 se durmió y conserva sus datos" : "The copy of #31 went to sleep and keeps its data");
+    await expect(citas.getByRole("link", { name: es ? "Probar la copia" : "Try the copy" })).toBeVisible();
+    await expect(page.locator(".copias-card")).toHaveAttribute("id", "copia-32");
+    expect(pedidas).toEqual(["32", "32"]);
+    expect(problemas.filter((p) => !p.includes("409"))).toEqual([]);
+  });
+
   test(`the findings of a review by what fixes them, at ${ancho} px`, async ({ page, problemas }, info) => {
     const es = info.project.name === "es", app = await unaApp(page, info.project.name);
     await conCopias(page, app);

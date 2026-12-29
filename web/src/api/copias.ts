@@ -182,6 +182,8 @@ export interface CopiaLive {
   name: string;
   pull?: number;
   short?: boolean;
+  asleep?: string; // since when it sleeps, its data kept
+  nextFrom?: string; // others wait: from then on it may sleep to give its place
   title?: string;
   author?: string;
   bot?: boolean;
@@ -225,11 +227,18 @@ export interface CopiaGone {
   by?: string;
 }
 
+/** A pull request that waits for a place for its copy; asleep: it has one, of an earlier commit. */
+export interface CopiaEnFila { pull: number; title?: string; branch: string; run: number; asleep?: boolean }
+
+/** What «try this one now» did: ready (it was awake), woke, or being made; and whose copies sleep for it. */
+export interface CopiaProbada { run: number; ready?: boolean; woke?: boolean; slept?: number[] }
+
 /** An app's copies: its previews: settings, the live ones, those deleted in the last 7 days, the memory they hold. */
 export interface Copias {
   previews?: { keep: number; max: number; data: string; maxKeep: number; extend: number };
   where: "cluster" | "computer";
-  live: CopiaLive[];
+  live: CopiaLive[]; // the awake ones and those asleep
+  waiting?: CopiaEnFila[]; // in line for a place, in order
   gone: CopiaGone[];
   memoryMiB: number;
   memoryFrom?: MemoryFrom;
@@ -332,6 +341,10 @@ export default {
   rehacerCopia: (app: string, pull: number) => request<{ run: number; restarted?: boolean }>("POST", `/api/apps/${app}/copias/${pull}/rehacer`),
   /** Keeps the copy 3 more days, up to previews' most. */
   extenderCopia: (app: string, pull: number) => request<{ deletesOn: string }>("POST", `/api/apps/${app}/copias/${pull}/extender`),
+  /** Gives the pull request's copy a place now, ahead of the line: the one awake longest sleeps for it. */
+  probarCopia: (app: string, pull: number) => request<CopiaProbada>("POST", `/api/apps/${app}/copias/${pull}/probar`),
+  /** Puts the copy to sleep, its data kept: the next in line takes its place. */
+  dormirCopia: (app: string, pull: number) => request<void>("POST", `/api/apps/${app}/copias/${pull}/dormir`),
   /** Deletes the copy now; the next push to its branch makes it again. */
   borrarCopia: (app: string, pull: number) => request<void>("DELETE", `/api/apps/${app}/copias/${pull}`),
   branchKinds: (app: string) => request<BranchKinds>("GET", `/api/apps/${app}/branch-kinds`),

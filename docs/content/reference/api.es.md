@@ -187,6 +187,8 @@ Cada tema registra sus rutas en `internal/api/rutas_<tema>.go`, y `Server.Handle
 | POST | `/api/apps/{app}/copias/{n}/rehacer` | rehace la copia de la solicitud n con el último commit de su rama que pasó (la reinicia si ya lo tiene); colaboradores y administradores |
 | GET | `/api/apps/{app}/copias/{n}/capturas/{look}?path=&width=` | la imagen (JPEG) de una página de la copia, donde se marca lo que es difícil de usar |
 | POST | `/api/apps/{app}/copias/{n}/extender` | deja la copia 3 días más, hasta 30 después de su último envío |
+| POST | `/api/apps/{app}/copias/{n}/probar` | le da un lugar ya a la copia de la solicitud n, antes que a la fila: despierta o se hace, y la que lleva más tiempo despierta se duerme (`slept`); 409 si todas están ocupadas |
+| POST | `/api/apps/{app}/copias/{n}/dormir` | duerme la copia y conserva sus datos; la siguiente de la fila toma su lugar |
 | DELETE | `/api/apps/{app}/copias/{n}` | borra la copia ya; su comentario dice quién, y el siguiente envío la vuelve a hacer |
 | POST | `/api/apps/{app}/runs` | inicia una ejecución de la rama principal (el botón **Ejecutar**) |
 | GET | `/api/apps/{app}/releases` | el historial de versiones (huella por servicio) |

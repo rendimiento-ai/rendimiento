@@ -108,6 +108,10 @@ func (p *Platform) PorExplorar(ctx context.Context, app *store.App, number int) 
 	if err != nil {
 		return out, err
 	}
+	if !c.Dormida.IsZero() {
+		out.Reason = M("its copy is asleep: wake it in Roads first")
+		return out, nil
+	}
 	out.URL = p.copias().URL(spec.PreviewOf(app.Spec, number), c)
 	if app.Spec.Tests != nil && out.Reason == "" {
 		out.Cuenta = len(p.secretosDePrueba(ctx, c.name(), app.Spec.Tests)) > 0
@@ -127,6 +131,9 @@ func (p *Platform) AbrirNavegador(ctx context.Context, app *store.App, number in
 	}
 	if err != nil {
 		return nil, err
+	}
+	if !c.Dormida.IsZero() {
+		return nil, &CopiaNo{M("its copy is asleep: wake it in Roads first")}
 	}
 	run, err := p.Store.GetRun(ctx, c.Release)
 	if err != nil {

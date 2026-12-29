@@ -181,8 +181,8 @@ func (p *Platform) medirTrasEnSeco(ctx context.Context, app *store.App, run *sto
 	go func() {
 		ctx := context.WithoutCancel(ctx)
 		number := p.copiedPull(ctx, app, run.Branch)
-		if number == 0 {
-			return
+		if number == 0 || !p.copiaDespierta(ctx, app, number, run.ID) {
+			return // or it waits in line: it is measured when it is made
 		}
 		section := ""
 		if row, err := p.Store.LiveCopia(ctx, app.ID, number, 0); err == nil {
@@ -332,7 +332,8 @@ func (p *Platform) medirPrincipal(ctx context.Context, app *store.App, paths, pa
 		return fail(M("no release made by a run is published yet"))
 	}
 	copias := p.copias()
-	copies, err := copias.List(ctx, app.Name)
+	copies, err := p.listarCopias(ctx, app.Name)
+	copies = despiertas(copies)
 	if err != nil {
 		return fail(M("the app's copies could not be read"))
 	}

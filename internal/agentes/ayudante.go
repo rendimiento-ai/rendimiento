@@ -15,6 +15,7 @@ import (
 
 // AyudanteSource is how the helper signs its calls to the model.
 const AyudanteSource = "agent: helper"
+
 // LugarDeLaApp is a place of the app the helper may send a
 // person to: its address (with {app} and {id} where a name or number goes),
 // its name, and what is there. The top bar's search finds the places too
@@ -23,9 +24,9 @@ const AyudanteSource = "agent: helper"
 // with Libro the book's page about it ("guide/ai/#caps").
 type LugarDeLaApp struct {
 	Ruta, Nombre, Que string
-	NombreEs, QueEs  string
-	Claves           string
-	Libro            string
+	NombreEs, QueEs   string
+	Claves            string
+	Libro             string
 }
 
 // Lugares is the map of rendimiento the helper knows: every page and the
@@ -52,9 +53,9 @@ var Lugares = []LugarDeLaApp{
 	{"/apps/{app}/runs/{id}", "A run", "Its steps and their logs, «Why did it fail?» (the diagnostician), the checks en seco, «Merge this branch» and «Just open the pull request». Retry a failed security lookup without starting a build.",
 		"Una ejecución", "Consulte los pasos, registros, diagnóstico y revisión de seguridad. Reintente la consulta de seguridad sin iniciar otra construcción.",
 		"ejecucion run registro log paso step seguridad security reintentar retry", "guide/builds/#reading-a-failed-build"},
-	{"/apps/{app}/caminos", "An app's roads (tab Deliveries)", "What each branch waits for, with a button for it: ask an agent for a fix of what failed, resolve a conflict seeing both sides, try its copy, merge it; or as a road map of two weeks; and its live preview copies (open, make again, keep 3 more days, delete), each with what it is doing now (starting, testing, measuring), its tests, how long its paths take beside the default branch (previews.speed) and what is new and hard to use on its pages, with a picture (previews.usability); both only inform.",
-		"Caminos de la aplicación", "Qué espera cada rama, con un botón para hacerlo: pedir que arreglen lo que falló, resolver un choque viendo los dos lados, probar su copia, integrarla; o como un mapa de dos semanas; y sus copias vivas (abrir, rehacer, dejar 3 días más, borrar), cada una con lo que hace ahora (arrancando, probando, midiendo), sus pruebas, cuánto tardan sus rutas junto a la rama principal (previews.speed) y qué hay nuevo y difícil de usar en sus páginas, con una imagen (previews.usability); las dos solo informan.",
-		"caminos ramas arreglar fix choque conflicto conflict resolver integrar merge solicitud pasos espera sigue corriendo arrancando mapa copias copies preview vista previa velocidad speed lenta slow tarda desempeño usabilidad usability accesibilidad contraste teléfono", "future/previews/#speed"},
+	{"/apps/{app}/caminos", "An app's roads (tab Deliveries)", "What each branch waits for, with a button for it: ask an agent for a fix of what failed, resolve a conflict seeing both sides, try its copy, merge it; which copies are awake, asleep or in line, and try one now; or as a road map of two weeks; and its live preview copies (open, make again, keep 3 more days, delete), each with what it is doing now (starting, testing, measuring), its tests, how long its paths take beside the default branch (previews.speed) and what is new and hard to use on its pages, with a picture (previews.usability); both only inform.",
+		"Caminos de la aplicación", "Qué espera cada rama, con un botón para hacerlo: pedir que arreglen lo que falló, resolver un choque viendo los dos lados, probar su copia, integrarla; qué copias están despiertas, dormidas o en la fila, y probar una ya; o como un mapa de dos semanas; y sus copias vivas (abrir, rehacer, dejar 3 días más, borrar), cada una con lo que hace ahora (arrancando, probando, midiendo), sus pruebas, cuánto tardan sus rutas junto a la rama principal (previews.speed) y qué hay nuevo y difícil de usar en sus páginas, con una imagen (previews.usability); las dos solo informan.",
+		"caminos ramas fila cola line dormida dormir asleep despertar wake arreglar fix choque conflicto conflict resolver integrar merge solicitud pasos espera sigue corriendo arrancando mapa copias copies preview vista previa velocidad speed lenta slow tarda desempeño usabilidad usability accesibilidad contraste teléfono", "future/previews/#speed"},
 	{"/apps/{app}/copias/{n}/explorar", "Exploring a pull request's copy", "From «Explore it» on a copy's card: an agent uses the copy as a person would and looks for failures nobody thought to test. Say what to try, 10, 20 or 40 minutes and the most it may spend; follow it, stop it, and make an encargo of what it found, open it in the copy or set it aside. It only informs.",
 		"Explorar la copia de una solicitud", "Desde «Explorarla» en la tarjeta de una copia: un agente la usa como lo haría una persona y busca fallas que nadie pensó probar. Diga qué debe intentar, 10, 20 o 40 minutos y el gasto máximo; sígala, deténgala, y de lo que encontró cree un encargo, ábralo en la copia o apártelo. Solo informa.",
 		"explorar exploracion exploratorias pruebas explore exploratory testing hallazgos fallas bugs copia loteria", "future/previews/#explore"},

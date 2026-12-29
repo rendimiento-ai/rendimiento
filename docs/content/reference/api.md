@@ -186,6 +186,8 @@ Each area registers its routes in `internal/api/rutas_<area>.go`, and `Server.Ha
 | POST | `/api/apps/{app}/copias/{n}/rehacer` | makes pull request n's copy again with its branch's last commit that passed (restarts it when it already runs it); collaborators and administrators |
 | GET | `/api/apps/{app}/copias/{n}/capturas/{look}?path=&width=` | the picture (JPEG) of a page of the copy, where what is hard to use is marked |
 | POST | `/api/apps/{app}/copias/{n}/extender` | keeps the copy 3 more days, up to 30 after its last push |
+| POST | `/api/apps/{app}/copias/{n}/probar` | gives pull request n's copy a place now, ahead of the line: it wakes or is made, and the one awake longest sleeps for it (`slept`); 409 when all are busy |
+| POST | `/api/apps/{app}/copias/{n}/dormir` | puts the copy to sleep, its data kept; the next in line takes its place |
 | DELETE | `/api/apps/{app}/copias/{n}` | deletes the copy now; its comment says who, and the next push makes it again |
 | POST | `/api/apps/{app}/runs` | start a run of the default branch (the **Run** button) |
 | GET | `/api/apps/{app}/releases` | release history (digest per service) |

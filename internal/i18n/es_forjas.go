@@ -71,13 +71,14 @@ var _ = textos("forjas", map[string]string{
 	"Bitbucket did not open the pull request: %s":                                          "Bitbucket no abrió la solicitud de incorporación: %s",
 
 	// The words of other forjas (inForjaWords), outside merging.
-	"GitLab did not close the merge request: %s":    "GitLab no cerró el merge request: %s",
-	"GitLab did not delete the branch: %s":          "GitLab no borró la rama: %s",
-	"Bitbucket did not close the pull request: %s":  "Bitbucket no cerró la solicitud de incorporación: %s",
-	"Bitbucket did not delete the branch: %s":       "Bitbucket no borró la rama: %s",
-	"**Preview of !%d:** deleted, %s.":              "**Vista previa de !%d:** borrada, %s.",
-	"to make room for a newer merge request's copy": "para dejar lugar a la copia de un merge request más nuevo",
-	"the merge request was closed":                  "se cerró el merge request",
-	"This merge request's copy. It is deleted when the merge request is closed, or after %d days without a push.":                                                                      "La copia de este merge request. Se borra cuando el merge request se cierra, o después de %d días sin un envío.",
+	"GitLab did not close the merge request: %s":                                                                  "GitLab no cerró el merge request: %s",
+	"GitLab did not delete the branch: %s":                                                                        "GitLab no borró la rama: %s",
+	"Bitbucket did not close the pull request: %s":                                                                "Bitbucket no cerró la solicitud de incorporación: %s",
+	"Bitbucket did not delete the branch: %s":                                                                     "Bitbucket no borró la rama: %s",
+	"**Preview of !%d:** deleted, %s.":                                                                            "**Vista previa de !%d:** borrada, %s.",
+	"to make room for another merge request's copy":                                                               "para dejar lugar a la copia de otro merge request",
+	"**Preview of !%d:** asleep, %s. Its data is kept: wake it from [Roads](%s/apps/%s/caminos).":                 "**Vista previa de !%d:** dormida, %s. Sus datos se conservan: despiértela desde [Caminos](%s/apps/%s/caminos).",
+	"the merge request was closed":                                                                                "se cerró el merge request",
+	"This merge request's copy. It is deleted when the merge request is closed, or after %d days without a push.": "La copia de este merge request. Se borra cuando el merge request se cierra, o después de %d días sin un envío.",
 	"**Preview of !%d:** %s\n\nIt shows commit `%s` (run [#%d](%s/apps/%s/runs/%d)). It is deleted when this merge request is closed or merged, or on %s if nothing is pushed before.": "**Vista previa de !%d:** %s\n\nMuestra el commit `%s` (ejecución [#%d](%s/apps/%s/runs/%d)). Se borra cuando este merge request se cierre o se integre, o el %s si antes no se envía nada.",
 })

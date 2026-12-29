@@ -87,7 +87,7 @@ func TestDatosDeUnaCopia(t *testing.T) {
 		mu.Lock()
 		steps = nil
 		mu.Unlock()
-		p.deployPreview(ctx, app, run, *sp, images, false)
+		p.deployPreview(ctx, app, run, *sp, images, false, false)
 		for deadline := time.Now().Add(30 * time.Second); ; time.Sleep(50 * time.Millisecond) {
 			fake.mu.Lock()
 			said := fake.said[1]

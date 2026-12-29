@@ -21,12 +21,13 @@ import (
 )
 
 // A branch's run that passed gives its open pull request a copy, at
-// pr-<n>.<domain>, with a check linking to it; the oldest copy goes when
-// the app has its most; closing the pull request deletes the copy.
+// pr-<n>.<domain>, with a check linking to it; the next one waits in line
+// when the app has its most; closing the pull request deletes the copy.
 func TestPreviewCopies(t *testing.T) {
 	p, fake, _, kube := setup(t)
 	ctx := context.Background()
-	sp, err := spec.Parse([]byte("services:\n  - name: web\n    port: 3000\n    domain: copias.example.com\npreviews: {max: 1}\n"))
+	yaml := "services:\n  - name: web\n    port: 3000\n    domain: copias.example.com\npreviews: {max: 1}\n"
+	sp, err := spec.Parse([]byte(yaml))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +45,7 @@ func TestPreviewCopies(t *testing.T) {
 	images := map[string]string{"web": "registry.example.lan:5000/copias-web@sha256:1"}
 	sha := strings.Repeat("a", 40)
 
-	p.deployPreview(ctx, app, &store.Run{ID: 41, SHA: sha, Branch: "propina"}, *sp, images, false)
+	p.deployPreview(ctx, app, &store.Run{ID: 41, SHA: sha, Branch: "propina"}, *sp, images, false, false)
 	var cr v1alpha1.App
 	if err := kube.Get(ctx, client.ObjectKey{Name: "copias-pr-7"}, &cr); err != nil {
 		t.Fatal(err)
@@ -65,24 +66,30 @@ func TestPreviewCopies(t *testing.T) {
 	if len(fake.said) != 1 || !strings.Contains(fake.said[1], "#7 **Preview of #7:** https://copias-pr-7.example.com") || cr.Annotations[annotationComment] != "1" {
 		t.Fatalf("comments %v, annotation %q", fake.said, cr.Annotations[annotationComment])
 	}
-	p.deployPreview(ctx, app, &store.Run{ID: 45, SHA: sha, Branch: "propina"}, *sp, images, false)
+	p.deployPreview(ctx, app, &store.Run{ID: 45, SHA: sha, Branch: "propina"}, *sp, images, false, false)
 	if len(fake.said) != 1 || !strings.Contains(fake.said[1], "run [#45]") {
 		t.Fatalf("after a second push: %v", fake.said)
 	}
 
 	// A branch with no open pull request gets no copy.
-	p.deployPreview(ctx, app, &store.Run{ID: 42, SHA: sha, Branch: "sin-copia"}, *sp, images, false)
+	p.deployPreview(ctx, app, &store.Run{ID: 42, SHA: sha, Branch: "sin-copia"}, *sp, images, false, false)
 	if err := kube.Get(ctx, client.ObjectKey{Name: "copias-pr-6"}, &cr); !apierrors.IsNotFound(err) {
 		t.Fatalf("a closed pull request got a copy: %v", err)
 	}
 
-	// max 1: the next pull request's copy replaces the idle one.
-	p.deployPreview(ctx, app, &store.Run{ID: 43, SHA: sha, Branch: "otra"}, *sp, images, false)
-	if !gone(ctx, kube, "copias-pr-7") {
-		t.Fatal("the older copy stayed past max")
+	// max 1: the next pull request waits in line; once a person tries it
+	// now, the first one's copy sleeps, with its data.
+	fake.files[sha] = fstest.MapFS{spec.FileName: {Data: []byte(yaml)}}
+	p.deployPreview(ctx, app, &store.Run{ID: 43, SHA: sha, Branch: "otra"}, *sp, images, false, false)
+	if gone(ctx, kube, "copias-pr-7") || !gone(ctx, kube, "copias-pr-8") {
+		t.Fatal("past max the newest did not wait in line")
 	}
-	if !strings.Contains(fake.said[1], "deleted, to make room") {
-		t.Fatalf("the replaced copy's comment: %q", fake.said[1])
+	p.deployPreview(ctx, app, &store.Run{ID: 43, SHA: sha, Branch: "otra"}, *sp, images, false, true)
+	if err := kube.Get(ctx, client.ObjectKey{Name: "copias-pr-7"}, &cr); err != nil || cr.Annotations[render.AnnotationDormida] == "" {
+		t.Fatalf("the first copy does not sleep: %v %v", err, cr.Annotations)
+	}
+	if !strings.Contains(fake.said[1], "asleep, to make room") {
+		t.Fatalf("the sleeping copy's comment: %q", fake.said[1])
 	}
 	p.ClosePreview(ctx, "o/copias", 8, false)
 	if !gone(ctx, kube, "copias-pr-8") {
@@ -93,7 +100,7 @@ func TestPreviewCopies(t *testing.T) {
 	}
 
 	// The sweep deletes a copy whose pull request closed meanwhile.
-	p.deployPreview(ctx, app, &store.Run{ID: 44, SHA: sha, Branch: "propina"}, *sp, images, false)
+	p.deployPreview(ctx, app, &store.Run{ID: 44, SHA: sha, Branch: "propina"}, *sp, images, false, false)
 	fake.recent[1].State = "closed"
 	p.branchPullsCache.mu.Lock()
 	delete(p.branchPullsCache.byApp, app.ID)
@@ -134,9 +141,9 @@ func TestPreviewNotForDeps(t *testing.T) {
 	images := map[string]string{"web": "registry.example.lan:5000/dependencias-web@sha256:1"}
 	sha := strings.Repeat("d", 40)
 
-	p.deployPreview(ctx, app, &store.Run{ID: 61, SHA: sha, Branch: "renovate/maven-3.x"}, *sp, images, false)
-	p.deployPreview(ctx, app, &store.Run{ID: 62, SHA: sha, Branch: "actualiza-react"}, *sp, images, false)
-	p.deployPreview(ctx, app, &store.Run{ID: 63, SHA: sha, Branch: "propina"}, *sp, images, false)
+	p.deployPreview(ctx, app, &store.Run{ID: 61, SHA: sha, Branch: "renovate/maven-3.x"}, *sp, images, false, false)
+	p.deployPreview(ctx, app, &store.Run{ID: 62, SHA: sha, Branch: "actualiza-react"}, *sp, images, false, false)
+	p.deployPreview(ctx, app, &store.Run{ID: 63, SHA: sha, Branch: "propina"}, *sp, images, false, false)
 	for _, name := range []string{"dependencias-pr-21", "dependencias-pr-22"} {
 		if !gone(ctx, kube, name) {
 			t.Fatalf("a dependency update got a copy: %s", name)
@@ -267,7 +274,7 @@ func TestPreviewRunsTheAppsTests(t *testing.T) {
 				"@@prueba\texpected\t[encargo %d.1] abre\n@@prueba\texpected\t[encargo %d.1] abre\n", suyo.ID, otro.ID)}
 	}
 	images := map[string]string{"web": "registry.example.lan:5000/probadas-web@sha256:1", "build:e2e": "registry.example.lan:5000/probadas-e2e@sha256:2"}
-	p.deployPreview(ctx, app, &store.Run{ID: 51, SHA: strings.Repeat("c", 40), Branch: "con-pruebas"}, *sp, images, false)
+	p.deployPreview(ctx, app, &store.Run{ID: 51, SHA: strings.Repeat("c", 40), Branch: "con-pruebas"}, *sp, images, false, false)
 	select {
 	case <-done:
 	case <-time.After(30 * time.Second):
@@ -356,6 +363,10 @@ func (f *fakeCopias) Delete(_ context.Context, c copia) error {
 	delete(f.copies, c.name())
 	return nil
 }
+
+func (f *fakeCopias) Sleep(context.Context, copia) error { return nil }
+
+func (f *fakeCopias) Wake(context.Context, *store.App, copia) error { return nil }
 
 func (f *fakeCopias) URL(_ spec.Spec, c copia) string {
 	return "http://" + c.name() + ".localhost:8000/"
@@ -453,8 +464,7 @@ func TestPreviewCatchUpNoCircle(t *testing.T) {
 		return siete, ocho
 	}
 
-	// Each pull request's push already made its copy, the second taking out
-	// the first; or catching up makes them now, in the same way.
+	// The first in line gets the place; the other waits for it.
 	forget()
 	p.catchUpPreviews(ctx)
 	siete, ocho := have()

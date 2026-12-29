@@ -2,7 +2,9 @@ package destino
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"sort"
 	"strconv"
 	"time"
 
@@ -182,6 +184,44 @@ func copiaDe(et map[string]string) Copia {
 // QuitarCopia removes a copy: its containers, its data and its network.
 func (l *Local) QuitarCopia(ctx context.Context, app string, numero int) error {
 	return l.Quitar(ctx, NombreCopia(app, numero))
+}
+
+// DormirCopia stops a copy's containers; they and its data stay.
+func (l *Local) DormirCopia(ctx context.Context, app string, numero int) error {
+	var errs []error
+	for _, info := range l.servicios(ctx, NombreCopia(app, numero)) {
+		if info.Corriendo {
+			errs = append(errs, l.Motor.Detener(ctx, info.Nombre))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// DespertarCopia starts the containers of a's copy again, what its
+// services need first, and finds their routes.
+func (l *Local) DespertarCopia(ctx context.Context, a *store.App, numero int) error {
+	nombre := NombreCopia(a.Name, numero)
+	infos := l.servicios(ctx, nombre)
+	sort.SliceStable(infos, func(i, j int) bool {
+		return infos[i].Etiquetas[etParte] != "service" && infos[j].Etiquetas[etParte] == "service"
+	})
+	var errs []error
+	for _, info := range infos {
+		if !info.Corriendo {
+			errs = append(errs, l.Motor.Arrancar(ctx, info.Nombre))
+		}
+	}
+	rutas, specs := map[string]string{}, map[string]*spec.Spec{}
+	l.rutasDe(ctx, a, nombre, rutas, specs)
+	l.mu.Lock()
+	if l.rutas == nil {
+		l.rutas, l.specs = map[string]string{}, map[string]*spec.Spec{}
+	}
+	for h, r := range rutas {
+		l.rutas[h], l.specs[h] = r, specs[h]
+	}
+	l.mu.Unlock()
+	return errors.Join(errs...)
 }
 
 // QuitarCopiaSeco removes the short copy of app for run's checks.

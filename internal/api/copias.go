@@ -23,6 +23,8 @@ func (s *Server) copiasRoutes(r *rutas) {
 	r.auth(store.MemberGuest, "GET /api/apps/{app}/copias/{n}/capturas/{look}", s.capturaCopia)
 	r.auth(store.MemberCollaborator, "POST /api/apps/{app}/copias/{n}/rehacer", s.rehacerCopia)
 	r.auth(store.MemberCollaborator, "POST /api/apps/{app}/copias/{n}/extender", s.extenderCopia)
+	r.auth(store.MemberCollaborator, "POST /api/apps/{app}/copias/{n}/probar", s.probarCopia)
+	r.auth(store.MemberCollaborator, "POST /api/apps/{app}/copias/{n}/dormir", s.dormirCopia)
 	r.auth(store.MemberCollaborator, "DELETE /api/apps/{app}/copias/{n}", s.borrarCopia)
 }
 
@@ -112,6 +114,35 @@ func (s *Server) rehacerCopia(w http.ResponseWriter, r *http.Request, login stri
 	}
 	anotarDetalle(r, "run", got.Run)
 	writeJSON(w, got)
+}
+
+// probarCopia gives the pull request's copy a place now, ahead of the line:
+// it is woken or made, and the one awake longest sleeps for it.
+func (s *Server) probarCopia(w http.ResponseWriter, r *http.Request, login string) {
+	a, n := s.copiaTarget(w, r)
+	if a == nil {
+		return
+	}
+	got, err := s.Platform.TryCopy(r.Context(), a, n, login)
+	if err != nil {
+		copiaError(w, err)
+		return
+	}
+	anotarDetalle(r, "run", got.Run)
+	writeJSON(w, got)
+}
+
+// dormirCopia puts the copy to sleep, its data kept.
+func (s *Server) dormirCopia(w http.ResponseWriter, r *http.Request, login string) {
+	a, n := s.copiaTarget(w, r)
+	if a == nil {
+		return
+	}
+	if err := s.Platform.SleepCopy(r.Context(), a, n, login); err != nil {
+		copiaError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // extenderCopia keeps the copy 3 more days, up to previews' most.

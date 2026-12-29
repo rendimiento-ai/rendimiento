@@ -8,6 +8,7 @@ import (
 	"time"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/rendimiento-ai/rendimiento/api/v1alpha1"
@@ -29,6 +30,8 @@ type copia struct {
 	Release int64
 	// MadeAt is when it was first made (zero when unknown).
 	MadeAt time.Time
+	// Dormida is since when it sleeps (zero: awake); listarCopias says it.
+	Dormida time.Time
 }
 
 // name is the copy's App object (or containers' name).
@@ -55,6 +58,9 @@ type Copias interface {
 	PutShort(ctx context.Context, a *store.App, org string, copy spec.Spec, images map[string]string, run *store.Run) error
 	// Delete removes the copy; a copy already gone is no error.
 	Delete(ctx context.Context, c copia) error
+	// Sleep stops the copy and keeps its data; Wake starts it as it was.
+	Sleep(ctx context.Context, c copia) error
+	Wake(ctx context.Context, a *store.App, c copia) error
 	// URL is where the copy answers.
 	URL(copy spec.Spec, c copia) string
 	// TestURL is where the app's tests reach the copy from where they run
@@ -218,6 +224,22 @@ func (k kubeCopias) Delete(ctx context.Context, c copia) error {
 	return nil
 }
 
+// Sleep marks the copy's App object: the controller takes its pods away and
+// leaves its volumes, its address and its secrets.
+func (k kubeCopias) Sleep(ctx context.Context, c copia) error {
+	return k.marcar(ctx, c, strconv.Quote(time.Now().UTC().Format(time.RFC3339)))
+}
+
+func (k kubeCopias) Wake(ctx context.Context, _ *store.App, c copia) error {
+	return k.marcar(ctx, c, "null")
+}
+
+func (k kubeCopias) marcar(ctx context.Context, c copia, valor string) error {
+	cr := &v1alpha1.App{}
+	cr.Name = c.name()
+	return k.kube.Patch(ctx, cr, client.RawPatch(types.MergePatchType, []byte(`{"metadata":{"annotations":{"`+render.AnnotationDormida+`":`+valor+`}}}`)))
+}
+
 func (k kubeCopias) URL(copy spec.Spec, _ copia) string { return previewURL(copy) }
 
 func (k kubeCopias) TestURL(spec.Spec) string { return "" }
@@ -264,6 +286,14 @@ func (l LocalCopias) Delete(ctx context.Context, c copia) error {
 		return l.Local.QuitarCopiaSeco(ctx, c.App, c.Run)
 	}
 	return l.Local.QuitarCopia(ctx, c.App, c.Number)
+}
+
+func (l LocalCopias) Sleep(ctx context.Context, c copia) error {
+	return l.Local.DormirCopia(ctx, c.App, c.Number)
+}
+
+func (l LocalCopias) Wake(ctx context.Context, a *store.App, c copia) error {
+	return l.Local.DespertarCopia(ctx, a, c.Number)
 }
 
 func (l LocalCopias) URL(_ spec.Spec, c copia) string {

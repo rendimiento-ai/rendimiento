@@ -62,20 +62,20 @@ func (p *Platform) dryPlan(ctx context.Context, app *store.App, sp spec.Spec, fi
 
 // testsOnCopy says whether the branch's tests run en seco against its pull
 // request's copy: the copy's own tests (testPreview) then wait for them.
-func (p *Platform) testsOnCopy(ctx context.Context, app *store.App, sp spec.Spec, files []string) bool {
+func (p *Platform) testsOnCopy(ctx context.Context, app *store.App, sp spec.Spec, files []string) (tests, any bool) {
 	if len(sp.DryChecks()) == 0 {
-		return false
+		return false, false
 	}
 	plan, _, err := p.dryPlan(ctx, app, sp, files)
 	if err != nil {
-		return false
+		return false, false
 	}
 	for _, t := range plan.Copy {
 		if t.Name == spec.TestsTaskName {
-			return true
+			return true, true
 		}
 	}
-	return false
+	return false, len(plan.Copy) > 0
 }
 
 // dryRun runs the branch's checks en seco when it touches them or the app,
@@ -346,16 +346,20 @@ func (p *Platform) dryOnCopy(ctx context.Context, app *store.App, run *store.Run
 			note("", false, M("the copy of pull request #%d was not made (the app needs a domain for its address): nothing ran en seco against it", number))
 			return
 		}
+		if !p.copiaDespierta(ctx, app, number, run.ID) {
+			note("", false, M("the copy of pull request #%d waits in line for a place: nothing ran en seco against it", number))
+			return
+		}
 		record(func(d *store.DryRun) { d.Copy.URL = copias.URL(copySpec, c) })
 	} else {
 		// No pull request yet: a short copy, only if there is room for it
 		// (a pull request's copy is never deleted for it).
-		copies, err := copias.List(ctx, app.Name)
+		copies, err := p.listarCopias(ctx, app.Name)
 		if err != nil {
 			note(store.DryCopyShort, untested, M("the app's copies could not be read (%v): nothing ran en seco", err))
 			return
 		}
-		copies = p.sinPrincipal(ctx, app, copies)
+		copies = p.sinPrincipal(ctx, app, despiertas(copies))
 		if room := sp.Previews.Copies(); len(copies) >= room {
 			note(store.DryCopyShort, untested, M("no room for a short copy of this branch: the app already has %d of its %d copies (previews.max), and a pull request's copy is not deleted for one. Nothing ran en seco; opening a pull request gives the branch its copy", len(copies), room))
 			return

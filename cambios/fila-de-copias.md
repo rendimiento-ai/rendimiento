@@ -1,0 +1,2 @@
+- **Live copies:** when more pull requests passed than copies fit (`previews.max`), the rest wait in line instead of deleting the oldest. A copy gives its place after 2 hours awake and sleeps with its data; **Try this one now** in Roads wakes or makes any of them at once.
+- **Live copies:** one deleted for going days without a push is not made again until the next push.

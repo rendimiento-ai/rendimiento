@@ -2,18 +2,19 @@
 // published. Each branch is a row with the trip every change makes, one sentence with what it waits for and one button.
 import { useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { api, timeAgo, type Abierta, type App, type Caminos, type CaminosBranch, type CaminosRun, type CopiaLive, type Encargo } from "../api";
+import { api, timeAgo, type Abierta, type App, type Caminos, type CaminosBranch, type CaminosRun, type CopiaLive, type Copias, type Encargo } from "../api";
 import { forjaOf, newPullURL, pullURL } from "../forja";
 import { t, tn } from "../i18n";
 import { copiaTrabaja, pasoFrase } from "./copia-pasos";
 import { copiaAnchor, goToCopia, mayActOnCopies } from "./copias";
 import { IntegrarRama, PedirArreglo, Pedido, ResolverChoque } from "./caminos-acciones";
+import { ProbarAhora } from "./copias-fila";
 import { usePoll } from "./ui";
 
 type Estado = "hecho" | "ahora" | "mal" | "falta";
 type Grupo = "usted" | "va" | "publicada" | "parada";
 
-export interface Viaje { b: CaminosBranch; ultima: CaminosRun; copia?: CopiaLive; release?: number; choca: boolean; grupo: Grupo; pasos: { texto: string; estado: Estado }[] }
+export interface Viaje { b: CaminosBranch; ultima: CaminosRun; copia?: CopiaLive; release?: number; choca: boolean; turno?: number; duerme?: boolean; grupo: Grupo; pasos: { texto: string; estado: Estado }[] }
 
 const corre = (r?: CaminosRun) => r?.status === "running" || r?.status === "queued";
 const esDependencia = (b: CaminosBranch) => /^(renovate|dependabot)\//.test(b.name);
@@ -43,7 +44,7 @@ export function viajeDe(b: CaminosBranch, main: CaminosRun[], previews: boolean,
 const encargoDe = (b: CaminosBranch, abiertos: Encargo[], rama?: Abierta) =>
   abiertos.find((e) => (e.runId && b.runs.some((r) => r.id === e.runId)) || (rama?.encargo && e.id === rama.encargo));
 
-export function CaminosPasos({ app, data, copias, onChange }: { app: App; data: Caminos; copias: CopiaLive[]; onChange: () => void }) {
+export function CaminosPasos({ app, data, copias, fila, onChange }: { app: App; data: Caminos; copias: CopiaLive[]; fila?: Copias; onChange: () => void }) {
   const previews = !!app.spec?.previews;
   // Which ones conflict, and what was asked for each: the page works without either.
   const { data: abiertas } = usePoll(() => api.abiertas(app.name), [app.name], 60000);
@@ -53,6 +54,7 @@ export function CaminosPasos({ app, data, copias, onChange }: { app: App; data: 
   const cambio = () => { reload(); onChange(); };
   const viajes = data.branches.filter((b) => b.runs.length > 0)
     .map((b) => viajeDe(b, data.main, previews, copias.find((c) => !c.short && c.branch === b.name), ramas.get(b.name)?.conflicts === true))
+    .map((v) => ({ ...v, turno: 1 + (fila?.waiting ?? []).findIndex((e) => e.branch === v.b.name), duerme: !!fila?.live.some((c) => c.asleep && c.branch === v.b.name) }))
     .sort((a, b) => (b.b.mergedAt ?? b.ultima.at).localeCompare(a.b.mergedAt ?? a.ultima.at));
   const de = (g: Grupo) => viajes.filter((v) => v.grupo === g);
   const usted = de("usted").filter((v) => !esDependencia(v.b)), deps = de("usted").filter((v) => esDependencia(v.b));
@@ -92,6 +94,8 @@ function espera(app: App, v: Viaje): string {
   if (mal) return tn(mal, "It passed, but {n} of the copy's tests failed. Look at it before merging.", "It passed, but {n} of the copy's tests failed. Look at them before merging.");
   if (!b.pr && app.opensPulls) return t("It passed. Its pull request was closed or could not be opened: open it by hand if you want it back.");
   if (!b.pr) return app.spec?.previews ? t("It passed. Open its pull request to get a copy to try.") : t("It passed. Open its pull request to merge it.");
+  if (v.turno) return v.turno === 1 ? t("It passed. Its copy is next in line for a place.") : t("It passed. Its copy waits for a place: number {n} in line.", { n: v.turno });
+  if (v.duerme) return t("It passed. Its copy is asleep and keeps its data.");
   return copia ? t("It passed. Try its copy and, if you like it, merge it.") : t("It passed: you can merge it.");
 }
 
@@ -106,6 +110,8 @@ function estadoDe(v: Viaje): { texto: string; cls: string; trazo: ReactNode } {
   if (ultima.status !== "succeeded") return { texto: t("Cancelled"), cls: "", trazo: TRAZO.camino };
   if (copia?.tests?.failed?.length) return { texto: t("Look at its copy"), cls: "choca", trazo: TRAZO.falla };
   if (copia) return { texto: t("Ready to try"), cls: "ok", trazo: TRAZO.copia };
+  if (v.turno) return { texto: t("In line"), cls: "va", trazo: TRAZO.turno };
+  if (v.duerme) return { texto: t("Its copy sleeps"), cls: "", trazo: TRAZO.luna };
   return { texto: b.pr ? t("Ready to merge") : t("It passed"), cls: "ok", trazo: TRAZO.hecho };
 }
 const TRAZO = {
@@ -113,6 +119,8 @@ const TRAZO = {
   camino: <path d="M5 12h14M13 6l6 6-6 6" />,
   falla: <><path d="M12 4 3 20h18z" /><path d="M12 10v4M12 17v.5" /></>,
   choca: <path d="M4 6c6 0 6 12 16 12M4 18c6 0 6-12 16-12" />,
+  turno: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
+  luna: <path d="M20 14.5A8.5 8.5 0 1 1 9.5 4 7 7 0 0 0 20 14.5z" />,
   copia: <><path d="M4 11 12 4l8 7v9H4z" /><path d="M10 20v-6h4v6" /></>,
 };
 
@@ -121,6 +129,7 @@ type Panel = "" | "arreglar" | "choque" | "integrar";
 function Fila({ app, v, encargo, onChange }: { app: App; v: Viaje; encargo?: Encargo; onChange: () => void }) {
   const { b, ultima, copia } = v;
   const [panel, setPanel] = useState<Panel>("");
+  const [dicho, setDicho] = useState<{ ok: boolean; text: string }>();
   const boton = useRef<HTMLButtonElement>(null);
   const abierta = b.state !== "merged", paso = ultima.status === "succeeded", puede = mayActOnCopies(app);
   const estado = estadoDe(v), listo = copia?.url && !copiaTrabaja(copia) ? copia : undefined;
@@ -128,6 +137,7 @@ function Fila({ app, v, encargo, onChange }: { app: App; v: Viaje; encargo?: Enc
   const pide = puede && abierta && !encargo && !esDependencia(b);
   const abre = (p: Panel) => setPanel(panel === p ? "" : p);
   const cierra = () => { setPanel(""); boton.current?.focus(); };
+  const porProbar = abierta && paso && !copia && !!b.pr && !v.choca && !!app.spec?.previews && !esDependencia(b) && puede;
   const run = <Link className="et-boton chico" to={`/apps/${app.name}/runs/${ultima.id}`}>{ultima.status === "failed" ? t("See what failed") : t("See the run")}</Link>;
   return (
     <li className={`viaje ${v.grupo}`}>
@@ -137,6 +147,7 @@ function Fila({ app, v, encargo, onChange }: { app: App; v: Viaje; encargo?: Enc
         <strong>{b.title || b.name}</strong>
         <span className="small muted">{b.title ? `${b.name} · ` : ""}{b.pr ? `#${b.pr} · ` : ""}{timeAgo(b.mergedAt ?? ultima.at)}</span>
         <p className="viaje-espera">{espera(app, v)}</p>
+        {dicho && <p className={`small ${dicho.ok ? "" : "copias-mal"}`} role="status">{dicho.text}</p>}
         {encargo && abierta && <Pedido e={encargo} onChange={onChange} />}
       </div>
       <div className="viaje-botones">
@@ -145,8 +156,9 @@ function Fila({ app, v, encargo, onChange }: { app: App; v: Viaje; encargo?: Enc
         {abierta && paso && !b.pr && <a className="et-boton chico principal" href={newPullURL(app, b.name)} target="_blank" rel="noreferrer">{t("Open the pull request")}</a>}
         {abierta && paso && listo && !v.choca && <a className="et-boton chico principal" href={listo.url} target="_blank" rel="noreferrer">{t("Try the copy")}</a>}
         {abierta && paso && listo?.pull && puede && app.spec?.tests ? <Link className="et-boton chico" to={`/apps/${app.name}/copias/${listo.pull}/explorar`}>{t("Explore it")}</Link> : null}
-        {integra && <button ref={boton} type="button" className={`et-boton chico${listo ? "" : " principal"}`} aria-expanded={panel === "integrar"} onClick={() => abre("integrar")}>{t("Merge it")}</button>}
-        {b.pr ? <a className={`et-boton chico${abierta && paso && !copia && !v.choca && !integra ? " principal" : ""}`} href={pullURL(app, b.pr)} target="_blank" rel="noreferrer">{forjaOf(app) === "gitlab" ? t("Its merge request") : t("Its pull request")}</a> : null}
+        {porProbar && <ProbarAhora app={app} pull={b.pr!} principal onChange={onChange} onDicho={setDicho} />}
+        {integra && <button ref={boton} type="button" className={`et-boton chico${listo || porProbar ? "" : " principal"}`} aria-expanded={panel === "integrar"} onClick={() => abre("integrar")}>{t("Merge it")}</button>}
+        {b.pr ? <a className={`et-boton chico${abierta && paso && !copia && !v.choca && !integra && !porProbar ? " principal" : ""}`} href={pullURL(app, b.pr)} target="_blank" rel="noreferrer">{forjaOf(app) === "gitlab" ? t("Its merge request") : t("Its pull request")}</a> : null}
         {abierta && copia?.pull ? <a className="et-boton chico" href={`#${copiaAnchor(copia.pull)}`} onClick={(e) => { e.preventDefault(); goToCopia(copiaAnchor(copia.pull!)); }}>{t("Its results")}</a> : null}
         {(!paso || !abierta) && run}
       </div>

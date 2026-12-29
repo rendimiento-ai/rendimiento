@@ -27,8 +27,8 @@ services:
 # here, so the copy is the book alone; the platform is a build, never
 # deployed from this file, so no second platform starts. One replica at a
 # quarter of the resources, no LAN address, no aliases. A copy goes when its
-# pull request closes, after 3 days without a push, or, over 2, the one
-# idle longest.
+# pull request closes or after 3 days without a push; over 2, the rest wait
+# in line.
 previews:
   keep: 3
   max: 2

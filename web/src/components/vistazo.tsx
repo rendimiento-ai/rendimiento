@@ -1,3 +1,4 @@
+import { despiertas } from "./copias-fila";
 import { Link } from "react-router-dom";
 import { api, duration, isLibrary, type App, type Reliability, type Run, type Step, type Visits } from "../api";
 import { LoUltimo } from "./lo-ultimo";
@@ -88,7 +89,7 @@ export function Vistazo({ app, onBuilt }: { app: App; onBuilt?: () => void }) {
             {sem.respuestaMs !== undefined && <span className="chip"><b>{respuesta(sem.respuestaMs)}</b> {t("to answer")}</span>}
             <span className="chip"><b>{cambios}</b> {tn(cambios, "change this week", "changes this week")}</span>
             {sem.enLinea !== undefined && <span className="chip"><b>{Math.round(sem.enLinea * 1000) / 10}%</b> {t("online")}</span>}
-            {copias?.previews && <Link className="chip vistazo-copias" to={`/apps/${name}/caminos#copias`}><b>{copias.live.length}</b> {tn(copias.live.length, "live copy", "live copies")}</Link>}
+            {copias?.previews && <Link className="chip vistazo-copias" to={`/apps/${name}/caminos#copias`}><b>{despiertas(copias).length}</b> {tn(despiertas(copias).length, "live copy", "live copies")}</Link>}
           </div>
         </div>
         <div className="vistazo-acciones">

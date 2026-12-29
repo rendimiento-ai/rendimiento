@@ -73,6 +73,10 @@ func (e *engine) exec(_ context.Context, _ string, args []string, out io.Writer)
 		fmt.Fprintln(out, e.crash)
 	case "exec":
 		fmt.Fprint(out, e.proc)
+	case "stop", "start":
+		if c := e.containers[args[len(args)-1]]; c != nil {
+			c.running = args[0] == "start"
+		}
 	case "rm":
 		delete(e.containers, args[len(args)-1])
 	case "ps":

@@ -112,8 +112,8 @@ test("live copies on the Caminos tab, on a phone", async ({ page, problemas }, i
   await tarjeta.getByRole("button", { name: es ? "Más para la copia de #31" : "More for the copy of #31" }).click();
   const menu = tarjeta.getByRole("menu");
   await expect(menu.getByRole("menuitem")).toHaveText(es
-    ? ["Rehacerla con el último commit", "Dejarla 3 días más", "Borrarla ya"]
-    : ["Make it again with the last commit", "Keep it 3 more days", "Delete it now"]);
+    ? ["Rehacerla con el último commit", "Dejarla 3 días más", "Dormirla", "Borrarla ya"]
+    : ["Make it again with the last commit", "Keep it 3 more days", "Put it to sleep", "Delete it now"]);
   const caja = (await menu.boundingBox())!;
   expect(caja.x).toBeGreaterThanOrEqual(7.5);
   expect(caja.x + caja.width).toBeLessThanOrEqual(390 - 7.5);

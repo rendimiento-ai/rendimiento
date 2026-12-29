@@ -42,14 +42,26 @@ Tap a stop or a vereda to see its story in the panel: when it left and from wher
 
 ## Live copies {#live-copies}
 
-An app with [`previews:`](../future/previews.md) has a section below the branches, **Live copies · N of max**: one live copy per pull request whose branch passed, and the short copies its runs make only to run their checks [en seco](tasks.md#dry-runs-against-a-copy) (they count toward `max`). The glance (*At a glance*) has a chip, **N live copies**, that leads here.
+An app with [`previews:`](../future/previews.md) has a section below the branches, **Live copies · N of max**: at most `max` awake at once, one per pull request whose branch passed, and the short copies its runs make only to run their checks [en seco](tasks.md#dry-runs-against-a-copy) (they count toward `max`). The glance (*At a glance*) has a chip, **N live copies**, that leads here.
 
 - **Four figures:** how many copies live of the app's `max`; the memory they hold (what their pods use, from the metrics server, or what they ask for when it does not say; the figure says which); the share of the cluster's memory that **all apps'** copies hold, against the 10% cap (on a computer there is no cluster to share); and the app's `keep` and `max`, which change in `rendimiento.yaml`.
 - **A card per copy:** its pull request's number, title and author, its address, the branch, commit and run it shows, its health, what it is doing now (*starting, loading data, testing, checking speed, all done*), its own tests' result (how many passed, and the names of those that failed) and its checks en seco, how long the paths in [`previews.speed`](../future/previews.md#speed) take beside the default branch, what is new and hard to use on the pages in [`previews.usability`](../future/previews.md#usability), with a picture, the memory it holds, and the day it is deleted (`keep` days after its last push, or when the pull request is merged or closed). A short copy's card is dashed and links to its run.
-- **Deleted lately:** the copies of the last 7 days and why each went: merged, closed, no push for `keep` days, to make room under `max`, or by a person.
+- **Waiting or asleep:** the pull requests in [line for a place](#line), in order, and the copies that sleep.
+- **Deleted lately:** the copies of the last 7 days and why each went: merged, closed, no push for `keep` days, to make room among those asleep, or by a person.
 - **Secrets:** a copy reads the Secrets the app's services name in its own namespace, and nothing copies them there yet, so the section names those a copy does not have (names only, never values): it starts, but what needs them does not work. On a computer a copy reads its app's own secrets.
 
-A person who may merge (a collaborator or an administrator of the app) has a **⋯** menu on each pull request's copy: **Make it again with the last commit** (the branch's last run that passed; when the copy already runs it, its services restart), **Keep it 3 more days** (up to 30 days after its last push; the pull request's comment says the new day) and **Delete it now**, which asks on the card itself. A deleted copy's comment says who deleted it; the sweep does not make it again, the branch's next push does. Each of them is in the bitácora; an agent's key cannot do them. Each branch with a live copy has a **live copy** badge in the panel that leads to its card.
+A person who may merge (a collaborator or an administrator of the app) has a **⋯** menu on each pull request's copy: **Make it again with the last commit** (the branch's last run that passed; when the copy already runs it, its services restart), **Keep it 3 more days** (up to 30 days after its last push; the pull request's comment says the new day), **Put it to sleep** and **Delete it now**, which asks on the card itself. A deleted copy's comment says who deleted it; the sweep does not make it again, the branch's next push does. Each of them is in the bitácora; an agent's key cannot do them. Each branch with a live copy has a **live copy** badge in the panel that leads to its card.
+
+### The line for a place {#line}
+
+When more pull requests passed than copies fit (`max`), none is deleted to make room: the rest wait in line.
+
+- **They enter by themselves,** in the order they passed, when a place is free or when a copy has been awake for 2 hours. That one goes to sleep: it stops using memory and keeps its database. A copy being tested, measured or explored is left alone.
+- **Try this one now** does not wait: the copy awake longest sleeps for it, and the page says which. One that slept wakes with the data it had, without being made or tested again. If every copy awake is busy, it says so and nothing moves; try again in a few minutes.
+- **Each has one turn per commit.** A copy that slept stays asleep until you wake it or its branch passes again, so the line always ends. With nobody in line, a copy stays awake.
+- **Asleep, its address does not answer.** Up to 5 copies of an app sleep at once, since each keeps its disk; past that, the one asleep longest is deleted. The other rules stay: a copy goes when its pull request closes, or after `keep` days without a push.
+
+A branch whose checks need the copy to run [en seco](tasks.md#dry-runs-against-a-copy) does not wait: one sleeps for it at once, unless all are busy, and then the run says those checks did not run.
 
 ## Telling the story {#telling-the-story}
 

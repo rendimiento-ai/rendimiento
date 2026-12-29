@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"sort"
 	"strings"
 	"time"
 
@@ -103,20 +102,30 @@ func (p *Platform) depsBranch(ctx context.Context, a *store.App, number int, bra
 
 // deployPreview gives a branch's open pull request its copy once the
 // branch's run passed: the App object is written (made the first time) with
-// the run's images, the oldest copy goes first when the app has its most,
+// the run's images, or it waits in line when the app has its most awake,
 // and a "preview" check on the commit links to the copy's address.
 // testsEnSeco says the branch's tests run en seco against the copy
 // (dryOnCopy, after this): the copy's own run of them is left to those.
-func (p *Platform) deployPreview(ctx context.Context, app *store.App, run *store.Run, sp spec.Spec, images map[string]string, testsEnSeco bool) {
+// exige says some of the branch's checks need the copy: it does not wait.
+func (p *Platform) deployPreview(ctx context.Context, app *store.App, run *store.Run, sp spec.Spec, images map[string]string, testsEnSeco, exige bool) {
 	if sp.Previews == nil || p.copias() == nil || run.Deploy {
 		return
 	}
-	if number := p.copiedPull(ctx, app, run.Branch); number != 0 {
-		p.deployPreviewOf(ctx, app, run, sp, images, number, testsEnSeco)
+	number := p.copiedPull(ctx, app, run.Branch)
+	if number == 0 {
+		return
 	}
+	p.lugares.Lock()
+	defer p.lugares.Unlock()
+	if !p.entraCopia(ctx, app, number, sp.Previews.Copies(), exige) {
+		p.Log.Info("preview waits in line", "app", app.Name, "pull", number, "run", run.ID)
+		return
+	}
+	p.deployPreviewOf(ctx, app, run, sp, images, number, testsEnSeco)
 }
 
 // deployPreviewOf writes pull request number's copy from a run that passed.
+// The caller holds p.lugares and left it a place.
 func (p *Platform) deployPreviewOf(ctx context.Context, app *store.App, run *store.Run, sp spec.Spec, images map[string]string, number int, testsEnSeco bool) {
 	copias := p.copias()
 	if copias == nil {
@@ -124,9 +133,6 @@ func (p *Platform) deployPreviewOf(ctx context.Context, app *store.App, run *sto
 	}
 	log := p.Log.With("app", app.Name, "pull", number)
 	copy := spec.PreviewOf(sp, number)
-	if err := p.makeRoom(ctx, app, number, sp.Previews.Copies()); err != nil {
-		log.Warn("preview: making room", "err", err)
-	}
 	org, err := p.orgSlug(ctx, app.ID)
 	if err != nil {
 		log.Warn("preview: the app's organization", "err", err)
@@ -371,33 +377,6 @@ func (p *Platform) deletePreview(ctx context.Context, c copia, kind, why, by str
 	return nil
 }
 
-// makeRoom deletes the copies of the app idle longest until a new one fits
-// under max (keep is the pull request whose copy is being written, which
-// never goes).
-func (p *Platform) makeRoom(ctx context.Context, app *store.App, keep, max int) error {
-	copies, err := p.copias().List(ctx, app.Name)
-	if err != nil {
-		return err
-	}
-	// A short copy (en seco) lives minutes and is not a pull request's:
-	// it is never made room for, nor taken out to make room.
-	others := copies[:0]
-	for _, c := range copies {
-		if c.Number != keep && c.Run == 0 {
-			others = append(others, c)
-		}
-	}
-	sort.Slice(others, func(i, j int) bool { return others[i].PushedAt.Before(others[j].PushedAt) })
-	for len(others) >= max {
-		if err := p.deletePreview(ctx, others[0], store.CopiaMax, M("to make room for a newer pull request's copy"), ""); err != nil {
-			return err
-		}
-		p.Log.Info("preview deleted to make room", "app", app.Name, "copy", others[0].name())
-		others = others[1:]
-	}
-	return nil
-}
-
 // OpenedPreview gives a pull request opened (or reopened) on a branch whose
 // last run already passed its copy now, from that run's images: otherwise it
 // would wait for the next push. A run still going makes the copy when it
@@ -423,40 +402,55 @@ func (p *Platform) OpenedPreview(ctx context.Context, repo string, number int, b
 }
 
 // previewFromLastRun gives pull request number its copy from its branch's
-// last run, when that run passed (and is not a deploy of the main branch),
-// unless the pull request is a dependency update; false when it made none.
-func (p *Platform) previewFromLastRun(ctx context.Context, a *store.App, number int, branch string) bool {
+// last run, when that run passed (and is not a deploy of the main branch)
+// and there is a place, unless the pull request is a dependency update.
+// The forja may not list a pull request opened a moment ago yet, so it is
+// not looked for in the line.
+func (p *Platform) previewFromLastRun(ctx context.Context, a *store.App, number int, branch string) {
 	last, err := p.Store.LastRunOf(ctx, a.ID, branch)
-	if err != nil || last.Status != store.RunSucceeded || last.Deploy || branch == a.DefaultBranch {
-		return false
+	if err != nil || a.Spec.Previews == nil || last.Status != store.RunSucceeded || last.Deploy || branch == a.DefaultBranch || p.depsBranch(ctx, a, number, branch) {
+		return
 	}
-	if p.depsBranch(ctx, a, number, branch) {
-		return false // a dependency update gets no copy by itself
+	run, sp, ok := p.runParaCopia(ctx, a, last.ID)
+	if !ok {
+		return
 	}
-	return p.previewFromRun(ctx, a, number, last.ID)
+	p.lugares.Lock()
+	defer p.lugares.Unlock()
+	if !p.entraCopia(ctx, a, number, a.Spec.Previews.Copies(), false) {
+		p.Log.Info("preview waits in line", "app", a.Name, "pull", number, "run", run.ID)
+		return
+	}
+	p.deployPreviewOf(ctx, a, run, sp, p.imagesOfRun(ctx, a, run, sp), number, false)
 }
 
 // previewFromRun writes pull request number's copy from a run that passed,
 // with the spec of its commit; false when that commit asks for no previews
 // or the run cannot be read.
 func (p *Platform) previewFromRun(ctx context.Context, a *store.App, number int, runID int64) bool {
+	run, sp, ok := p.runParaCopia(ctx, a, runID)
+	if ok {
+		p.deployPreviewOf(ctx, a, run, sp, p.imagesOfRun(ctx, a, run, sp), number, false)
+	}
+	return ok
+}
+
+// runParaCopia is a run that passed and the spec of its commit, when a copy
+// can be made from it.
+func (p *Platform) runParaCopia(ctx context.Context, a *store.App, runID int64) (*store.Run, spec.Spec, bool) {
 	run, err := p.Store.GetRun(ctx, runID)
 	if err != nil {
-		return false
+		return nil, spec.Spec{}, false
 	}
 	for _, st := range run.Steps {
 		if st.Kind == string(pipeline.KindBuild) && st.Status == string(pipeline.StatusWaiting) {
 			// An image still waits for a rung (peldaños): the run makes
 			// the copy itself once the branch climbs and it is built.
-			return false
+			return nil, spec.Spec{}, false
 		}
 	}
 	sp := p.specDe(ctx, a, run)
-	if sp.Previews == nil {
-		return false
-	}
-	p.deployPreviewOf(ctx, a, run, sp, p.imagesOfRun(ctx, a, run, sp), number, false)
-	return true
+	return run, sp, sp.Previews != nil
 }
 
 // specDe is the app as run's commit declares it (as it is now, when that
@@ -470,7 +464,8 @@ func (p *Platform) specDe(ctx context.Context, a *store.App, run *store.Run) spe
 	return a.Spec
 }
 
-// catchUpPreviews makes the copies a lost "opened" event left out: an open
+// catchUpPreviews moves every app's line on, which also makes the copies a
+// lost "opened" event left out: an open
 // pull request of an app that asks for previews, with no copy, whose
 // branch already passed. On a computer GitHub sends no events at all, so
 // this is how a pull request opened there gets its copy.
@@ -479,58 +474,19 @@ func (p *Platform) catchUpPreviews(ctx context.Context) {
 	if err != nil {
 		return
 	}
-	copias := p.copias()
 	for _, a := range apps {
-		if a.Spec.Previews == nil {
-			continue
-		}
-		got, ok := p.recentPulls(ctx, a)
-		if !ok {
-			continue
-		}
-		// A copy taken out to make room comes back only into a free place:
-		// making it otherwise would take out another, and with more open
-		// pull requests than previews.max each sweep made and deleted copies
-		// in a circle, every one of them built, started and tested.
-		room := -1
-		if list, err := copias.List(ctx, a.Name); err == nil {
-			room = a.Spec.Previews.Copies()
-			for _, c := range list {
-				if c.Run == 0 {
-					room--
-				}
-			}
-		}
-		for _, pr := range got.prs {
-			if pr.State != "open" || (pr.Head.Repo.FullName != "" && pr.Head.Repo.FullName != a.Repo) {
-				continue
-			}
-			if _, has := copias.Get(ctx, a.Name, pr.Number); has {
-				continue
-			}
-			switch p.goneOnPurpose(ctx, a, pr.Number, pr.Head.Ref) {
-			case store.CopiaPerson:
-				continue
-			case store.CopiaMax:
-				if room <= 0 {
-					continue
-				}
-			}
-			if p.previewFromLastRun(ctx, a, pr.Number, pr.Head.Ref) {
-				room--
-			}
-		}
+		p.avanzarFila(ctx, a)
 	}
 }
 
 // goneOnPurpose says why pull request number's copy went, when it went
 // on purpose after its branch's last run: a person deleted it
-// (store.CopiaPerson: the next push makes it again, not the sweep) or it
-// made room for a newer one (store.CopiaMax: the sweep makes it again only
-// into a free place). "" otherwise.
+// (store.CopiaPerson) or it had no push for long (store.CopiaIdle): the next
+// push makes it again, not the sweep; or it made room for others
+// (store.CopiaMax): it only enters a free place. "" otherwise.
 func (p *Platform) goneOnPurpose(ctx context.Context, a *store.App, number int, branch string) string {
 	row, err := p.Store.LastCopia(ctx, a.ID, number)
-	if err != nil || (row.GoneWhy != store.CopiaPerson && row.GoneWhy != store.CopiaMax) {
+	if err != nil || (row.GoneWhy != store.CopiaPerson && row.GoneWhy != store.CopiaMax && row.GoneWhy != store.CopiaIdle) {
 		return ""
 	}
 	last, err := p.Store.LastRunOf(ctx, a.ID, branch)
@@ -594,6 +550,8 @@ func (p *Platform) ClosePreview(ctx context.Context, repo string, number int, me
 		}
 		if err := p.deletePreview(ctx, c, kind, why, ""); err == nil {
 			p.Log.Info("preview deleted: its pull request closed", "app", a.Name, "pull", number)
+			p.forgetPulls(a.ID) // what it said before has it open
+			p.siguiente(ctx, a)
 		} else {
 			p.Log.Warn("preview: deleting", "app", a.Name, "pull", number, "err", err)
 		}

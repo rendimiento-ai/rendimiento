@@ -8,6 +8,7 @@ GET /api/apps/{app}/choques org guest
 GET /api/apps/{app}/copias org guest
 DELETE /api/apps/{app}/copias/{n} org collaborator
 GET /api/apps/{app}/copias/{n}/capturas/{look} org guest
+POST /api/apps/{app}/copias/{n}/dormir org collaborator
 GET /api/apps/{app}/copias/{n}/exploracion org guest
 POST /api/apps/{app}/copias/{n}/exploracion org collaborator
 POST /api/apps/{app}/copias/{n}/exploracion/{id}/detener org collaborator
@@ -15,6 +16,7 @@ POST /api/apps/{app}/copias/{n}/extender org collaborator
 POST /api/apps/{app}/copias/{n}/hallazgos/{id}/encargo org collaborator
 GET /api/apps/{app}/copias/{n}/hallazgos/{id}/foto org guest
 POST /api/apps/{app}/copias/{n}/hallazgos/{id}/no-es org collaborator
+POST /api/apps/{app}/copias/{n}/probar org collaborator
 POST /api/apps/{app}/copias/{n}/rehacer org collaborator
 GET /api/apps/{app}/vueltas org guest
 GET /api/exploraciones/listas org guest
