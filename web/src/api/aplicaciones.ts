@@ -231,6 +231,7 @@ export interface App {
   // Its data does not leave: only agents with a local model read it (the
   // app's setting; its rendimiento.yaml's ai.soloLocal is in spec.ai).
   soloLocal?: boolean;
+  opensPulls?: boolean; // rendimiento opens the pull request of each branch that passes, and never merges it
   mergeAny: boolean; // any open pull request, not only the runs a person approved in rendimiento
   integrationQueue?: boolean; // merging by itself, each pull request is tested on top of the default branch first (encargo 118)
   integrationQueueSize?: number; // how many at once, each on top of the ones ahead of it (encargo 184)

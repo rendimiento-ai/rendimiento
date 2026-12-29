@@ -62,6 +62,12 @@ When a pull request no longer merges with the default branch, rendimiento tries,
 
 What rendimiento resolves stays on the branch as a merge commit that says which method resolved which files. It is tested whole on the branch, keeps the yes it had because it brings nothing new, and when it passes it goes back to the end of the queue, to be tested on top of the default branch. What an agent resolves needs a person's yes again. The others go on meanwhile. A pull request that conflicts with one ahead of it only waits: there is nothing to resolve yet, since the one ahead may not go in.
 
+### Opening them by itself {#opening-by-itself}
+
+**Settings → Merging → Open the pull request of each branch that passes** (off until an administrator turns it on) has rendimiento open the pull request of a branch when its run passes, with the same title and text as [Just open the pull request](#just-opening-the-pull-request). It never merges it: that is still your yes. Where the app has [`previews:`](../future/previews.md), its copy starts right away.
+
+It opens one per branch, once. If you close it, or the branch had one before, it is not opened again, even if the branch changes; open it by hand if you want it back. Dependency updates are left to their own tool, and an app that merges any open pull request gets none, because opening it would merge it. If the forja refuses, the run still passes and **Roads** offers the button.
+
 ### Just opening the pull request {#just-opening-the-pull-request}
 
 Beside **Merge this branch**, the run's page offers **Just open the pull request** (on GitLab, the merge request). It opens the branch's pull request into the default branch with the same title and text (the commit's first line and `cambios/<branch>.md`), and nothing more: nobody's yes is written, and nothing is merged. If the branch already has one open, the page says so and links to it. Where the app has [`previews:`](../future/previews.md), opening it is what gives the branch its live copy, as for any pull request, so you can try it before deciding. It is shown wherever **Merge this branch** is, also on a run that *Passed, with a warning*, and taken by the same people (a collaborator or an administrator); an agent's key cannot press it. In an app that merges any open pull request, opening one is the yes, so it is offered only on a run that waits for a person anyway (what no step tests, a check that failed en seco).

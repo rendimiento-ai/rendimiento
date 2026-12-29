@@ -111,6 +111,9 @@ type App struct {
 	// or with MergeAny every open pull request.
 	AutoMerge bool `json:"autoMerge"`
 	MergeAny  bool `json:"mergeAny"`
+	// OpensPulls has rendimiento open the pull request of each branch that
+	// passes its run, once per branch, and never merge it (abrir_solas.go).
+	OpensPulls bool `json:"opensPulls"`
 	// IntegrationQueue has an app that merges by itself test each approved
 	// pull request on top of its default branch first, and merge it only if
 	// that passes (encargo 118).
@@ -147,13 +150,13 @@ func (a *App) ForjaOf() string {
 	return a.Forja
 }
 
-const appCols = `id, name, repo, installation_id, default_branch, spec, created_at, org_id, auto_encargo, auto_merge, merge_any, forja, solo_local, integration_queue, integration_queue_size`
+const appCols = `id, name, repo, installation_id, default_branch, spec, created_at, org_id, auto_encargo, auto_merge, merge_any, forja, solo_local, integration_queue, integration_queue_size, abre_solicitudes`
 
 // scanApp reads an app row (with its spec, stored as JSON).
 func scanApp(row pgx.Row) (*App, error) {
 	var a App
 	var raw []byte
-	if err := row.Scan(&a.ID, &a.Name, &a.Repo, &a.InstallationID, &a.DefaultBranch, &raw, &a.CreatedAt, &a.OrgID, &a.AutoEncargo, &a.AutoMerge, &a.MergeAny, &a.Forja, &a.SoloLocal, &a.IntegrationQueue, &a.IntegrationQueueSize); err != nil {
+	if err := row.Scan(&a.ID, &a.Name, &a.Repo, &a.InstallationID, &a.DefaultBranch, &raw, &a.CreatedAt, &a.OrgID, &a.AutoEncargo, &a.AutoMerge, &a.MergeAny, &a.Forja, &a.SoloLocal, &a.IntegrationQueue, &a.IntegrationQueueSize, &a.OpensPulls); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrNotFound
 		}

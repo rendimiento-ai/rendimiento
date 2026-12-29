@@ -39,6 +39,12 @@ export interface Abierta {
 /** What came of bringing the default branch in: the merge commit and its run, or the files where both conflict. */
 export interface Traido { sha?: string; run?: number; conflicts?: string[] }
 
+/** Where a branch conflicts with the default one (internal/platform.Choque): the first places of its first files. */
+export interface Choque {
+  files: { path: string; places?: { line: number; branch: string; main: string; cut?: boolean }[]; more?: number; deleted?: "branch" | "main" }[];
+  more?: number;
+}
+
 /** Everything still open in an app's repository, the longest still first. */
 export interface Abiertas {
   defaultBranch: string;
@@ -318,6 +324,8 @@ export default {
   caminos: (app: string) => request<Caminos>("GET", `/api/apps/${app}/caminos`),
   abiertas: (app: string) => request<Abiertas>("GET", `/api/apps/${app}/abiertas`),
   /** Merges the default branch into an open one and tests it; sha is the commit the person saw. */
+  /** Where a branch conflicts with the default one, with both sides' lines. */
+  choque: (app: string, branch: string) => request<Choque>("GET", `/api/apps/${app}/choque?${new URLSearchParams({ rama: branch })}`),
   traerMain: (app: string, branch: string, sha: string) => request<Traido>("POST", `/api/apps/${app}/abiertas/traer`, { branch, sha }),
   copias: (app: string) => request<Copias>("GET", `/api/apps/${app}/copias`),
   /** Makes the copy again with its branch's last commit whose run passed (restarts it when that is the one it runs). */

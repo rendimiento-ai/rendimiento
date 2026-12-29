@@ -3,6 +3,7 @@ GET /api/apps org guest
 POST /api/apps org admin
 DELETE /api/apps/{app} org admin
 GET /api/apps/{app} org guest
+PUT /api/apps/{app}/abre-solicitudes org admin
 PUT /api/apps/{app}/auto-encargo org admin
 PUT /api/apps/{app}/auto-merge org admin
 GET /api/apps/{app}/barda org guest

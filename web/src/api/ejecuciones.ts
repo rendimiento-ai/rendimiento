@@ -313,6 +313,7 @@ export default {
   fixLog: (run: number, fix: number) => request<string>("GET", `/api/runs/${run}/fixes/${fix}/log`),
   runs: (app: string) => request<Run[]>("GET", `/api/apps/${app}/runs`),
   triggerRun: (app: string, branch?: string) => request<Run>("POST", `/api/apps/${app}/runs`, { branch }),
+  setAppOpensPulls: (app: string, on: boolean) => request<void>("PUT", `/api/apps/${app}/abre-solicitudes`, { on }),
   setAppAutoMerge: (app: string, on: boolean, any: boolean) => request<void>("PUT", `/api/apps/${app}/auto-merge`, { on, any }),
   setAppIntegrationQueue: (app: string, on: boolean, size: number) => request<void>("PUT", `/api/apps/${app}/integration-queue`, { on, size }),
   run: (id: number) => request<Run>("GET", `/api/runs/${id}`),

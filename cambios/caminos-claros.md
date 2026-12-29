@@ -1,0 +1,3 @@
+- **Roads:** each branch is a card with how it stands and what it waits for, and a person acts on it there: ask an agent to fix what failed, resolve a conflict seeing both sides and choosing what to keep, or merge it. The card then says who has it and about how much it would cost.
+- **Merging:** an app can have rendimiento open the pull request of each branch that passes (**Settings → Merging**, off until you turn it on). It never merges it, and one you close is not opened again.
+- **Live copies:** a pull request opened from rendimiento gets its copy at once. Where the GitHub App did not send the event, it waited up to ten minutes.

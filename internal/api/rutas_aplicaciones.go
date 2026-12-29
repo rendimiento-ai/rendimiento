@@ -14,6 +14,7 @@ func (s *Server) rutasAplicaciones(r *rutas) {
 	r.auth(store.MemberAdmin, "GET /api/zones", s.zones)
 	r.auth(store.MemberAdmin, "PUT /api/apps/{app}/auto-encargo", s.putAppAutoEncargo)
 	r.auth(store.MemberAdmin, "PUT /api/apps/{app}/auto-merge", s.putAppAutoMerge)
+	r.auth(store.MemberAdmin, "PUT /api/apps/{app}/abre-solicitudes", s.putAppOpensPulls)
 	r.auth(store.MemberAdmin, "POST /api/propose", s.propose)
 	r.plat(store.MemberAdmin, "GET /api/namespaces/{name}/migration", s.migration)
 	r.auth(store.MemberGuest, "GET /api/apps", s.listApps)
