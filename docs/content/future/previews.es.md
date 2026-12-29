@@ -116,6 +116,17 @@ Las pruebas revisan lo que alguien pensó. **Explorarla**, en la tarjeta de una 
 
 Necesita una copia en un clúster, pruebas propias de la aplicación (`tests:`) en una imagen con Playwright para Node, y un modelo de Anthropic. No se explora una aplicación que solo ve un modelo local. Si no puede empezar, la página dice por qué. Cada copia conserva sus últimas exploraciones durante 30 días.
 
+## Explorar el sitio publicado {#explore-live}
+
+**Explorar el sitio publicado**, en Caminos y en el vistazo de la aplicación, manda al mismo agente al sitio que la gente está usando. Ahí **solo mira**: abre páginas, sigue enlaces, busca, filtra y las ve como en un teléfono. Sirve para encontrar lo que solo se nota con datos reales, como un número que dice una cosa en una página y otra en la siguiente.
+
+- **Su navegador no envía nada.** rendimiento lo arranca en un modo que solo deja salir lecturas, sin importar lo que intenten la página o el agente: un formulario, un voto, una compra o un mensaje se detienen antes de salir. Solo escribe en búsquedas y filtros, y cierra los cuadros que piden confirmar algo.
+- **No inicia sesión.** No recibe ningún Secret de la aplicación, ni la cuenta de sus pruebas, así que ve lo que ve un visitante.
+- **Es una visita de verdad.** Carga páginas reales, una a la vez, y puede aparecer en los registros de su servidor. Lo único que no puede distinguir es un enlace que cambia algo con solo abrirlo; el agente tiene la instrucción de no tocarlos.
+- **Una página que necesita enviar algo para funcionar le falla.** El agente lo sabe y no debería reportarlo, pero revise sus pasos antes de crear un encargo.
+
+Se pide igual, con su tiempo y su gasto máximo, y termina igual. Si se publica una versión nueva, se detiene. Necesita la aplicación publicada en un clúster, `tests:` en esa versión y Playwright 1.48 o más nuevo en su imagen.
+
 ## Cuándo se borran {#when-deleted}
 
 - Al **cerrar o integrar** la solicitud, de inmediato (el espacio de nombres y el registro DNS).

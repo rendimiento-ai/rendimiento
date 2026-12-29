@@ -107,3 +107,57 @@ test("a person explores a copy, stops it and makes an encargo of what it found",
   await page.getByRole("button", { name: es ? "Explorar otra vez" : "Explore again" }).click();
   await expect(page.getByLabel(es ? "¿Qué quiere que intente?" : "What do you want it to try?")).toHaveValue(String(pedida.objetivo));
 });
+
+test("a person explores the published site, where the agent only looks", async ({ page }, info) => {
+  const es = info.project.name === "es";
+  const app = ((await (await page.request.get("/api/apps")).json()) as { name: string }[]).find((a) => a.name.endsWith(`-${info.project.name}`))!;
+  expect(app, "an app made by nueva-app.spec.ts").toBeTruthy();
+  const vista = async (n: string) => { if (process.env.FOTOS) await page.screenshot({ path: `${process.env.FOTOS}/${n}-${info.project.name}.png`, fullPage: true }); };
+  let publicada = false;
+  await page.route(`**/api/apps/${app.name}`, async (r) => {
+    const res = await r.fetch();
+    const a = await res.json();
+    await r.fulfill({ response: res, json: { ...a, role: "admin", spec: { ...a.spec, tests: { build: "e2e" } }, status: { ...a.status, release: publicada ? 12 : 0 } } });
+  });
+  let e: Record<string, unknown> | undefined;
+  let pedida: Record<string, unknown> = {};
+  await page.route(`**/api/apps/${app.name}/copias/0/exploracion`, (r) => {
+    if (r.request().method() === "POST") {
+      pedida = r.request().postDataJSON();
+      e = { id: 9, pull: 0, ...pedida, gastoMicros: 0, estado: "explorando", funciono: [], falto: [], pedidaPor: "ana", creada: hace(0), pasos: [], hallazgos: [] };
+      return r.fulfill({ status: 201, json: e });
+    }
+    return r.fulfill({ json: { pull: 0, url: "https://tienda.example.com", version: 12, datos: false, cuenta: false, exploracion: e } });
+  });
+
+  // The way in is there once something is published.
+  const entrar = page.getByRole("link", { name: es ? "Explorar el sitio publicado" : "Explore the published site" });
+  await page.goto(`/apps/${app.name}/caminos`);
+  await expect(page.getByRole("button", { name: es ? "Paso a paso" : "Step by step" })).toBeVisible();
+  await expect(entrar).toHaveCount(0);
+  publicada = true;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await expect(entrar).toBeVisible();
+  expect(await cabe(page), "Roads fits a phone").toBe(true);
+  await vista("sitio-caminos");
+  await entrar.click();
+  await expect(page.getByRole("heading", { level: 1, name: es ? "Explorar el sitio publicado" : "Explore the published site" })).toBeVisible();
+  await expect(page.getByText(es ? "Iniciar sesión, comprar ni enviar formularios" : "Sign in, buy or send forms", { exact: true })).toBeVisible();
+  await expect(page.getByText(es ? "Mira la versión 12" : "It looks at version 12")).toBeVisible();
+  expect(await cabe(page), "it fits a phone").toBe(true);
+  await vista("sitio-telefono");
+  await page.getByRole("button", { name: es ? "Comparar números" : "Compare numbers" }).click();
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await vista("sitio-pedir");
+  await page.getByRole("button", { name: es ? "Empezar a explorar" : "Start exploring" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: es ? "Explorando el sitio publicado" : "Exploring the published site" })).toBeVisible();
+  expect(String(pedida.objetivo)).toContain(es ? "coinciden" : "agree");
+
+  e = { ...e, estado: "terminada", fin: "copia", hallazgos: [hallazgo(21, { titular: "Dos calificaciones distintas", foto: false, ruta: "/acciones" })] };
+  await page.reload();
+  await expect(page.getByText(es ? "Se detuvo porque se publicó una versión nueva." : "It stopped because a new version was published.")).toBeVisible();
+  await expect(page.getByRole("link", { name: es ? "Abrir en el sitio" : "Open in the site" })).toHaveAttribute("href", "https://tienda.example.com/acciones");
+  if (process.env.FOTOS) await page.evaluate(() => { document.documentElement.dataset.theme = "night"; });
+  await vista("sitio-noche");
+});

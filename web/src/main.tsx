@@ -204,6 +204,7 @@ function Shell() {
           <Route path="/apps/:name/:tab" element={<AppPage />} />
           <Route path="/apps/:name/runs/:id" element={<RunPage />} />
           <Route path="/apps/:name/copias/:pull/explorar" element={<Explorar />} />
+          <Route path="/apps/:name/explorar" element={<Explorar />} />
           <Route path="/setup" element={<Navigate to="/" />} />
           <Route path="/entrar" element={<Navigate to="/" />} />
           <Route path="/pronto" element={<Navigate to="/" />} />

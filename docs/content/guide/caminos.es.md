@@ -131,6 +131,6 @@ Los agentes leen las mismas cifras en `app_estado`, campo `integracion`, con los
 | Las copias vivas: qué tiene cada una, su memoria, las borradas y por qué | `platform/copias_vista.go` (`CopiasOf`, `RemakeCopy`, `ExtendCopy`, `DeleteCopy`), `store.Copias` (tabla `copias`) |
 | Cuánto tardan las rutas de una copia, y las de la rama principal | `platform/velocidad.go`, `internal/velocidad` (`Medir`, `Comparar`), `store.SaveVelocidad` (tabla `velocidad`) |
 | Qué es difícil de usar en las páginas de una copia, y solo lo nuevo | `platform/usabilidad.go`, `internal/usable` (`revisar.js`, `Parse`, `Compare`), `store.SaveMirada` (tablas `usabilidad`, `usabilidad_capturas`) |
-| Explorar una copia y lo que se encontró | `internal/explora` (`explorar.js`), `platform/explorar.go`, `agentes/explorador.go`, `api/exploracion.go`, `store/exploraciones.go`, `web/src/pages/Explorar.tsx` |
+| Explorar una copia o el sitio publicado, y lo que se encontró | `internal/explora` (`explorar.js`), `platform/explorar.go`, `agentes/explorador.go`, `api/exploracion.go`, `store/exploraciones.go`, `web/src/pages/Explorar.tsx` |
 | Su API | `GET /api/apps/{app}/copias`; `POST …/copias/{n}/rehacer`, `POST …/copias/{n}/extender`, `DELETE …/copias/{n}` |
 | Su sección | `web/src/components/copias.tsx` |

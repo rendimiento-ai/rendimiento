@@ -101,7 +101,7 @@ func explorar(t *testing.T, g *guardaExplora, m *modeloFalso, b *tiendaFalsa, to
 			return &CopiaAbierta{Browser: b, Run: 1, SHA: "a", Cuentas: []string{"TEST_USER"}, Cerrar: func() { cerro = true },
 				Vigente: func(context.Context) bool { return vigente == nil || vigente() }}, nil
 		}}
-	x.Do(context.Background(), &store.Exploracion{ID: 1, Objetivo: "Comprar con cantidades raras", Minutos: 10, TopeMicros: tope, Idioma: "es"})
+	x.Do(context.Background(), &store.Exploracion{ID: 1, Pull: 4, Objetivo: "Comprar con cantidades raras", Minutos: 10, TopeMicros: tope, Idioma: "es"})
 	if !cerro {
 		t.Error("the browser stayed open")
 	}
@@ -141,6 +141,29 @@ func TestExplorador(t *testing.T) {
 	}
 	if got := strings.Join(g.pasos, "|"); got != "open: Abre la copia|fill: Pone -2|press: Actualiza|report: El total sale negativo" {
 		t.Errorf("steps: %s", got)
+	}
+}
+
+// In the published site it is told to only look, and of no account.
+func TestExploradorEnElSitio(t *testing.T) {
+	g := &guardaExplora{}
+	m := &modeloFalso{turno: func(_ int, req ia.ToolRequest) []ia.ToolCall {
+		brief := string(req.Turns[0].Content)
+		if !strings.Contains(req.System, "You only look") || strings.Contains(req.System, "change and delete what you need") || strings.Contains(req.System, "copy") {
+			t.Errorf("the rules: %s", req.System)
+		}
+		if !strings.Contains(brief, "You have no account here") || strings.Contains(brief, "example.com") || strings.Contains(brief, "TEST_USER") {
+			t.Errorf("the first message: %s", brief)
+		}
+		return []ia.ToolCall{llama("finish", `{"worked":["Mirar"],"left_out":[]}`)}
+	}}
+	x := &Explorador{Store: g, Model: m, Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Abrir: func(context.Context, *store.App, int, time.Duration) (*CopiaAbierta, error) {
+			return &CopiaAbierta{Browser: &tiendaFalsa{}, Cerrar: func() {}, Vigente: func(context.Context) bool { return true }}, nil
+		}}
+	x.Do(context.Background(), &store.Exploracion{ID: 1, Pull: 0, Objetivo: "Comparar números", Minutos: 10, TopeMicros: 1_000_000, Idioma: "es"})
+	if g.fin != store.FinCompleta || len(g.pasos) != 1 || !strings.Contains(g.pasos[0], "solo para mirar") {
+		t.Errorf("%+v", g)
 	}
 }
 

@@ -17,7 +17,7 @@ export const RUTAS = [
   "/addons", "/problems", "/integrar", "/seguridad", "/ruta", "/bitacora", "/senales", "/registro",
   "/ia", "/buzon", "/escribir", "/cuentas", "/members", "/accesos/permisos", "/instalacion", "/addons/:name",
   "/services/:ns/:name", "/apps/:name", "/apps/:name/:tab",
-  "/apps/:name/runs/:id", "/apps/:name/copias/:pull/explorar", "/uso", "/numeros",
+  "/apps/:name/runs/:id", "/apps/:name/copias/:pull/explorar", "/apps/:name/explorar", "/uso", "/numeros",
 ] as const;
 
 /** The actions noted, by a short fixed name: the closed list (the same in internal/api/uso.go). */

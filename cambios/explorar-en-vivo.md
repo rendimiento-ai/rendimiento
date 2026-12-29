@@ -1,0 +1,2 @@
+- **Exploring the published site:** an agent can now walk through the live site, not only a pull request's copy. It only looks: its browser lets nothing but reads out, it does not sign in, and it gets no Secret. Ask for it from Roads or the app's overview.
+- **Explorer:** it reads each page's title again, and a list's name without its options.

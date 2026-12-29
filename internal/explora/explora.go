@@ -1,5 +1,5 @@
-// Package explora is the browser an agent explores an app's copy with
-// (Ruta 400): explorar.js, which runs in the app's own tests image inside
+// Package explora is the browser an agent explores an app's copy with, or
+// its published site, where it only looks (Ruta 400 and 409): explorar.js, which runs in the app's own tests image inside
 // the copy's namespace, and what asks it for one action at a time.
 package explora
 
@@ -24,7 +24,9 @@ var Script string
 const (
 	KeyEnv     = "EXPLORA_LLAVE"
 	SecretsEnv = "EXPLORA_SECRETOS"
-	Port       = 4199
+	// LookOnlyEnv ("1") is for the published site: nothing is sent to it.
+	LookOnlyEnv = "EXPLORA_SOLO_MIRAR"
+	Port        = 4199
 )
 
 // Action is one thing to do in the browser: look, open (Path), press (Ref),

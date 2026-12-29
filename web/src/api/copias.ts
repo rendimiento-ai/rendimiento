@@ -304,7 +304,7 @@ export interface Exploracion {
   hallazgos: ExploraHallazgo[];
 }
 
-/** A copy's exploration page: whether it can be explored (reason: why not), and its last exploration. */
+/** The exploration page of a copy, or of the published site (pull 0): whether it can be explored (reason: why not), and its last exploration. */
 export interface ExploracionView {
   pull: number;
   title?: string;
@@ -312,6 +312,7 @@ export interface ExploracionView {
   reason?: string;
   datos: boolean; // it has sample data
   cuenta: boolean; // its tests bring an account
+  version?: number; // the published site's release
   exploracion?: Exploracion;
 }
 

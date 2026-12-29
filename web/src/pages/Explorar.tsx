@@ -1,6 +1,7 @@
 // The exploratory tests of a pull request's copy (Ruta 400): a person says what to try, for how long and up to how much;
 // an agent uses the copy as a person would, and what it finds comes with how to see it. It only informs, and only the copy
-// is touched. One address for its three moments: asking, exploring and what it found.
+// is touched. One address for its three moments: asking, exploring and what it found. Without a pull request it is the
+// published site (Ruta 409), where the agent only looks.
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, dollars, fotoHallazgoURL, type App, type Exploracion, type ExploracionView, type ExploraHallazgo } from "../api";
@@ -12,11 +13,14 @@ import { BolaExplora, CartaExplora, ColibriExplora, FlorExplora, IconoExplora, P
 import { t, tn } from "../i18n";
 import "../cotija/explorar24.css";
 
+/** The number that stands for the published site. */
+const SITIO = 0;
+
 const viva = (e?: Exploracion) => e?.estado === "cola" || e?.estado === "explorando";
 
 export function Explorar() {
-  const { name = "", pull: n = "" } = useParams();
-  const pull = Number(n);
+  const { name = "", pull: n = String(SITIO) } = useParams();
+  const pull = Number(n), sitio = pull === SITIO;
   const { data: app, error: appError } = usePoll(() => api.app(name), [name], 60000);
   const [rapido, setRapido] = useState(false);
   const { data: v, error, reload } = usePoll(() => api.exploracion(name, pull), [name, pull, rapido], rapido ? 4000 : 60000);
@@ -29,7 +33,7 @@ export function Explorar() {
   if (!v || !app) return error ? <ErrorBox error={error} /> : <Esqueleto className="explora-xp24"><Hueso w="45%" h={34} r={8} /><Hueso h={320} r={14} /></Esqueleto>;
   const pide = !e || otra;
   const hallados = e?.hallazgos.length ?? 0;
-  const titulo = pide ? t("Explore this copy") : e.estado === "cola" ? t("The exploration is waiting its turn") : va ? t("Exploring the copy")
+  const titulo = pide ? (sitio ? t("Explore the published site") : t("Explore this copy")) : e.estado === "cola" ? t("The exploration is waiting its turn") : va ? (sitio ? t("Exploring the published site") : t("Exploring the copy"))
     : e.estado === "fallo" ? t("The exploration could not finish")
     : hallados ? tn(hallados, "¡Lotería! It found {n} thing", "¡Lotería! It found {n} things") : t("It found nothing wrong");
   return (
@@ -37,9 +41,9 @@ export function Explorar() {
       <PapelExplora />
       <header>
         <div>
-          <nav aria-label={t("Where you are")}><Link to={`/apps/${name}/caminos#copias`}>{name}</Link> › {t("Live copies")} › {t("Pull request {n}", { n: pull })}</nav>
+          <nav aria-label={t("Where you are")}>{sitio ? <><Link to={`/apps/${name}`}>{name}</Link> › {t("Published site")}</> : <><Link to={`/apps/${name}/caminos#copias`}>{name}</Link> › {t("Live copies")} › {t("Pull request {n}", { n: pull })}</>}</nav>
           <h1 data-listo="">{titulo}</h1>
-          <p>{pide ? t("An agent uses the copy as a person would, and looks for failures nobody thought to test. It does not touch your published site.") : va ? e.objetivo : resumen(e)}</p>
+          <p>{pide ? (sitio ? t("An agent walks through your site as a visitor would and looks for what is wrong. It only looks: it signs in nowhere, buys nothing and sends no form.") : t("An agent uses the copy as a person would, and looks for failures nobody thought to test. It does not touch your published site.")) : va ? e.objetivo : resumen(e, sitio)}</p>
         </div>
         <ColibriExplora />
       </header>
@@ -52,11 +56,11 @@ export function Explorar() {
 }
 
 /** How it ended, in a sentence. */
-function resumen(e: Exploracion): string {
+function resumen(e: Exploracion, sitio: boolean): string {
   const min = e.empezo && e.termino ? Math.max(1, Math.round((Date.parse(e.termino) - Date.parse(e.empezo)) / 60000)) : 0;
   const uso = min ? tn(min, "It explored {n} minute and spent {cost}.", "It explored {n} minutes and spent {cost}.", { cost: dollars(e.gastoMicros) }) : t("It spent {cost}.", { cost: dollars(e.gastoMicros) });
   const fin = e.estado === "fallo" ? "" : e.fin === "tope" ? t("It stopped at the most you let it spend.") : e.fin === "persona" ? t("A person stopped it.")
-    : e.fin === "copia" ? t("It stopped because the copy changed: there was a push, or it was deleted.") : "";
+    : e.fin === "copia" ? (sitio ? t("It stopped because a new version was published.") : t("It stopped because the copy changed: there was a push, or it was deleted.")) : "";
   return [uso, fin, t("This only informs: you decide what gets fixed.")].filter(Boolean).join(" ");
 }
 
@@ -64,6 +68,11 @@ const IDEAS: { de: TrazoExplora; color: string; boton: string; texto: string }[]
   { de: "carrito", color: "rosa", boton: "Buy with odd data", texto: "Try to buy with odd quantities and addresses, and see whether the total always adds up." },
   { de: "persona", color: "anil", boton: "Create an account", texto: "Create an account with mistyped emails and long passwords, and going back halfway." },
   { de: "nube", color: "nopal", boton: "Lose the connection", texto: "Use the app while the connection drops and comes back, without losing what was typed." },
+];
+const IDEAS_SITIO: typeof IDEAS = [
+  { de: "lupa", color: "rosa", boton: "Search for odd things", texto: "Search with accents, odd words and things that do not exist, and see whether what comes back makes sense." },
+  { de: "meta", color: "anil", boton: "Compare numbers", texto: "Compare the same numbers, names and dates in the different pages that show them, and see whether they agree." },
+  { de: "telefono", color: "nopal", boton: "Walk it on a phone", texto: "Walk through the main pages on a phone, and see whether everything can be read and reached." },
 ];
 const MINUTOS = [{ n: 10, texto: "A quick look" }, { n: 20, texto: "A calm walk" }, { n: 40, texto: "Every corner" }];
 
@@ -73,6 +82,7 @@ function Pedir({ app, v, onPedida, volver }: { app: App; v: ExploracionView; onP
   const [tope, setTope] = useState("1.00");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
+  const sitio = v.pull === SITIO;
   const may = mayActOnCopies(app);
   const dinero = Number(tope.replace(/[$\s]/g, "").replace(",", "."));
   const topeMal = !(dinero >= 0.1 && dinero <= 10);
@@ -95,7 +105,7 @@ function Pedir({ app, v, onPedida, volver }: { app: App; v: ExploracionView; onP
           <label htmlFor="xp-objetivo"><BolaExplora de="meta" color="#D6246E" />{t("What do you want it to try?")}</label>
           <textarea id="xp-objetivo" rows={3} required minLength={5} maxLength={1000} value={objetivo} onChange={(ev) => setObjetivo(ev.target.value)} />
           <div className="ideas-xp24"><span className="muted">{t("Ideas:")}</span>
-            {IDEAS.map((i) => <button key={i.boton} type="button" className={i.color} onClick={() => setObjetivo(t(i.texto))}><IconoExplora de={i.de} lado={20} />{t(i.boton)}</button>)}
+            {(sitio ? IDEAS_SITIO : IDEAS).map((i) => <button key={i.boton} type="button" className={i.color} onClick={() => setObjetivo(t(i.texto))}><IconoExplora de={i.de} lado={20} />{t(i.boton)}</button>)}
           </div>
         </div>
         <fieldset className="campo-xp24">
@@ -125,9 +135,15 @@ function Pedir({ app, v, onPedida, volver }: { app: App; v: ExploracionView; onP
         {error ? <ErrorBox error={error} /> : null}
       </form>
       <aside>
+        {sitio ? <>
+          <Lista titulo={t("What it can do")} clase="puede" de="si" items={[t("Open the pages anyone can see"), t("Search, filter and follow links"), t("Look at it as on a phone")]} />
+          <Lista titulo={t("What it cannot")} clase="no-puede" de="no" items={[t("Sign in, buy or send forms"), t("Send anything: its browser blocks it"), t("See the app's Secrets, or change the code")]} />
+          <p className="muted">{v.version ? t("It looks at version {n}, the one published now.", { n: v.version }) : null} {t("Its visit does load the real pages, one at a time.")}</p>
+        </> : <>
         <Lista titulo={t("What it can do")} clase="puede" de="si" items={[t("Open pages, type and press buttons in the copy"), v.cuenta ? t("Sign in with the account of the app's tests") : t("Create an account in the copy, if the app lets it"), t("Try it as a phone, and without a connection")]} />
         <Lista titulo={t("What it cannot")} clase="no-puede" de="no" items={[t("Leave the copy, or enter production"), t("See real data or passwords"), t("Change the code, or stop a merge")]} />
         <p className="muted">{v.datos ? t("This copy has sample data.") : t("This copy starts with an empty database: it may find little to use. An app can load sample data with previews.data: seed.")}</p>
+        </>}
       </aside>
     </div>
   );
@@ -179,7 +195,7 @@ function Explorando({ app, pull, e, onChange }: { app: App; pull: number; e: Exp
     <div className="va-xp24">
       <section className="caja-xp24 avance" aria-label={t("Progress")}>
         <div>
-          <p><strong>{!e.empezo ? (e.estado === "cola" ? t("It starts when the one before it ends.") : t("The browser is starting in the copy")) : t("Minute {n} of {total}", { n: min, total: e.minutos })}</strong><span className="muted">{t("{spent} of {most}", { spent: dollars(e.gastoMicros), most: dollars(e.topeMicros) })}</span></p>
+          <p><strong>{!e.empezo ? (e.estado === "cola" ? t("It starts when the one before it ends.") : pull === SITIO ? t("The browser is starting") : t("The browser is starting in the copy")) : t("Minute {n} of {total}", { n: min, total: e.minutos })}</strong><span className="muted">{t("{spent} of {most}", { spent: dollars(e.gastoMicros), most: dollars(e.topeMicros) })}</span></p>
           <div className="jardin" role="img" aria-label={t("{n} of 10 flowers open", { n: abiertas })}>{Array.from({ length: 10 }, (_, i) => <FlorExplora key={i} abierta={i < abiertas} />)}</div>
           <small className="muted">{tn(e.minutos / 10, "Each flower that opens is {n} minute.", "Each flower that opens is {n} minutes.")}</small>
         </div>
@@ -200,7 +216,7 @@ function Explorando({ app, pull, e, onChange }: { app: App; pull: number; e: Exp
 function Foto({ app, pull, h }: { app: string; pull: number; h: ExploraHallazgo }) {
   if (!h.foto) return null;
   const src = fotoHallazgoURL(app, pull, h.id);
-  return <a className={`foto-xp24${h.aparato === "phone" ? " alta-xp24" : ""}`} href={src} target="_blank" rel="noreferrer"><img src={src} loading="lazy" alt={t("The copy when it found: {title}", { title: h.titular })} /></a>;
+  return <a className={`foto-xp24${h.aparato === "phone" ? " alta-xp24" : ""}`} href={src} target="_blank" rel="noreferrer"><img src={src} loading="lazy" alt={pull === SITIO ? t("The site when it found: {title}", { title: h.titular }) : t("The copy when it found: {title}", { title: h.titular })} /></a>;
 }
 
 const GRAVEDAD = { grave: "Serious", molesto: "Annoying", confirmar: "To be confirmed" } as const;
@@ -227,7 +243,7 @@ function Hallazgo({ app, v, h, numero, onChange }: { app: App; v: ExploracionVie
         <div className="botones-xp24">
           {h.encargo ? <Link className="et-boton" to={`/ruta?tab=encargos#encargo-${h.encargo}`}>{t("See encargo #{n}", { n: h.encargo })}</Link>
             : may && <button type="button" className="et-boton principal" disabled={busy} onClick={() => act(() => api.encargoDeHallazgo(app.name, v.pull, h.id))}>{t("Create an encargo")}</button>}
-          {donde && <a className="et-boton" href={donde} target="_blank" rel="noreferrer">{t("Open in the copy")}</a>}
+          {donde && <a className="et-boton" href={donde} target="_blank" rel="noreferrer">{v.pull === SITIO ? t("Open in the site") : t("Open in the copy")}</a>}
           {may && !h.encargo && <button type="button" className="et-boton" disabled={busy} onClick={() => act(() => api.hallazgoNoEs(app.name, v.pull, h.id, !h.noEs))}>{h.noEs ? t("It is a problem after all") : t("It is no problem")}</button>}
         </div>
         {error ? <ErrorBox error={error} /> : null}

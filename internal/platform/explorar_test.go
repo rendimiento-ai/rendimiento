@@ -105,10 +105,55 @@ func TestNavegadorDeUnaCopia(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n.Run != run.ID || n.SHA != run.SHA || len(n.Secrets) != 0 || !n.Vigente(ctx, "curiosa", 4) || n.Vigente(ctx, "curiosa", 5) {
+	if n.Run != run.ID || n.SHA != run.SHA || len(n.Secrets) != 0 || !n.Vigente(ctx, app, 4) || n.Vigente(ctx, app, 5) {
 		t.Errorf("%+v", n)
 	}
 	n.Cerrar()
+
+	// The published site: a task of the app itself, at its address, that only
+	// looks and gets no Secret, though the app's tests have one.
+	key = ""
+	p.Direccion = func(_ context.Context, name, task string, release int64, port int) (string, error) {
+		if name != "curiosa" || task != ExploreTask || release != 1 || port != explora.Port {
+			t.Errorf("looked for %s of %s, release %d, at %d", task, name, release, port)
+		}
+		if key == "" {
+			select {
+			case task := <-tareas:
+				key = task.Env[explora.KeyEnv]
+				if task.Env[explora.LookOnlyEnv] != "1" || task.Env["BASE_URL"] != "https://curiosa.example.com" || len(task.SecretEnv) != 0 ||
+					task.Env[explora.SecretsEnv] != "" || task.Image != images["build:e2e"] {
+					t.Errorf("the site's task: %+v", task)
+				}
+			default:
+			}
+		}
+		return nav.URL, nil
+	}
+	if v, err := p.PorExplorar(ctx, app, SitioVivo); err != nil || v.Reason != "" || v.URL != "https://curiosa.example.com" || v.Version != 1 || v.Cuenta {
+		t.Errorf("the site: %+v %v", v, err)
+	}
+	s, err := p.AbrirNavegador(ctx, app, SitioVivo, 10*time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Run != run.ID || len(s.Secrets) != 0 || !s.Vigente(ctx, app, SitioVivo) {
+		t.Errorf("%+v", s)
+	}
+	if err := p.Store.CreateRelease(ctx, &store.Release{AppID: app.ID, RunID: &run.ID, SHA: run.SHA, Spec: *sp, Images: images}); err != nil {
+		t.Fatal(err)
+	}
+	if s.Vigente(ctx, app, SitioVivo) {
+		t.Error("a new release went live, and it goes on")
+	}
+	s.Cerrar()
+	nueva := &store.App{Name: "curiosa-nueva", Repo: "o/curiosa-nueva", DefaultBranch: "main", Spec: *sp}
+	if err := p.Store.CreateApp(ctx, nueva); err != nil {
+		t.Fatal(err)
+	}
+	if v, err := p.PorExplorar(ctx, nueva, SitioVivo); err != nil || !strings.Contains(v.Reason, "not published") {
+		t.Errorf("an app never published: %+v %v", v, err)
+	}
 
 	// The tests' image brings no browser: it says so at once.
 	p.Direccion = func(context.Context, string, string, int64, int) (string, error) { return "", nil }

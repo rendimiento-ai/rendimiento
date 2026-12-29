@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -23,6 +24,14 @@ import (
 // asks it for one action at a time, at the task's address inside the
 // cluster and with a key made for that exploration, so nothing new is
 // exposed and the platform needs no new permission.
+//
+// The published site is explored too (Ruta 409), as pull request number
+// SitioVivo: the same browser as a task of the app, which only looks. It
+// gets no Secret, and nothing but reads leaves it (internal/explora).
+
+// SitioVivo stands for the published site where a pull request's number
+// goes.
+const SitioVivo = 0
 
 // ExploreTask is the name of that task.
 const ExploreTask = "exploracion"
@@ -37,13 +46,18 @@ type NavegadorDeCopia struct {
 	Run     int64
 	SHA     string
 	Secrets []string // the names it can type
+	release int64    // the published site's release (0: it is a copy)
 	p       *Platform
 	stop    context.CancelFunc
 }
 
-// Vigente says whether the copy still runs the same commit.
-func (n *NavegadorDeCopia) Vigente(ctx context.Context, app string, pull int) bool {
-	c, ok := n.p.copias().Get(ctx, app, pull)
+// Vigente says whether the copy, or the site, still runs the same commit.
+func (n *NavegadorDeCopia) Vigente(ctx context.Context, app *store.App, pull int) bool {
+	if pull == SitioVivo {
+		rel, err := n.p.Store.PublishedRelease(ctx, app.ID)
+		return err != nil || rel.Number == n.release // a database that blinks ends nothing
+	}
+	c, ok := n.p.copias().Get(ctx, app.Name, pull)
 	return ok && c.Release == n.Run
 }
 
@@ -63,7 +77,7 @@ type alcanzable interface {
 // PuedeExplorarse is why an app's copies cannot be explored ("": they can).
 func (p *Platform) PuedeExplorarse(app *store.App) string {
 	if _, ok := p.Target().(alcanzable); !ok && p.Direccion == nil {
-		return M("copies are explored only in a cluster, for now")
+		return M("exploring works only in a cluster, for now")
 	}
 	if app.Spec.Tests == nil {
 		return M("the app has no tests of its own (tests:), whose image brings the browser")
@@ -75,7 +89,7 @@ func (p *Platform) PuedeExplorarse(app *store.App) string {
 }
 
 // CopiaPorExplorar is what a person needs to know before asking to explore
-// a pull request's copy.
+// a pull request's copy, or the published site (pull SitioVivo).
 type CopiaPorExplorar struct {
 	Pull  int    `json:"pull"`
 	Title string `json:"title,omitempty"`
@@ -85,11 +99,26 @@ type CopiaPorExplorar struct {
 	// Datos: the copy has sample data. Cuenta: its tests bring an account.
 	Datos  bool `json:"datos"`
 	Cuenta bool `json:"cuenta"`
+	// Version is the published site's release.
+	Version int64 `json:"version,omitempty"`
 }
 
 // PorExplorar is that of pull request number's copy of app.
 func (p *Platform) PorExplorar(ctx context.Context, app *store.App, number int) (CopiaPorExplorar, error) {
 	out := CopiaPorExplorar{Pull: number, Reason: p.PuedeExplorarse(app)}
+	if number == SitioVivo {
+		rel, url, err := p.sitioVivo(ctx, app)
+		var no *CopiaNo
+		switch {
+		case errors.As(err, &no):
+			out.Reason = cmp.Or(out.Reason, no.Error())
+		case err != nil:
+			return out, err
+		default:
+			out.URL, out.Version = url, rel.Number
+		}
+		return out, nil
+	}
 	if got, ok := p.recentPulls(ctx, app); ok {
 		for _, pr := range got.prs {
 			if pr.Number == number {
@@ -119,11 +148,67 @@ func (p *Platform) PorExplorar(ctx context.Context, app *store.App, number int) 
 	return out, nil
 }
 
-// AbrirNavegador opens a browser in pull request number's copy of app, for
-// most at the longest.
+// sitioVivo is the app's published release and the address its tests go to,
+// or why there is none to explore (*CopiaNo).
+func (p *Platform) sitioVivo(ctx context.Context, app *store.App) (*store.Release, string, error) {
+	rel, err := p.Store.PublishedRelease(ctx, app.ID)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, "", &CopiaNo{M("the app is not published yet")}
+	}
+	if err != nil {
+		return nil, "", err
+	}
+	if rel.Spec.Tests == nil {
+		return nil, "", &CopiaNo{M("the published version has no tests of its own (tests:), whose image brings the browser")}
+	}
+	url := rel.Spec.Tests.Task(&rel.Spec).Env["BASE_URL"]
+	if url == "" {
+		return nil, "", &CopiaNo{M("the app has no public address")}
+	}
+	return rel, url, nil
+}
+
+// navegarSitio opens a browser that only looks, in the published site.
+func (p *Platform) navegarSitio(ctx context.Context, app *store.App, most time.Duration) (*NavegadorDeCopia, error) {
+	rel, _, err := p.sitioVivo(ctx, app)
+	if err != nil {
+		return nil, err
+	}
+	n := &NavegadorDeCopia{Browser: &explora.Browser{Key: llaveDeNavegador()}, SHA: rel.SHA, release: rel.Number, p: p}
+	if rel.RunID != nil {
+		n.Run = *rel.RunID
+	}
+	task := rel.Spec.Tests.LookTask(&rel.Spec, ExploreTask, explora.Script,
+		map[string]string{explora.KeyEnv: n.Key, explora.LookOnlyEnv: "1"}, int(most.Seconds()))
+	return p.arrancarNavegador(ctx, n, app.Name, rel.Number, rel.Spec.Tests.Build, func(ctx context.Context) (store.ReleaseTask, bool) {
+		img, ok := buildImage(rel, task.Image)
+		if !ok {
+			return store.ReleaseTask{}, false
+		}
+		task.Image = img
+		runTask := p.Verify.RunTask
+		if runTask == nil {
+			runTask = p.Target().Tarea
+		}
+		return runTask(ctx, app, rel, task), true
+	})
+}
+
+// llaveDeNavegador is a key only the platform and one browser know.
+func llaveDeNavegador() string {
+	key := make([]byte, 24)
+	_, _ = rand.Read(key) // it never fails
+	return hex.EncodeToString(key)
+}
+
+// AbrirNavegador opens a browser in pull request number's copy of app, or in
+// its published site (SitioVivo), for most at the longest.
 func (p *Platform) AbrirNavegador(ctx context.Context, app *store.App, number int, most time.Duration) (*NavegadorDeCopia, error) {
 	if why := p.PuedeExplorarse(app); why != "" {
 		return nil, &CopiaNo{why}
+	}
+	if number == SitioVivo {
+		return p.navegarSitio(ctx, app, most)
 	}
 	c, err := p.liveCopy(ctx, app, number)
 	if errors.Is(err, store.ErrNotFound) {
@@ -148,11 +233,7 @@ func (p *Platform) AbrirNavegador(ctx context.Context, app *store.App, number in
 	if ok, why := p.waitRollout(ctx, name, run.ID); !ok {
 		return nil, &CopiaNo{M("the copy did not become healthy: %s", why)}
 	}
-	key := make([]byte, 24)
-	if _, err := rand.Read(key); err != nil {
-		return nil, err
-	}
-	n := &NavegadorDeCopia{Browser: &explora.Browser{Key: hex.EncodeToString(key)}, Run: run.ID, SHA: run.SHA, p: p}
+	n := &NavegadorDeCopia{Browser: &explora.Browser{Key: llaveDeNavegador()}, Run: run.ID, SHA: run.SHA, p: p}
 	secretos := p.secretosDePrueba(ctx, name, copySpec.Tests)
 	for k := range secretos {
 		n.Secrets = append(n.Secrets, k)
@@ -161,17 +242,28 @@ func (p *Platform) AbrirNavegador(ctx context.Context, app *store.App, number in
 	task := copySpec.Tests.LookTask(&copySpec, ExploreTask, explora.Script,
 		map[string]string{explora.KeyEnv: n.Key, explora.SecretsEnv: strings.Join(n.Secrets, ",")}, int(most.Seconds()))
 	task.SecretEnv = secretos
+	return p.arrancarNavegador(ctx, n, name, run.ID, copySpec.Tests.Build, func(ctx context.Context) (store.ReleaseTask, bool) {
+		return p.enCopia(ctx, app, name, copySpec, &store.Release{Number: run.ID, SHA: run.SHA, Images: p.imagesOfRun(ctx, app, run, sp), Spec: copySpec}, task)
+	})
+}
 
+// arrancarNavegador runs the browser's task, as release of the app or copy
+// name, and waits until it answers. correr runs it to its end (false: there
+// is no image of build).
+func (p *Platform) arrancarNavegador(ctx context.Context, n *NavegadorDeCopia, name string, release int64, build string,
+	correr func(ctx context.Context) (store.ReleaseTask, bool)) (*NavegadorDeCopia, error) {
 	tctx, stop := context.WithCancel(context.WithoutCancel(ctx))
 	n.stop = stop
 	ended := make(chan error, 1)
 	go func() {
-		res, ok := p.enCopia(tctx, app, name, copySpec, &store.Release{Number: run.ID, SHA: run.SHA, Images: p.imagesOfRun(tctx, app, run, sp), Spec: copySpec}, task)
+		res, ok := correr(tctx)
 		switch {
 		case !ok:
-			ended <- &CopiaNo{M("this run has no image of %s", copySpec.Tests.Build)}
+			ended <- &CopiaNo{M("this run has no image of %s", build)}
 		case strings.Contains(res.Log, "@@sin-navegador"):
 			ended <- &CopiaNo{M("the tests' image has no Playwright for Node, which opens the pages")}
+		case strings.Contains(res.Log, "too old to only look"):
+			ended <- &CopiaNo{M("the tests' image has a Playwright too old to only look: it needs 1.48 or later")}
 		default:
 			ended <- &CopiaNo{M("the browser did not open the pages (%s)", res.Message)}
 		}
@@ -183,7 +275,7 @@ func (p *Platform) AbrirNavegador(ctx context.Context, app *store.App, number in
 	octx, cancel := context.WithTimeout(ctx, abrirNavegador)
 	defer cancel()
 	for {
-		if u, err := direccion(octx, name, ExploreTask, run.ID, explora.Port); err == nil && u != "" {
+		if u, err := direccion(octx, name, ExploreTask, release, explora.Port); err == nil && u != "" {
 			n.URL = u
 			if _, err := n.Do(octx, explora.Action{Action: "look"}); err == nil {
 				return n, nil
@@ -195,7 +287,7 @@ func (p *Platform) AbrirNavegador(ctx context.Context, app *store.App, number in
 			return nil, err
 		case <-octx.Done():
 			stop()
-			return nil, &CopiaNo{M("the copy's browser took too long to start")}
+			return nil, &CopiaNo{M("the browser took too long to start")}
 		case <-time.After(2 * time.Second):
 		}
 	}
