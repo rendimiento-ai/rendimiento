@@ -36,6 +36,45 @@ El addon de Maven no necesita ningún paso en el panel de Reposilite: sus valore
 
 Como los ajustes salen de un archivo, el panel los muestra sin dejar cambiarlos. Para cambiarlos (otro origen, las credenciales de un repositorio privado), edite los valores del addon y vuelva a aplicarlo.
 
+## Lo que aparta cada espejo {#medida}
+
+Un espejo descansa casi todo el tiempo, así que cada uno pide una parte pequeña de un núcleo y poca memoria. Pedir más deja trabajo fuera de su nodo: el chart de Reposilite aparta un núcleo entero, y en un nodo de cuatro ya no cabe un paso que pide dos. No pedir nada es peor en un nodo ocupado: al espejo se le atiende al último, no contesta a tiempo y se reinicia a media descarga.
+
+Un espejo instalado antes de esto conserva su definición anterior. En la página del complemento, **Editar la definición**, agregue su parte dentro de `values`, junto a lo que ya está (sus datos se quedan; se reinicia una vez):
+
+```yaml
+# espejo-maven
+resources:
+  requests: { cpu: 25m, memory: 256Mi }
+  limits: { memory: 512Mi }
+```
+
+```yaml
+# espejo-npm
+resources:
+  requests: { cpu: 25m, memory: 256Mi }
+livenessProbe:
+  timeoutSeconds: 10
+  failureThreshold: 12
+```
+
+```yaml
+# espejo-go
+resources:
+  requests: { cpu: 25m, memory: 128Mi }
+livenessProbe:
+  timeoutSeconds: 5
+  failureThreshold: 6
+readinessProbe:
+  timeoutSeconds: 5
+```
+
+```yaml
+# espejo-imagenes
+resources:
+  requests: { cpu: 25m, memory: 128Mi }
+```
+
 ## Lo que recibe cada paso {#what-steps-get}
 
 Cada prueba, tarea y construcción recibe los espejos por sí sola; lo que un paso pone en su propio `env` (o `args`) gana.

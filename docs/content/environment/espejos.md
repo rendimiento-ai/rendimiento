@@ -36,6 +36,45 @@ The Maven addon needs no step in Reposilite's dashboard: its values give Reposil
 
 Because the settings come from a file, the dashboard shows them without letting you change them. To change them (another upstream, a private repository's credentials), edit the addon's values and apply it again.
 
+## What each mirror sets aside {#medida}
+
+A mirror rests most of the time, so each asks for a small part of a core and a little memory. Asking for more keeps work out of its node: Reposilite's own chart sets aside a whole core, and on a node of four cores a step that asks for two no longer fits. Asking for nothing is worse on a busy node: the mirror is served last, does not answer in time and is restarted in the middle of a download.
+
+A mirror installed before this keeps its old definition. In the add-on's page, **Edit definition**, and add its part under `values`, beside what is there (its data stays; it restarts once):
+
+```yaml
+# espejo-maven
+resources:
+  requests: { cpu: 25m, memory: 256Mi }
+  limits: { memory: 512Mi }
+```
+
+```yaml
+# espejo-npm
+resources:
+  requests: { cpu: 25m, memory: 256Mi }
+livenessProbe:
+  timeoutSeconds: 10
+  failureThreshold: 12
+```
+
+```yaml
+# espejo-go
+resources:
+  requests: { cpu: 25m, memory: 128Mi }
+livenessProbe:
+  timeoutSeconds: 5
+  failureThreshold: 6
+readinessProbe:
+  timeoutSeconds: 5
+```
+
+```yaml
+# espejo-imagenes
+resources:
+  requests: { cpu: 25m, memory: 128Mi }
+```
+
 ## What each step gets {#what-steps-get}
 
 Every test, task and build gets the mirrors by itself; what a step sets in its own `env` (or `args`) wins.
