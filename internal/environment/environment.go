@@ -15,6 +15,7 @@ import (
 
 	"github.com/rendimiento-ai/rendimiento/internal/ancla"
 	"github.com/rendimiento-ai/rendimiento/internal/dns"
+	"github.com/rendimiento-ai/rendimiento/internal/espejos"
 	"github.com/rendimiento-ai/rendimiento/internal/externos"
 	"github.com/rendimiento-ai/rendimiento/internal/fresco"
 	gh "github.com/rendimiento-ai/rendimiento/internal/github"
@@ -232,6 +233,9 @@ type Config struct {
 	// (CertificadoAPI(cfg), Ruta 299). nil: the page has no check for the
 	// cluster's certificates.
 	CertificadoAPI func(ctx context.Context) (time.Time, error)
+	// Espejos asks each mirror set up (ESPEJO_*) for a package (nil: none
+	// is, and the page has no check for them).
+	Espejos func(ctx context.Context) []espejos.Resultado
 }
 
 // Forja is a GitLab or a Bitbucket workspace connected: its kind ("gitlab",
@@ -264,6 +268,9 @@ type Checker struct {
 
 	once    sync.Once
 	reports fresco.Cache[struct{}, *Report]
+
+	espejosOnce sync.Once
+	espejos     fresco.Cache[struct{}, []espejos.Resultado]
 }
 
 // reportStale is how old a report may be and still be shown while a new
