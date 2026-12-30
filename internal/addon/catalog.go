@@ -121,7 +121,8 @@ var Catalog = []CatalogEntry{
 			{Key: "persistence.size", Label: M("Space for the packages"), Type: "string", Default: "20Gi"},
 			{Key: "persistence.storageClass", Label: M("Storage class"), Type: "string", Description: M("Empty: the cluster's default. A mirror fills itself again from the internet, so a class with a single copy is enough.")},
 		},
-		Notes: M("Then set ESPEJO_NPM on the platform to http://espejo-npm-verdaccio.espejos.svc.cluster.local:4873/ (the address its Service shows)."),
+		Notes:  M("Then set ESPEJO_NPM on the platform to http://espejo-npm-verdaccio.espejos.svc.cluster.local:4873/ (the address its Service shows)."),
+		Values: verdaccioValues,
 	},
 	{
 		ID: "espejo-go", Title: M("Go module mirror (Athens)"), Category: "mirrors", Kind: "helm", Namespace: "espejos",
@@ -133,7 +134,7 @@ var Catalog = []CatalogEntry{
 			{Key: "storage.disk.persistence.storageClass", Label: M("Storage class"), Type: "string", Description: M("Empty: the cluster's default. A mirror fills itself again from the internet, so a class with a single copy is enough.")},
 		},
 		Notes:  M("Then set ESPEJO_GO on the platform to http://espejo-go-athens-proxy.espejos.svc.cluster.local (the address its Service shows)."),
-		Values: "storage:\n  disk:\n    persistence:\n      enabled: true\n",
+		Values: athensValues,
 	},
 	{
 		ID: "espejo-maven", Title: M("Maven mirror (Reposilite)"), Category: "mirrors", Kind: "helm", Namespace: "espejos",
@@ -221,6 +222,33 @@ config:
         exporters: [prometheusremotewrite]
 `
 
+// verdaccioValues give the npm mirror its share of a busy node. Asking for
+// nothing, it was the last one served: with the node full of tests it did
+// not answer its probe for a minute and was restarted in the middle of the
+// downloads (16 times). A little is enough for its turn, and does not take
+// from the steps the room they need there. It also gets two minutes to answer.
+const verdaccioValues = `resources:
+  requests: { cpu: 25m, memory: 256Mi }
+livenessProbe:
+  timeoutSeconds: 10
+  failureThreshold: 12
+`
+
+// athensValues keep the modules on a volume, and give the mirror its share
+// of a busy node, as verdaccioValues do: its probes had one second.
+const athensValues = `storage:
+  disk:
+    persistence:
+      enabled: true
+resources:
+  requests: { cpu: 25m, memory: 128Mi }
+livenessProbe:
+  timeoutSeconds: 5
+  failureThreshold: 6
+readinessProbe:
+  timeoutSeconds: 5
+`
+
 // reposiliteValues have Reposilite proxy Maven Central from its first start
 // (encargo 114), with no step in its dashboard: an init container writes
 // its shared settings for Maven into the data volume and REPOSILITE_OPTS
@@ -231,7 +259,15 @@ config:
 // internet still finds the metadata it already fetched). snapshots and
 // private stay as Reposilite makes them. JAVA_OPTS repeats the chart's
 // default, which a list of env replaces.
-const reposiliteValues = `env:
+//
+// The chart asks for a whole core, and the mirror uses a few thousandths:
+// on a node of four, that core kept out every step that asks for two, and
+// the browser tests of both languages waited for the same node. Its 256Mi
+// were short too: idle, it already used 245.
+const reposiliteValues = `resources:
+  requests: { cpu: 25m, memory: 256Mi }
+  limits: { memory: 512Mi }
+env:
   - name: JAVA_OPTS
     value: "-Xmx64M"
   - name: REPOSILITE_OPTS
@@ -326,6 +362,8 @@ persistence:
 // Hub first: its names have no host, ghcr's and quay's carry their owner). Tags are not checked again for a day, so a moving tag
 // (latest, 20) is at most a day behind.
 const zotValues = `persistence: true
+resources:
+  requests: { cpu: 25m, memory: 128Mi }
 service:
   type: ClusterIP
 mountConfig: true
