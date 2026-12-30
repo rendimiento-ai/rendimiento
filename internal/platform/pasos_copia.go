@@ -17,11 +17,14 @@ import (
 // The steps of a copy (CopiaLive.Step), in order.
 const (
 	PasoArranca = "starting"
-	PasoDatos   = "data"      // its migrations and its sample data
-	PasoPruebas = "tests"     // the app's own tests
-	PasoMide    = "measuring" // its speed and its usability
-	PasoCompara = "comparing" // the same, of the default branch
-	PasoLista   = "ready"
+	// PasoCertificado: its pods are ready, its certificate is not
+	// (certificado_copia.go). It is still at its first step.
+	PasoCertificado = "certificate"
+	PasoDatos       = "data"      // its migrations and its sample data
+	PasoPruebas     = "tests"     // the app's own tests
+	PasoMide        = "measuring" // its speed and its usability
+	PasoCompara     = "comparing" // the same, of the default branch
+	PasoLista       = "ready"
 	// PasoParada: it was left halfway, by a rendimiento that restarted.
 	PasoParada = "stopped"
 )
@@ -36,6 +39,14 @@ func (p *Platform) pasoCopia(ctx context.Context, appID int64, number int, run i
 	if err := p.Store.SetCopiaPaso(context.WithoutCancel(ctx), appID, number, run, paso); err != nil {
 		p.Log.Warn("preview: recording its step", "pull", number, "step", paso, "err", err)
 	}
+}
+
+// venceDe is how long that step may take.
+func venceDe(paso string) time.Duration {
+	if paso == PasoCertificado {
+		return certParada
+	}
+	return pasoVence
 }
 
 // pasosDe are the steps the app's pull requests' copies go through.
@@ -60,7 +71,7 @@ func pasosDe(sp spec.Spec) []string {
 // checks en seco ("": it is not healthy, and does nothing).
 func pasoDeCopia(row store.Copia, health string, dry *CopiaDry, now time.Time) string {
 	switch {
-	case row.Paso != "" && row.PasoAt != nil && now.Sub(*row.PasoAt) > pasoVence:
+	case row.Paso != "" && row.PasoAt != nil && now.Sub(*row.PasoAt) > venceDe(row.Paso):
 		return PasoParada
 	case row.Paso != "":
 		return row.Paso

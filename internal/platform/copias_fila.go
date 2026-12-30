@@ -82,9 +82,10 @@ func (p *Platform) copiaDespierta(ctx context.Context, app *store.App, number in
 }
 
 // copiaOcupada says whether something is being done in copy c: it is being
-// tested or measured, its run still goes, or it is being explored.
+// tested or measured, its run still goes, or it is being explored. One that
+// waits for its certificate is not: it can take hours, and others wait.
 func (p *Platform) copiaOcupada(ctx context.Context, app *store.App, c copia) bool {
-	if row, err := p.Store.LiveCopia(ctx, app.ID, c.Number, 0); err == nil && row.Paso != "" && row.PasoAt != nil && time.Since(*row.PasoAt) < pasoVence {
+	if row, err := p.Store.LiveCopia(ctx, app.ID, c.Number, 0); err == nil && row.Paso != "" && row.Paso != PasoCertificado && row.PasoAt != nil && time.Since(*row.PasoAt) < pasoVence {
 		return true
 	}
 	if si, err := p.Store.SeExplora(ctx, app.ID, c.Number); err != nil || si {
