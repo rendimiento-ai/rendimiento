@@ -1,0 +1,1 @@
+- **Mirror of OSV:** an old dump warns only while the mirror answers the security advisories. When they come from osv.dev, **Environment → Live settings → Mirror of OSV** says the mirror is not in use and that there is nothing to upload, and the warning on the Problems page closes by itself. A newer dump closes it as soon as it is read.

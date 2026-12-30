@@ -230,6 +230,8 @@ export interface VolcadosOSV {
   pieza: number;
   /** Days after which a dump is old. */
   dias: number;
+  /** The mirror answers the advisories; when not, its dumps are only kept and their age does not matter. */
+  en_uso: boolean;
 }
 
 /** «Test»: what a pod like the builds' reached. */

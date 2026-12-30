@@ -211,3 +211,26 @@ test("no page of the environment is wider than its screen, and it keeps still wh
   await page.locator(".secciones24 > button").click();
   await expect(page.locator(".secciones24 a[aria-current]")).toBeVisible();
 });
+
+test("the mirror of OSV says whether its dumps are in use, and calls one old only then", async ({ page, problemas }, info) => {
+  const es = info.project.name === "es";
+  await llenar(page, es);
+  let en_uso = false;
+  await page.route("**/api/osv/volcados", (r) => r.fulfill({ json: {
+    volcados: [{ ecosistema: "npm", fecha: "2026-01-01T00:00:00Z", cargado: "2026-01-02T00:00:00Z", por: "ana", avisos: 1200, estado: "listo" }],
+    ecosistemas: ["npm", "PyPI"], pieza: 16777216, dias: 7, en_uso,
+  } }));
+  await page.goto("/environment#espejo-osv");
+  const espejo = page.locator("#espejo-osv[open]");
+  await expect(espejo).toContainText(es ? "El espejo no está en uso" : "The mirror is not in use");
+  await expect(espejo).toContainText(es ? "no tiene que subir nada" : "you do not need to upload anything");
+  await expect(espejo.getByRole("row", { name: /npm/ })).toContainText(es ? "guardado, sin uso" : "kept, not in use");
+  await expect(espejo.getByRole("row", { name: /npm/ })).not.toContainText(es ? "viejo" : "old");
+  if (process.env.FOTOS) await espejo.screenshot({ path: `${process.env.FOTOS}/espejo-osv.png` });
+
+  en_uso = true;
+  await page.reload();
+  await expect(espejo).toContainText(es ? "El espejo contesta" : "The mirror answers");
+  await expect(espejo.getByRole("row", { name: /npm/ })).toContainText(es ? /viejo: \d+ días/ : /old: \d+ days/);
+  expect(problemas).toEqual([]);
+});

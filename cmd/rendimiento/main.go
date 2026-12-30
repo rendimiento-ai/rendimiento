@@ -710,6 +710,7 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 	// Lo aprendido: lecciones_leer and leccion_proponer, and the lessons in ruta_inicio.
 	rutaSrv.Lecciones = st
 	srv.DiasOSV, _ = strconv.Atoi(os.Getenv("OSV_ESPEJO_DIAS"))
+	srv.OSVEnCasa = avisosEnCasa(avisos)
 	// externos_leer: srv.Externos is set further down, before anyone calls.
 	rutaSrv.Externos = func(ctx context.Context) externos.Vista { return srv.Externos.Ver(ctx) }
 	rutaSrv.Bitacora = func(ctx context.Context, org int64) (ancla.Estado, error) { return srv.Anclas.Comprobar(ctx, st, org) }
@@ -1119,7 +1120,8 @@ func run(log *slog.Logger, problemLog *problems.Recorder, central *registrocentr
 		// The mirror of OSV at home reads the dumps people upload, and warns
 		// when one is old (encargo 169).
 		diasOSV, _ := strconv.Atoi(os.Getenv("OSV_ESPEJO_DIAS"))
-		cargadorOSV := &osv.Cargador{Store: st, Dias: diasOSV, Log: log.With("component", "osv-espejo")}
+		cargadorOSV := &osv.Cargador{Store: st, Dias: diasOSV, EnUso: avisosEnCasa(avisos), AlDia: cerrarVolcadoViejo(st, log),
+			Log: log.With("component", "osv-espejo")}
 		// Where comments are received (rendimiento.ai), the platform's AI
 		// sorts each one and drafts its answer, for a person to send.
 		var clas *agentes.Clasificador

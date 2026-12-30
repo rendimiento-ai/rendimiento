@@ -35,6 +35,8 @@ export default {
   "Everything": "Todo",
   "it was tried again and has not failed for 30 minutes": "se volvió a intentar y no ha fallado en 30 minutos",
   "an email was sent since": "desde entonces se envió un correo",
+  "no dump in use is old": "ningún volcado en uso está viejo",
+  "the advisories come from outside the mirror: its dumps are not in use": "los avisos no salen del espejo: sus volcados no están en uso",
   // The Problems page: the list with the one chosen beside it.
   "Need your attention": "Piden su atención",
   "Already resolved": "Ya resueltos",

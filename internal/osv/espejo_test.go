@@ -255,3 +255,34 @@ func TestViejos(t *testing.T) {
 		t.Errorf("2 days: %+v", v)
 	}
 }
+
+// An old dump warns only while the mirror answers: with osv.dev answering,
+// nobody reads it (encargo 207). What no longer holds closes the warning,
+// and so does a newer dump, as soon as it is read.
+func TestAvisarViejosSoloEnUso(t *testing.T) {
+	ctx := context.Background()
+	now := time.Date(2026, 12, 29, 0, 0, 0, 0, time.UTC)
+	m := &memoria{filas: map[string][]Fila{}, partes: map[string][]byte{}, volcados: map[string]Volcado{
+		"npm": {Ecosistema: "npm", Fecha: now.AddDate(0, 0, -11), Avisos: 10, Estado: "listo"},
+	}}
+	var log bytes.Buffer
+	cerrado := 0
+	c := &Cargador{Store: m, Log: slog.New(slog.NewTextHandler(&log, nil)), Ahora: func() time.Time { return now },
+		AlDia: func(context.Context, string) { cerrado++ }}
+	c.AvisarViejos(ctx)
+	if log.Len() != 0 || cerrado != 1 {
+		t.Errorf("not in use: closed %d times, log %q", cerrado, log.String())
+	}
+	c.EnUso, cerrado = true, 0
+	c.AvisarViejos(ctx)
+	if !strings.Contains(log.String(), MsgVolcadoViejo) || !strings.Contains(log.String(), "days=11") || cerrado != 0 {
+		t.Errorf("in use: closed %d times, log %q", cerrado, log.String())
+	}
+	// The test's npm dump is of 2026-12-01: three days later it is new.
+	now = time.Date(2026, 12, 4, 0, 0, 0, 0, time.UTC)
+	m.partes["npm"], m.pedido = volcadoDePrueba(t, avisosNpm, ""), "npm"
+	c.CargarPendientes(ctx)
+	if m.fallo != "" || cerrado != 1 {
+		t.Errorf("a newer dump: closed %d times, failure %q", cerrado, m.fallo)
+	}
+}

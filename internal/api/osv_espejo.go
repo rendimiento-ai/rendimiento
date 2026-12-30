@@ -25,6 +25,9 @@ type VistaOSV struct {
 	Pieza int `json:"pieza"`
 	// Dias is how many days old a dump is said old.
 	Dias int `json:"dias"`
+	// EnUso: the mirror answers the advisories; when not, osv.dev (or
+	// OSV_URL) does, and the dumps are only kept.
+	EnUso bool `json:"en_uso"`
 }
 
 // getVolcadosOSV lists the mirror's dumps.
@@ -41,7 +44,7 @@ func (s *Server) getVolcadosOSV(w http.ResponseWriter, r *http.Request, _ string
 	if dias <= 0 {
 		dias = osv.DiasViejo
 	}
-	writeJSON(w, VistaOSV{Volcados: vs, Ecosistemas: osv.Ecosistemas, Pieza: store.MaxParteOSV, Dias: dias})
+	writeJSON(w, VistaOSV{Volcados: vs, Ecosistemas: osv.Ecosistemas, Pieza: store.MaxParteOSV, Dias: dias, EnUso: s.OSVEnCasa})
 }
 
 // ecosistemaOSV is the path's ecosystem, or false with the answer written.

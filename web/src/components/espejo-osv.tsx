@@ -57,6 +57,12 @@ export function EspejoOSV() {
         {t("With NADA_EXTERNO=1 the security advisories come from here, with nothing going out. Download an ecosystem's all.zip from OSV on a computer with internet and upload it; an ecosystem with no dump is said not looked at, never clean.")}
         {" "}<a href={LIBRO + "environment/espejo-osv/"} target="_blank" rel="noreferrer">{t("the book")}</a>
       </p>
+      <p className="small" style={{ margin: 0 }}>
+        <span className={`badge ${v.en_uso ? "ok" : ""}`}>{v.en_uso ? t("The mirror answers") : t("The mirror is not in use")}</span>{" "}
+        {v.en_uso
+          ? t("The security advisories come from these dumps: upload a newer one when one is old.")
+          : t("The security advisories do not come from here, so you do not need to upload anything. What is below is only kept, in case you turn NADA_EXTERNO on.")}
+      </p>
       {v.volcados.length === 0 ? (
         <p className="small" style={{ margin: 0 }}>{t("No dump yet.")}</p>
       ) : (
@@ -87,7 +93,7 @@ function VolcadoFilas({ v, borrar }: { v: VolcadosOSV; borrar: (eco: string) => 
     <>
       {v.volcados.map((d) => {
         const dias = d.fecha && d.avisos > 0 ? diasDesde(d.fecha) : -1;
-        const viejo = dias > v.dias;
+        const viejo = v.en_uso && dias > v.dias;
         return (
           <tr key={d.ecosistema}>
             <td><strong>{d.ecosistema}</strong></td>
@@ -98,7 +104,7 @@ function VolcadoFilas({ v, borrar }: { v: VolcadosOSV; borrar: (eco: string) => 
             </td>
             <td>{d.avisos > 0 ? d.avisos : "—"}</td>
             <td>
-              <span className={`badge ${estadoClase[d.estado] ?? ""}`}>{t(estadoNombre[d.estado] ?? d.estado)}</span>
+              <span className={`badge ${d.estado === "listo" && !v.en_uso ? "" : estadoClase[d.estado] ?? ""}`}>{t(d.estado === "listo" && !v.en_uso ? "kept, not in use" : estadoNombre[d.estado] ?? d.estado)}</span>
               {d.error && <div className="muted">{d.error}</div>}
             </td>
             <td><button type="button" className="link" onClick={() => borrar(d.ecosistema)}>{t("Remove")}</button></td>

@@ -93,8 +93,11 @@ type Server struct {
 	// DiasOSV is how many days old a dump of the mirror of OSV at home is
 	// said old (OSV_ESPEJO_DIAS; osv.DiasViejo when 0, encargo 169).
 	DiasOSV int
-	Kube    client.Client
-	GitHub  *gh.Holder
+	// OSVEnCasa: the mirror at home answers the advisories. When not, its
+	// dumps are kept and nobody reads them.
+	OSVEnCasa bool
+	Kube      client.Client
+	GitHub    *gh.Holder
 	// GitLab is GitLab's forja, for every GitLab connected on the
 	// Environment page (nil: GitLab cannot be connected here).
 	GitLab *gitlab.Forja
