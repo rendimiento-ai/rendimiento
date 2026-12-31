@@ -3,8 +3,8 @@ module github.com/rendimiento-ai/rendimiento/escritorio
 go 1.27.1
 
 require (
-	fyne.io/systray v1.12.2
-	github.com/wailsapp/wails/v2 v2.17.4
+	fyne.io/systray v1.12.3
+	github.com/wailsapp/wails/v2 v2.17.8
 	golang.org/x/sys v0.51.0
 )
 
